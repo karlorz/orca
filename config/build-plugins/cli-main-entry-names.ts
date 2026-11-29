@@ -1,5 +1,10 @@
 // The CLI loads these paths after electron-vite replaces out/main.
 export const CLI_MAIN_ENTRY_NAMES = [
+  'home-appimage-release-policy',
+  'home-appimage-updater',
+  'linux-home-update-policy',
+  'orca-home-appimage-install',
+  'orca-home-appimage-verification',
   'worker-threads/worker-thread-entry-path',
   'worker-threads/worker-thread-spawn',
   // The CLI-emitted environment store worker entry installs the send ledger from here.
@@ -9,6 +14,7 @@ export const CLI_MAIN_ENTRY_NAMES = [
   'orca-profiles/profile-index-store',
   'claude-accounts/runtime-auth/keychain',
   // The CLI checks a relocated runtime socket dir before it sends the auth token.
+  'daemon/endpoint/identity/daemon-pid-file-parse',
   'daemon/endpoint/publication/daemon-socket-endpoint-path',
   'skills/bundled-skill-install/bundled-skill-local-host',
   'skills/bundled-skill-install/bundled-skill-installation',

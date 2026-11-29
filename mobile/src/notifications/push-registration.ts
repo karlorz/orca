@@ -308,3 +308,10 @@ export function startPushTokenSync(): () => void {
     stopToken()
   }
 }
+
+export function resetPushRegistrationForTests(): void {
+  hostsById.clear()
+  registrationRecords = null
+  tokenPromise = null
+  consentGeneration = 0
+}

@@ -4,8 +4,8 @@ import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { terminalDocumentDouble } from './document/document-terminal-double.test-support'
 import type { TerminalDocumentTerminal } from './document/document-terminal-shape'
-import type { TerminalWebViewCommand } from './terminal-webview-messages'
-import { TERMINAL_DOCUMENT_MARKUP } from './terminal-webview-html'
+import type { TerminalWebViewCommand } from './webview/terminal-webview-messages'
+import { TERMINAL_DOCUMENT_MARKUP } from './terminal-webview-html/document-markup'
 import terminalNerdFontUrl from '../../assets/fonts/SymbolsNerdFontMono-Regular.woff2'
 
 // Use the real factory to test partial swaps, startup failure and its error report without replacing the document under test.
@@ -38,7 +38,8 @@ vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove() {} }) },
   Platform: { OS: 'ios' }
 }))
-vi.mock('lucide-react-native', () => ({ RefreshCw: 'Icon' }))
+vi.mock('lucide-react-native', () => ({ RefreshCw: 'Icon', CircleAlert: 'Icon' }))
+vi.mock('../components/feedback/MobileStateView', () => ({ MobileStateView: 'MobileStateView' }))
 
 const { createTerminalDocument } = await import('./document/create-terminal-document')
 const { mountTerminalWebDocument } = await import('./document/terminal-web-document-mount')
@@ -81,7 +82,7 @@ describe('a stopped document takes its engines with it', () => {
     const terminal = mountTerminalWebDocument(plantHost(), () => {})
     const style = document.getElementById('orca-terminal-document-style')?.textContent ?? ''
     expect(style).toContain(`src:url('${terminalNerdFontUrl}') format('woff2')`)
-    expect(style).not.toContain('data:font/')
+    expect(style).not.toMatch(/font-family:'Orca Nerd Font Symbols';src:url\('data:/)
     expect(style).toContain('unicode-range:U+E000-F8FF,U+F0000-FFFFD,U+100000-10FFFD')
     terminal.dispose()
   })
@@ -230,61 +231,68 @@ describe("the document's overlays on the page", () => {
 })
 
 describe('the component names the cause of a start that threw', () => {
-  it('reports it to onEngineError instead of waiting out the readiness watchdog', () => {
+  it('reports it to onEngineError instead of waiting out the readiness watchdog', async () => {
     const host = plantHost()
     startThrows = new Error('engine missing')
     const engineErrors: string[] = []
 
-    act(() => {
+    await act(async () => {
       renderer = create(
         createElement(TerminalWebView, { onEngineError: (message) => engineErrors.push(message) }),
         { createNodeMock: () => host }
       )
     })
+    await vi.waitFor(() => expect(engineErrors).toHaveLength(1), { timeout: 10_000 })
 
     // Report the actual startup cause rather than the later readiness watchdog’s generic timeout.
     expect(engineErrors).toEqual(['terminal document failed to start - engine missing'])
   })
 
-  it('reports nothing when the document starts', () => {
+  it('reports nothing when the document starts', async () => {
     const host = plantHost()
     const engineErrors: string[] = []
 
-    act(() => {
+    await act(async () => {
       renderer = create(
         createElement(TerminalWebView, { onEngineError: (message) => engineErrors.push(message) }),
         { createNodeMock: () => host }
       )
     })
+    await vi.waitFor(() => expect(startedScales).toHaveLength(1), { timeout: 10_000 })
 
     expect(engineErrors).toEqual([])
   })
 })
 
 describe('the text scale a document is built at', () => {
-  it('is the one the view mounted with, for a reloaded document too, as on native', () => {
+  it('is the one the view mounted with, for a reloaded document too, as on native', async () => {
     const host = plantHost()
     startThrows = new Error('engine missing')
-    act(() => {
+    await act(async () => {
       renderer = create(createElement(TerminalWebView, { textScale: 1.25 }), {
         createNodeMock: () => host
       })
     })
-    act(() => renderer?.update(createElement(TerminalWebView, { textScale: 1.5 })))
+    await vi.waitFor(() => expect(startedScales).toHaveLength(1), { timeout: 10_000 })
+    await act(async () => renderer?.update(createElement(TerminalWebView, { textScale: 1.5 })))
     startThrows = null
-    act(() => {
-      renderer?.root.find((node) => node.props.accessibilityRole === 'button').props.onPress()
+    await act(async () => {
+      renderer?.root
+        .find((node) => typeof node.props.action?.onPress === 'function')
+        .props.action.onPress()
     })
+    await vi.waitFor(() => expect(startedScales).toHaveLength(2), { timeout: 10_000 })
     expect(startedScales).toEqual([1.25, 1.25])
   })
 
-  it('builds nothing before ready on the page for a view hidden when it mounted', () => {
+  it('builds nothing before ready on the page for a view hidden when it mounted', async () => {
     const host = plantHost()
-    act(() => {
+    await act(async () => {
       renderer = create(createElement(TerminalWebView, { shownAtMount: false }), {
         createNodeMock: () => host
       })
     })
+    await vi.waitFor(() => expect(startedBuilds).toHaveLength(1), { timeout: 10_000 })
     expect(startedBuilds).toEqual([false])
   })
 })
@@ -377,7 +385,7 @@ async function framesUntil(done: () => boolean, frames = 30) {
 }
 
 describe("the page pushes its terminal frame's box into the document", () => {
-  it('refits on a box RN laid out, through the host View, with no ResizeObserver of its own', () => {
+  it('refits on a box RN laid out, through the host View, with no ResizeObserver of its own', async () => {
     let observers = 0
     vi.stubGlobal(
       'ResizeObserver',
@@ -393,9 +401,10 @@ describe("the page pushes its terminal frame's box into the document", () => {
       const host = plantHost()
       let height = 600
       host.getBoundingClientRect = () => new DOMRect(0, 134, 390, height)
-      act(() => {
+      await act(async () => {
         renderer = create(createElement(TerminalWebView, {}), { createNodeMock: () => host })
       })
+      await vi.waitFor(() => expect(startedScales).toHaveLength(1), { timeout: 10_000 })
       const surface = host.querySelector<HTMLElement>('#terminal-surface')!
       expect(surface.style.transform).toBe('')
       const laidOut = renderer!.root.findAll((node) => typeof node.props.onLayout === 'function')

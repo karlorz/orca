@@ -1,3 +1,4 @@
+import { reversedCopy } from '../../../../../src/shared/collections/backward-array-search'
 import { legacyBaseRefSearchResult } from '../../../../../src/shared/worktree/base-refs/base-ref-search-result'
 import { translate } from '../../../i18n/mobile-i18n'
 import { refusedRpcMessageOrFallback } from '../../../transport/rpc/rpc-refusal-message'
@@ -57,9 +58,10 @@ export async function loadMobilePrCreateDraft(
   // A failed history read still leaves the branch-name seed.
   const history = await fetchMobileGitHistory(client, worktreeId).catch(() => null)
   const commits = history
-    ? branchCommitsSinceBase(history, input.commitsAhead)
-        .toReversed()
-        .map((item) => ({ subject: item.subject ?? '', body: commitBody(item.message) }))
+    ? reversedCopy(branchCommitsSinceBase(history, input.commitsAhead)).map((item) => ({
+        subject: item.subject ?? '',
+        body: commitBody(item.message)
+      }))
     : []
   const seed = resolveCreateReviewSeedFromCommits({
     branch: input.branch,

@@ -1,5 +1,5 @@
 import { lazyZodSchema } from './schema/lazy-zod-schema'
-import { z } from 'zod'
+import * as z from 'zod'
 
 export const AGENT_SESSION_BOUND_CONTROL_CAPABILITY = 'agent-session.bound-control.v1'
 

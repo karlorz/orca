@@ -1,3 +1,4 @@
+import { findLastMatching } from '../../../../../src/shared/collections/backward-array-search'
 import type { Details, Parent, PhrasingContent, RootContent } from 'mdast'
 
 // GitHub's `<details>` sections, which desktop draws as native disclosure widgets.
@@ -78,7 +79,7 @@ export function popContainer(stack: Parent[]): Parent | undefined {
 /** Like a browser, `</details>` inside a paragraph or list item ends the innermost section when
  *  that container ends. */
 function closeSectionWithContainer(stack: Parent[]): void {
-  const section = stack.findLast(isDetails)
+  const section = findLastMatching(stack, isDetails)
   if (section) {
     section.closesWithContainer = true
   }

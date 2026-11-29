@@ -5,20 +5,15 @@ import {
   HOST_SIDEBAR_MIN_WIDTH,
   clampHostDockWidth,
   clampHostSidebarWidth,
-  loadDisabledTerminalLiveInputHandles,
   loadHostSidebarWidth,
   loadPushNotificationsEnabled,
-  loadTerminalAutocompleteEnabled,
-  loadTerminalLinkOpenMode,
+  loadLinkOpenMode,
   loadVisibleUsageProviders,
   loadVisibleUsageProvidersSettled,
   readPushNotificationsPreference,
-  readDisabledTerminalLiveInputHandlesPreference,
-  saveDisabledTerminalLiveInputHandles,
   saveHostSidebarWidth,
   savePushNotificationsEnabled,
-  saveTerminalAutocompleteEnabled,
-  saveTerminalLinkOpenMode,
+  saveLinkOpenMode,
   saveVisibleUsageProviders,
   setUsageProviderVisible
 } from './preferences'
@@ -349,121 +344,6 @@ describe('push notification preference', () => {
   })
 })
 
-describe('terminal autocomplete preference', () => {
-  beforeEach(() => {
-    stored.clear()
-    vi.mocked(AsyncStorage.getItem)
-      .mockReset()
-      .mockImplementation(async (key) => stored.get(key) ?? null)
-    vi.mocked(AsyncStorage.setItem)
-      .mockReset()
-      .mockImplementation(async (key, value) => {
-        stored.set(key, value)
-      })
-  })
-
-  it('defaults to disabled when unset', async () => {
-    vi.mocked(AsyncStorage.getItem).mockResolvedValue(null)
-
-    await expect(loadTerminalAutocompleteEnabled()).resolves.toBe(false)
-    expect(AsyncStorage.getItem).toHaveBeenCalledWith('orca:terminalAutocompleteEnabled')
-  })
-
-  it('loads enabled only from the persisted true value', async () => {
-    vi.mocked(AsyncStorage.getItem).mockResolvedValue('true')
-
-    await expect(loadTerminalAutocompleteEnabled()).resolves.toBe(true)
-
-    vi.mocked(AsyncStorage.getItem).mockResolvedValue('false')
-
-    await expect(loadTerminalAutocompleteEnabled()).resolves.toBe(false)
-  })
-
-  it('falls back to disabled when storage cannot be read', async () => {
-    vi.mocked(AsyncStorage.getItem).mockRejectedValue(new Error('storage unavailable'))
-
-    await expect(loadTerminalAutocompleteEnabled()).resolves.toBe(false)
-  })
-
-  it('persists the selected value', async () => {
-    await saveTerminalAutocompleteEnabled(true)
-
-    await expect(loadTerminalAutocompleteEnabled()).resolves.toBe(true)
-    expect(AsyncStorage.setItem).toHaveBeenCalledWith('orca:terminalAutocompleteEnabled', 'true')
-
-    await saveTerminalAutocompleteEnabled(false)
-
-    await expect(loadTerminalAutocompleteEnabled()).resolves.toBe(false)
-    expect(AsyncStorage.setItem).toHaveBeenCalledWith('orca:terminalAutocompleteEnabled', 'false')
-  })
-})
-
-describe('terminal live input disabled handles preference', () => {
-  beforeEach(() => {
-    stored.clear()
-    vi.mocked(AsyncStorage.getItem)
-      .mockReset()
-      .mockImplementation(async (key) => stored.get(key) ?? null)
-    vi.mocked(AsyncStorage.setItem)
-      .mockReset()
-      .mockImplementation(async (key, value) => {
-        stored.set(key, value)
-      })
-  })
-
-  it('defaults to no disabled handles when unset', async () => {
-    vi.mocked(AsyncStorage.getItem).mockResolvedValue(null)
-
-    await expect(loadDisabledTerminalLiveInputHandles('host-1', 'worktree-1')).resolves.toEqual(
-      new Set()
-    )
-    await expect(
-      readDisabledTerminalLiveInputHandlesPreference('host-1', 'worktree-1')
-    ).resolves.toEqual({ handles: new Set(), loaded: true })
-  })
-
-  it('loads only string terminal handles from storage', async () => {
-    vi.mocked(AsyncStorage.getItem).mockResolvedValue(JSON.stringify(['pty-1', 42, 'pty-2']))
-
-    await expect(loadDisabledTerminalLiveInputHandles('host-1', 'worktree-1')).resolves.toEqual(
-      new Set(['pty-1', 'pty-2'])
-    )
-  })
-
-  it('falls back to no disabled handles for invalid or unreadable storage', async () => {
-    vi.mocked(AsyncStorage.getItem).mockResolvedValue('not-json')
-
-    await expect(loadDisabledTerminalLiveInputHandles('host-1', 'worktree-1')).resolves.toEqual(
-      new Set()
-    )
-
-    vi.mocked(AsyncStorage.getItem).mockRejectedValue(new Error('storage unavailable'))
-
-    await expect(loadDisabledTerminalLiveInputHandles('host-1', 'worktree-1')).resolves.toEqual(
-      new Set()
-    )
-    await expect(
-      readDisabledTerminalLiveInputHandlesPreference('host-1', 'worktree-1')
-    ).resolves.toEqual({ handles: new Set(), loaded: false })
-  })
-
-  it('persists disabled handles per host and worktree', async () => {
-    await saveDisabledTerminalLiveInputHandles(
-      'host/one',
-      'folder:C:\\repo',
-      new Set(['pty-2', 'pty-1'])
-    )
-    await expect(
-      loadDisabledTerminalLiveInputHandles('host/one', 'folder:C:\\repo')
-    ).resolves.toEqual(new Set(['pty-2', 'pty-1']))
-
-    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-      'orca:terminalLiveInputDisabled:host%2Fone:folder%3AC%3A%5Crepo',
-      JSON.stringify(['pty-2', 'pty-1'])
-    )
-  })
-})
-
 describe('host sidebar width preference', () => {
   beforeEach(() => {
     stored.clear()
@@ -532,25 +412,25 @@ describe('terminal link open mode preference', () => {
       })
   })
 
-  it('defaults to Orca browser when unset', async () => {
+  it('asks where to open a link when unset', async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(null)
 
-    await expect(loadTerminalLinkOpenMode()).resolves.toBe('orca-browser')
+    await expect(loadLinkOpenMode()).resolves.toBe('ask')
     expect(AsyncStorage.getItem).toHaveBeenCalledWith('orca:terminalLinkOpenMode')
   })
 
   it('loads only known modes', async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue('phone-browser')
-    await expect(loadTerminalLinkOpenMode()).resolves.toBe('phone-browser')
+    await expect(loadLinkOpenMode()).resolves.toBe('phone-browser')
 
     vi.mocked(AsyncStorage.getItem).mockResolvedValue('external')
-    await expect(loadTerminalLinkOpenMode()).resolves.toBe('orca-browser')
+    await expect(loadLinkOpenMode()).resolves.toBe('ask')
   })
 
-  it('falls back to Orca browser when storage cannot be read', async () => {
+  it('falls back to asking when storage cannot be read', async () => {
     vi.mocked(AsyncStorage.getItem).mockRejectedValue(new Error('storage unavailable'))
 
-    await expect(loadTerminalLinkOpenMode()).resolves.toBe('orca-browser')
+    await expect(loadLinkOpenMode()).resolves.toBe('ask')
   })
 
   it('orders writes across settings mounts and makes readers wait for the latest choice', async () => {
@@ -563,9 +443,9 @@ describe('terminal link open mode preference', () => {
       }
       stored = value
     })
-    const firstMount = saveTerminalLinkOpenMode('phone-browser')
-    const secondMount = saveTerminalLinkOpenMode('orca-browser')
-    const reader = loadTerminalLinkOpenMode()
+    const firstMount = saveLinkOpenMode('phone-browser')
+    const secondMount = saveLinkOpenMode('orca-browser')
+    const reader = loadLinkOpenMode()
     await Promise.resolve()
     expect(stored).toBe('orca-browser')
     firstWrite.resolve()
@@ -575,9 +455,9 @@ describe('terminal link open mode preference', () => {
   })
 
   it('persists the selected mode', async () => {
-    await saveTerminalLinkOpenMode('phone-browser')
+    await saveLinkOpenMode('phone-browser')
 
-    await expect(loadTerminalLinkOpenMode()).resolves.toBe('phone-browser')
+    await expect(loadLinkOpenMode()).resolves.toBe('phone-browser')
     expect(AsyncStorage.setItem).toHaveBeenCalledWith('orca:terminalLinkOpenMode', 'phone-browser')
   })
 })

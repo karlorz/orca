@@ -61,18 +61,18 @@ describe('mobile Relay background lifecycle', () => {
 
     // A foreground nudge (iOS inactive→active, manual reconnect) is not a background return.
     supervisor.nudge('app-resume')
-    expect(session.probeAfterBackground).not.toHaveBeenCalled()
+    expect(session.notifyForeground).not.toHaveBeenCalled()
 
     supervisor.setForeground(false)
     await vi.advanceTimersByTimeAsync(5_000)
     supervisor.setForeground(true)
-    expect(session.probeAfterBackground).toHaveBeenCalledOnce()
+    expect(session.notifyForeground).toHaveBeenCalledOnce()
 
     // Past the grace the relay is already released, so there is nothing to probe.
     supervisor.setForeground(false)
     await vi.advanceTimersByTimeAsync(30_000)
     supervisor.setForeground(true)
-    expect(session.probeAfterBackground).toHaveBeenCalledOnce()
+    expect(session.notifyForeground).toHaveBeenCalledOnce()
     supervisor.stop()
   })
 

@@ -7,12 +7,22 @@ import type { MobileSpeechModel, MobileSpeechSetup } from '../dictation/mobile-d
 vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   Pressable: 'Pressable',
+  Platform: { OS: 'ios' },
   StyleSheet: {
     create: <T,>(styles: T) => styles,
     hairlineWidth: 1
   },
   Text: 'Text',
   View: 'View'
+}))
+
+// Swipe actions pull in the gesture runtime; these tests read the row content.
+vi.mock('./list/SwipeRowActions', () => ({
+  SwipeRowActions: ({
+    children
+  }: {
+    children: (guardPress: (onPress: () => void) => () => void) => unknown
+  }) => children((onPress) => onPress)
 }))
 
 vi.mock('lucide-react-native', () => ({

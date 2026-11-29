@@ -1,3 +1,4 @@
+import { findLastMatchingIndex } from '../../../../../src/shared/collections/backward-array-search'
 import type { PhrasingContent } from 'mdast'
 import type { Token } from '../blocks/mobile-markdown-code-nodes'
 import { plainText } from './mobile-markdown-plain-text'
@@ -45,7 +46,7 @@ export function inlineTagPairs(tokens: readonly Token[]): Map<number, TagPair> {
       open.push({ tag: opened, index, href: opened === 'a' ? attrValue(content, 'href') : '' })
       open.splice(0, open.length - MAX_OPEN_TAGS)
     } else if (closed) {
-      const at = open.findLastIndex((entry) => entry.tag === closed)
+      const at = findLastMatchingIndex(open, (entry) => entry.tag === closed)
       if (at !== -1) {
         pairs.set(open[at]!.index, { tag: closed, close: index, href: open[at]!.href })
         open.length = at

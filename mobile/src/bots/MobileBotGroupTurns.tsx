@@ -1,3 +1,4 @@
+import { findLastMatching } from '../../../src/shared/collections/backward-array-search'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { memo, useEffect, useMemo, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
@@ -286,7 +287,7 @@ export function MobileBotGroupTurn({
                 >
                   <MobileNativeChatMessageTime
                     timestamp={
-                      messages.findLast((message) => message.timestamp)?.timestamp ??
+                      findLastMatching(messages, (message) => message.timestamp)?.timestamp ??
                       (clock?.state === 'completed' ? clock.completedAt : null)
                     }
                     fontScale={1}

@@ -23,8 +23,9 @@ function routerFixture(shouldRetain = () => false) {
     isForeground: () => foreground,
     shouldRetainHostConnection: shouldRetain,
     setForeground,
-    replaceRelay: vi.fn(),
-    scheduleDirectProbe
+    scheduleDirectProbe,
+    readLocalNetwork: async () => null,
+    onLocalNetworkArrival: vi.fn()
   })
   return { handleActiveNudge, logical, router, scheduleDirectProbe, setForeground }
 }
@@ -67,6 +68,6 @@ describe('MobileEndpointNudgeRouter', () => {
 
     expect(fixture.setForeground).not.toHaveBeenCalled()
     expect(fixture.handleActiveNudge).toHaveBeenCalledWith(fixture.logical, 'network-change')
-    expect(fixture.scheduleDirectProbe).toHaveBeenCalledOnce()
+    expect(fixture.scheduleDirectProbe).not.toHaveBeenCalled()
   })
 })

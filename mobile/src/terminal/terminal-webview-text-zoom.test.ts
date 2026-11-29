@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
-import { xtermWebViewSource } from './terminal-webview-html'
+import { xtermWebViewSource } from './document/native-terminal-html'
 import { createTerminalDocumentScope } from './document/document-scope'
 import { normalizeStatusDotPresentation } from './document/engine/write-queue'
-import { startTextScaling } from './document/text-scaling'
+import { startTextScaling } from './document/viewport/text-scaling'
 
 function normalizeStatusDotChunks(chunks: string[]) {
   const scope = createTerminalDocumentScope()
@@ -31,7 +31,11 @@ function resolveTerminalFontFamily(navigatorValue: {
 
 describe('TerminalWebView text zoom', () => {
   it('keeps the Android WebView postMessage bridge on a non-null origin', () => {
-    const source = xtermWebViewSource({ textScale: 1, shown: true })
+    const source = xtermWebViewSource({
+      textScale: 1,
+      fontStyle: { font: 'system', lineHeight: 1, weight: 300 },
+      shown: true
+    })
     expect(source.baseUrl).toBe('https://localhost/')
     expect(source.html).toContain('window.__orcaTerminalTextScale = 1')
   })
@@ -95,10 +99,12 @@ describe('TerminalWebView text zoom', () => {
   it('keeps the SF Mono lead outside iOS WebViews and shares the identical fallback tail', () => {
     const androidFontFamily = resolveTerminalFontFamily(ANDROID_NAVIGATOR)
     expect(androidFontFamily.startsWith('"SF Mono", "Menlo"')).toBe(true)
-    expect(androidFontFamily.endsWith(', monospace')).toBe(true)
+    expect(androidFontFamily.endsWith(', "Orca Terminal Symbols"')).toBe(true)
     // Only the lead family differs by platform; preserve the common fallback chain.
     const iosFontFamily = resolveTerminalFontFamily(IOS_IPHONE_NAVIGATOR)
-    const tailFrom = (family: string) => family.slice(family.indexOf('"Menlo"'))
+    // Android alone appends the symbol face for glyphs its system fonts lack.
+    const tailFrom = (family: string) =>
+      family.slice(family.indexOf('"Menlo"')).replace(', "Orca Terminal Symbols"', '')
     expect(tailFrom(androidFontFamily)).toBe(tailFrom(iosFontFamily))
   })
 })

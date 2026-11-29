@@ -82,11 +82,12 @@ describe('RpcSessionLivenessWatchdog', () => {
     )
   })
 
-  it('authenticated activity resets suspicion', async () => {
-    const { identity, terminate, watchdog } = fixture()
+  it('a probe reply resets suspicion', async () => {
+    const { identity, sendProbe, terminate, watchdog } = fixture()
     watchdog.probeNow(identity)
     await vi.advanceTimersByTimeAsync(LIVENESS_PROBE_TIMEOUT_MS)
-    watchdog.noteAuthenticatedInbound(identity)
+    const probeId = sendProbe.mock.calls.at(-1)![1]
+    watchdog.noteProbeReply(identity, probeId)
     await vi.advanceTimersByTimeAsync(LIVENESS_IDLE_MS + LIVENESS_PROBE_TIMEOUT_MS * 2)
     expect(terminate).not.toHaveBeenCalled()
   })
@@ -210,10 +211,10 @@ describe('RpcSessionLivenessWatchdog', () => {
   })
 
   it('keeps a decisive probe alive when it is answered', async () => {
-    const { identity, terminate, watchdog } = fixture()
+    const { identity, sendProbe, terminate, watchdog } = fixture()
     watchdog.probeNow(identity, 3_000)
     await vi.advanceTimersByTimeAsync(1_000)
-    watchdog.noteAuthenticatedInbound(identity)
+    watchdog.noteProbeReply(identity, sendProbe.mock.calls.at(-1)![1])
 
     await vi.advanceTimersByTimeAsync(LIVENESS_IDLE_MS - 1)
     expect(terminate).not.toHaveBeenCalled()

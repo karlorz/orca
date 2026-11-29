@@ -1,3 +1,4 @@
+import { findLastMatching } from '../../../../src/shared/collections/backward-array-search'
 import {
   pendingSelectionHandle,
   pendingSelectionTabId,
@@ -51,7 +52,7 @@ export function mobileSessionCloseLanding(
     return undefined
   }
   const staying = (candidate: MobileSessionTab) => !closingTogether.includes(candidate.id)
-  return tabs.slice(index + 1).find(staying) ?? tabs.slice(0, index).toReversed().find(staying)
+  return tabs.slice(index + 1).find(staying) ?? findLastMatching(tabs.slice(0, index), staying)
 }
 
 export function useMobileSessionCloseActions(scope: MobileSessionContentCreateActionsModel) {

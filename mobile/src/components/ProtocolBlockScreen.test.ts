@@ -18,7 +18,13 @@ const wallUpdate = vi.hoisted(() => {
 })
 
 // The release the installed app's update check found; the real hook imports the checker module.
-vi.mock('../app-update/use-wall-app-update', () => ({ useWallAppUpdate: () => wallUpdate.current }))
+vi.mock('../app-update/use-wall-app-update', () => ({
+  isGooglePlayInstall: false,
+  useWallAppUpdate: () => wallUpdate.current
+}))
+
+// The update notice reaches expo-router and the host store; these tests cover the wall itself.
+vi.mock('../host-update-notice/HostUpdateNotice', () => ({ HostUpdateNotice: 'HostUpdateNotice' }))
 
 vi.mock('react-native', () => ({
   Linking: { openURL: nativeTestState.openUrl },
@@ -52,6 +58,10 @@ function isMockedHostElement(type: unknown, name: string): boolean {
   return type === name
 }
 
+function desktopNotice() {
+  return renderer?.root.findAll((node) => isMockedHostElement(node.type, 'HostUpdateNotice'))[0]
+}
+
 function pressableCount(): number {
   return renderer?.root.findAll((node) => isMockedHostElement(node.type, 'Pressable')).length ?? 0
 }
@@ -83,7 +93,7 @@ describe('ProtocolBlockScreen', () => {
     })
     expect(mobile).toContain('Update Orca Mobile')
     expect(mobile).toContain(
-      'This desktop needs a newer Orca Mobile app. Update Orca Mobile from the App Store, then try this host again.'
+      'This host needs a newer Orca Mobile app. Update Orca Mobile from the App Store, then try this host again.'
     )
     expect(mobile).toContain('Open App Store')
     act(() => renderer?.unmount())
@@ -94,29 +104,24 @@ describe('ProtocolBlockScreen', () => {
       desktopVersion: 0,
       requiredDesktopVersion: 2
     })
-    expect(desktop).toContain('Update Orca on your computer')
-    expect(desktop).toContain(
-      'This paired desktop app is too old for your current Orca Mobile app. Update Orca on your computer, then try this host again.'
-    )
-    expect(desktop).toContain('Open GitHub Releases')
+    expect(desktop).toContain('HostUpdateNotice')
+    expect(desktopNotice()?.props.computer).toBe(true)
+    expect(desktop).not.toContain('Open GitHub Releases')
   })
 
   it('tells a host without a bundle, or without this screen, the desktop is too old', () => {
     for (const reason of ['bundle-unavailable', 'page-route-unlisted'] as const) {
       const output = render({ kind: 'blocked', reason })
-      expect(output).toContain('Update Orca on your computer')
-      expect(output).toContain(
-        'This paired desktop app is too old for your current Orca Mobile app. Update Orca on your computer, then try this host again.'
-      )
-      expect(output).not.toContain('does not include the mobile workspace')
-      expect(primaryActionUrl()).toBe(RELEASES_URL)
+      expect(output).toContain('HostUpdateNotice')
+      expect(desktopNotice()?.props.computer).toBe(true)
+      expect(desktopNotice()?.props.unreachable ?? desktopNotice()?.props.recheck).toBeDefined()
     }
   })
 
   it('sends a screen that needs a grant this app lacks to the mobile update', () => {
     const output = render({ kind: 'blocked', reason: 'page-route-grant-missing' })
     expect(output).toContain('Update Orca Mobile')
-    expect(output).toContain("This desktop's mobile workspace needs a newer Orca Mobile app.")
+    expect(output).toContain("This host's mobile workspace needs a newer Orca Mobile app.")
   })
 
   it('sends an unknown manifest schema to the mobile update', () => {
@@ -127,7 +132,7 @@ describe('ProtocolBlockScreen', () => {
     })
     expect(output).toContain('Update Orca Mobile')
     expect(output).toContain(
-      "This desktop's mobile workspace needs a newer Orca Mobile app. Update Orca Mobile from the App Store, then try this host again."
+      "This host's mobile workspace needs a newer Orca Mobile app. Update Orca Mobile from the App Store, then try this host again."
     )
     expect(primaryActionUrl()).toBe('itms-apps://apps.apple.com/app/orca-ide/id6766130217')
   })
@@ -143,7 +148,7 @@ describe('ProtocolBlockScreen', () => {
 
     expect(output).toContain('Refresh the mobile workspace')
     expect(output).toContain(
-      'The workspace cached for this host is older than the desktop expects. Reconnect to this host to download the current one.'
+      'The workspace cached for this host is older than the host expects. Reconnect to this host to download the current one.'
     )
     // A store update cannot replace a stale cache, so neither store link is offered.
     expect(output).not.toContain('Open App Store')
@@ -165,9 +170,8 @@ describe('ProtocolBlockScreen', () => {
       hostProtocolVersion: 1,
       requiredHostProtocolVersion: 2
     })
-    expect(output).toContain('Update Orca on your computer')
-    expect(output).toContain('This paired desktop app is too old for your current Orca Mobile app')
-    expect(primaryActionUrl()).toBe(RELEASES_URL)
+    expect(output).toContain('HostUpdateNotice')
+    expect(desktopNotice()?.props.computer).toBe(true)
   })
 
   it('sends a desktop whose page is older than this shell to the desktop update', () => {
@@ -178,9 +182,8 @@ describe('ProtocolBlockScreen', () => {
       pageVersion: 0,
       requiredPageVersion: 1
     })
-    expect(output).toContain('Update Orca on your computer')
-    expect(output).toContain('This paired desktop app is too old for your current Orca Mobile app')
-    expect(primaryActionUrl()).toBe(RELEASES_URL)
+    expect(output).toContain('HostUpdateNotice')
+    expect(desktopNotice()?.props.computer).toBe(true)
   })
 
   it('routes an Android bundle wall to GitHub Releases, not a store that has no listing', () => {
@@ -194,8 +197,13 @@ describe('ProtocolBlockScreen', () => {
     expect(primaryActionUrl()).toBe(RELEASES_URL)
   })
 
-  it('keeps the update walls on two buttons and the full recovery note', () => {
-    const output = render({ kind: 'blocked', reason: 'bundle-unavailable' })
+  it('keeps the phone update wall on two buttons and the full recovery note', () => {
+    const output = render({
+      kind: 'blocked',
+      reason: 'mobile-too-old',
+      desktopVersion: 5,
+      requiredMobileVersion: 9
+    })
     expect(output).toContain('Already updated? Go back to Hosts and refresh the connection.')
     // The presence precondition for the absence asserted on the refresh wall above.
     expect(pressableCount()).toBe(2)
@@ -222,7 +230,7 @@ describe('ProtocolBlockScreen', () => {
     it('leaves the desktop wall on the desktop releases', () => {
       const output = render({ kind: 'blocked', reason: 'bundle-unavailable' }, release)
       expect(output).not.toContain('Get Orca')
-      expect(primaryActionUrl()).toBe(RELEASES_URL)
+      expect(output).toContain('HostUpdateNotice')
     })
   })
 

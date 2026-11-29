@@ -1,3 +1,4 @@
+import { findLastMatching } from '../../../../../src/shared/collections/backward-array-search'
 import { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AgentSessionOptionsResult } from '../../../../../src/shared/agent-session/options/protocol/agent-session-options-result'
 import {
@@ -89,7 +90,7 @@ export function useMobileNativeChatFork(input: {
     return {
       keyById,
       liveTurnKey: membership.liveTurnKey,
-      latestTurnKey: membership.turnKeys.findLast((key) => key !== undefined)
+      latestTurnKey: findLastMatching(membership.turnKeys, (key) => key !== undefined)
     }
   }, [messages, turnJournal])
   const contextFloorSequence = latestAgentSessionContextClearSequence(turnJournal?.items ?? [])
@@ -165,7 +166,7 @@ export function useMobileNativeChatFork(input: {
     if (inFlight.current) {
       return 'pending'
     }
-    const through = messages.findLast((message) => offerFor(message) === 'available')
+    const through = findLastMatching(messages, (message) => offerFor(message) === 'available')
     if (!through) {
       return agentWorking ? 'working' : 'none'
     }

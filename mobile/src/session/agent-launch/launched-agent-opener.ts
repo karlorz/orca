@@ -1,3 +1,4 @@
+import { findLastMatchingIndex } from '../../../../src/shared/collections/backward-array-search'
 import { useNavigation } from 'expo-router'
 import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
 import { HOST_SESSION_ROUTE } from '../../navigation/host-stack-navigation'
@@ -60,7 +61,8 @@ export function planLaunchedAgentOpen(args: {
 }): LaunchedAgentOpenPlan {
   const { stack, current, session, paneKey, shellReturns } = args
   // POP_TO lands on the nearest entry of this name, so only that one may be this session.
-  const nearest = stack.findLastIndex(
+  const nearest = findLastMatchingIndex(
+    stack,
     (entry, index) => index <= current && entry.name === HOST_SESSION_ROUTE
   )
   const entry = stack[nearest]

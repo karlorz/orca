@@ -1,3 +1,4 @@
+import { findLastMatching } from '../../../../src/shared/collections/backward-array-search'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TextInputInstance, TextInputKeyPressEvent } from 'react-native'
 import { reportedLiveInputComposing } from '../../platform/text-input/live-input-composing-range'
@@ -43,7 +44,7 @@ export function liveTypingSteps(previous: string, next: string): PageInputStep[]
   // Edit whole characters: an emoji whose skin tone changed is deleted and typed again, never split.
   const starts = graphemeStarts(previous)
   if (starts.length > 0 && common < previous.length) {
-    common = starts.findLast((start) => start <= common) ?? 0
+    common = findLastMatching(starts, (start) => start <= common) ?? 0
   } else if (common > 0 && isHighSurrogate(previous.charCodeAt(common - 1))) {
     common -= 1
   }

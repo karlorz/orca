@@ -39,7 +39,8 @@ vi.mock('react-native-webview', async () => {
 })
 
 vi.mock('lucide-react-native', () => ({
-  RefreshCw: 'RefreshCw'
+  RefreshCw: 'RefreshCw',
+  CircleAlert: 'CircleAlert'
 }))
 
 // Unmount every WebView so readiness watchdogs cannot survive into another test.
@@ -74,6 +75,10 @@ function renderedText(renderer: ReactTestRenderer): string {
     .join(' ')
 }
 
+function engineErrorDetails(renderer: ReactTestRenderer): string | undefined {
+  return renderer.root.findAll((node) => typeof node.props.details === 'string')[0]?.props.details
+}
+
 function postedCommands(): Array<Record<string, unknown>> {
   return nativeWebViewMethods.postMessage.mock.calls.map(([message]) => JSON.parse(message))
 }
@@ -102,8 +107,7 @@ describe('TerminalWebView engine errors', () => {
 
     expect(onEngineError).toHaveBeenCalledWith('terminal engine missing - SyntaxError - Chrome 74')
     expect(renderedText(renderer)).toContain('Terminal failed to load')
-    expect(renderedText(renderer)).toContain('terminal engine missing - SyntaxError - Chrome 74')
-    expect(renderedText(renderer)).toContain('Reload')
+    expect(engineErrorDetails(renderer)).toBe('terminal engine missing - SyntaxError - Chrome 74')
   })
 
   it('reports non-fatal engine errors without covering a live terminal', () => {
@@ -135,8 +139,7 @@ describe('TerminalWebView engine errors', () => {
       type: 'error'
     })
 
-    expect(renderedText(renderer)).toContain('terminal engine missing - root cause')
-    expect(renderedText(renderer)).not.toContain('watchdog cascade')
+    expect(engineErrorDetails(renderer)).toBe('terminal engine missing - root cause')
   })
 
   // Watchdog silence catches failures before document code or the bridge can report anything.
@@ -237,7 +240,13 @@ describe('TerminalWebView engine errors', () => {
     expect(postedCommands().map((command) => command.type)).toEqual(['ping'])
 
     postWebViewMessage(renderer, { type: 'pong', pingId: ping?.id })
-    expect(postedCommands().map((command) => command.type)).toEqual(['ping', 'set-theme', 'write'])
+    expect(postedCommands().map((command) => command.type)).toEqual([
+      'ping',
+      'set-interaction-active',
+      'set-theme',
+      'set-chrome',
+      'write'
+    ])
     expect(onWebReady).toHaveBeenCalledTimes(1)
   })
 
@@ -282,6 +291,11 @@ describe('TerminalWebView engine errors', () => {
     expect(onEngineError).not.toHaveBeenCalled()
 
     postWebViewMessage(renderer, { type: 'web-ready' })
-    expect(postedCommands().map((command) => command.type)).toEqual(['set-theme', 'write'])
+    expect(postedCommands().map((command) => command.type)).toEqual([
+      'set-interaction-active',
+      'set-theme',
+      'set-chrome',
+      'write'
+    ])
   })
 })

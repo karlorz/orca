@@ -1,3 +1,4 @@
+import { reversedCopy } from '../../../../src/shared/collections/backward-array-search'
 import { useLayoutEffect, useRef } from 'react'
 import type { DetailCardScopeOptions } from './use-detail-card-scope'
 import { isTextField } from '../../platform/keyboard/keyboard-persisting-taps'
@@ -105,7 +106,7 @@ export function useDetailCardScope({
           const direction = backwards
             ? Node.DOCUMENT_POSITION_FOLLOWING
             : Node.DOCUMENT_POSITION_PRECEDING
-          const adjacent = (backwards ? nodes.toReversed() : nodes).find((node) =>
+          const adjacent = (backwards ? reversedCopy(nodes) : nodes).find((node) =>
             Boolean(node.compareDocumentPosition(opener) & direction)
           )
           outside()

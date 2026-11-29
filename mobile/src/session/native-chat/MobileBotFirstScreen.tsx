@@ -1,3 +1,4 @@
+import { findLastMatching } from '../../../../src/shared/collections/backward-array-search'
 import { useContext, useMemo, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { MobileFooterRowsScrollerContext } from './transcript/agent-messages/use-mobile-footer-row-on-screen'
@@ -164,9 +165,10 @@ export function MobileBotFirstScreen({
   // A sign-in the failure owes, as the transcript's own failure row offers it: in a host terminal.
   const owed = nativeChatFirstScreenSignIn(firstScreen)
   // Its usage limit keeps the transcript row's own recovery: the reset, Switch account, Continue.
-  const failureBlock = firstScreen.turn
-    .flatMap((message) => message.blocks)
-    .findLast((block) => block.type === 'text' && block.failure !== undefined)
+  const failureBlock = findLastMatching(
+    firstScreen.turn.flatMap((message) => message.blocks),
+    (block) => block.type === 'text' && block.failure !== undefined
+  )
   const runInTerminal = notices.onRunInTerminal
   const signInCommand =
     owed && runInTerminal

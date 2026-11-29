@@ -1131,20 +1131,6 @@
       "uploaded_other": "Uploaded {{count}} files to {{folder}}"
     }
   },
-  "fork": {
-    "pet": {
-      "speech": {
-        "persist": {
-          "settings": {
-            "panel": {
-              "3d0c9b37d9": "Notifications:",
-              "a85cb38ecf": "Ignore battery:"
-            }
-          }
-        }
-      }
-    }
-  },
   "home": {
     "bots": {
       "waits": {

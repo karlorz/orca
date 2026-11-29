@@ -1,4 +1,6 @@
 import { createElement } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createOrcaQueryClient } from '../query/orca-query-client'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmModal } from '../components/sheets/ConfirmModal'
@@ -14,10 +16,14 @@ const dependencies = vi.hoisted(() => ({
   subscriptionListeners: new Array<(payload: unknown) => void>()
 }))
 
+vi.hoisted(() => {
+  Object.assign(globalThis, { __DEV__: false })
+})
 vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
   Pressable: 'Pressable',
+  Platform: { OS: 'ios' },
   RefreshControl: 'RefreshControl',
   ScrollView: 'ScrollView',
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -25,6 +31,42 @@ vi.mock('react-native', () => ({
   View: 'View'
 }))
 
+vi.mock('../transport/connection/client-context-connection-metrics', () => ({
+  useHostConnectionInputs: () => ({
+    state: 'connected',
+    lastConnectedAt: 1,
+    reconnectAttempt: 0,
+    pathStatus: { kind: 'relay', changedAt: 0 },
+    relayRecovery: null
+  })
+}))
+vi.mock('../components/nav-bar/NavBar', () => ({
+  NavBar: ({ leading, trailing }: { leading?: unknown; trailing?: unknown }) =>
+    createElement('View', null, leading, trailing)
+}))
+vi.mock('../components/nav-bar/NavBarButton', () => ({
+  NavBarButton: ({
+    onPress,
+    accessibilityLabel
+  }: {
+    onPress: () => void
+    accessibilityLabel: string
+  }) => createElement('Pressable', { onPress, accessibilityLabel }),
+  NavBarButtonOnSheetContext: { Provider: ({ children }: { children?: unknown }) => children }
+}))
+vi.mock('expo-localization', () => ({
+  getLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }],
+  useLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }]
+}))
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: { getItem: async () => null, setItem: async () => {} }
+}))
+vi.mock('expo-network', () => ({
+  addNetworkStateListener: () => ({ remove() {} }),
+  getIpAddressAsync: async () => '',
+  getNetworkStateAsync: async () => ({}),
+  NetworkStateType: {}
+}))
 vi.mock('react-native-safe-area-context', () => ({
   SafeAreaView: 'SafeAreaView',
   useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 })
@@ -46,7 +88,9 @@ vi.mock('../navigation/route-handoff', () => ({
 }))
 
 // The dialogs are read off `ConfirmModal`'s props; the drawer under them needs a native runtime.
-vi.mock('../components/BottomDrawer', () => ({ BottomDrawer: () => null }))
+vi.mock('../components/bottom-drawer/BottomDrawer', () => ({ BottomDrawer: () => null }))
+vi.mock('../components/controls/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('../components/list/SwipeRowActions', () => ({ SwipeRowActions: 'SwipeRowActions' }))
 
 vi.mock('../platform/random-v4-uuid', () => ({ randomV4Uuid: dependencies.uuid }))
 
@@ -58,10 +102,16 @@ vi.mock('lucide-react-native', () => ({
   User: 'User'
 }))
 
-vi.mock('../host-catalog/host-store', () => ({ loadHosts: dependencies.loadHosts }))
+vi.mock('../host-catalog/host-store', () => ({
+  loadHosts: dependencies.loadHosts,
+  peekHosts: () => null
+}))
 
 vi.mock('../transport/connection/host-client-hooks', () => {
   const client = {
+    getState: () => 'connected' as const,
+    onStateChange: () => () => {},
+    getLastConnectedAt: () => 0,
     sendRequest: async (method: string, params?: unknown, options?: unknown) => {
       if (method === 'status.get') {
         return {
@@ -93,6 +143,7 @@ vi.mock('../transport/connection/host-client-hooks', () => {
     }
   }
   return {
+    useForceReconnect: () => () => {},
     useHostClient: () => ({ client, state: 'connected' })
   }
 })
@@ -157,7 +208,13 @@ const RESET_SNAPSHOT = {
 async function renderAccountsRoute(): Promise<ReactTestRenderer> {
   let renderer: ReactTestRenderer | null = null
   await act(async () => {
-    renderer = create(createElement(MobileAccountsScreen))
+    renderer = create(
+      createElement(
+        QueryClientProvider,
+        { client: createOrcaQueryClient() },
+        createElement(MobileAccountsScreen)
+      )
+    )
     await Promise.resolve()
   })
   if (!renderer) {

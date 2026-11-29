@@ -1,3 +1,4 @@
+import { reversedCopy } from '../../../../../src/shared/collections/backward-array-search'
 type LineAnchor = { originalIndex: number; modifiedIndex: number }
 
 export function findMobileDiffLineAnchors(
@@ -41,7 +42,7 @@ export function findMobileDiffLineAnchors(
     anchors.push(candidates[index])
     index = previous[index]
   }
-  return anchors.toReversed()
+  return reversedCopy(anchors)
 }
 
 function uniqueLinePositions(keys: readonly string[]): Map<string, number> {

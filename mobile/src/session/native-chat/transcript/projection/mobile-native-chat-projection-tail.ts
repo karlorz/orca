@@ -1,3 +1,4 @@
+import { findLastMatching } from '../../../../../../src/shared/collections/backward-array-search'
 import type { AgentType } from '../../../../../../src/shared/agent-status/contracts/agent-status-types'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { nativeChatToolFoldKind } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-fold'
@@ -111,7 +112,7 @@ export function projectMobileNativeChatTail(
   // Orphan names depend on every earlier id, so a re-projected unit with orphans takes the full pass.
   const rebuilt: Unit[] = []
   for (const members of groupNativeChatFoldUnitMembers(rescan, kinds)) {
-    const held = previous.units.findLast((unit) => unit.sources[0]!.id === members[0]!.id)
+    const held = findLastMatching(previous.units, (unit) => unit.sources[0]!.id === members[0]!.id)
     const unit = buildNativeChatFoldUnit(
       members,
       NO_IDS,

@@ -1643,6 +1643,7 @@
       "modelProgress": "{{size}} · {{progress}}%",
       "modelExtracting": "{{size}} · extracting…",
       "recommended": "Recommended",
+      "macOnly": "Mac only",
       "deleteModel": "Delete {{label}}",
       "downloadModel": "Download {{label}}",
       "delete": "Delete"
