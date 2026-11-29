@@ -19929,11 +19929,6 @@
           "sshHost": "SSH host",
           "local": "Local"
         },
-        "externalScope": {
-          "uncheckedHost": "External automation managers on {{hostLabel}} could not be checked.",
-          "uncheckedHostCount_other": "External automation managers on {{count}} hosts could not be checked.",
-          "uncheckedHostCount_one": "External automation managers on {{count}} host could not be checked."
-        },
         "extraAgentArgs": {
           "advanced": "Advanced",
           "clear": "Clear arguments",
