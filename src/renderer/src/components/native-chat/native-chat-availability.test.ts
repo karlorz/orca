@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { canToggleNativeChat } from './native-chat-availability'
-import { isNativeChatTranscriptLocalReadable } from '@/lib/native-chat-transcript-readability'
+import { canToggleNativeChat } from '../../../../shared/native-chat/native-chat-availability'
+import { isNativeChatTranscriptLocalReadable } from '../../../../shared/native-chat/transcript/messages/native-chat-transcript-readability'
 
 describe('canToggleNativeChat', () => {
   it('allows a terminal launched with a supported coding agent', () => {

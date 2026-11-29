@@ -2,8 +2,8 @@ import { createElement, createRef } from 'react'
 import { Platform } from 'react-native'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TerminalWebView } from './TerminalWebView'
-import type { TerminalWebViewHandle } from './terminal-webview-contract'
+import { TerminalWebView } from './webview/TerminalWebView'
+import type { TerminalWebViewHandle } from './webview/terminal-webview-contract'
 import { findAllByHostType, findByHostType } from '../test-support/react-test-renderer-host-nodes'
 
 const nativeWebViewMethods = vi.hoisted(() => ({

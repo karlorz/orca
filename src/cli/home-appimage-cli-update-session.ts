@@ -17,8 +17,8 @@ import type { HomeLiveDaemonState } from '../main/home-appimage-release-policy'
 import { probeHomeDaemonState } from './home-appimage-cli-daemon-inventory'
 import { resolveHomeUpdateProfiles, type HomeUpdateProfiles } from './home-appimage-cli-profile'
 import type { HomeAppImageCliUpdateSession } from './home-appimage-cli-update'
-import { getDefaultUserDataPath } from './runtime/metadata'
-import { RuntimeClientError } from './runtime/types'
+import { getDefaultUserDataPath } from './runtime/profile/metadata'
+import { RuntimeClientError } from './runtime/connection/types'
 
 export {
   probeHomeDaemonState,

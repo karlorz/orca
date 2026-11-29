@@ -3,11 +3,12 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DeveloperPermissionRequestResult } from '../../../../shared/developer-permissions-types'
-import type { SpeechModelManifest } from '../../../../shared/speech-types'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import { getDefaultVoiceSettings } from '../../../../shared/constants'
-import { handleVoiceDictationToggle, VoicePane } from './VoicePane'
+import type { DeveloperPermissionRequestResult } from '../../../../shared/app-lifecycle/permissions/developer-permissions-types'
+import type { SpeechModelManifest } from '../../../../shared/speech/speech-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { getDefaultVoiceSettings } from '../../../../shared/orca-profiles/constants'
+import { VoicePane } from './voice/VoicePane'
+import { handleVoiceDictationToggle } from './voice/voice-dictation-toggle'
 
 const { useAppStoreMock, useShortcutLabelMock } = vi.hoisted(() => ({
   useAppStoreMock: vi.fn(),
@@ -16,8 +17,9 @@ const { useAppStoreMock, useShortcutLabelMock } = vi.hoisted(() => ({
 
 vi.mock('@/store', () => ({ useAppStore: useAppStoreMock }))
 
-vi.mock('@/hooks/useShortcutLabel', () => ({
-  useShortcutLabel: useShortcutLabelMock
+vi.mock('@/lib/keyboard/useShortcutLabel', () => ({
+  useShortcutLabel: useShortcutLabelMock,
+  useShortcutKeyDetails: () => ({ keys: [], doubleTap: false })
 }))
 
 vi.mock('sonner', () => ({
@@ -96,7 +98,11 @@ async function renderVoicePane(args: {
   const root = createRoot(container)
   await act(async () => {
     root.render(
-      <VoicePane settings={makeSettings(args.voiceEnabled)} updateSettings={args.updateSettings} />
+      <VoicePane
+        writeSourceControlAiSettings={async () => {}}
+        settings={makeSettings(args.voiceEnabled)}
+        updateSettings={args.updateSettings}
+      />
     )
   })
 
@@ -137,7 +143,13 @@ describe('VoicePane', () => {
 
     for (let i = 0; i < 4; i++) {
       await act(async () => {
-        root.render(<VoicePane settings={{} as GlobalSettings} updateSettings={updateSettings} />)
+        root.render(
+          <VoicePane
+            writeSourceControlAiSettings={async () => {}}
+            settings={{} as GlobalSettings}
+            updateSettings={updateSettings}
+          />
+        )
       })
     }
     act(() => root.unmount())
@@ -291,9 +303,21 @@ describe('VoicePane', () => {
     document.body.appendChild(container)
     const root = createRoot(container)
     await act(async () => {
-      root.render(<VoicePane settings={settingsWithKey(true)} updateSettings={updateSettings} />)
+      root.render(
+        <VoicePane
+          writeSourceControlAiSettings={async () => {}}
+          settings={settingsWithKey(true)}
+          updateSettings={updateSettings}
+        />
+      )
     })
 
+    const cloudTab = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Cloud'
+    )
+    await act(async () => {
+      cloudTab?.click()
+    })
     const disconnect = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Disconnect OpenAI API key"]'
     )
@@ -305,7 +329,13 @@ describe('VoicePane', () => {
     })
 
     await act(async () => {
-      root.render(<VoicePane settings={settingsWithKey(false)} updateSettings={updateSettings} />)
+      root.render(
+        <VoicePane
+          writeSourceControlAiSettings={async () => {}}
+          settings={settingsWithKey(false)}
+          updateSettings={updateSettings}
+        />
+      )
     })
 
     await act(async () => {
@@ -363,7 +393,13 @@ describe('VoicePane', () => {
       document.body.appendChild(container)
       const root = createRoot(container)
       await act(async () => {
-        root.render(<VoicePane settings={initialSettings} updateSettings={updateSettings} />)
+        root.render(
+          <VoicePane
+            writeSourceControlAiSettings={async () => {}}
+            settings={initialSettings}
+            updateSettings={updateSettings}
+          />
+        )
       })
 
       const macSpeechSwitch = container.querySelector<HTMLButtonElement>(
@@ -429,7 +465,13 @@ describe('VoicePane', () => {
       document.body.appendChild(container)
       const root = createRoot(container)
       await act(async () => {
-        root.render(<VoicePane settings={initialSettings} updateSettings={updateSettings} />)
+        root.render(
+          <VoicePane
+            writeSourceControlAiSettings={async () => {}}
+            settings={initialSettings}
+            updateSettings={updateSettings}
+          />
+        )
       })
 
       const macSpeechSwitch = container.querySelector<HTMLButtonElement>(
@@ -437,7 +479,7 @@ describe('VoicePane', () => {
       )
       expect(macSpeechSwitch).not.toBeNull()
       expect(macSpeechSwitch?.disabled).toBe(true)
-      expect(container.textContent).toContain('Mac only')
+      expect(macSpeechSwitch?.getAttribute('aria-checked')).toBe('false')
       root.unmount()
     } finally {
       Object.defineProperty(navigator, 'userAgent', {

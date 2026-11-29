@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import nacl from 'tweetnacl'
-import { deriveRelayHostId } from './relay-http-client'
+import { deriveRelayHostId } from './director/relay-http-client'
 import { listenOwnMobileRelay } from './own-mobile-relay-http'
-import { RelayControlClient } from './relay-control-client'
+import { RelayControlClient } from './control-channel/relay-control-client'
 import { loginAndObtainSessionToken, TEST_OPERATOR } from './own-mobile-relay-test-auth'
 
 describe('own mobile relay HTTP', () => {

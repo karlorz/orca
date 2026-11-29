@@ -3,7 +3,7 @@ import {
   appImageNamespaceKey,
   readAppImageSourceOfNamespace,
   resolveAppImageGenerationOfExecutable
-} from '../shared/appimage-cache-identity'
+} from '../shared/desktop-distribution/appimage/appimage-cache-identity'
 
 type HomeAppImageInput = {
   platform: string

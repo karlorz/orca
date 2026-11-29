@@ -48,11 +48,11 @@ vi.mock('../orca-profiles/profile-index-store', () => ({
   setActiveOrcaProfile: vi.fn()
 }))
 
-vi.mock('../orca-profiles/profile-project-transfer', () => ({
+vi.mock('../orca-profiles/project-transfer/profile-project-transfer', () => ({
   transferOrcaProfileProject: vi.fn()
 }))
 
-vi.mock('../orca-profiles/profile-cloud-service', () => ({
+vi.mock('../orca-profiles/cloud-auth/profile-cloud-service', () => ({
   createCloudLinkedOrcaProfile: createCloudLinkedOrcaProfileMock,
   connectCurrentOrcaProfile: connectCurrentOrcaProfileMock,
   getCurrentOrcaProfileAuthStatus: getCurrentOrcaProfileAuthStatusMock,
@@ -65,8 +65,8 @@ vi.mock('../runtime/mobile-cloud-relay/desktop-password-handoff', () => ({
   openDesktopPasswordPage: openDesktopPasswordPageMock
 }))
 
-import { registerOrcaProfileHandlers } from './orca-profiles'
-import { installFakeAppEnvironment } from '../../../config/scripts/vitest-host-ports-setup'
+import { registerOrcaProfileHandlers } from './profiles/orca-profile-action-handlers'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 
 describe('registerOrcaProfileHandlers auth channels', () => {
   beforeEach(() => {

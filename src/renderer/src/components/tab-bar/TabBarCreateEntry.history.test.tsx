@@ -4,19 +4,19 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import type { BrowserHistoryEntry } from '../../../../shared/browser-workspace-types'
-import type { OpenTabSearchResult } from './open-tab-search'
+import type { BrowserHistoryEntry } from '../../../../shared/browser/workspaces/browser-workspace-types'
+import type { OpenTabSearchResult } from './create-entry/open-tab-search'
 import type * as ReactModule from 'react'
-import type { TabCreateEntryArgs, TabEntryOption } from './tab-create-entry-action'
+import type { TabCreateEntryArgs, TabEntryOption } from './create-entry/tab-create-entry-action'
 
 const entryOptionsMock = vi.hoisted(() => ({ options: [] as TabEntryOption[] }))
 const pathLikeMock = vi.hoisted(() => ({ value: false }))
-vi.mock('./tab-create-entry-action', () => ({
+vi.mock('./create-entry/tab-create-entry-action', () => ({
   getTabEntryOptions: () => entryOptionsMock.options,
   createTabEntryAllowAbsolutePathsSelector: () => () => true,
   isTabEntryAbsolutePathLike: () => pathLikeMock.value
 }))
-vi.mock('../quick-open-file-list', () => ({
+vi.mock('../file-actions/quick-open/quick-open-file-list', () => ({
   useRuntimeFileListForWorktree: () => ({
     files: [],
     loading: false,
@@ -53,12 +53,12 @@ vi.mock('react', async () => {
 })
 
 const tabResultsMock = vi.hoisted(() => ({ results: [] as OpenTabSearchResult[] }))
-vi.mock('./use-tab-create-entry-search-results', () => ({
+vi.mock('./create-entry/use-tab-create-entry-search-results', () => ({
   useTabCreateEntrySearchResults: ({ enabled }: { enabled: boolean }) =>
     enabled ? tabResultsMock.results : []
 }))
 
-import TabBarCreateEntry from './TabBarCreateEntry'
+import TabBarCreateEntry from './create-entry/TabBarCreateEntry'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

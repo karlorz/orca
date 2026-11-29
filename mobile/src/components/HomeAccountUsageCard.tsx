@@ -1,5 +1,7 @@
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { View, Text, Pressable, StyleSheet } from 'react-native'
-import { colors, spacing, radii } from '../theme/mobile-theme'
+import { spacing, radii } from '../theme/mobile-theme'
 import { UsageProviderIcon } from './UsageProviderIcon'
 import {
   type AccountsSnapshot,
@@ -32,6 +34,8 @@ export function HomeAccountUsageCard({
   now: number
   onPress: () => void
 }) {
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   const claudeActiveId = snapshot.claude.activeAccountId
   const claudeActive = snapshot.claude.accounts.find((a) => a.id === claudeActiveId) ?? null
   const codexActiveId = snapshot.codex.activeAccountId
@@ -99,12 +103,12 @@ export function HomeAccountUsageCard({
 
 // Mirrors the styles this card used when it lived inline in app/index.tsx, so
 // the visual result is unchanged by the extraction.
-const styles = StyleSheet.create({
+const stylesSheet = themedStyleSheet((colors) => ({
   card: {
     backgroundColor: colors.bgPanel,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
-    borderRadius: radii.card,
+    borderRadius: radii.surface,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
     gap: spacing.sm,
@@ -152,4 +156,4 @@ const styles = StyleSheet.create({
     marginTop: 4,
     gap: 4
   }
-})
+}))

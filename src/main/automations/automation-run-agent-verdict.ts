@@ -1,6 +1,6 @@
 import type { AutomationRun } from '../../shared/automations-types'
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-types'
-import { selectFreshExplicitAgentStatusRow } from '../runtime/runtime-hook-agent-row-selection'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
+import { selectFreshExplicitAgentStatusRow } from '../runtime/workspaces/process-listing/runtime-hook-agent-row-selection'
 import { automationAgentCompletionResult } from '../../shared/automation-agent-completion-result'
 
 export function readAutomationRunAgentCompletion(

@@ -1,6 +1,6 @@
 import { BrowserWindow, net } from 'electron'
-import { getOrcaCloudAuthConfig } from '../../orca-profiles/profile-cloud-auth-config'
-import { readFreshOrcaCloudSession } from '../../orca-profiles/profile-cloud-session-refresh'
+import { getOrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
+import { readFreshOrcaCloudSession } from '../../orca-profiles/cloud-session/profile-cloud-session-refresh'
 import { ensureActiveOrcaProfile } from '../../orca-profiles/profile-index-store'
 import type { electronHttpClient } from '../../host/electron-http-client'
 

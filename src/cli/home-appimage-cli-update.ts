@@ -5,8 +5,8 @@ import {
   type HomeUpdateGateKind
 } from '../main/home-appimage-release-policy'
 import type { HomeAppImageUpdater } from '../main/home-appimage-updater'
-import type { UpdateStatus } from '../shared/update-status-types'
-import { RuntimeClientError } from './runtime/types'
+import type { UpdateStatus } from '../shared/updater/update-status-types'
+import { RuntimeClientError } from './runtime/connection/types'
 
 /** Stable CLI codes per gate outcome; only the attended mismatch is non-retryable. */
 const GATE_ERROR_CODES: Record<HomeUpdateGateKind, { code: string; retryable: boolean }> = {

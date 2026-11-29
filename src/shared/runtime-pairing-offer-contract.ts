@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PairingCreateOfferParamsSchema } from './remote-runtime/pairing/pairing-create-offer-contract'
 
 export const RUNTIME_PAIRING_CREATE_OFFER_METHOD = 'pairing.createOffer'
 export const RUNTIME_PAIRING_OFFER_UNAVAILABLE_CODE = 'runtime_pairing_offer_unavailable'
@@ -15,6 +16,12 @@ export const PairingCreateRuntimeOfferParamsSchema = z
   .strict()
 
 export type PairingCreateRuntimeOfferParams = z.infer<typeof PairingCreateRuntimeOfferParamsSchema>
+
+// Older fork CLIs sent a runtime offer without a scope field.
+export const PairingCreateCompatibleOfferParamsSchema = z.union([
+  PairingCreateOfferParamsSchema,
+  PairingCreateRuntimeOfferParamsSchema
+])
 
 export type PairingCreateRuntimeOfferAvailable = {
   available: true

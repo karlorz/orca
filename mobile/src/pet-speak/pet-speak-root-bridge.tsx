@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { Platform } from 'react-native'
-import type { ConnectionState, HostCatalogEntry, HostProfile } from '../transport/types'
-import { loadHostCatalog } from '../transport/host-store'
-import { selectConnectableHostProfiles } from '../transport/host-catalog-selection'
-import { useAllHostClients } from '../transport/use-all-host-clients'
-import { useRpcClientContext } from '../transport/client-context'
+import type { ConnectionState } from '../transport/connection/connection-state'
+import type { HostCatalogEntry, HostProfile } from '../host-catalog/host-profile'
+import { loadHostCatalog } from '../host-catalog/host-store'
+import { selectConnectableHostProfiles } from '../host-catalog/host-catalog-selection'
+import { useAllHostClients } from '../transport/connection/use-all-host-clients'
+import { useRpcClientContext } from '../transport/connection/client-context'
 import type { PetSpeakCaption, PetSpeakHandlerOptions } from './pet-speak-types'
 import { getPetSpeechNativeAdapter } from './pet-speak-native-adapter'
-import { ensureNotificationPermissions as defaultEnsureNotificationPermissions } from '../notifications/notification-permissions'
+import { ensureNotificationPermissions as defaultEnsureNotificationPermissions } from '../notifications/delivery-policy/notification-permissions'
 import {
   loadPetSpeechPreferences,
   setPetSpeechCaptionsEnabled,
@@ -30,7 +31,7 @@ import { attachNativeCaptionRangeListener } from './pet-speak-caption-range-nati
 import { setHostConnectionRetainRuntime } from './host-connection-retain'
 import { syncPetSpeechPersistSettings } from './pet-speech-persist-checklist'
 import { preparePetSpeakEvent } from './pet-speech-service'
-import type { RpcClient } from '../transport/rpc-client'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { PetSpeechDeviceStatusPayload } from './pet-speech-device-status'
 import { wirePetSpeakHostClients } from './pet-speak-root-bridge-subscriptions'
 import {

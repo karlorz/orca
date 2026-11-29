@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createPaletteSearchContext } from '@/lib/palette-match/palette-ranking'
-import { makeEmptyPaletteSearchResult } from '@/lib/worktree-palette-search'
-import { buildPaletteWorktreeIndex, resolvePaletteWorktree } from '@/lib/palette-repo-resolution'
-import { makeWorktree } from './worktree-jump-palette-test-fixtures'
+import { createPaletteSearchContext } from '../../../shared/palette-match/palette-ranking'
+import { makeEmptyPaletteSearchResult } from '@/lib/workspace/search/worktrees/worktree-palette-search'
+import {
+  buildPaletteWorktreeIndex,
+  resolvePaletteWorktree
+} from '@/lib/workspace/search/palette-repo-resolution'
+import { makeWorktree } from './worktree-jump/worktree-jump-palette-test-fixtures'
 import { orderRecentPaletteWorktrees } from './worktree-jump-palette-recent-worktree-order'
 
 describe('orderRecentPaletteWorktrees', () => {

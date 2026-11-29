@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session-resume'
+import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { AutomationRun } from '../../../../shared/automations-types'
 import { singlePaneLayoutSnapshot } from '@/store/slices/terminal-helpers'
-import { createAutomationRunWorkspaceAction } from './automation-run-workspace-action'
+import { createAutomationRunWorkspaceAction } from './runs/automation-run-workspace-action'
 import type { AutomationsPageActionContext } from './automations-page-action-context'
 
 type LaunchOptions = { onSessionLaunched?: (tabId: string) => void }
@@ -11,7 +11,7 @@ const launchSleepingAgentSession = vi.hoisted(() =>
   vi.fn((_record: SleepingAgentSessionRecord, _options?: LaunchOptions) => true)
 )
 
-vi.mock('@/lib/sleeping-agent-session-launch', () => ({
+vi.mock('@/lib/agent-session/resume/sleeping-agent-session-launch', () => ({
   launchSleepingAgentSession
 }))
 

@@ -1,14 +1,14 @@
-import type { RuntimeClient } from './runtime-client'
+import type { RuntimeClient } from './runtime/client'
+import type { RuntimeTerminalListResult } from '../shared/terminal/runtime/runtime-terminal-contracts'
 import type {
-  RuntimeTerminalListResult,
   RuntimeWorktreeCreateResult,
   RuntimeWorktreeListResult
-} from '../shared/runtime-types'
-import { WorktreeCreate } from '../shared/rpc-contract/worktree-create-params'
+} from '../shared/worktree/catalog/runtime-worktree-contracts'
+import { WorktreeCreate } from '../shared/rpc-contract/workspaces/worktree-create-params'
 import { findGithubWorkItemWorkspaceAttachment } from '../shared/github-work-item-workspace-attachment'
-import { hostScopeCensusIsComplete } from '../shared/runtime-listing-host-scope'
-import { getLinkedWorkItemSuggestedName } from '../shared/workspace-name'
-import { RuntimeClientError } from './runtime/types'
+import { hostScopeCensusIsComplete } from '../shared/execution-host/runtime-listing-host-scope'
+import { getLinkedWorkItemSuggestedName } from '../shared/workspace/naming/workspace-name'
+import { RuntimeClientError } from './runtime/connection/types'
 import { listSavedTaskReviewRows, type TaskReviewRow } from './tasks-review-view'
 
 type TaskReviewClient = Pick<RuntimeClient, 'call'>

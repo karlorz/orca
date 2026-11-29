@@ -1,4 +1,4 @@
-import './rpc/unused-default-rpc-methods.test-fixture'
+import './rpc/dispatch/testing/unused-default-rpc-methods.test-fixture'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { listWorktrees, listWorktreesStrict } from '../git/worktree'
 import type { Store } from '../persistence'
 import { OrcaRuntimeService } from './orca-runtime'
-import { OrcaRuntimeRpcServer } from './runtime-rpc'
+import { OrcaRuntimeRpcServer } from './rpc/server/runtime-rpc'
 import { makeStore } from './runtime-rpc-worktree-store-fixtures'
 import {
   authenticateMobileWsSession,
@@ -17,8 +17,8 @@ import {
   sendEncryptedWsRequest,
   waitForWsClose
 } from './runtime-rpc-mobile-ws-test-harness'
-import { PAIRING_METHODS } from './rpc/methods/pairing'
-import { STATUS_METHODS } from './rpc/methods/status'
+import { PAIRING_METHODS } from './rpc/methods/pairing/pairing'
+import { STATUS_METHODS } from './rpc/methods/host-management/status'
 import { TERMINAL_QUERY_METHODS } from './rpc/methods/terminal/terminal-query-methods'
 
 vi.mock('../git/worktree', () => ({

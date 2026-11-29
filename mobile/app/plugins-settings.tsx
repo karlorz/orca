@@ -1,10 +1,14 @@
+import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
+import { useMobileColors } from '../src/theme/use-mobile-color-scheme'
 import { useRouter } from 'expo-router'
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react-native'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { colors, spacing, typography } from '../src/theme/mobile-theme'
+import { spacing, typography } from '../src/theme/mobile-theme'
 
 export default function PluginsSettingsScreen() {
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   const router = useRouter()
   const insets = useSafeAreaInsets()
 
@@ -39,7 +43,7 @@ export default function PluginsSettingsScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const stylesSheet = themedStyleSheet((colors) => ({
   container: {
     flex: 1,
     backgroundColor: colors.bgBase,
@@ -91,4 +95,4 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 2
   }
-})
+}))

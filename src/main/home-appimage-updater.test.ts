@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HomeAppImageUpdater } from './home-appimage-updater'
-import type { UpdateStatus } from '../shared/update-status-types'
+import type { UpdateStatus } from '../shared/updater/update-status-types'
 import type { HomeLiveDaemonState } from './home-appimage-release-policy'
 import {
   HOME_GITHUB_API_VERSION,

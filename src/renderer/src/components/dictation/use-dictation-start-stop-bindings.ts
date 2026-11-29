@@ -1,6 +1,6 @@
 import { useEffect, type MutableRefObject } from 'react'
-import type { DictationState } from '../../../../shared/speech-types'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import type { DictationState } from '../../../../shared/speech/speech-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { canStartVoiceDictation } from '../../../../shared/voice-dictation-selection'
 import { DICTATION_CONTROL_EVENT, type DictationControlAction } from './dictation-control-events'
 

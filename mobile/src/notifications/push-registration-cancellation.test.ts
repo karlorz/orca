@@ -1,5 +1,5 @@
-import { ensureDesktopNotificationChannel } from './desktop-notification-channel'
-vi.mock('./desktop-notification-channel', () => ({
+import { ensureDesktopNotificationChannel } from './foreground-delivery/desktop-notification-channel'
+vi.mock('./foreground-delivery/desktop-notification-channel', () => ({
   ensureDesktopNotificationChannel: vi.fn(async () => {})
 }))
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -11,18 +11,20 @@ import {
   unregisterPushForRemovedHost,
   NOTIFICATIONS_REMOTE_PUSH_CAPABILITY
 } from './push-registration'
-import { addPushTokenListener, getDevicePushToken } from './push-token'
-import type { MobilePushToken } from './push-token'
+import { addPushTokenListener, getDevicePushToken } from './push-registration/push-token'
+import type { MobilePushToken } from './push-registration/push-token'
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { removeHost } from '../transport/host-store'
-import { removeHostAndCloseClient } from '../transport/host-removal-lifecycle'
-vi.mock('../transport/host-store', () => ({ removeHost: vi.fn() }))
-vi.mock('../mobile-web-shell/removed-host-shell-cache', () => ({
+import { removeHost } from '../host-catalog/host-store'
+import { removeHostAndCloseClient } from '../host-catalog/host-removal-lifecycle'
+vi.mock('../host-catalog/host-store', () => ({ removeHost: vi.fn() }))
+vi.mock('../mobile-web-shell/generations/removed-host-shell-cache', () => ({
   forgetHostUpdateFailures: async () => undefined,
   deleteHostPageCache: async () => undefined
 }))
-vi.mock('./mobile-push-lease-renewal', () => ({ startMobilePushLeaseRenewal: () => () => {} }))
+vi.mock('./push-registration/mobile-push-lease-renewal', () => ({
+  startMobilePushLeaseRenewal: () => () => {}
+}))
 
 const storage = new Map<string, string>()
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -37,7 +39,10 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   }
 }))
 vi.mock('react-native', () => ({ AppState: { currentState: 'active' } }))
-vi.mock('./push-token', () => ({ getDevicePushToken: vi.fn(), addPushTokenListener: vi.fn() }))
+vi.mock('./push-registration/push-token', () => ({
+  getDevicePushToken: vi.fn(),
+  addPushTokenListener: vi.fn()
+}))
 const token: MobilePushToken = {
   platform: 'ios',
   token: 'a'.repeat(64),

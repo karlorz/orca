@@ -3,7 +3,7 @@ import {
   LIVENESS_IDLE_MS,
   LIVENESS_PROBE_TIMEOUT_MS,
   RpcSessionLivenessWatchdog
-} from './rpc-session-liveness-watchdog'
+} from './rpc/rpc-session-liveness-watchdog'
 
 describe('RpcSessionLivenessWatchdog', () => {
   beforeEach(() => vi.useFakeTimers())

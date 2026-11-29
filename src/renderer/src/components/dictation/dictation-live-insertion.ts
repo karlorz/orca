@@ -1,10 +1,11 @@
 import { computeLiveTranscriptDelta } from '../../../../shared/dictation-live-delta'
-import { insertText, type DictationInsertionTarget } from './dictation-insertion-target'
+import type { DictationInsertionTarget } from './dictation-insertion-target'
+import { createTerminalLiveInserter } from './dictation-terminal-live-insertion'
 
 export type DictationLiveInserter = {
   readonly hasTarget: boolean
   applyPartial: (text: string) => boolean
-  freezeSegment: (text: string) => boolean
+  freezeSegment: (text: string) => boolean | Promise<boolean>
 }
 
 type MutableLiveState = {
@@ -73,25 +74,6 @@ function replaceContentEditableSegment(
   return true
 }
 
-function replaceTerminalSegment(
-  target: Extract<DictationInsertionTarget, { kind: 'terminal' }>,
-  previous: string,
-  next: string
-): void {
-  const delta = computeLiveTranscriptDelta(previous, next)
-  document.dispatchEvent(
-    new CustomEvent('dictation:replaceText', {
-      detail: {
-        tabId: target.tabId,
-        paneId: target.paneId,
-        backspaces: delta.deleteGraphemes,
-        text: delta.insertText,
-        liveSegment: previous
-      }
-    })
-  )
-}
-
 function applyToTarget(state: MutableLiveState, previous: string, next: string): boolean {
   const { target } = state
   if (target.kind === 'text') {
@@ -104,19 +86,21 @@ function applyToTarget(state: MutableLiveState, previous: string, next: string):
   if (target.kind === 'contentEditable') {
     return replaceContentEditableSegment(target.element, previous, next)
   }
-  replaceTerminalSegment(target, previous, next)
-  return true
+  return false
 }
 
 export function createDictationLiveInserter(
   target: DictationInsertionTarget | null
 ): DictationLiveInserter {
-  if (!target) {
+  if (!target || target.kind === 'composer' || target.kind === 'browser') {
     return {
       hasTarget: false,
       applyPartial: () => false,
       freezeSegment: () => false
     }
+  }
+  if (target.kind === 'terminal') {
+    return createTerminalLiveInserter(target)
   }
 
   const state: MutableLiveState = {
@@ -128,15 +112,7 @@ export function createDictationLiveInserter(
 
   const apply = (next: string): boolean => {
     if (state.frozen) {
-      if (!next.startsWith(state.activeSegment)) {
-        return false
-      }
-      const extra = next.slice(state.activeSegment.length)
-      if (extra) {
-        insertText(extra, state.target)
-      }
-      state.activeSegment = next
-      return true
+      return false
     }
     const previous = state.activeSegment
     if (previous === next) {

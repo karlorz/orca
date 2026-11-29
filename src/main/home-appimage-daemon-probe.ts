@@ -1,4 +1,4 @@
-import { isDaemonEndpointGoneError } from './daemon/daemon-errors'
+import { isDaemonEndpointGoneError } from './daemon/protocol/daemon-errors'
 import type { HomeLiveDaemonState } from './home-appimage-release-policy'
 
 export const HOME_DAEMON_PROBE_TIMEOUT_MS = 5_000

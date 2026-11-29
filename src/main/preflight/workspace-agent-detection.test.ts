@@ -1,14 +1,17 @@
-import '../runtime/rpc/unused-default-rpc-methods.test-fixture'
+import '../runtime/rpc/dispatch/testing/unused-default-rpc-methods.test-fixture'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RpcDispatcher } from '../runtime/rpc/dispatcher'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { PREFLIGHT_METHODS } from '../runtime/rpc/methods/preflight'
-import type { FolderWorkspace } from '../../shared/folder-workspace-types'
-import type { GlobalWindowsRuntimeDefault } from '../../shared/project-execution-runtime'
-import type { Project } from '../../shared/project-types'
-import type { ProjectGroup } from '../../shared/project-group-types'
-import type { Repo } from '../../shared/repo-types'
-import { folderWorkspaceKey, parseWorkspaceKey } from '../../shared/workspace-scope'
+import { PREFLIGHT_METHODS } from '../runtime/rpc/methods/preflight/preflight'
+import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
+import type { GlobalWindowsRuntimeDefault } from '../../shared/execution-host/project-runtime-preference'
+import type { Project } from '../../shared/project/project-types'
+import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
+import type { Repo } from '../../shared/repository/repo-types'
+import {
+  folderWorkspaceKey,
+  parseWorkspaceKey
+} from '../../shared/workspace/identity/workspace-scope'
 import { splitWorktreeId } from '../../shared/worktree/id'
 import {
   PREFLIGHT_OTHER_RUNTIME_REFUSAL_RUNTIME_CAPABILITY,

@@ -1,8 +1,11 @@
 import { bindPtyConnectionTestMocks } from './pty-connection-mocks.spec'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushAsyncTicks, createDeferred } from './pty-connection-test-async'
+import {
+  flushAsyncTicks,
+  createDeferred
+} from './pty-connection/test-fixtures/pty-connection-test-async'
 import { sendTerminalInputThroughPane } from './pty-connection-test-dom'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/layout-owner-switch'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import {
   bindsPaneInStore,
   expectNoWindowStart,
@@ -16,11 +19,14 @@ import {
   createMockTransport,
   createPane,
   createManager
-} from './pty-connection-test-pane-fixtures'
+} from './pty-connection/test-fixtures/pty-connection-test-pane-fixtures'
 import { buildPaneConnectionDeps } from './pty-connection-test-deps'
 import { createInitialStoreState } from './pty-connection-test-store-fixtures'
 import type { StoreState } from './pty-connection-test-store-state'
-import type { ConnectCallbacks, MockTransport } from './pty-connection-test-pane-fixtures'
+import type {
+  ConnectCallbacks,
+  MockTransport
+} from './pty-connection/test-fixtures/pty-connection-test-pane-fixtures'
 import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
@@ -355,7 +361,8 @@ export function registerPtyConnectionHibernationWakeTests(): void {
 
     it('keeps an established split pane mounted when main labels its exit as a restart replacement', async () => {
       const { connectPanePty } = await import('./pty-connection')
-      const { deliverPtyExitToHandlers } = await import('./pty-exit-delivery')
+      const { deliverPtyExitToHandlers } =
+        await import('./pty-transport/delivery/pty-exit-delivery')
       let onData: ((data: string) => void) | undefined
       const transport = createMockTransport('pty-pane-2')
       transport.connect.mockImplementation(

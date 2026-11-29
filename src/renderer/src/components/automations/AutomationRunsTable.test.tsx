@@ -3,9 +3,9 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Automation, AutomationRun } from '../../../../shared/automations-types'
-import type { AutomationRunsDashboardEntry } from './automation-runs-dashboard-model'
-import { AutomationRunsTable } from './AutomationRunsTable'
+import { makeAutomation, makeRun } from './automations-page-fixtures'
+import type { AutomationRunsDashboardEntry } from './runs/automation-runs-dashboard-model'
+import { AutomationRunsTable } from './runs/AutomationRunsTable'
 
 vi.mock('@tanstack/react-virtual', async () => {
   const { createVirtualizerStub } = await import('./virtualizer-test-stub')
@@ -16,7 +16,7 @@ function entries(
   count: number,
   overrides: { hostLabel?: string; scope?: AutomationRunsDashboardEntry['scope'] } = {}
 ): AutomationRunsDashboardEntry[] {
-  const automation = { id: 'automation', name: 'Daily check' } as Automation
+  const automation = makeAutomation({ id: 'automation', name: 'Daily check' })
   const row = {
     key: 'row',
     automation,
@@ -30,13 +30,16 @@ function entries(
     searchText: `daily check run ${index} local mac`,
     row,
     run: {
+      ...makeRun(),
       id: `run-${index}`,
       automationId: automation.id,
-      title: `Run ${index}`,
+      runNumber: index + 1,
       scheduledFor: index,
       trigger: 'scheduled',
-      status: 'completed'
-    } as AutomationRun,
+      status: 'completed',
+      estimatedCostUsd: null,
+      usageKnown: false
+    },
     scope: overrides.scope ?? 'local'
   }))
 }
@@ -74,6 +77,7 @@ describe('AutomationRunsTable virtualization', () => {
     act(() => {
       root.render(
         <AutomationRunsTable
+          worktreeForRun={() => null}
           entries={entries(10_000)}
           loading={false}
           hasMore={false}
@@ -112,9 +116,10 @@ describe('AutomationRunsTable rows', () => {
     return container.querySelectorAll<HTMLButtonElement>('[data-testid="automation-runs-row"]')
   }
 
-  it('renders the entry name, title, host, trigger and status in its row', () => {
+  it('renders the run number, automation, result and workspace state', () => {
     render(
       <AutomationRunsTable
+        worktreeForRun={() => null}
         entries={entries(1)}
         loading={false}
         hasMore={false}
@@ -125,15 +130,15 @@ describe('AutomationRunsTable rows', () => {
 
     const row = rows()[0]
     expect(row.textContent).toContain('Daily check')
-    expect(row.textContent).toContain('Run 0')
-    expect(row.textContent).toContain('Local Mac')
-    expect(row.textContent).toContain('scheduled')
+    expect(row.textContent).toContain('Run #1')
+    expect(row.textContent).toContain('Not launched')
     expect(row.textContent).toContain('Session completed')
   })
 
-  it('names the scope when the row carries no host label', () => {
+  it('keeps remote runs without a workspace marked as not launched', () => {
     render(
       <AutomationRunsTable
+        worktreeForRun={() => null}
         entries={entries(1, { hostLabel: '', scope: 'remote' })}
         loading={false}
         hasMore={false}
@@ -142,8 +147,7 @@ describe('AutomationRunsTable rows', () => {
       />
     )
 
-    // An unlabeled host still has to say where the run happened.
-    expect(rows()[0].textContent).toContain('Remote')
+    expect(rows()[0].textContent).toContain('Not launched')
   })
 
   it('opens the entry belonging to the clicked row, not the first one', () => {
@@ -151,6 +155,7 @@ describe('AutomationRunsTable rows', () => {
     const rendered = entries(5)
     render(
       <AutomationRunsTable
+        worktreeForRun={() => null}
         entries={rendered}
         loading={false}
         hasMore={false}
@@ -167,6 +172,7 @@ describe('AutomationRunsTable rows', () => {
   it('shows the spinner only until the first page arrives', () => {
     render(
       <AutomationRunsTable
+        worktreeForRun={() => null}
         entries={[]}
         loading={true}
         hasMore={false}
@@ -181,6 +187,7 @@ describe('AutomationRunsTable rows', () => {
     // A refresh over rows already on screen must not blank them back to a spinner.
     render(
       <AutomationRunsTable
+        worktreeForRun={() => null}
         entries={entries(3)}
         loading={true}
         hasMore={false}
@@ -196,6 +203,7 @@ describe('AutomationRunsTable rows', () => {
   it('distinguishes an empty history from one still loading', () => {
     render(
       <AutomationRunsTable
+        worktreeForRun={() => null}
         entries={[]}
         loading={false}
         hasMore={false}
@@ -233,6 +241,7 @@ describe('AutomationRunsTable load more', () => {
     act(() =>
       root.render(
         <AutomationRunsTable
+          worktreeForRun={() => null}
           entries={entries(40)}
           loading={props.loading}
           hasMore={props.hasMore}

@@ -69,7 +69,8 @@ object PetSpeechHoldCommandDecision {
     }
 
     fun shouldStartTts(action: String?): Boolean {
-        if (action.isNullOrEmpty() || isHoldOnlyAction(action)) {
+        if (action.isNullOrEmpty() || isHoldOnlyAction(action) ||
+            action == PetSpeechReleaseAftermathDecision.ACTION_RELEASE_SESSION) {
             return false
         }
         return true

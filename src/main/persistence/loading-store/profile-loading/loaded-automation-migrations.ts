@@ -1,0 +1,53 @@
+import { migrateLegacyAutomationAgentFlags } from '../../scheduling-automations/automation-agent-flags-migration'
+import { automationCanonicalDefinition } from '../../../../shared/automations/launch/automation-launch-setup'
+import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
+import { backfillLegacyAutomationContexts } from '../../scheduling-automations/automation-context-migration'
+import { migrateAutomationOwners } from '../../../automations/ownership/automation-owner-migration'
+import { reseedLoadedAutomationZones } from '../../scheduling-automations/automation-zone-reseed'
+import type { StoreRuntimeState } from '../store-runtime-state'
+
+/**
+ * A loaded profile's automations: legacy run contexts backfilled, owners migrated, and next runs an
+ * older Orca saved on the host clock re-seeded on their zone. Any change marks the load for saving.
+ */
+export function migrateLoadedAutomations<T extends PersistedState>(
+  loaded: T,
+  projects: Pick<PersistedState, 'repos' | 'projectHostSetups'>,
+  runtime: Pick<StoreRuntimeState, 'loadNeedsSave' | 'storageAuthority'>
+): T {
+  const flags = migrateLegacyAutomationAgentFlags(loaded.automations)
+  let launchChanged = flags.changed
+  const automations = flags.automations.map((automation) => {
+    if (!Object.hasOwn(automation, 'model') && !Object.hasOwn(automation, 'reasoningEffort'))
+      return automation
+    launchChanged = true
+    return automationCanonicalDefinition(automation)
+  })
+  if (launchChanged) runtime.loadNeedsSave = true
+  const contexts = backfillLegacyAutomationContexts({ ...loaded, ...projects, automations })
+  if (contexts.changed) {
+    runtime.loadNeedsSave = true
+  }
+  const owners = migrateAutomationOwners({
+    automations: contexts.state.automations,
+    sshTargets: loaded.sshTargets,
+    repos: projects.repos,
+    folderWorkspaces: loaded.folderWorkspaces,
+    projectGroups: loaded.projectGroups,
+    sshTargetGenerationCounter: loaded.sshTargetGenerationCounter,
+    storageAuthority: runtime.storageAuthority
+  })
+  if (owners.changed) {
+    runtime.loadNeedsSave = true
+  }
+  return reseedLoadedAutomationZones(
+    {
+      ...loaded,
+      automations: owners.automations,
+      automationRuns: contexts.state.automationRuns,
+      sshTargets: owners.sshTargets,
+      sshTargetGenerationCounter: owners.sshTargetGenerationCounter
+    },
+    runtime
+  )
+}

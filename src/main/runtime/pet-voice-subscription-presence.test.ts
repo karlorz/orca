@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { PetVoiceSubscriptionTracker } from './pet-voice-subscription-tracker'
 import { PetVoiceRelay } from './pet-voice-relay'
 import { OrcaRuntimeService } from './orca-runtime'
-import { OrcaRuntimeRpcServer } from './runtime-rpc'
+import { OrcaRuntimeRpcServer } from './rpc/server/runtime-rpc'
 import { ALL_RPC_METHODS } from './rpc/methods'
 import {
   eraseRpcMethods,

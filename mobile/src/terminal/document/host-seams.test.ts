@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTerminalDocumentScope, type TerminalDocumentScope } from './document-scope'
 import { startTerminalDocument, stopTerminalDocument } from './create-terminal-document'
-import { handleMsg } from './host-message-router'
-import { notify } from './host-notify'
-import { flog } from './viewport-transform'
-import { attachWebglAddon } from './webgl-recovery'
+import { handleMsg } from './host-bridge/host-message-router'
+import { notify } from './host-bridge/host-notify'
+import { flog } from './viewport/viewport-transform'
+import { attachWebglAddon } from './engine/webgl-recovery'
 import type { TerminalDocumentHost, TerminalViewportChange } from './document-host-seams'
 
 // Check native defaults and mount overrides: embedded terminals must not use the shell’s bridge or rely on engine globals.

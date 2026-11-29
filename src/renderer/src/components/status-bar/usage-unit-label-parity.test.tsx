@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import type { ProviderRateLimits, RateLimitWindow } from '../../../../shared/rate-limit-types'
-import { ProviderSegment } from './StatusBarProviderSegment'
-import { UsageUnitLabel, usageChipShowsPercentage } from './usage-unit-label'
+import type {
+  ProviderRateLimits,
+  RateLimitWindow
+} from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { ProviderSegment } from './usage/StatusBarProviderSegment'
+import { UsageUnitLabel, usageChipShowsPercentage } from './usage/usage-unit-label'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, values: Record<string, string> = {}) =>
@@ -15,9 +18,11 @@ vi.mock('@/lib/agent-catalog', () => ({
   AgentIcon: () => null,
   getAgentCatalog: () => []
 }))
-vi.mock('@/hooks/useResetCountdownClock', () => ({ useResetCountdownClock: () => 0 }))
+vi.mock('@/components/status-bar/usage/useResetCountdownClock', () => ({
+  useResetCountdownClock: () => 0
+}))
 vi.mock('@/components/ui/dropdown-menu', () => ({ DropdownMenuItem: () => null }))
-vi.mock('@/components/settings/SettingsFormControls', () => ({
+vi.mock('@/components/settings/form-controls/SettingsFormControls', () => ({
   SettingsSegmentedControl: () => null
 }))
 

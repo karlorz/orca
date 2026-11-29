@@ -1,6 +1,6 @@
 import type { AgentSessionControlReceipt } from './agent-session-bound-control'
-import type { AgentJournalSubmission } from './agent-session-journal-types'
-import type { AgentSessionQueuedSendReceipt } from './agent-session-wire'
+import type { AgentJournalSubmission } from './agent-session/journal/agent-session-journal-types'
+import type { AgentSessionQueuedSendReceipt } from './agent-session/agent-session-wire'
 
 export type AgentSessionSendResult =
   | {

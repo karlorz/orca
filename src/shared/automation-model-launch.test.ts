@@ -9,8 +9,8 @@ import {
   buildAutomationModelLaunchPreferences,
   normalizeAutomationAgentFlags
 } from './automation-model'
-import { buildAgentStartupPlan } from './tui-agent-startup'
-import type { TuiAgent } from './tui-agent'
+import { buildAgentStartupPlan } from './agent-launch/startup/tui-agent-startup'
+import type { TuiAgent } from './agent-launch/catalog/tui-agent'
 
 function launchCommandFor(
   agent: TuiAgent,

@@ -1,8 +1,8 @@
 import {
   AGENT_HOOK_NOTIFICATION_METHOD,
   type AgentHookRelayEnvelope
-} from '../shared/agent-hook-relay'
-import type { RelayDispatcher } from './dispatcher'
+} from '../shared/agent-hook-listener/transport/agent-hook-relay'
+import type { RelayDispatcher } from './transport/publication/dispatcher'
 
 export function fitAutomationResultEnvelope(
   dispatcher: RelayDispatcher,

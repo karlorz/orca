@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadUpdaterModule, warmUpdaterModule } from './updater-test-module-loader'
-import { MAC_DEFERRED_STAGING_TIMEOUT_MS } from './updater/updater-state'
+import { MAC_DEFERRED_STAGING_TIMEOUT_MS } from './updater/lifecycle/updater-state'
 import { updaterMainWindow } from './updater-test-main-window'
 
 const {
@@ -84,19 +84,23 @@ vi.mock('electron', () => ({
 }))
 
 vi.mock('electron-updater', () => ({ autoUpdater: autoUpdaterMock }))
-vi.mock('./electron-updater-loader', () => ({ loadElectronAutoUpdater: () => autoUpdaterMock }))
-vi.mock('./linux-update-package-type', () => ({
+vi.mock('./updater/electron-updater-loader', () => ({
+  loadElectronAutoUpdater: () => autoUpdaterMock
+}))
+vi.mock('./updater/linux-package/linux-update-package-type', () => ({
   getLinuxPackageType: () => 'non-root',
   getLinuxRootPackageType: () => null,
   isExternallyManagedLinuxInstall: () => false
 }))
 vi.mock('./ipc/pty/kill-all', () => ({ killAllPty: killAllPtyMock }))
-vi.mock('./updater-changelog', () => ({ fetchChangelog: vi.fn().mockResolvedValue(null) }))
+vi.mock('./updater/releases/updater-changelog', () => ({
+  fetchChangelog: vi.fn().mockResolvedValue(null)
+}))
 vi.mock('./updater-nudge', () => ({
   fetchNudge: vi.fn().mockResolvedValue(null),
   shouldApplyNudge: vi.fn().mockReturnValue(false)
 }))
-vi.mock('./updater-prerelease-feed', () => ({
+vi.mock('./updater/releases/updater-prerelease-feed', () => ({
   fetchNewerReleaseTagsWithReadiness: vi.fn().mockResolvedValue({
     tags: ['v1.0.61'],
     state: 'ready'
@@ -108,15 +112,15 @@ vi.mock('./updater-prerelease-feed', () => ({
   STABLYAI_RELEASE_FEED: {},
   KARLORZ_FORK_RELEASE_FEED: {}
 }))
-vi.mock('./update-install-exit-watchdog', () => ({
+vi.mock('./updater/update-install-exit-watchdog', () => ({
   armUpdateInstallExitWatchdog: armUpdateInstallExitWatchdogMock,
   disarmUpdateInstallExitWatchdog: vi.fn()
 }))
-vi.mock('./updater-lifecycle-diagnostics', () => ({
+vi.mock('./updater/updater-lifecycle-diagnostics', () => ({
   recordUpdaterLifecycle: recordUpdaterLifecycleMock
 }))
 const prepareShipItStagingMock = vi.hoisted(() => vi.fn((): Promise<void> | null => null))
-vi.mock('./updater/shipit-leftover-recovery', () => ({
+vi.mock('./updater/mac-install/shipit-leftover-recovery', () => ({
   prepareThisProcessShipItStaging: prepareShipItStagingMock
 }))
 
@@ -632,7 +636,8 @@ describe('headless serve update install handoff', () => {
       await vi.advanceTimersByTimeAsync(0)
       autoUpdaterMock.emit('update-downloaded', { version: '1.0.61' })
 
-      const { deferMacQuitUntilInstallerReady } = await import('./updater-mac-install')
+      const { deferMacQuitUntilInstallerReady } =
+        await import('./updater/mac-install/updater-mac-install')
       expect(
         deferMacQuitUntilInstallerReady(
           { state: 'downloading', percent: 100, version: '1.0.61' },

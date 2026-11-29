@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import type * as ReactModule from 'react'
-import type { ProviderRateLimits } from '../../../../shared/rate-limit-types'
+import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 vi.mock('@/lib/agent-catalog-icon', async () => {
   const ReactActual = await vi.importActual<typeof ReactModule>('react')
@@ -34,7 +34,7 @@ import {
   ProviderIcon,
   ProviderPanel
 } from './tooltip'
-import { isClaudeUsageWaitingForClaude } from './usage-error-copy'
+import { isClaudeUsageWaitingForClaude } from '../../../../shared/agent-usage/status-copy/usage-error-copy'
 
 function provider(overrides: Partial<ProviderRateLimits> = {}): ProviderRateLimits {
   return {

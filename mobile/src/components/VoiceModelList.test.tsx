@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { VoiceModelList } from './VoiceModelList'
+import { VoiceModelList } from '../dictation/setup/VoiceModelList'
 import type { MobileSpeechModel, MobileSpeechSetup } from '../dictation/mobile-dictation-setup'
 
 vi.mock('react-native', () => ({

@@ -3,11 +3,11 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DashboardCard } from '../../../../shared/dashboard-snapshot'
-import type { RepoIcon } from '../../../../shared/repo-icon'
+import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
+import type { RepoIcon } from '../../../../shared/repository/appearance/repo-icon'
 import { i18n } from '@/i18n/i18n'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AgentKanbanCard } from './AgentKanbanCard'
+import { AgentKanbanCard } from '../dashboard/board/AgentKanbanCard'
 
 const agentIconRender = vi.fn()
 const agentStateDotRender = vi.fn()

@@ -58,12 +58,12 @@ vi.mock('../src/settings/settings-app-update-section', () => ({
   SettingsAppUpdateSection: () => null
 }))
 
-vi.mock('../src/transport/host-credential-cleanup', () => ({
+vi.mock('./host-credentials/host-credential-cleanup', () => ({
   loadPendingHostCredentialCleanup: vi.fn(async () => ({ ids: [], storageUnreadable: false })),
   subscribePendingHostCredentialCleanup: vi.fn(() => () => {})
 }))
 
-vi.mock('../src/transport/host-store', () => ({
+vi.mock('./host-catalog/host-store', () => ({
   loadHosts: vi.fn(async () => []),
   retryPendingHostCredentialCleanup: vi.fn(async () => ({
     remainingIds: [],
@@ -71,7 +71,7 @@ vi.mock('../src/transport/host-store', () => ({
   }))
 }))
 
-vi.mock('../src/transport/settings-host-client-connections', () => ({
+vi.mock('./settings/settings-host-client-connections', () => ({
   useFocusedSettingsHostClients: vi.fn(() => ({ clients: [], focused: true }))
 }))
 
@@ -96,7 +96,7 @@ vi.mock('../src/components/BottomDrawer', () => ({
   BottomDrawer: ({ children }: { children?: unknown }) => children
 }))
 
-vi.mock('../src/components/VoiceModelList', () => ({
+vi.mock('./dictation/setup/VoiceModelList', () => ({
   VoiceModelList: () => null
 }))
 

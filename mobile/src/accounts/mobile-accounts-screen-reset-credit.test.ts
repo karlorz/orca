@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ConfirmModal } from '../components/ConfirmModal'
+import { ConfirmModal } from '../components/sheets/ConfirmModal'
 import { MobileAccountsScreen } from './MobileAccountsScreen'
 
 const dependencies = vi.hoisted(() => ({
@@ -58,9 +58,9 @@ vi.mock('lucide-react-native', () => ({
   User: 'User'
 }))
 
-vi.mock('../transport/host-store', () => ({ loadHosts: dependencies.loadHosts }))
+vi.mock('../host-catalog/host-store', () => ({ loadHosts: dependencies.loadHosts }))
 
-vi.mock('../transport/host-client-hooks', () => {
+vi.mock('../transport/connection/host-client-hooks', () => {
   const client = {
     sendRequest: async (method: string, params?: unknown, options?: unknown) => {
       if (method === 'status.get') {
@@ -97,7 +97,7 @@ vi.mock('../transport/host-client-hooks', () => {
   }
 })
 
-vi.mock('../components/AgentIcons', () => ({
+vi.mock('../components/icons/AgentIcons', () => ({
   ClaudeIcon: 'ClaudeIcon',
   OpenAIIcon: 'OpenAIIcon',
   GrokIcon: 'GrokIcon'

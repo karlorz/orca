@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { toAppSshPtyId } from '../../../../shared/ssh-pty-id'
-import type { SshRemotePtyLease } from '../../../../shared/ssh-types'
+import { toAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
+import type { SshRemotePtyLease } from '../../../../shared/remote-runtime/ssh/ssh-types'
 import {
   closeLegacyRelayPane,
   installLegacyRelayBridge
-} from '../../../ssh/legacy-relay/legacy-relay-bridge-registry'
+} from '../../../ssh/legacy-relay/bridge/legacy-relay-bridge-registry'
 import { stopRendererOwnedPty, type PtyKillIpcDeps } from '../ipc/renderer-kill'
 import type { PtyRuntimeControllerDeps } from './controller-deps'
 import { killPtyFromRuntimeController, stopAndWaitPtyFromRuntimeController } from './kill'

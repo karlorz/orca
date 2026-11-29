@@ -6,7 +6,7 @@ import {
   isEnsureManagedHomeAppImage,
   resolveEnsureManagedHomeAppImage
 } from './linux-home-update-policy'
-import { appImageNamespaceKey } from '../shared/appimage-cache-identity'
+import { appImageNamespaceKey } from '../shared/desktop-distribution/appimage/appimage-cache-identity'
 
 const homeDirectory = path.join(tmpdir(), 'orca-policy-home')
 const homeImage = {

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { runProcessSync } from '@orca/process-host'
 import { expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { compileAggregateExpression } from './pr-aggregate-gate-context.mjs'
+import { compileAggregateExpression } from './workflow/pr-admission/pr-aggregate-gate-context.mjs'
 import { writeMobileWebBundleFixtureTree } from './mobile-web-bundle-fixture-tree.mjs'
 
 const workflow = parse(readFileSync('.github/workflows/ssh-windows-hosts.yml', 'utf8'))

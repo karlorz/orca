@@ -4,11 +4,11 @@ import type { ReactElement, ReactNode } from 'react'
 import { cloneElement, isValidElement, StrictMode } from 'react'
 import { act, render, cleanup, fireEvent } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
-import type { TabDragItemData } from '../tab-group/useTabDragSplit'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import type { TabDragItemData } from '../tab-group/drag/useTabDragSplit'
 import { useAppStore } from '../../store'
 import SortableTab from './SortableTab'
-import { requestTerminalTabRename } from './terminal-tab-rename-request'
+import { requestTerminalTabRename } from './terminal-tabs/terminal-tab-rename-request'
 
 type ProbeState = {
   unreadTerminalTabs: Record<string, boolean>
@@ -88,7 +88,7 @@ vi.mock('@/components/ui/input', () => ({
 }))
 
 // Count this unconditional child because the harness counter cannot observe internal SortableTab renders.
-vi.mock('./TerminalTabLeadingIcon', () => ({
+vi.mock('./terminal-tabs/TerminalTabLeadingIcon', () => ({
   TerminalTabLeadingIcon: () => {
     tabRenderCount += 1
     return <span />

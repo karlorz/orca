@@ -2,8 +2,8 @@
 
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProviderRateLimits } from '../../../../shared/rate-limit-types'
-import { ProviderSegment } from './StatusBarProviderSegment'
+import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { ProviderSegment } from './usage/StatusBarProviderSegment'
 
 vi.mock('@/i18n/i18n', () => ({
   i18n: { language: 'en' },

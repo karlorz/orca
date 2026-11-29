@@ -3,13 +3,13 @@ import {
   orderRecentWorkspaceTabs,
   resolveRecentWorkspaceTabStatus,
   type RecentWorkspaceTabRow
-} from './recent-workspace-tab-rows'
-import type { TabPaneInputSources } from '../../../shared/sidebar-list/smart-attention'
+} from './workspace/search/palette/recent-workspace-tab-rows'
+import type { TabPaneInputSources } from '../../../shared/sidebar-list/sorting/smart-attention'
 import {
   AGENT_STATUS_STALE_AFTER_MS,
   type AgentStatusEntry,
   type AgentStatusState
-} from '../../../shared/agent-status-types'
+} from '../../../shared/agent-status/contracts/agent-status-types'
 
 const NOW = 1_700_000_000_000
 const LEAF_ID = '11111111-2222-4333-8444-555555555555'

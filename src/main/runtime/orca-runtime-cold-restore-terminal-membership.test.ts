@@ -1,19 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/layout-owner-switch'
-import { getDefaultWorkspaceSession } from '../../shared/constants'
-import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../shared/execution-host'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
+import { getDefaultWorkspaceSession } from '../../shared/orca-profiles/constants'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../shared/execution-host/execution-host'
 import type {
   RuntimeMobileSessionSnapshotTab,
   RuntimeMobileSessionTabsResult,
   RuntimeMobileSessionTabsSnapshot
-} from '../../shared/runtime-types'
-import type { WorkspaceSessionState } from '../../shared/workspace-session-state-types'
+} from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
 import { OrcaRuntimeService } from './orca-runtime'
-import { setRuntimeDesktopSurface } from './runtime-desktop-surface'
-import { withDurableRuntimeStore } from './runtime-durable-store-fixture'
-import { bindPaneFirst } from './bind-first-pane.test-fixture'
+import { setRuntimeDesktopSurface } from './construction/runtime-desktop-surface'
+import { withDurableRuntimeStore } from './construction/test-context/runtime-durable-store-fixture'
+import { bindPaneFirst } from './terminal/layout/bind-first-pane.test-fixture'
 import type { LayoutCommand } from '../../shared/workspace-layout/workspace-layout-command-types'
-import { applyCommandToSession } from '../persistence/terminal-topology/terminal-pane-admission'
+import { applyCommandToSession } from '../persistence/terminal-topology/pane-admission/terminal-pane-admission'
 
 const WORKTREE_ID = 'repo::/worktree'
 const REPO_ID = 'repo'
@@ -277,12 +280,12 @@ describe('a restored terminal published before its PTY registers', () => {
     ])
     const pushes = published.length
     expect(
-      runtime.syncWindowGraph(1, {
+      (await runtime.syncWindowGraph(1, {
         tabs: RENDERER_TABS,
         leaves: [],
         mobileSessionTabs: [],
         unchangedMobileSessionWorktrees: [WORKTREE_ID]
-      }).mobileSessionResyncWorktrees
+      })).mobileSessionResyncWorktrees
     ).toBeUndefined()
     publishRendererFrame(runtime, makeRendererFrame(host))
     vi.advanceTimersByTime(COALESCED_PUSH_MS)

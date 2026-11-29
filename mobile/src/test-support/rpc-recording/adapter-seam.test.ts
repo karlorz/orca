@@ -5,7 +5,7 @@ import { MOUNTED_OPERATION_MODULES } from './adapters/mounted-operation-modules'
 import {
   HOST_CLIENT_CONTEXT_LOCAL,
   hostClientContextExposure
-} from './host-client-context-exposure'
+} from './module-mounting/host-client-context-exposure'
 
 const root = resolve(import.meta.dirname, '../../../..')
 const engine = resolve(import.meta.dirname)

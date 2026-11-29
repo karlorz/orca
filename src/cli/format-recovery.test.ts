@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { formatCliError, reportCliError } from './format'
-import { RuntimeClientError, RuntimeRpcFailureError } from './runtime-client'
+import { formatCliError, reportCliError } from './output/cli-error'
+import { RuntimeClientError, RuntimeRpcFailureError } from './runtime/connection/types'
+
+afterEach(() => vi.restoreAllMocks())
 
 function selectorNotFound(): RuntimeRpcFailureError {
   return new RuntimeRpcFailureError({
@@ -54,7 +56,7 @@ describe('ambiguous selector recovery', () => {
       error: {
         data: {
           nextSteps: expect.arrayContaining([
-            'List the exact values with `orca worktree list --json`.'
+            'List the exact values with `orca worktree ps --json`.'
           ])
         }
       }
@@ -290,9 +292,10 @@ describe('CLI error recovery', () => {
   it('keeps startup guidance when a local runtime-unavailable error has no next steps', () => {
     const message = 'Could not connect to the running Orca app.'
 
-    expect(formatCliError(new RuntimeClientError('runtime_unavailable', message))).toBe(
-      `${message}\nOrca is not running. Run 'orca open' first.`
-    )
+    const output = formatCliError(new RuntimeClientError('runtime_unavailable', message))
+    expect(output).toContain(message)
+    expect(output).toContain('Your terminal session is still running')
+    expect(output).toContain("Run 'orca open' only if the user asks")
   })
 
   it('keeps startup guidance when an RPC runtime-unavailable error has no next steps', () => {
@@ -307,7 +310,8 @@ describe('CLI error recovery', () => {
       _meta: { runtimeId: 'runtime_local' }
     })
 
-    expect(formatCliError(error)).toBe(`${message}\nOrca is not running. Run 'orca open' first.`)
+    expect(formatCliError(error)).toContain(message)
+    expect(formatCliError(error)).toContain('running but not ready')
   })
 
   it('preserves the local request-id protection for an RPC runtime-unavailable error', () => {

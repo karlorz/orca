@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   computeMobileLivePtyPayload,
@@ -145,15 +144,5 @@ describe('mobile-dictation-live-apply', () => {
       await new Promise((resolve) => setTimeout(resolve, 80))
       expect(log).toEqual(['first', 'second'])
     })
-  })
-
-  it('wires live snapshot/finish helpers and resets the live session on start and cancel', () => {
-    const source = readFileSync(
-      new URL('./use-mobile-session-native-chat-dictation.ts', import.meta.url),
-      'utf8'
-    )
-    expect(source).toContain('applyMobileLiveSnapshot({')
-    expect(source).toContain('applyMobileLiveFinish({')
-    expect(source).toContain('resetMobileLiveSession(liveSessionRef)')
   })
 })

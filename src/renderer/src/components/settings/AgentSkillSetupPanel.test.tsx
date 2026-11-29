@@ -4,12 +4,12 @@ import { act, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BundledSkillInstallResult } from '../../../../shared/bundled-skill-plan'
-import type { ProjectAgentSkillRuntime } from '@/lib/project-skill-runtime'
-import type { BundledSkillTarget } from '@/lib/bundled-skill-target'
+import type { BundledSkillInstallResult } from '../../../../shared/skills/bundled/bundled-skill-plan'
+import type { ProjectAgentSkillRuntime } from '@/lib/skills/runtime/project-skill-runtime'
+import type { BundledSkillTarget } from '@/lib/skills/runtime/bundled-skill-target'
 import { doneResult, planOf, sharedEntry } from '../skills/bundled-skill-plan-fixtures.test-support'
 import { TooltipProvider } from '../ui/tooltip'
-import { AgentSkillSetupPanel } from './AgentSkillSetupPanel'
+import { AgentSkillSetupPanel } from '../skills/setup/AgentSkillSetupPanel'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -42,15 +42,15 @@ vi.mock('@/hooks/useActiveProjectSkillRuntime', () => ({
   })
 }))
 
-vi.mock('@/hooks/installed-agent-skill-discovery', () => ({
+vi.mock('@/hooks/skills/discovery/installed-agent-skill-discovery', () => ({
   notifyInstalledAgentSkillsChanged: mocks.skillsChanged
 }))
 
-vi.mock('@/hooks/useInstalledAgentSkills', () => ({
+vi.mock('@/hooks/skills/discovery/useInstalledAgentSkills', () => ({
   notifyInstalledAgentSkillsRefreshed: mocks.skillsRefreshed
 }))
 
-vi.mock('@/hooks/useSkillFreshness', () => ({
+vi.mock('@/hooks/skills/freshness/useSkillFreshness', () => ({
   refreshSkillFreshness: mocks.freshnessRefresh
 }))
 

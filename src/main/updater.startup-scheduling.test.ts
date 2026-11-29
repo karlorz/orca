@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadUpdaterModule, warmUpdaterModule } from './updater-test-module-loader'
-import { appImageNamespaceKey } from '../shared/appimage-cache-identity'
+import { appImageNamespaceKey } from '../shared/desktop-distribution/appimage/appimage-cache-identity'
 
 const {
   appMock,
@@ -17,14 +17,18 @@ const {
 
 vi.mock('electron', () => moduleFactories.electron())
 vi.mock('electron-updater', () => moduleFactories.electronUpdater())
-vi.mock('./electron-updater-loader', () => moduleFactories.electronUpdaterLoader())
+vi.mock('./updater/electron-updater-loader', () => moduleFactories.electronUpdaterLoader())
 vi.mock('./ipc/pty/kill-all', () => moduleFactories.ptyKillAll())
-vi.mock('./linux-update-package-type', () => moduleFactories.linuxUpdatePackageType())
-vi.mock('./updater-lifecycle-diagnostics', () => moduleFactories.updaterLifecycleDiagnostics())
-vi.mock('./updater-changelog', () => moduleFactories.updaterChangelog())
+vi.mock('./updater/linux-package/linux-update-package-type', () =>
+  moduleFactories.linuxUpdatePackageType()
+)
+vi.mock('./updater/updater-lifecycle-diagnostics', () =>
+  moduleFactories.updaterLifecycleDiagnostics()
+)
+vi.mock('./updater/releases/updater-changelog', () => moduleFactories.updaterChangelog())
 vi.mock('./updater-nudge', () => moduleFactories.updaterNudge())
-vi.mock('./update-install-exit-watchdog', () => moduleFactories.updateInstallExitWatchdog())
-vi.mock('./updater-prerelease-feed', () => moduleFactories.updaterPrereleaseFeed())
+vi.mock('./updater/update-install-exit-watchdog', () => moduleFactories.updateInstallExitWatchdog())
+vi.mock('./updater/releases/updater-prerelease-feed', () => moduleFactories.updaterPrereleaseFeed())
 vi.mock('./local-builds/local-build-switch', () => moduleFactories.localBuildSwitch())
 vi.mock('./local-builds/local-build-feed-server', () => moduleFactories.localBuildFeedServer())
 

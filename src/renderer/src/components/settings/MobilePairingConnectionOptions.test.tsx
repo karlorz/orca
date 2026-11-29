@@ -6,12 +6,12 @@ import { StrictMode, useSyncExternalStore } from 'react'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MobileRelayStatusDetail } from '../../../../shared/mobile-relay-status'
+import type { MobileRelayStatusDetail } from '../../../../shared/remote-runtime/relay/mobile-relay-status'
 import type {
   OrcaCloudSignInProgress,
   OrcaProfileAuthStatus
-} from '../../../../shared/orca-profiles'
-import { MobilePairingConnectionOptions } from './MobilePairingConnectionOptions'
+} from '../../../../shared/orca-profiles/orca-profiles'
+import { MobilePairingConnectionOptions } from '../mobile/pairing/MobilePairingConnectionOptions'
 
 type MobileRelayStoreState = {
   orcaProfileAuthStatus: OrcaProfileAuthStatus | null

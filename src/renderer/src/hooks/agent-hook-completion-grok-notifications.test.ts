@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AgentStatusIpcPayload,
   ParsedAgentStatusPayload
-} from '../../../shared/agent-status-types'
-import { normalizeHookPayload } from '../../../shared/agent-hook-listener'
+} from '../../../shared/agent-status/contracts/agent-status-types'
+import { normalizeHookPayload } from '../../../shared/agent-hook-listener/normalization/normalize-hook-payload'
 import { createHookListenerState } from '../../../shared/agent-hook-listener/listener-state'
-import { makePaneKey } from '../../../shared/stable-pane-id'
-import { normalizeAgentStatusEvent } from './ipc-events/normalize-agent-status-event'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import { normalizeAgentStatusEvent } from './ipc-events/agent-status/normalize-agent-status-event'
 
 const dispatchTerminalNotification = vi.fn()
 const dispatchAgentHookTerminalLifecycle = vi.fn()
@@ -51,7 +51,7 @@ vi.mock('@/store', () => ({ useAppStore: { getState: () => mockStoreState } }))
 vi.mock('@/components/terminal-pane/use-notification-dispatch', () => ({
   dispatchTerminalNotification
 }))
-vi.mock('@/components/terminal-pane/agent-hook-terminal-lifecycle', () => ({
+vi.mock('@/components/terminal-pane/agent-completion/agent-hook-terminal-lifecycle', () => ({
   dispatchAgentHookTerminalLifecycle
 }))
 
@@ -83,14 +83,14 @@ describe('Grok hook completion notifications', () => {
 
   afterEach(async () => {
     const { resetAgentHookCompletionNotificationCoordinators } =
-      await import('./agent-hook-completion-notifications')
+      await import('../components/terminal-pane/agent-completion/hook-lane/agent-hook-completion-notifications')
     resetAgentHookCompletionNotificationCoordinators()
     vi.useRealTimers()
   })
 
   async function play(hooks: readonly Record<string, unknown>[]): Promise<PlayedNotification[]> {
     const { observeAgentHookCompletionForNotification } =
-      await import('./agent-hook-completion-notifications')
+      await import('../components/terminal-pane/agent-completion/hook-lane/agent-hook-completion-notifications')
     const listener = createHookListenerState()
     const notifications: PlayedNotification[] = []
     let previousState: ParsedAgentStatusPayload['state'] | undefined

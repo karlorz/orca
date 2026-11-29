@@ -1,7 +1,7 @@
 import { chmod, mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { GitWorktreeInfo } from '../shared/worktree/types'
-import { LOCAL_EXECUTION_HOST_ID } from '../shared/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../shared/execution-host/execution-host'
 import {
   classifyGcTerminal,
   detectOrphanGitdir,

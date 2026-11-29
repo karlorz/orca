@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { displayHostEndpoint } from './host-endpoint'
-import { resolveHostEndpointEdit } from './host-endpoint-edit'
+import { displayHostEndpoint } from './hosts/host-endpoint'
+import { resolveHostEndpointEdit } from './hosts/host-endpoint-edit'
 import { PLAINTEXT_HOST_ERROR } from './plaintext-host-policy'
 
 describe('resolveHostEndpointEdit', () => {

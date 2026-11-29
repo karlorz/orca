@@ -1,4 +1,4 @@
-import type { HandlerGroup } from './handler-group-manifest'
+import type { HandlerGroup } from './dispatch/handler-group-manifest'
 
 export const ENVIRONMENT_HANDLER_GROUP: HandlerGroup = {
   name: 'environment',
@@ -11,5 +11,5 @@ export const ENVIRONMENT_HANDLER_GROUP: HandlerGroup = {
     'environment show',
     'environment rm'
   ],
-  load: async () => (await import('./handlers/environment.js')).ENVIRONMENT_HANDLERS
+  load: async () => (await import('./hosts/environment.js')).ENVIRONMENT_HANDLERS
 }

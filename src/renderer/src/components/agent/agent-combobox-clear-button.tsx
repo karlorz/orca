@@ -5,10 +5,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { translate } from '@/i18n/i18n'
 
 export function AgentComboboxClearButton({
+  disabled,
   onClear,
   onClosed,
   triggerRef
 }: {
+  disabled?: boolean
   onClear: () => void
   onClosed: () => void
   triggerRef: React.RefObject<HTMLButtonElement | null>
@@ -17,6 +19,7 @@ export function AgentComboboxClearButton({
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
+          disabled={disabled}
           type="button"
           variant="ghost"
           size="icon-xs"

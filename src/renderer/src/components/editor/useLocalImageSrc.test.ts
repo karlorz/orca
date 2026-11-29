@@ -11,14 +11,14 @@ import {
   releaseLocalImageSrcByKey,
   resetLocalImageSrcStateForTests,
   useLocalImageSrc
-} from './useLocalImageSrc'
-import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client-types'
+} from './document-images/useLocalImageSrc'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import {
   blobUrlCache,
   cacheLocalImageBlob,
   getLocalImageCacheKeyVersion,
   pinLocalImageCache
-} from './local-image-src-cache'
+} from './document-images/local-image-src-cache'
 
 type PreviewResult = {
   content: string

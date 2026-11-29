@@ -1,7 +1,7 @@
 import type * as ReactModule from 'react'
 import { makeAutomation, makeRun } from './automation-dispatch-test-fixture'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTOMATIONS_CHANGED_EVENT } from '@/lib/automations-changed-window-event'
+import { AUTOMATIONS_CHANGED_EVENT } from '@/components/automations/events/automations-changed-window-event'
 import { buildAutomationModelLaunchPreferences } from '../../../shared/automation-model'
 import { countUnchangedObserverHistoryReads } from './automation-dispatch-observer-test-probe'
 
@@ -108,12 +108,12 @@ vi.mock('@/lib/launch-agent-background-session', () => ({
   launchAgentBackgroundSession: mockLaunchAgentBackgroundSession
 }))
 
-vi.mock('@/lib/agent-paste-draft', () => ({
+vi.mock('@/lib/agent-session/messaging/paste/agent-paste-draft', () => ({
   submitPromptToAgentPty: mockSubmitPromptToAgentPty
 }))
 
 // The reuse path reads run history over the local runtime target, not IPC.
-vi.mock('@/components/automations/automation-host-client', () => ({
+vi.mock('@/components/automations/hosts/automation-host-client', () => ({
   listAutomationRunsForTarget: vi.fn().mockResolvedValue([])
 }))
 

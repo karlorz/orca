@@ -1,10 +1,10 @@
 import './orca-runtime-test-lifecycle.spec'
 import { describe, expect, it, vi } from 'vitest'
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-ipc-payload'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import {
   AgentStatusObservedPaneIdentities,
   recordObservedAgentStatusPaneIdentity
-} from './agent-status-observed-pane-identity'
+} from './terminal/identity/agent-status-observed-pane-identity'
 import { OrcaRuntimeService } from './orca-runtime-test-mocks.spec'
 import { createMobileCreateTestNotifier } from './orca-runtime-test-scenario-builders.spec'
 import {

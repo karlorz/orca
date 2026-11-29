@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import type { TuiAgent } from './tui-agent'
-import { isTuiAgent, TUI_AGENT_CONFIG } from './tui-agent-config'
-import { getTuiAgentRestSignal, type TuiAgentRestSignal } from './tui-agent-rest-signal'
+import type { TuiAgent } from './agent-launch/catalog/tui-agent'
+import { isTuiAgent, TUI_AGENT_CONFIG } from './agent-launch/catalog/tui-agent-config'
+import {
+  getTuiAgentRestSignal,
+  type TuiAgentRestSignal
+} from './agent-status/title/tui-agent-rest-signal'
 
 // Exhaustive Record forces each new agent’s evidence choice into review.
 const EXPECTED_REST_SIGNALS: Record<TuiAgent, TuiAgentRestSignal> = {
   dsh: 'hook-done',
   codex: 'synthetic-title',
   cursor: 'synthetic-title',
-  pi: 'synthetic-title',
-  omp: 'synthetic-title',
+  pi: 'title',
+  omp: 'title',
   droid: 'synthetic-title',
   hermes: 'synthetic-title',
   devin: 'synthetic-title',
@@ -20,7 +23,6 @@ const EXPECTED_REST_SIGNALS: Record<TuiAgent, TuiAgentRestSignal> = {
   opencode: 'title',
   opencode2: 'title',
   'mimo-code': 'title',
-  gemini: 'title',
   antigravity: 'title',
   // Jcode has a classified identity title; hook-done is trusted only for DSH’s enabled profile.
   jcode: 'title',

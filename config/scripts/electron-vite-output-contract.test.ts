@@ -15,9 +15,9 @@ import {
 } from '../build-plugins/bootstrap-fatal-exit-banner'
 import { createRequire } from 'node:module'
 import configureElectronVite, { electronViteConfig } from '../../electron.vite.config'
-import { BOOTSTRAP_FATAL_EXIT_GUARD_KEY } from '../../src/main/startup/bootstrap-fatal-exit-guard'
+import { BOOTSTRAP_FATAL_EXIT_GUARD_KEY } from '../../src/main/startup/process-failure/bootstrap-fatal-exit-guard'
 import { FOREIGN_SQLITE_READER_ENTRY_FILENAME } from '../../src/main/foreign-sqlite-readers/foreign-sqlite-reader-entry-path'
-import { ORCAD_CHILD_ENTRY_POINTS } from './orcad-entry-build.mjs'
+import { ORCAD_CHILD_ENTRY_POINTS } from './orcad-distribution/server-bundle/orcad-entry-build.mjs'
 
 type BootstrapProcessMock = EventEmitter & {
   env: Record<string, string>

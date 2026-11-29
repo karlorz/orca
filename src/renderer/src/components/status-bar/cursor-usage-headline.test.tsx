@@ -1,7 +1,10 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import type { ProviderRateLimits, RateLimitWindow } from '../../../../shared/rate-limit-types'
+import type {
+  ProviderRateLimits,
+  RateLimitWindow
+} from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { getUsageTone, ProviderSegment, UsageOverflowChip } from './StatusBarProviderSegment'
 import {
   getTightestUsageSection,
@@ -9,7 +12,7 @@ import {
   UsageRosterPanel,
   UsageRow
 } from './UsageRosterPanel'
-import { pickCollapsedUsageChips } from './status-bar-usage-collapse'
+import { pickCollapsedUsageChips } from './composition/status-bar-usage-collapse'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, values: Record<string, string> = {}) =>
@@ -19,11 +22,13 @@ vi.mock('@/i18n/i18n', () => ({
     )
 }))
 vi.mock('@/lib/agent-catalog-icon', () => ({ AgentIcon: () => null }))
-vi.mock('@/hooks/useResetCountdownClock', () => ({ useResetCountdownClock: () => 0 }))
+vi.mock('@/components/status-bar/usage/useResetCountdownClock', () => ({
+  useResetCountdownClock: () => 0
+}))
 vi.mock('@/components/ui/dropdown-menu', () => ({
   DropdownMenuItem: ({ children }: React.PropsWithChildren) => <div>{children}</div>
 }))
-vi.mock('@/components/settings/SettingsFormControls', () => ({
+vi.mock('@/components/settings/form-controls/SettingsFormControls', () => ({
   SettingsSegmentedControl: () => null
 }))
 

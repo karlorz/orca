@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   claimTerminalRightClickPasteMouseDown,
   isTerminalRightClickPasteGesture
-} from './terminal-right-click-paste-gesture'
+} from './input/paste/terminal-right-click-paste-gesture'
 
 describe('isTerminalRightClickPasteGesture', () => {
   const rightPress = { button: 2, ctrlKey: false }

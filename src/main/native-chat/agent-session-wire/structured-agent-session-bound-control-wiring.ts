@@ -1,21 +1,19 @@
 import type { AgentSessionControlTarget } from '../../../shared/agent-session-bound-control'
-import type { StructuredConversationCommandController } from './structured-conversation-command-controller'
-import type { StructuredAgentSessionMutationContext } from './structured-agent-session-mutation-context'
-import type { StructuredAgentSessionSendSettlement } from './structured-agent-session-send-settlement'
-import type { StructuredAgentSessionCaller } from './structured-agent-session-host-types'
-import { structuredAgentSessionMutationDelegates } from './structured-agent-session-host-mutations'
+import type { StructuredConversationCommandController } from './operations/structured-conversation-command-controller'
+import type { StructuredAgentSessionMutationContext } from './operations/structured-agent-session-mutation-context'
+import type { StructuredAgentSessionSendSettlement } from './delivery/structured-agent-session-send-settlement'
+import type { StructuredAgentSessionCaller } from './host/structured-agent-session-host-types'
+import type { structuredAgentSessionMutationDelegates } from './host/structured-agent-session-host-mutation-wiring'
 import { StructuredAgentSessionBoundControls } from './structured-agent-session-bound-controls'
 
 export function wireStructuredAgentSessionBoundControls(
   context: () => StructuredAgentSessionMutationContext,
   waitForSendSettlement: StructuredAgentSessionSendSettlement['wait'],
-  legacySend: StructuredConversationCommandController['send']
+  legacySend: StructuredConversationCommandController['send'],
+  legacyCancel: ReturnType<typeof structuredAgentSessionMutationDelegates>['cancel']
 ) {
   const controls = new StructuredAgentSessionBoundControls(context, waitForSendSettlement)
-  const mutations = structuredAgentSessionMutationDelegates(context)
-  const legacyCancel = mutations.cancel
   return {
-    ...mutations,
     controlTarget: controls.targets.resolve,
     send: (
       caller: StructuredAgentSessionCaller,

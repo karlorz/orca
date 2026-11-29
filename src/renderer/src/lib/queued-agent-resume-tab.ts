@@ -2,7 +2,7 @@ import type { AppState } from '@/store/types'
 import {
   agentProviderSessionsEqual,
   type SleepingAgentSessionRecord
-} from '../../../shared/agent-session-resume'
+} from '../../../shared/agent-session/lifecycle/agent-session-resume'
 
 export type QueuedAgentResumeState = {
   tabsByWorktree: Record<string, readonly { id: string }[]>

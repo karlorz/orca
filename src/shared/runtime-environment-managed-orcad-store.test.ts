@@ -2,27 +2,27 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { encodePairingOffer } from './pairing'
+import { encodePairingOffer } from './remote-runtime/pairing/pairing'
 import {
   getEnvironmentStorePath,
   listEnvironments,
   markEnvironmentUsed,
   removeEnvironment,
   updateEnvironmentFromPairingCode
-} from './runtime-environment-store'
+} from './remote-runtime/host-store/runtime-environment-store'
 import {
   addManagedOrcadEnvironment,
   moveManagedOrcadLocalPort,
   recordManagedOrcadMigration,
   refreshManagedOrcadPairing,
   removeManagedOrcadEnvironment
-} from './runtime-environment-managed-orcad-store'
+} from './remote-runtime/host-store/runtime-environment-managed-orcad-store'
 import {
   getRuntimeEnvironmentSidecarPath,
   readCurrentRuntimeEnvironmentSidecarEntry,
   writeRuntimeEnvironmentSidecarEntry
-} from './runtime-environment-sidecar'
-import { readPersistedEnvironmentStore } from './runtime-environment-store-file'
+} from './remote-runtime/host-store/runtime-environment-sidecar'
+import { readPersistedEnvironmentStore } from './remote-runtime/host-store/runtime-environment-store-file'
 import { getPreferredPairingOffer, getRuntimeSshAccess } from './runtime-environments'
 import { shippedBuildRewrite } from './runtime-environment-shipped-store.test-fixture'
 

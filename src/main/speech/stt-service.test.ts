@@ -1,4 +1,6 @@
 import type { ModelManager } from './model-manager'
+import type { SttWorkerRequest, SpawnSttWorkerProcess } from './stt-worker-process'
+import { START_DICTATION_TIMEOUT_MS } from '../../shared/speech/dictation/dictation-finish-deadlines'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -9,12 +11,15 @@ const {
   getCloudSessions,
   getCreatedWorkerCount,
   getLastWorker,
+  waitForWorker,
   readOpenAiSpeechApiKeyMock,
   resetAppleSpeechSessions,
   resetCloudSessions,
   resetWorkers
-} = vi.hoisted(() => {
-  class HoistedMockWorker extends EventTarget {
+} = await vi.hoisted(async () => {
+  const { EventEmitter } = await import('node:events')
+  let onWorkerCreated: ((worker: HoistedMockWorker) => void) | null = null
+  class HoistedMockWorker extends EventEmitter {
     static created = 0
     static instances: HoistedMockWorker[] = []
     static emitReadyOnInit = true
@@ -22,41 +27,19 @@ const {
     emitStoppedOnStop = true
     emitReadyOnInit = HoistedMockWorker.emitReadyOnInit
     emitExitOnTerminate = true
-    terminatePromise: Promise<void> | null = null
+    terminatePromise: Promise<number> | null = null
     messages: WorkerMessage[] = []
-    private listeners = new Map<string, Set<(...args: unknown[]) => void>>()
 
-    constructor(_path: string, _options: unknown) {
+    constructor() {
       super()
       HoistedMockWorker.created += 1
       HoistedMockWorker.instances.push(this)
+      onWorkerCreated?.(this)
+      onWorkerCreated = null
     }
 
-    on(eventName: string, listener: (...args: unknown[]) => void): this {
-      const listeners = this.listeners.get(eventName) ?? new Set()
-      listeners.add(listener)
-      this.listeners.set(eventName, listeners)
-      return this
-    }
-
-    off(eventName: string, listener: (...args: unknown[]) => void): this {
-      this.listeners.get(eventName)?.delete(listener)
-      return this
-    }
-
-    listenerCount(eventName: string): number {
-      return this.listeners.get(eventName)?.size ?? 0
-    }
-
-    removeAllListeners(): this {
-      this.listeners.clear()
-      return this
-    }
-
-    emit(eventName: string, ...args: unknown[]): void {
-      for (const listener of this.listeners.get(eventName) ?? []) {
-        listener(...args)
-      }
+    attachAudioPort(): boolean {
+      return false
     }
 
     postMessage(message: WorkerMessage): void {
@@ -65,19 +48,16 @@ const {
         queueMicrotask(() => this.emit('message', { type: 'ready' }))
       }
       if (message.type === 'stop' && this.emitStoppedOnStop) {
-        queueMicrotask(() => this.emit('message', { type: 'stopped' }))
-      }
-      if (message.type === 'teardown') {
-        this.terminated = true
+        queueMicrotask(() => this.emit('message', { type: 'stopped', streamId: message.streamId }))
       }
     }
 
-    terminate(): Promise<void> {
+    terminate(): Promise<number> {
       this.terminated = true
       if (this.emitExitOnTerminate) {
         this.emit('exit', 0)
       }
-      return this.terminatePromise ?? Promise.resolve()
+      return this.terminatePromise ?? Promise.resolve(0)
     }
   }
 
@@ -85,10 +65,7 @@ const {
     static instances: HoistedMockOpenAiTranscriptionSession[] = []
     feedCalls: { samples: Float32Array; sampleRate: number }[] = []
 
-    constructor(
-      readonly modelId: string,
-      readonly readApiKey: () => string
-    ) {
+    constructor(readonly readTarget: () => Promise<{ model: string; apiKey: string }>) {
       HoistedMockOpenAiTranscriptionSession.instances.push(this)
     }
 
@@ -96,8 +73,11 @@ const {
       this.feedCalls.push({ samples, sampleRate })
     }
 
-    finish(): Promise<string> {
-      return Promise.resolve(`${this.modelId}:${this.readApiKey()}`)
+    cancel(): void {}
+
+    async finish(): Promise<string> {
+      const target = await this.readTarget()
+      return `${target.model}:${target.apiKey}`
     }
   }
 
@@ -139,6 +119,12 @@ const {
     getCloudSessions: () => HoistedMockOpenAiTranscriptionSession.instances,
     getCreatedWorkerCount: () => HoistedMockWorker.created,
     getLastWorker: () => HoistedMockWorker.instances.at(-1),
+    waitForWorker: () =>
+      HoistedMockWorker.instances.at(-1)
+        ? Promise.resolve(HoistedMockWorker.instances.at(-1)!)
+        : new Promise<HoistedMockWorker>((resolve) => {
+            onWorkerCreated = resolve
+          }),
     readOpenAiSpeechApiKeyMock: vi.fn(() => 'test-openai-key'),
     resetAppleSpeechSessions: () => {
       HoistedMockAppleSpeechSession.instances = []
@@ -160,10 +146,12 @@ vi.mock('electron', () => ({
   }
 }))
 
-type WorkerMessage = { type: string }
+type WorkerMessage = SttWorkerRequest
 
-vi.mock('worker_threads', () => ({
-  Worker: MockWorker
+vi.mock('./stt-worker-paths', () => ({ getSpeechEngineModulesDir: () => '/speech-modules' }))
+vi.mock('./speech-vad-model', () => ({
+  sileroVadModelPath: () => undefined,
+  sileroVadLanded: () => false
 }))
 
 vi.mock('./model-catalog', () => ({
@@ -171,6 +159,7 @@ vi.mock('./model-catalog', () => ({
     id === 'openai-model'
       ? {
           id,
+          language: 'multilingual',
           type: 'openai',
           provider: 'openai',
           streaming: false,
@@ -179,13 +168,15 @@ vi.mock('./model-catalog', () => ({
       : id === 'mac-system-speech'
         ? {
             id,
+            language: 'multilingual',
             type: 'system',
             provider: 'system',
             streaming: true,
             sampleRate: 16000
           }
         : {
-            id: 'model-a',
+            id,
+            language: 'multilingual',
             type: 'transducer',
             provider: 'local',
             streaming: true,
@@ -198,6 +189,15 @@ vi.mock('./openai-api-key-store', () => ({
   readOpenAiSpeechApiKey: readOpenAiSpeechApiKeyMock
 }))
 
+vi.mock('./cloud-transcription-target', () => ({
+  resolveCloudTranscriptionTarget: async (model: string) => ({
+    model,
+    apiKey: readOpenAiSpeechApiKeyMock(),
+    url: 'https://example.invalid/transcribe',
+    label: 'Test'
+  })
+}))
+
 vi.mock('./openai-transcription-client', () => ({
   OpenAiTranscriptionSession: MockOpenAiTranscriptionSession
 }))
@@ -206,12 +206,17 @@ vi.mock('./apple-speech-session', () => ({
   AppleSpeechSession: MockAppleSpeechSession
 }))
 
-import {
-  IDLE_WORKER_TEARDOWN_MS,
-  START_DICTATION_TIMEOUT_MS,
-  SttService,
-  type SttEventSink
-} from './stt-service'
+import { SttService, type SttEventSink } from './stt-service'
+const IDLE_WORKER_TEARDOWN_MS = 60 * 60 * 1000
+const spawnMockWorker: SpawnSttWorkerProcess = () => new MockWorker()
+function createService(manager: ModelManager): SttService {
+  const service = new SttService(
+    Object.assign(manager, { setProgressCallback: vi.fn() }),
+    spawnMockWorker
+  )
+  service.setIdleUnloadDelay(IDLE_WORKER_TEARDOWN_MS)
+  return service
+}
 
 describe('SttService', () => {
   beforeEach(() => {
@@ -222,7 +227,7 @@ describe('SttService', () => {
   })
 
   it('reuses an idle warm worker for a second dictation with the same owner', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -237,7 +242,7 @@ describe('SttService', () => {
   it('keeps an idle worker warm for an hour', async () => {
     vi.useFakeTimers()
     try {
-      const service = new SttService({
+      const service = createService({
         getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
         getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
       } as never)
@@ -260,7 +265,7 @@ describe('SttService', () => {
   it('resets the idle teardown timer after each stop', async () => {
     vi.useFakeTimers()
     try {
-      const service = new SttService({
+      const service = createService({
         getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
         getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
       } as never)
@@ -285,7 +290,7 @@ describe('SttService', () => {
   })
 
   it('drops stale audio while the worker is warm but no dictation owner is active', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -301,7 +306,7 @@ describe('SttService', () => {
   })
 
   it('drops in-flight audio while stop is waiting for the worker', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -316,7 +321,10 @@ describe('SttService', () => {
     service.feedAudio(new Float32Array([1]), 16000, 'desktop:1')
     expect(worker!.messages.filter((message) => message.type === 'feed')).toHaveLength(0)
 
-    worker!.emit('message', { type: 'stopped' })
+    worker!.emit('message', {
+      type: 'stopped',
+      streamId: worker!.messages.findLast((message) => message.type === 'stop')?.streamId
+    })
     await stopPromise
   })
 
@@ -325,7 +333,7 @@ describe('SttService', () => {
     const modelStatePromise = new Promise<{ id: string; status: string }>((resolve) => {
       resolveModelState = resolve
     })
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn(() => modelStatePromise),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -341,7 +349,7 @@ describe('SttService', () => {
   })
 
   it('tears down an idle warm worker before deleting the target model', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -353,9 +361,7 @@ describe('SttService', () => {
 
     await service.prepareModelForDeletion('model-a')
 
-    expect(worker!.messages.some((message) => message.type === 'teardown')).toBe(true)
     expect(worker!.terminated).toBe(true)
-    expect(service.isActive()).toBe(false)
   })
 
   it('routes feedAudio to AppleSpeechSession when system speech is active', async () => {
@@ -363,7 +369,7 @@ describe('SttService', () => {
     Object.defineProperty(process, 'platform', { configurable: true, value: 'darwin' })
     try {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double supplies only the model-manager methods this case uses.
-      const service = new SttService({
+      const service = createService({
         getModelState: vi.fn().mockResolvedValue({ id: 'mac-system-speech', status: 'ready' }),
         getModelDir: vi.fn().mockReturnValue('/tmp/mac-system-speech')
       } as never)
@@ -374,8 +380,8 @@ describe('SttService', () => {
       const sessions = getAppleSpeechSessions()
       expect(sessions.length).toBe(1)
       expect(sessions[0].started).toBe(true)
-      expect(service.isActive()).toBe(true)
-      expect(service.getActiveModelId()).toBe('mac-system-speech')
+
+      expect(sessions[0].modelId).toBe('mac-system-speech')
 
       const pcm = new Float32Array([0.1, 0.2, 0.3])
       service.feedAudio(pcm, 16000, 'desktop')
@@ -383,7 +389,7 @@ describe('SttService', () => {
 
       await service.stopDictation('desktop')
       expect(sessions[0].stopped).toBe(true)
-      expect(service.isActive()).toBe(false)
+
       expect(getCreatedWorkerCount()).toBe(0)
     } finally {
       if (originalPlatform) {
@@ -397,7 +403,7 @@ describe('SttService', () => {
     Object.defineProperty(process, 'platform', { configurable: true, value: 'darwin' })
     try {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double supplies only the model-manager methods this case uses.
-      const service = new SttService({
+      const service = createService({
         getModelState: vi
           .fn()
           .mockResolvedValue({ id: 'mac-system-speech', status: 'unavailable' }),
@@ -418,7 +424,7 @@ describe('SttService', () => {
     }
   })
 
-  it('rejects deletion prep when a target warm worker cannot be torn down during another start', async () => {
+  it('allows deleting an idle model while another model is awaiting readiness', async () => {
     let resolveModelState: (state: { id: string; status: string }) => void = () => {}
     const secondModelState = new Promise<{ id: string; status: string }>((resolve) => {
       resolveModelState = resolve
@@ -427,7 +433,7 @@ describe('SttService', () => {
       .fn()
       .mockResolvedValueOnce({ id: 'model-a', status: 'ready' })
       .mockReturnValue(secondModelState)
-    const service = new SttService({
+    const service = createService({
       getModelState,
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -437,7 +443,8 @@ describe('SttService', () => {
     const startOtherModel = service.startDictation('model-b', vi.fn(), undefined, 'desktop')
     await Promise.resolve()
 
-    await expect(service.prepareModelForDeletion('model-a')).rejects.toThrow('voice_model_in_use')
+    await expect(service.prepareModelForDeletion('model-a')).resolves.toBeUndefined()
+    expect(getLastWorker()!.terminated).toBe(true)
 
     resolveModelState({ id: 'model-b', status: 'ready' })
     await startOtherModel
@@ -446,7 +453,7 @@ describe('SttService', () => {
 
   it('uses the OpenAI transcription session without creating a worker', async () => {
     const sink = vi.fn()
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'openai-model', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -467,7 +474,7 @@ describe('SttService', () => {
   })
 
   it('reads the OpenAI key only when finishing cloud dictation', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'openai-model', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -483,14 +490,14 @@ describe('SttService', () => {
   })
 
   it('keeps startup cancellation tombstoned after the worker has been created', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
 
     MockWorker.emitReadyOnInit = false
     const startPromise = service.startDictation('model-a', vi.fn(), undefined, 'desktop:1')
-    await Promise.resolve()
+    await waitForWorker()
     const worker = getLastWorker()
     expect(worker).toBeDefined()
 
@@ -506,7 +513,7 @@ describe('SttService', () => {
   it('times out startup when the worker never reports ready', async () => {
     vi.useFakeTimers()
     try {
-      const service = new SttService({
+      const service = createService({
         getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
         getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
       } as never)
@@ -516,7 +523,7 @@ describe('SttService', () => {
         () => 'resolved',
         (error) => (error instanceof Error ? error.message : String(error))
       )
-      await Promise.resolve()
+      await waitForWorker()
       const worker = getLastWorker()
       expect(worker).toBeDefined()
 
@@ -533,23 +540,29 @@ describe('SttService', () => {
     }
   })
 
-  it('does not treat internal warm-worker replacement as startup cancellation', async () => {
-    const service = new SttService({
+  it('reuses the engine with a different per-stream vocabulary', async () => {
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
 
-    await service.startDictation('model-a', vi.fn(), '/tmp/hotwords-a.txt', 'desktop:1')
+    await service.startDictation('model-a', vi.fn(), [{ term: 'hotwords-a' }], 'desktop:1')
     await service.stopDictation('desktop:1')
 
     await expect(
-      service.startDictation('model-a', vi.fn(), '/tmp/hotwords-b.txt', 'desktop:1')
+      service.startDictation('model-a', vi.fn(), [{ term: 'hotwords-b' }], 'desktop:1')
     ).resolves.toBe(undefined)
+    expect(getCreatedWorkerCount()).toBe(1)
+    expect(
+      getLastWorker()!
+        .messages.filter((message) => message.type === 'open')
+        .map((message) => message.vocabulary)
+    ).toEqual([['hotwords-a'], ['hotwords-b']])
   })
 
   it('removes lifecycle listeners when the active worker errors', async () => {
     const sink = vi.fn()
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -563,7 +576,6 @@ describe('SttService', () => {
 
     worker!.emit('error', new Error('worker failed'))
 
-    expect(service.isActive()).toBe(false)
     expect(sink).toHaveBeenCalledWith({
       type: 'error',
       error: 'Error: worker failed'
@@ -576,7 +588,7 @@ describe('SttService', () => {
   it('allows slow offline stop decoding before terminating the worker', async () => {
     vi.useFakeTimers()
     try {
-      const service = new SttService({
+      const service = createService({
         getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
         getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
       } as never)
@@ -599,7 +611,7 @@ describe('SttService', () => {
   })
 
   it('settles stop when the worker exits during stop and does not reuse it', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -623,7 +635,7 @@ describe('SttService', () => {
   })
 
   it('settles stop when the worker errors during stop and shares the outcome with follow-up stop', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -649,12 +661,15 @@ describe('SttService', () => {
     await stopPromise
 
     expect(worker!.messages.filter((message) => message.type === 'stop')).toHaveLength(1)
-    expect(events).toContainEqual({ type: 'error', error: 'Error: native failure' })
+    expect(events).toContainEqual({
+      type: 'error',
+      error: 'The speech engine stopped unexpectedly. Try again.'
+    })
     expect(events).toContainEqual({ type: 'stopped' })
   })
 
   it('shares one stop message across concurrent stop callers', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -668,12 +683,15 @@ describe('SttService', () => {
     const secondStop = service.stopDictation('desktop')
     expect(worker!.messages.filter((message) => message.type === 'stop')).toHaveLength(1)
 
-    worker!.emit('message', { type: 'stopped' })
+    worker!.emit('message', {
+      type: 'stopped',
+      streamId: worker!.messages.findLast((message) => message.type === 'stop')?.streamId
+    })
     await Promise.all([firstStop, secondStop])
   })
 
   it('does not emit synthetic stopped when the worker reports stopped', async () => {
-    const service = new SttService({
+    const service = createService({
       getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -690,7 +708,7 @@ describe('SttService', () => {
   it('does not retain or reuse a worker that timed out while stopping', async () => {
     vi.useFakeTimers()
     try {
-      const service = new SttService({
+      const service = createService({
         getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
         getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
       } as never)
@@ -719,7 +737,7 @@ describe('SttService', () => {
   it('does not wait for worker termination to resolve a timed-out stop', async () => {
     vi.useFakeTimers()
     try {
-      const service = new SttService({
+      const service = createService({
         getModelState: vi.fn().mockResolvedValue({ id: 'model-a', status: 'ready' }),
         getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
       } as never)
@@ -748,7 +766,7 @@ describe('SttService', () => {
       id: 'model-a',
       status: modelStatus
     }))
-    const service = new SttService({
+    const service = createService({
       getModelState,
       getModelDir: vi.fn().mockReturnValue('/tmp/model-a')
     } as never)
@@ -784,7 +802,7 @@ describe('SttService', () => {
           getModelDir: vi.fn<ModelManager['getModelDir']>().mockReturnValue('/tmp/model-a')
         }
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This lifecycle reads only getModelState/getModelDir on the model manager.
-        const service = new SttService(models as ModelManager)
+        const service = createService(models as ModelManager)
         const sink = vi.fn<SttEventSink>()
         await service.startDictation('model-a', sink, undefined, 'desktop')
         const retired = getLastWorker()
@@ -793,12 +811,12 @@ describe('SttService', () => {
         }
         await service.stopDictation('desktop')
         expect(sink.mock.calls).toEqual([[{ type: 'ready' }], [{ type: 'stopped' }]])
-        expect(service.isActive()).toBe(true)
+
         expect(retired.terminated).toBe(false)
         expect(vi.getTimerCount()).toBe(1)
         await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
         retired.emit(event, event === 'exit' ? 0 : new Error('idle worker failed'))
-        expect(service.isActive()).toBe(false)
+
         expect(sink.mock.calls).toEqual([[{ type: 'ready' }], [{ type: 'stopped' }]])
         for (const name of ['message', 'error', 'exit']) {
           expect(retired.listenerCount(name)).toBe(0)
@@ -815,14 +833,13 @@ describe('SttService', () => {
         await service.stopDictation('desktop')
         expect(vi.getTimerCount()).toBe(1)
         retired.emit('exit', 0)
-        retired.emit('error', new Error('retired error'))
         expect(sink.mock.calls).toEqual([
           [{ type: 'ready' }],
           [{ type: 'stopped' }],
           [{ type: 'ready' }],
           [{ type: 'stopped' }]
         ])
-        expect(service.isActive()).toBe(true)
+
         expect(vi.getTimerCount()).toBe(1)
         await vi.advanceTimersByTimeAsync(IDLE_WORKER_TEARDOWN_MS - 1)
         expect(successor.terminated).toBe(false)

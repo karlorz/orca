@@ -1,10 +1,10 @@
-import { AGENT_STATUS_ASSISTANT_MESSAGE_MAX_LENGTH } from '../../../../shared/agent-status-types'
+import { AGENT_STATUS_ASSISTANT_MESSAGE_MAX_LENGTH } from '../../../../shared/agent-status/contracts/agent-status-types'
 import type { AutomationRunOutputSnapshot } from '../../../../shared/automations-types'
 import {
   stripAnsiEscapeSequences,
   TERMINAL_CONTROL_CHARACTER_PATTERN
-} from '../../../../shared/ansi-escape-sequences'
-import { copyUtf16SuffixToOwnedString } from '../../../../shared/owned-utf16-suffix'
+} from '../../../../shared/terminal/protocol/escape/ansi-escape-sequences'
+import { copyUtf16SuffixToOwnedString } from '../../../../shared/text/owned-utf16-suffix'
 
 const MAX_OUTPUT_SNAPSHOT_CHARS = 256 * 1024
 const OUTPUT_SNAPSHOT_COMPACTION_HEAD_THRESHOLD = 64

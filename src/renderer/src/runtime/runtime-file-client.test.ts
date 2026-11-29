@@ -4,10 +4,13 @@ import {
   readRuntimeDirectory,
   renameRuntimePath,
   writeRuntimeFile
-} from './runtime-file-mutation-client'
-import { getRuntimeFileReadScope } from './runtime-file-routing'
-import { readRuntimeFileContent, readRuntimeFilePreview } from './runtime-file-read-client'
-import type { RuntimeReadableFileContent } from './runtime-file-client-types'
+} from './files/mutations/runtime-file-mutation-client'
+import { getRuntimeFileReadScope } from './files/runtime-file-routing'
+import {
+  readRuntimeFileContent,
+  readRuntimeFilePreview
+} from './files/reads/runtime-file-read-client'
+import type { RuntimeReadableFileContent } from './files/runtime-file-client-types'
 import {
   fsReadFile,
   fsWriteFile,
@@ -16,7 +19,7 @@ import {
   runtimeEnvironmentCall,
   installRuntimeFileClientEnvironment,
   type RuntimeRpcRequest
-} from './runtime-file-client-test-harness'
+} from './files/runtime-file-client-test-harness'
 
 installRuntimeFileClientEnvironment()
 

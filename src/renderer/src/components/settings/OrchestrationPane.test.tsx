@@ -1,25 +1,25 @@
 // @vitest-environment happy-dom
 
 import { act } from 'react'
-import type { AgentSkillSetupPanelProps } from './agent-skill-setup-panel-props'
+import type { AgentSkillSetupPanelProps } from '../skills/setup/agent-skill-setup-panel-props'
 import { planEntry, planOf, planOp } from '../skills/bundled-skill-plan-fixtures.test-support'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getOrchestrationUsageExamples } from '@/lib/orchestration-usage-examples'
-import { getDefaultSettings } from '../../../../shared/constants'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import { getOrchestrationUsageExamples } from '@/components/orchestration/setup/orchestration-usage-examples'
+import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { useAppStore } from '../../store'
-import { OrchestrationPane } from './OrchestrationPane'
-import { getOrchestrationPaneSearchEntries } from './orchestration-search'
-import { matchesSettingsSearch } from './settings-search'
+import { OrchestrationPane } from './orchestration/OrchestrationPane'
+import { getOrchestrationPaneSearchEntries } from './orchestration/orchestration-search'
+import { matchesSettingsSearch } from './search/settings-search'
 const mocks = vi.hoisted(() => ({
   panelProps: [] as Record<string, unknown>[],
   skillInstalled: true,
   updateSettings: vi.fn()
 }))
 
-vi.mock('./AgentSkillSetupPanel', () => ({
+vi.mock('../skills/setup/AgentSkillSetupPanel', () => ({
   AgentSkillSetupPanel: (props: AgentSkillSetupPanelProps) => {
     mocks.panelProps.push({ ...props })
     return (
@@ -47,7 +47,7 @@ vi.mock('./AgentSkillSetupPanel', () => ({
   }
 }))
 
-vi.mock('@/hooks/useInstalledAgentSkills', () => ({
+vi.mock('@/hooks/skills/discovery/useInstalledAgentSkills', () => ({
   GLOBAL_AGENT_SKILL_SOURCE_KINDS: ['home'],
   useInstalledAgentSkill: () => ({
     installed: mocks.skillInstalled,
@@ -83,7 +83,7 @@ vi.mock('@/hooks/useInstalledAgentSkills', () => ({
   })
 }))
 
-vi.mock('@/hooks/useDetectedAgents', () => ({
+vi.mock('@/lib/agent-session/launch/inventory/useDetectedAgents', () => ({
   useDetectedAgents: () => ({
     detectedIds: ['claude', 'codex', 'gemini'],
     isLoading: false,

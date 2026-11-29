@@ -4,17 +4,17 @@ import {
   type AgentSessionControlReceipt,
   type AgentSessionControlTarget
 } from '../../../shared/agent-session-bound-control'
-import type { AgentSessionOperationOutcome } from '../../../shared/agent-session-operation-ledger'
-import { readAgentJournalTurn } from '../../../shared/agent-session-turn-record'
+import type { AgentSessionOperationOutcome } from '../../../shared/agent-session/lifecycle/operations/agent-session-operation-ledger'
+import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type {
   AgentSessionCancelResult,
   AgentSessionMutationEnvelope,
   AgentSessionMutationResult,
   AgentSessionSendResult
-} from '../../../shared/agent-session-wire'
-import type { StructuredAgentSessionMutationContext } from './structured-agent-session-mutation-context'
-import type { StructuredAgentSessionCaller } from './structured-agent-session-host-types'
-import type { StructuredAgentSessionSendSettlement } from './structured-agent-session-send-settlement'
+} from '../../../shared/agent-session/agent-session-wire'
+import type { StructuredAgentSessionMutationContext } from './operations/structured-agent-session-mutation-context'
+import type { StructuredAgentSessionCaller } from './host/structured-agent-session-host-types'
+import type { StructuredAgentSessionSendSettlement } from './delivery/structured-agent-session-send-settlement'
 
 const StoredReceipt = z.strictObject({
   receipt: AgentSessionControlReceiptSchema,
@@ -125,7 +125,7 @@ export async function observeBoundControlReceipt<
         ended.fence === target.runtimeFence &&
         ended.rootGone
       let matchingEnd = false
-      session?.journal.visitItems((_itemId, _sequence, body) => {
+      await session?.journal.reads.visitItems({ kinds: ['turn'] }, (_itemId, _sequence, body) => {
         const turn = readAgentJournalTurn(body)
         if (
           turn?.turnId === target.turnId &&

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { OrcaCloudSession } from './profile-cloud-session-store'
+import type { OrcaCloudSession } from './cloud-session/profile-cloud-session-store'
 
 const safeStorageMock = vi.hoisted(() => ({
   decryptString: vi.fn((value: Buffer) => value.toString('utf-8')),
@@ -25,7 +25,7 @@ vi.mock('electron', () => ({
 
 async function loadSessionStore() {
   vi.resetModules()
-  return import('./profile-cloud-session-store')
+  return import('./cloud-session/profile-cloud-session-store')
 }
 
 function makeSession(): OrcaCloudSession {

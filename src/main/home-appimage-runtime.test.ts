@@ -8,8 +8,12 @@ const { appMock, createUpdaterMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({ app: appMock }))
-vi.mock('./daemon/daemon-provider-state', () => ({ getDaemonProvider: vi.fn() }))
-vi.mock('./daemon/daemon-provider-routing', () => ({ getAllDaemonAdapters: vi.fn() }))
+vi.mock('./daemon/providers/lifecycle/daemon-provider-state', () => ({
+  getDaemonProvider: vi.fn()
+}))
+vi.mock('./daemon/providers/lifecycle/daemon-provider-routing', () => ({
+  getAllDaemonAdapters: vi.fn()
+}))
 vi.mock('./home-appimage-electron-fetch', () => ({ fetchHomeUpdateViaElectron: vi.fn() }))
 vi.mock('./home-appimage-updater', () => ({ HomeAppImageUpdater: createUpdaterMock }))
 vi.mock('./orca-home-appimage-install', () => ({

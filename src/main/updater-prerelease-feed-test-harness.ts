@@ -1,5 +1,5 @@
 import { vi, type Mock } from 'vitest'
-import { isForkDesktopVersion } from '../shared/release-channel'
+import { isForkDesktopVersion } from '../shared/updater/release-channel'
 
 type UpdaterSpy = Mock<(...args: unknown[]) => unknown>
 

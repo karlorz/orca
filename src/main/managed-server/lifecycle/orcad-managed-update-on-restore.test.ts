@@ -1,6 +1,6 @@
-import type { ManagedServerUpdateDeps } from '../../ssh/managed-server-update-check'
+import type { ManagedServerUpdateDeps } from '../../ssh/host-server/managed-server-update-check'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SshTarget } from '../../../shared/ssh-types'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { ManagedOrcadAutoUpdateOutcome } from './orcad-managed-auto-update'
 import { MANAGED_ORCAD_RESTORE_HOLD_ENV } from '../../ssh/managed-orcad-restore-hold'
 import {

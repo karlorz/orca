@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { decodeAccountsSnapshot } from './accounts-snapshot'
+import { decodeAccountsSnapshot } from '../accounts/accounts-snapshot'
 
 function makeSnapshot(): unknown {
   return {

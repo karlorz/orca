@@ -6,7 +6,7 @@ import type * as AttachmentUploadModule from './native-chat-attachment-upload'
 import {
   holdBrowserAttachmentFiles,
   takeBrowserAttachmentFile
-} from '@/lib/browser-attachment-files'
+} from '@/lib/files/drop/browser-attachment-files'
 
 const mocks = vi.hoisted(() => ({
   storeState: { tabsByWorktree: { 'worktree-1': [{ id: 'tab-1' }] } },
@@ -35,10 +35,10 @@ vi.mock('./native-chat-attachment-upload', async (importOriginal) => ({
   uploadNativeChatSessionAttachmentPaths: mocks.uploadNativeChatSessionAttachmentPaths
 }))
 
-import { useNativeChatExternalAttachments } from './use-native-chat-external-attachments'
-import type { NativeChatPendingAttachmentChips } from './native-chat-session-attachment-drop'
-import type { AgentSessionAttachmentPathUploadResult } from '../../../../shared/agent-session-attachments'
-import { replaceRuntimeEnvironmentRevisions } from '@/runtime/runtime-environment-revision'
+import { useNativeChatExternalAttachments } from './attachments/intake/use-native-chat-external-attachments'
+import type { NativeChatPendingAttachmentChips } from './attachments/intake/native-chat-session-attachment-drop'
+import type { AgentSessionAttachmentPathUploadResult } from '../../../../shared/agent-session/agent-session-attachments'
+import { replaceRuntimeEnvironmentRevisions } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import type { NativeChatStructuredAttachmentSession } from './native-chat-attachment-upload'
 
 type HookApi = ReturnType<typeof useNativeChatExternalAttachments>

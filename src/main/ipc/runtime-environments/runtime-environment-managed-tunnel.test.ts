@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ServingModule from '../../managed-server/lifecycle/orcad-managed-serving'
 import type { ManagedOrcadStartListener } from '../../managed-server/lifecycle/orcad-managed-serving'
-import type { SshTarget } from '../../../shared/ssh-types'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 
 const mocks = vi.hoisted(() => {
   const startListener: { current: ManagedOrcadStartListener | null } = { current: null }
@@ -38,7 +38,9 @@ vi.mock('../../wsl/wsl-host-service-instance', () => ({
   getWslHostService: () =>
     mocks.hasWslService ? { ensureForRuntimeCall: mocks.ensureForRuntimeCall } : null
 }))
-vi.mock('../../ssh/managed-server-update-deps', () => ({ managedServerUpdateDeps: () => ({}) }))
+vi.mock('../../ssh/host-server/managed-server-update-deps', () => ({
+  managedServerUpdateDeps: () => ({})
+}))
 vi.mock('../../managed-server/lifecycle/orcad-managed-tunnel', () => ({
   ensureOrcadManagedTunnel: mocks.ensureTunnel,
   rebuildOrcadManagedTunnel: mocks.rebuildTunnel
@@ -50,7 +52,7 @@ vi.mock('../../managed-server/lifecycle/orcad-managed-update-on-restore', () => 
   updateManagedOrcadOnRestore: mocks.restoreUpdate,
   redeployStoppedManagedOrcad: mocks.redeploy
 }))
-vi.mock('../../ssh/ssh-host-server-status', () => ({ setSshHostServerStatus: vi.fn() }))
+vi.mock('../../ssh/host-server/ssh-host-server-status', () => ({ setSshHostServerStatus: vi.fn() }))
 vi.mock('../../ssh/targets/ssh-target-registry', () => ({ getSshTargetRegistryStore: () => null }))
 vi.mock('../ssh/ssh-ipc-context', () => ({
   connectionManager: null,
@@ -75,9 +77,9 @@ import { MANAGED_ORCAD_RESTORE_HOLD_ENV } from '../../ssh/managed-orcad-restore-
 import {
   installManagedOrcadStartStatus,
   resolveManagedRuntimeEnvironment
-} from './runtime-environment-managed-tunnel'
-import { WSL_HOSTS_GATED_OFF_MESSAGE } from '../../wsl/wsl-host-gate'
-import { WSL_HOSTS_INTERNAL_GATE_ENV } from '../../../shared/wsl-host-internal-gate'
+} from './managed-orcad/runtime-environment-managed-tunnel'
+import { WSL_HOSTS_GATED_OFF_MESSAGE } from '../../wsl/host-lifecycle/wsl-host-gate'
+import { WSL_HOSTS_INTERNAL_GATE_ENV } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-internal-gate'
 
 describe('resolving a managed runtime for a call', () => {
   beforeEach(() => {

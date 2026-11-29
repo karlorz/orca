@@ -1,18 +1,20 @@
 import { defineMethod } from '../../core'
-import { withTerminalCloseAttribution } from '../../terminal-close-attribution'
-import { TerminalClose } from '../../../../../shared/rpc-contract/terminal-unary-params'
+import { withTerminalCloseAttribution } from '../../terminal/terminal-close-attribution'
+import { TerminalClose } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
 import { classifyGcTerminalIdle } from '../../../../../shared/worktree-gc-terminal-idle'
 import type {
   RuntimeTerminalClose,
   RuntimeTerminalListResult,
   RuntimeTerminalRead
-} from '../../../../../shared/runtime-types'
+} from '../../../../../shared/terminal/runtime/runtime-terminal-contracts'
+import type { TerminalSurfaceCloseCapture } from '../../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-close'
 
 export type TerminalGcCloseParams = {
   terminal: string
   expectedIncarnationId?: string
   gcIdleTermMin?: number
   gcCoordHandle?: string
+  originalPresentation?: TerminalSurfaceCloseCapture
 }
 
 export type TerminalGcCloseRuntime = {
@@ -28,6 +30,7 @@ export type TerminalGcCloseRuntime = {
       expectedIncarnationId?: string
       gcIdleTermMin?: number
       gcCoordHandle?: string
+      originalPresentation?: TerminalSurfaceCloseCapture
     }
   ) => Promise<RuntimeTerminalClose>
 }
@@ -94,7 +97,9 @@ export async function closeTerminalFromRpc(
   if (params.gcIdleTermMin === undefined) {
     return runtime.closeTerminal(
       params.terminal,
-      expectedIncarnationId ? { expectedIncarnationId } : undefined
+      expectedIncarnationId || params.originalPresentation
+        ? { expectedIncarnationId, originalPresentation: params.originalPresentation }
+        : undefined
     )
   }
   if (!expectedIncarnationId) {
@@ -115,6 +120,7 @@ export async function closeTerminalFromRpc(
   return runtime.closeTerminal(params.terminal, {
     expectedIncarnationId,
     gcIdleTermMin: params.gcIdleTermMin,
+    originalPresentation: params.originalPresentation,
     ...(params.gcCoordHandle ? { gcCoordHandle: params.gcCoordHandle } : {})
   })
 }

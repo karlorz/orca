@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session-resume'
+import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 
 const mockKill = vi.fn().mockResolvedValue(undefined)
 const mockRuntimeCall = vi.fn().mockResolvedValue({
@@ -20,7 +20,7 @@ vi.stubGlobal('window', {
 import {
   capturedPanesByTabId,
   parkedWatchersByTabId
-} from '@/components/terminal-pane/terminal-parked-watcher-registry'
+} from '@/components/terminal-pane/parking/output-watchers/terminal-parked-watcher-registry'
 import {
   createTestStore,
   makeWorktree,

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { appImageNamespaceKey } from '../shared/appimage-cache-identity'
+import { appImageNamespaceKey } from '../shared/desktop-distribution/appimage/appimage-cache-identity'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { appRelaunchMock, hasSwitchMock, recordDurableCrashBreadcrumbMock, packageTypeMock } =
@@ -19,18 +19,25 @@ vi.mock('electron', () => ({
     commandLine: { hasSwitch: hasSwitchMock }
   }
 }))
-vi.mock('./linux-update-package-type', () => ({ getLinuxPackageType: packageTypeMock }))
+vi.mock('./updater/linux-package/linux-update-package-type', () => ({
+  getLinuxPackageType: packageTypeMock
+}))
 vi.mock('./windows/windows-administrator-status', () => ({
   getWindowsAdministratorStatus: vi.fn(async () => true)
 }))
-vi.mock('./daemon/daemon-provider-restart', () => ({ restartDaemon: vi.fn(async () => {}) }))
-vi.mock('./crash-reporting/durable-crash-breadcrumb', () => ({
+vi.mock('./daemon/providers/lifecycle/daemon-provider-restart', () => ({
+  restartDaemon: vi.fn(async () => {})
+}))
+vi.mock('./crash-reporting/breadcrumbs/durable-crash-breadcrumb', () => ({
   recordDurableCrashBreadcrumb: recordDurableCrashBreadcrumbMock
 }))
 
-import { relaunchApp } from './app-relaunch'
+import { relaunchApp } from './startup/quit/app-relaunch'
 import { restartLocalTerminalsAfterElevation } from './windows/windows-administrator-restart'
-import { _resetHydrateShellPathCache, _setLaunchPathForTests } from './startup/hydrate-shell-path'
+import {
+  _resetHydrateShellPathCache,
+  _setLaunchPathForTests
+} from './startup/shell-environment/hydrate-shell-path'
 
 beforeEach(() => {
   packageTypeMock.mockReset().mockReturnValue('non-root')

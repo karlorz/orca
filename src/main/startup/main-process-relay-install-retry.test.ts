@@ -25,7 +25,7 @@ vi.mock('electron', () => ({
 }))
 vi.mock('./main-process-state', () => ({ mainProcessState: mocks.state }))
 vi.mock('./main-process-relay-status', () => ({ publishDesktopRelayStatus: vi.fn() }))
-vi.mock('../orca-profiles/profile-cloud-auth-config', () => ({
+vi.mock('../orca-profiles/cloud-auth/profile-cloud-auth-config', () => ({
   getOrcaCloudAuthConfig: () => ({ configured: false })
 }))
 vi.mock('../orca-profiles/profile-storage-paths', () => ({ getProfileUserDataPath: () => '/tmp' }))
@@ -35,14 +35,14 @@ vi.mock('../runtime/mobile-cloud-relay/desktop-relay-service', () => ({
 vi.mock('../runtime/mobile-cloud-relay/desktop-relay-service-installer', () => ({
   createDesktopRelayServiceInstaller: () => ({ ensure: mocks.ensure, authChanged: vi.fn() })
 }))
-vi.mock('../runtime/mobile-cloud-relay/relay-retry-schedule', () => ({
+vi.mock('../runtime/mobile-cloud-relay/authentication/relay-retry-schedule', () => ({
   RelayRetrySchedule: vi.fn(() => {
     mocks.retryScheduleConstructed()
     return {}
   })
 }))
 
-import { startDesktopRelayService } from './main-process-relay-startup'
+import { startDesktopRelayService } from './cloud-startup/main-process-relay-startup'
 
 function runtimeRpc() {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: startup only registers the installer hook on the RPC server.

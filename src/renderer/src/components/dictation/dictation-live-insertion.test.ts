@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { registerDictationTerminalTarget } from './dictation-insertion-target'
 import { createDictationLiveInserter } from './dictation-live-insertion'
 
 describe('createDictationLiveInserter', () => {
@@ -60,6 +61,8 @@ describe('createDictationLiveInserter', () => {
     inserter.applyPartial('hello')
     element.value = 'hexxo'
     expect(inserter.applyPartial('hello world')).toBe(false)
+    expect(inserter.freezeSegment('hello world again')).toBe(false)
+    expect(element.value).toBe('hexxo')
   })
 
   it('is disabled when no insertion target was captured', () => {
@@ -68,41 +71,56 @@ describe('createDictationLiveInserter', () => {
     expect(inserter.applyPartial('hello')).toBe(false)
   })
 
-  it('dispatches dictation:replaceText event with liveSegment on terminal target', () => {
-    const events: CustomEvent[] = []
-    const listener = (event: Event) => {
-      events.push(event as CustomEvent)
-    }
-    document.addEventListener('dictation:replaceText', listener)
-
+  it('waits for terminal writes and stops advancing after a refused partial', async () => {
+    const pane = document.createElement('div')
+    document.body.append(pane)
+    const replace = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    const unregister = registerDictationTerminalTarget('tab-1', {
+      insert: async () => true,
+      pressEnter: async () => {},
+      replace: () => replace
+    })
     try {
       const inserter = createDictationLiveInserter({
         kind: 'terminal',
         tabId: 'tab-1',
-        paneId: 2
-      })
-
-      expect(inserter.applyPartial('你好')).toBe(true)
-      expect(events).toHaveLength(1)
-      expect(events[0].detail).toEqual({
-        tabId: 'tab-1',
         paneId: 2,
-        backspaces: 0,
-        text: '你好',
-        liveSegment: ''
+        pane
       })
-
-      expect(inserter.applyPartial('世界')).toBe(true)
-      expect(events).toHaveLength(2)
-      expect(events[1].detail).toEqual({
-        tabId: 'tab-1',
-        paneId: 2,
-        backspaces: 2,
-        text: '世界',
-        liveSegment: '你好'
-      })
+      expect(inserter.applyPartial('hello')).toBe(true)
+      expect(inserter.applyPartial('hello world')).toBe(true)
+      expect(await inserter.freezeSegment('final words')).toBe(false)
+      expect(replace.mock.calls).toEqual([
+        ['', 'hello'],
+        ['hello', 'hello world']
+      ])
+      expect(inserter.applyPartial('later')).toBe(false)
     } finally {
-      document.removeEventListener('dictation:replaceText', listener)
+      unregister()
+    }
+  })
+
+  it('refuses a final after the captured terminal registration is replaced', async () => {
+    const pane = document.createElement('div')
+    document.body.append(pane)
+    const input = {
+      insert: async () => true,
+      pressEnter: async () => {},
+      replace: () => vi.fn(async () => true)
+    }
+    const unregister = registerDictationTerminalTarget('tab-1', input)
+    const inserter = createDictationLiveInserter({
+      kind: 'terminal',
+      tabId: 'tab-1',
+      paneId: 2,
+      pane
+    })
+    const unregisterNext = registerDictationTerminalTarget('tab-1', { ...input })
+    try {
+      expect(await inserter.freezeSegment('hello')).toBe(false)
+    } finally {
+      unregister()
+      unregisterNext()
     }
   })
 })

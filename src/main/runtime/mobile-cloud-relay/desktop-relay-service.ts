@@ -1,38 +1,38 @@
-import type { OrcaCloudAuthConfig } from '../../orca-profiles/profile-cloud-auth-config'
-import type { MobilePairingConnectionContext } from '../runtime-rpc/runtime-rpc-pairing-types'
-import type { OrcaRuntimeRpcServer } from '../runtime-rpc'
+import type { OrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
+import type { MobilePairingConnectionContext } from '../rpc/server/runtime-rpc-pairing-types'
+import type { OrcaRuntimeRpcServer } from '../rpc/server/runtime-rpc'
 import type {
   DeviceCredentialInstalled,
   PairingGetEndpointsParams,
   PairingGetEndpointsResult,
   PairingProvisionRelayParams
-} from '../../../shared/mobile-relay-credential-contract'
-import type { RelayHostCloseReason } from '../../../shared/relay-host-close-reason'
-import { readRelayAuthContext } from './relay-auth-context'
-import { relayIdentityKey } from './relay-auth-identity'
-import { RelayAuthCoordinator } from './relay-auth-coordinator'
-import { RelayUnavailableError } from './relay-readiness'
-import { RelaySessionBroker } from './relay-session-broker'
-import type { RelayBrokerStatus } from './relay-session-broker-contract'
-import type { PairingRelay } from '../../../shared/mobile-relay-pairing-offer'
+} from '../../../shared/remote-runtime/relay/mobile-relay-credential-contract'
+import type { RelayHostCloseReason } from '../../../shared/remote-runtime/relay/relay-host-close-reason'
+import { readRelayAuthContext } from './authentication/relay-auth-context'
+import { relayIdentityKey } from './authentication/relay-auth-identity'
+import { RelayAuthCoordinator } from './authentication/relay-auth-coordinator'
+import { RelayUnavailableError } from './authentication/relay-readiness'
+import { RelaySessionBroker } from './session-lifecycle/relay-session-broker'
+import type { MobileRelayStatusPublisher } from '../../../shared/remote-runtime/relay/mobile-relay-status'
+import type { PairingRelay } from '../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import type {
   RelayRevokeOutbox,
   RelayDeviceBinding,
   RelayRevokeOutboxItem
-} from './relay-revoke-outbox'
-import { deriveRelayHostId } from './relay-http-client'
-import { RelayDemandLedger } from './relay-demand-ledger'
-import { pairingAuthorizationForContext } from './relay-pairing-authorization'
-import { createRelayRegionPreferenceReader } from './relay-region-preference-reader'
+} from './pairing/relay-revoke-outbox'
+import { pairingAuthorizationForContext } from './pairing/relay-pairing-authorization'
+import { deriveRelayHostId } from './director/relay-http-client'
+import { RelayDemandLedger } from './demand/relay-demand-ledger'
+import { createRelayRegionPreferenceReader } from './region-selection/relay-region-preference-reader'
 
-export { pairingAuthorizationForContext } from './relay-pairing-authorization'
+export { pairingAuthorizationForContext } from './pairing/relay-pairing-authorization'
 
 type DesktopRelayServiceOptions = {
   authConfig: OrcaCloudAuthConfig
   userDataPath: string
   appVersion: string
   runtimeRpc: OrcaRuntimeRpcServer
-  onStatus: (status: RelayBrokerStatus, cellUrl?: string) => void
+  onStatus: MobileRelayStatusPublisher
 }
 
 // Revive dead brokers lacking retry timers (sleep/token expiry) without requiring user Retry.
@@ -65,7 +65,8 @@ export class DesktopRelayService {
     })
     const regionPreference = createRelayRegionPreferenceReader(options)
     this.coordinator = new RelayAuthCoordinator({
-      readContext: (opt) => readRelayAuthContext(options.authConfig, options.userDataPath, opt),
+      readContext: (optionsForRead) =>
+        readRelayAuthContext(options.authConfig, options.userDataPath, optionsForRead),
       hasDemand: ({ identity }) => this.demandLedger.hasDemand(relayIdentityKey(identity)),
       openBroker: async ({ context, isCurrent, refreshAccessToken }) => {
         const broker = await RelaySessionBroker.connect({
@@ -77,10 +78,9 @@ export class DesktopRelayService {
           mobileSocketWiring,
           isCurrent,
           refreshAccessToken,
-          // Why: a 4401 control close means the relay token's parent session
-          // is dead; the coordinator fences that broker and remints through a
-          // force-refreshed session within seconds, not a drain-retry loop.
           onBadOuterCredential: () => this.coordinator.reconcileAfterBadOuterCredential(),
+          // A self-closed broker is neither live nor recovering, so this rebuilds it now.
+          onSelfClose: () => this.ensureLive(),
           resolvePreferredRegion: regionPreference.resolvePreferredRegion,
           measureRegionDecision: regionPreference.measureRegionDecision,
           onAssignedCellActive: regionPreference.noteAssignedCell,

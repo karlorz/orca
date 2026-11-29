@@ -1,11 +1,14 @@
-import { parseExecutionHostId, toRuntimeExecutionHostId } from '../../../shared/execution-host'
-import type { ExecutionHostId } from '../../../shared/execution-host'
+import {
+  parseExecutionHostId,
+  toRuntimeExecutionHostId
+} from '../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { preferredRuntimeOwnerEnvironmentIds } from '../../../shared/runtime-environment-owner'
 import type {
   RuntimeOwnerEnvironment,
   RuntimeOwnerStatus
 } from '../../../shared/runtime-environment-owner'
-import type { WorktreeOperationRouteState } from './worktree-operation-route'
+import type { WorktreeOperationRouteState } from './workspace/ownership/worktree-operation-route'
 
 const catalogIndexes = new WeakMap<
   readonly RuntimeOwnerEnvironment[],

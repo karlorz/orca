@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import nacl from 'tweetnacl'
-import type { OrcaCloudAuthConfig } from '../../orca-profiles/profile-cloud-auth-config'
-import type { RelayHostHelloAckMessage } from './relay-control-protocol'
-import type * as RelayHttpClientModule from './relay-http-client'
+import type { OrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
+import type { RelayHostHelloAckMessage } from './control-channel/relay-control-protocol'
+import type * as RelayHttpClientModule from './director/relay-http-client'
 
 const fakes = vi.hoisted(() => ({
   controls: [] as {
@@ -30,6 +30,7 @@ const fakes = vi.hoisted(() => ({
     start: ReturnType<typeof vi.fn>
     stop: ReturnType<typeof vi.fn>
     setGeneration: ReturnType<typeof vi.fn>
+    setDataOrigin: ReturnType<typeof vi.fn>
     metadataFor: ReturnType<typeof vi.fn>
     openConnection: ReturnType<typeof vi.fn>
   }[],
@@ -38,13 +39,13 @@ const fakes = vi.hoisted(() => ({
   assign: vi.fn()
 }))
 
-vi.mock('./relay-http-client', async (importOriginal) => ({
+vi.mock('./director/relay-http-client', async (importOriginal) => ({
   ...(await importOriginal<typeof RelayHttpClientModule>()),
   exchangeRelayAuthorization: fakes.exchange,
   requestRelayAssignment: fakes.assign
 }))
 
-vi.mock('./relay-control-client', () => ({
+vi.mock('./control-channel/relay-control-client', () => ({
   RelayControlClient: class {
     connect = fakes.controlConnect
     closeNow = vi.fn()
@@ -75,11 +76,12 @@ vi.mock('./relay-control-client', () => ({
   }
 }))
 
-vi.mock('../rpc/relay-transport', () => ({
+vi.mock('../rpc/transports/relay-transport', () => ({
   CloudRelayTransport: class {
     start = vi.fn().mockResolvedValue(undefined)
     stop = vi.fn().mockResolvedValue(undefined)
     setGeneration = vi.fn()
+    setDataOrigin = vi.fn()
     metadataFor = vi.fn()
     hasConnection = vi.fn(() => false)
     openConnection = vi.fn().mockResolvedValue(undefined)
@@ -90,12 +92,12 @@ vi.mock('../rpc/relay-transport', () => ({
   }
 }))
 
-import { RelaySessionBroker } from './relay-session-broker'
-import { StaleRelayBrokerError } from './relay-session-broker-contract'
-import { RelayHttpError } from './relay-http-client'
-import { RelayAuthCoordinator } from './relay-auth-coordinator'
-import type { RelayAuthContext } from './relay-auth-identity'
-import { RELAY_HOST_CLOSE_REASON } from '../../../shared/relay-host-close-reason'
+import { RelaySessionBroker } from './session-lifecycle/relay-session-broker'
+import { StaleRelayBrokerError } from './session-lifecycle/relay-session-broker-contract'
+import { RelayHttpError } from './director/relay-http-client'
+import { RelayAuthCoordinator } from './authentication/relay-auth-coordinator'
+import type { RelayAuthContext } from './authentication/relay-auth-identity'
+import { RELAY_HOST_CLOSE_REASON } from '../../../shared/remote-runtime/relay/relay-host-close-reason'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

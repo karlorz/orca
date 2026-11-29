@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { ALL_RPC_METHODS } from './rpc/methods'
-import { MOBILE_RPC_METHOD_ALLOWLIST } from './runtime-rpc/runtime-rpc-mobile-method-allowlist'
+import { MOBILE_RPC_METHOD_ALLOWLIST } from './rpc/server/runtime-rpc-mobile-method-allowlist'
 
 const MOBILE_DYNAMIC_RPC_METHODS = [
   // Computed sendRequest names evade the literal source scan.
@@ -167,7 +167,7 @@ describe('mobile RPC allowlist', () => {
     vi.doMock('../../shared/sidebar-inputs-switch', () => ({ ORCA_SIDEBAR_INPUTS_IS_MAIN: true }))
     try {
       const { MOBILE_RPC_METHOD_ALLOWLIST: switchedOn } =
-        await import('./runtime-rpc/runtime-rpc-mobile-method-allowlist')
+        await import('./rpc/server/runtime-rpc-mobile-method-allowlist')
       const { ALL_RPC_METHODS: switchedOnMethods } = await import('./rpc/methods')
       const registered = new Set<string>(switchedOnMethods.map((method) => method.name))
       for (const method of MOBILE_SIDEBAR_INPUTS_RPC_METHODS) {

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { AddRepoDialogStep } from './add-repo-dialog-types'
+import type { AddRepoDialogStep } from './project-admission/dialog/add-repo-dialog-types'
 
 export function useAddRepoDialogChromeHandlers({
   closeModal,

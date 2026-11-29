@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveHostEndpointEdit } from './host-endpoint-edit'
+import { resolveHostEndpointEdit } from './hosts/host-endpoint-edit'
 import {
   isLocalPlaintextHost,
   PLAINTEXT_BARE_HOST_ERROR,

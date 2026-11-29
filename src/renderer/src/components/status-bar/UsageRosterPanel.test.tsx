@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProviderRateLimits } from '../../../../shared/rate-limit-types'
+import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 const mocks = vi.hoisted(() => ({
   now: 1_000_000_000,
@@ -17,7 +17,7 @@ vi.mock('@/i18n/i18n', () => ({
 vi.mock('@/lib/agent-catalog-icon', () => ({
   AgentIcon: ({ agent }: { agent: string }) => <span data-agent-icon={agent} />
 }))
-vi.mock('@/hooks/useResetCountdownClock', () => ({
+vi.mock('@/components/status-bar/usage/useResetCountdownClock', () => ({
   useResetCountdownClock: mocks.useResetCountdownClock
 }))
 vi.mock('@/components/ui/dropdown-menu', () => ({
@@ -29,7 +29,7 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
 }))
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { UsageRosterPanel, UsageRow } from './UsageRosterPanel'
+import { UsageRosterPanel, UsageRow } from './usage/UsageRosterPanel'
 
 const signedOutCodex: ProviderRateLimits = {
   provider: 'codex',

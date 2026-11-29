@@ -1,10 +1,10 @@
-import { activateTabAndFocusPane } from '@/lib/activate-tab-and-focus-pane'
-import { verifyTerminalRevealIdentity } from '@/lib/terminal-reveal-identity'
-import { revealWorkspaceSurface } from '@/lib/workspace-surface-reveal'
+import { activateTabAndFocusPane } from '@/lib/workspace/tabs/activate-tab-and-focus-pane'
+import { verifyTerminalRevealIdentity } from '@/lib/workspace/tabs/terminal-reveal-identity'
+import { revealWorkspaceSurface } from '@/lib/workspace/activation/workspace-surface-reveal'
 import type {
   AgentProviderSessionMetadata,
   SleepingAgentLaunchConfig
-} from '../../../../shared/agent-session-resume'
+} from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { AppState } from '../../store/types'
 
 // Verified session navigation (switch-origin/switch-session) surfaces the already-bound tab.

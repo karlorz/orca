@@ -11,7 +11,7 @@ import {
   cleanupE2EDaemons,
   closeElectronAppForE2E,
   readDaemonPidFiles
-} from './electron-process-shutdown'
+} from '../desktop/electron-fixtures/electron-process-shutdown'
 
 function exitedAppFixture() {
   const proc = Object.assign(new EventEmitter(), {

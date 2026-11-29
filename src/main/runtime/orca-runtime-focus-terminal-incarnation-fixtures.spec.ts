@@ -1,6 +1,6 @@
 import './orca-runtime-test-lifecycle.spec'
-import type { TerminalPaneLayoutNode } from '../../shared/terminal-tab-types'
-import type { RuntimeStore } from './runtime-store-contract'
+import type { TerminalPaneLayoutNode } from '../../shared/workspace-layout/terminal-tab-types'
+import type { RuntimeStore } from './construction/runtime-store-contract'
 import { vi } from 'vitest'
 import { createMobileCreateTestNotifier } from './orca-runtime-test-scenario-builders.spec'
 import { OrcaRuntimeService } from './orca-runtime-test-mocks.spec'

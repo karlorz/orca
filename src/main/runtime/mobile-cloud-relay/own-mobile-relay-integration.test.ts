@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import nacl from 'tweetnacl'
-import { deriveRelayHostId } from './relay-http-client'
+import { deriveRelayHostId } from './director/relay-http-client'
 import { listenOwnMobileRelay } from './own-mobile-relay-http'
 
 const defaultOperator = {

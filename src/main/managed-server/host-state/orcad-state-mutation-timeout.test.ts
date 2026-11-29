@@ -4,13 +4,13 @@ import type * as ExecCommandModule from '../../ssh/remote-exec/remote-exec-comma
 import type * as RecordFile from '../install/orcad-remote-record-file'
 import type * as InstallLock from '../install/remote-install-lock'
 import type * as VersionedInstall from '../install/remote-versioned-install'
-import type * as ShellArgumentQuoting from '../../../shared/shell-argument-quoting'
+import type * as ShellArgumentQuoting from '../../../shared/shell/launch/shell-argument-quoting'
 
 vi.mock('../../ssh/remote-exec/remote-exec-command', async (importOriginal) => ({
   ...(await importOriginal<typeof ExecCommandModule>()),
   execCommand: vi.fn()
 }))
-vi.mock('../../../shared/shell-argument-quoting', async (importOriginal) => ({
+vi.mock('../../../shared/shell/launch/shell-argument-quoting', async (importOriginal) => ({
   ...(await importOriginal<typeof ShellArgumentQuoting>()),
   quotePosixShell: (s: string) => `'${s}'`
 }))
@@ -30,7 +30,7 @@ vi.mock('../install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() 
 vi.mock('../install/orcad-remote-preflight', () => ({
   preflightInstalledOrcad: vi.fn()
 }))
-vi.mock('../../ssh/orcad-local-build-hash', () => ({
+vi.mock('../install/orcad-local-build-hash', () => ({
   computeLocalOrcadBuildHash: () => 'abc123def4567890'
 }))
 
@@ -41,17 +41,17 @@ import {
 } from '../../ssh/remote-exec/remote-exec-command'
 import { acquireInstallLock } from '../install/remote-install-lock'
 import { writeAtomicOrcadRemoteRecord } from '../install/orcad-remote-record-file'
-import { deployOrcad } from '../../ssh/orcad-remote-deploy'
+import { deployOrcad } from '../install/orcad-remote-deploy'
 import { rollbackOrcad } from '../install/orcad-remote-rollback'
 import { recoverInterruptedOrcadActivation } from '../activation/orcad-activation-recovery'
-import { getRemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import { getRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 import {
   BUILD_HASH,
   FakeOrcadHost,
   NEW,
   OLD
 } from '../activation/orcad-activation-host-test-harness'
-import { isSnapshotCaptureCommand } from '../../ssh/orcad-snapshot-capture-command'
+import { isSnapshotCaptureCommand } from '../activation/testing/orcad-snapshot-capture-command'
 import { unusedOrcadHostTransport } from '../../ssh/unused-host-transport.test-fixture'
 
 let host = new FakeOrcadHost()

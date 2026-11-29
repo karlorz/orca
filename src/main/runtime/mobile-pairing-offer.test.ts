@@ -12,7 +12,7 @@ import {
   createDesktopMobilePairingOffer,
   registerDesktopMobilePairingOffers
 } from './mobile-pairing-offer'
-import type { MobilePairingOffer } from './runtime-rpc/runtime-rpc-pairing-types'
+import type { MobilePairingOffer } from './rpc/server/runtime-rpc-pairing-types'
 
 const SENTINEL = 'orca://pair#test-sentinel-mobile-offer'
 

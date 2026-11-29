@@ -1,7 +1,9 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
+import { radii, spacing, typography } from '../theme/mobile-theme'
 
-export const styles = StyleSheet.create({
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+
+const stylesSheet = themedStyleSheet((colors) => ({
   container: {
     flex: 1,
     backgroundColor: colors.bgBase,
@@ -38,7 +40,7 @@ export const styles = StyleSheet.create({
   },
   section: {
     backgroundColor: colors.bgPanel,
-    borderRadius: radii.card,
+    borderRadius: radii.surface,
     overflow: 'hidden'
   },
   sectionTopGap: { marginTop: spacing.xs },
@@ -78,7 +80,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.button,
+    borderRadius: radii.control,
     backgroundColor: colors.bgBase
   },
   speedSegmentActive: {
@@ -97,7 +99,7 @@ export const styles = StyleSheet.create({
     marginTop: spacing.xs,
     marginBottom: spacing.xs,
     backgroundColor: colors.bgPanel,
-    borderRadius: radii.button,
+    borderRadius: radii.control,
     padding: 3
   },
   languageTab: {
@@ -105,7 +107,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.button - 1
+    borderRadius: radii.control - 1
   },
   languageTabActive: {
     backgroundColor: colors.bgRaised
@@ -181,4 +183,8 @@ export const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     textAlign: 'center'
   }
-})
+}))
+
+export function usePetSpeechSettingsStyles() {
+  return useThemedStyles(stylesSheet)
+}

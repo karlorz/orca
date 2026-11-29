@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AgentHookServer } from '../agent-hooks/server'
-import { makePaneKey } from '../../shared/stable-pane-id'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 import type { AutomationRun } from '../../shared/automations-types'
 import { createAutomationAgentResultSource } from './automation-run-agent-result-source'
 import { AutomationRunResultCapture } from './automation-run-result-capture'
-import { RelayAgentHookServer } from '../../wsl-guest/agent-hook-server'
+import { RelayAgentHookServer } from '../../wsl-guest/agent-hooks/server/agent-hook-server'
 
 const paneKey = makePaneKey('tab-report', '11111111-1111-4111-8111-111111111111')
 const sessionId = '019e37f4-5135-7b63-a4ab-6d13aa6bf532'

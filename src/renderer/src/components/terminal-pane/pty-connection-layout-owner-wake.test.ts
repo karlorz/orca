@@ -1,17 +1,17 @@
 import { bindPtyConnectionTestMocks } from './pty-connection-mocks.spec'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session-resume'
-import { flushAsyncTicks } from './pty-connection-test-async'
+import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
+import { flushAsyncTicks } from './pty-connection/test-fixtures/pty-connection-test-async'
 import {
   leafIdForPane,
   createMockTransport,
   createPane,
   createManager
-} from './pty-connection-test-pane-fixtures'
+} from './pty-connection/test-fixtures/pty-connection-test-pane-fixtures'
 import { buildPaneConnectionDeps } from './pty-connection-test-deps'
 import { createInitialStoreState } from './pty-connection-test-store-fixtures'
 import type { StoreState } from './pty-connection-test-store-state'
-import type { MockTransport } from './pty-connection-test-pane-fixtures'
+import type { MockTransport } from './pty-connection/test-fixtures/pty-connection-test-pane-fixtures'
 import {
   installTerminalTestGlobals,
   restoreTerminalTestGlobals
@@ -26,14 +26,16 @@ import { mockPanePtyArgs } from './pty-connection-test-connect-mock-pane'
 
 const mocks = vi.hoisted(() => ({ wake: vi.fn() }))
 
-vi.mock('../../../../shared/layout-owner-switch', () => ({ ORCA_LAYOUT_OWNER_IS_MAIN: true }))
+vi.mock('../../../../shared/workspace-layout/layout-owner-switch', () => ({
+  ORCA_LAYOUT_OWNER_IS_MAIN: true
+}))
 // Main's answer to the window's layout commands, as a switch-on build sends them.
 vi.mock('@/runtime/runtime-rpc-client', async (importOriginal) =>
   (
-    await import('@/runtime/layout-apply-test-transport.test-fixture')
+    await import('@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture')
   ).runtimeRpcClientWithLayoutApply(await importOriginal())
 )
-vi.mock('@/store/terminals/terminal-sleep-layout-owner', () => ({
+vi.mock('@/store/terminals/sleep/terminal-sleep-layout-owner', () => ({
   recordPaneWakeThroughLayoutOwner: mocks.wake
 }))
 

@@ -1,4 +1,4 @@
-import { StructuredAgentSessionHost } from './structured-agent-session-host'
+import { StructuredAgentSessionHost } from './host/structured-agent-session-host'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BOUND_CALLER,
@@ -7,8 +7,8 @@ import {
   boundStop,
   openBoundControlRig
 } from './structured-agent-session-bound-control.test-fixture'
-import { HOST_TEST_SESSION } from './structured-agent-session-host-test-data'
-import { openTestAgentSessionRecordStore } from '../../runtime/agent-session-record-store-test-harness'
+import { HOST_TEST_SESSION } from './host/testing/structured-agent-session-host-test-data.test-fixture'
+import { openTestAgentSessionRecordStore } from '../../runtime/agent-session/records/agent-session-record-store-test-harness'
 
 let rig: Awaited<ReturnType<typeof openBoundControlRig>>
 beforeEach(async () => {
@@ -95,7 +95,9 @@ describe('bound Grok controls over the real host, store and journal', () => {
       ok: true,
       value: { controlReceipt: { state: 'unconfirmed' } }
     })
-    expect(rig.session.journal.submissions()).toMatchObject([{ dispatchState: 'unknown' }])
+    expect(
+      await rig.session.journal.reads.submission(params.envelope.clientOperationId)
+    ).toMatchObject({ dispatchState: 'unknown' })
     expect(await rig.host.send(BOUND_CALLER, params)).toMatchObject({
       ok: true,
       replayed: true,
@@ -206,7 +208,7 @@ describe('bound Grok controls over the real host, store and journal', () => {
       throw new Error('Expected active Stop target')
     }
     expect(await rig.host.send(BOUND_CALLER, boundSend(result.target))).toMatchObject({ ok: false })
-    expect(rig.session.journal.submissions()).toEqual([])
+    expect(await rig.session.journal.reads.pendingSubmissions()).toEqual([])
     expect(rig.dispatch).not.toHaveBeenCalled()
     expect(rig.cancelTurn).not.toHaveBeenCalled()
   })

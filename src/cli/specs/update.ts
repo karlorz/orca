@@ -1,5 +1,5 @@
-import type { CommandSpec } from '../args'
-import { GLOBAL_FLAGS } from '../args'
+import type { CommandSpec } from '../discovery/command-spec'
+import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 const HOME_NOTE =
   'Updates the Linux home AppImage under ~/.local/opt/orca using the same feed, selection, SHA256, and daemon-protocol policy as the in-app updater. Does not retarget a paired Orca server (`orca environment update`).'

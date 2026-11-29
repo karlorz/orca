@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readGrokCompletedUpdateResult } from './grok-completed-update-result'
-import { extractGrokToolFields } from './providers/grok-tool-fields'
+import { extractGrokToolFields } from './providers/grok/grok-tool-fields'
 
 let home: string
 let sessionDir: string

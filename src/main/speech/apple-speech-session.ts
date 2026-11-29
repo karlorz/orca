@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { spawnProcess } from '@orca/process-host'
-import type { ChildProcessHandle } from '@orca/process-host/process-spec'
+import type { ChildProcess } from 'node:child_process'
 import { resampleToRate } from './stt-audio-resample'
 import type { SttEventSink } from './stt-service'
 
@@ -40,7 +40,7 @@ export type AppleSpeechSessionOptions = {
 export const DEFAULT_STOP_FLUSH_TIMEOUT_MS = 2500
 
 export class AppleSpeechSession {
-  private child: ChildProcessHandle | null = null
+  private child: ChildProcess | null = null
   private stdoutBuffer = ''
   private stopped = false
   private closed = false
@@ -150,7 +150,7 @@ export class AppleSpeechSession {
     this.sink({ type: 'stopped' })
   }
 
-  private waitForStopFlush(child: ChildProcessHandle, timeoutMs: number): Promise<void> {
+  private waitForStopFlush(child: ChildProcess, timeoutMs: number): Promise<void> {
     return new Promise((resolve) => {
       let settled = false
       const finish = (): void => {

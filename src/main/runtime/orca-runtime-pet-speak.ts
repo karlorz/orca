@@ -1,18 +1,12 @@
-import { OrcaRuntimeWithSidebarTemporal } from './sidebar-inputs/orca-runtime-sidebar-temporal'
-import { OrcaRuntimeWithAgentTransitions } from './orca-runtime-agent-transitions'
-import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../shared/sidebar-inputs-switch'
-import { notifyRuntimeListeners } from './runtime-async-boundaries'
+import { OrcaRuntimeWithRelayHostNotices } from './construction/orca-runtime-relay-host-notices'
+import { notifyRuntimeListeners } from './events/runtime-listener-delivery'
 import { PetSpeakReplayBuffer, type ReplayablePetSpeakEvent } from './pet-speak-replay'
 import type { PetSpeakEvent, PetSpeakOutcome, PetVoiceRelay } from './pet-voice-relay'
 import type { PetSpeakCancelReason } from './pet-speak-observability'
 import { PetSpeechDeviceRegistry, type PetSpeechDeviceStatus } from './pet-speech-status-registry'
 import type { PetVoiceSubscriptionTracker } from './pet-voice-subscription-tracker'
 
-const OrcaRuntimePetSpeakBase: typeof OrcaRuntimeWithAgentTransitions = ORCA_SIDEBAR_INPUTS_IS_MAIN
-  ? OrcaRuntimeWithSidebarTemporal
-  : OrcaRuntimeWithAgentTransitions
-
-export abstract class OrcaRuntimeWithPetSpeak extends OrcaRuntimePetSpeakBase {
+export abstract class OrcaRuntimeWithPetSpeak extends OrcaRuntimeWithRelayHostNotices {
   private petSpeakListeners = new Set<(event: ReplayablePetSpeakEvent) => void>()
   private petVoiceSubscriptionTracker: PetVoiceSubscriptionTracker | null = null
   private readonly petSpeakReplay = new PetSpeakReplayBuffer()

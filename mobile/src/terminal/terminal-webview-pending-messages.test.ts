@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TerminalWebViewCommand } from './terminal-webview-messages'
-import { createTerminalWebViewPendingMessages } from './terminal-webview-pending-messages'
+import { createTerminalWebViewPendingMessages } from './webview/terminal-webview-pending-messages'
 
 function flushMessages(
   queue: ReturnType<typeof createTerminalWebViewPendingMessages>

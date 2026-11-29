@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { RuntimeMobileSpeechCatalog } from './runtime-mobile-speech-catalog'
-import type { RuntimeStore } from './runtime-store-contract'
+import { RuntimeMobileSpeechCatalog } from './speech/runtime-mobile-speech-catalog'
+import type { RuntimeStore } from './construction/runtime-store-contract'
 import * as speechRuntimeService from '../speech/speech-runtime-service'
 
 describe('RuntimeMobileSpeechCatalog', () => {

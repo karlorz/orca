@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CommandSpec } from './args'
+import type { CommandSpec } from './discovery/command-spec'
 import { COMMAND_SPECS } from './specs'
 import {
   REPEATED_FLAG_SEPARATOR,
@@ -9,7 +9,7 @@ import {
   parseArgs,
   supportsBrowserPageFlag,
   validateCommandAndFlags
-} from './args'
+} from './arguments/args'
 
 describe('parseArgs', () => {
   it('keeps an empty string as a flag value', () => {
@@ -243,16 +243,18 @@ describe('command aliases', () => {
 
 describe('supportsBrowserPageFlag', () => {
   it('does not expose browser page targeting on orchestration commands', () => {
-    expect(supportsBrowserPageFlag(['orchestration', 'send'])).toBe(false)
+    expect(supportsBrowserPageFlag(findCommandSpec(COMMAND_SPECS, ['orchestration', 'send']))).toBe(
+      false
+    )
   })
 
   it('does not expose browser page targeting on local agent discovery', () => {
-    expect(supportsBrowserPageFlag(['agent-context'])).toBe(false)
+    expect(supportsBrowserPageFlag(findCommandSpec(COMMAND_SPECS, ['agent-context']))).toBe(false)
   })
 
   it('does not expose browser page targeting on host-local account commands', () => {
-    expect(supportsBrowserPageFlag(['account', 'add'])).toBe(false)
-    expect(supportsBrowserPageFlag(['account', 'list'])).toBe(false)
+    expect(supportsBrowserPageFlag(findCommandSpec(COMMAND_SPECS, ['account', 'add']))).toBe(false)
+    expect(supportsBrowserPageFlag(findCommandSpec(COMMAND_SPECS, ['account', 'list']))).toBe(false)
   })
 })
 

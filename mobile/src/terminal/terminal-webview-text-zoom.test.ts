@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { xtermWebViewSource } from './terminal-webview-html'
 import { createTerminalDocumentScope } from './document/document-scope'
-import { normalizeStatusDotPresentation } from './document/write-queue'
+import { normalizeStatusDotPresentation } from './document/engine/write-queue'
 import { startTextScaling } from './document/text-scaling'
 
 function normalizeStatusDotChunks(chunks: string[]) {

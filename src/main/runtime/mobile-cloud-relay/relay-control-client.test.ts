@@ -4,9 +4,9 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import nacl from 'tweetnacl'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { E2EEKeypair } from '../e2ee-keypair'
-import { MOBILE_RELAY_CLOSE_CODE } from '../../../shared/mobile-relay-close-codes'
-import { RelayControlClient } from './relay-control-client'
+import type { E2EEKeypair } from '../rpc/server/pairing/e2ee-keypair'
+import { MOBILE_RELAY_CLOSE_CODE } from '../../../shared/remote-runtime/relay/mobile-relay-close-codes'
+import { RelayControlClient } from './control-channel/relay-control-client'
 
 const encoder = new TextEncoder()
 

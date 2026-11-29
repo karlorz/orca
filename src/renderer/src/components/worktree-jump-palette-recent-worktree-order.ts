@@ -1,14 +1,17 @@
-import { getPaletteWorktreeIdentity } from '@/lib/palette-repo-resolution'
+import { getPaletteWorktreeIdentity } from '@/lib/workspace/search/palette-repo-resolution'
 import {
   maxValidPaletteActivityTimestamp,
   preparePaletteActivity,
   type PaletteSearchContext
-} from '@/lib/palette-match/palette-ranking'
-import { getWorktreeVisitTimestamp } from '@/lib/worktree-visit-recency'
-import { compareWorktreeDisplayName } from '@/lib/worktree-display-name-order'
+} from '../../../shared/palette-match/palette-ranking'
+import { getWorktreeVisitTimestamp } from '@/lib/workspace/activation/worktree-visit-recency'
+import { compareWorktreeDisplayName } from '../../../shared/worktree/display-name-order'
 import type { Worktree } from '../../../shared/worktree/types'
-import type { ExecutionHostId } from '../../../shared/execution-host'
-import type { OpenTabPaletteItem, WorktreePaletteItem } from './worktree-jump-palette-model'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import type {
+  OpenTabPaletteItem,
+  WorktreePaletteItem
+} from './worktree-jump/worktree-jump-palette-model'
 
 export function orderRecentPaletteWorktrees({
   items,

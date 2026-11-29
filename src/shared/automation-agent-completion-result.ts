@@ -1,4 +1,7 @@
-import { agentMainAgentVerdict, type AgentMainAgentVerdictSource } from './agent-main-agent-verdict'
+import {
+  agentMainAgentVerdict,
+  type AgentMainAgentVerdictSource
+} from './agent-status/lifecycle/agent-main-agent-verdict'
 
 export function automationAgentCompletionResult(row?: AgentMainAgentVerdictSource): {
   status: 'completed' | 'dispatch_failed'

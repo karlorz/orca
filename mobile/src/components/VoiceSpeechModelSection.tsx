@@ -1,6 +1,8 @@
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { ChevronRight } from 'lucide-react-native'
-import { colors, spacing, typography } from '../theme/mobile-theme'
+import { spacing, typography } from '../theme/mobile-theme'
 
 type VoiceSpeechModelSectionProps = {
   enabled: boolean
@@ -21,6 +23,9 @@ export function VoiceSpeechModelSection({
   onToggleUseMacSpeech,
   onOpenModelDrawer
 }: VoiceSpeechModelSectionProps): React.JSX.Element {
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
+
   return (
     <>
       <Text style={[styles.groupHeading, styles.inputGroupGap]}>MAC SPEECH</Text>
@@ -73,7 +78,7 @@ export function VoiceSpeechModelSection({
   )
 }
 
-const styles = StyleSheet.create({
+const stylesSheet = themedStyleSheet((colors) => ({
   groupHeading: {
     fontSize: 11,
     fontWeight: '600',
@@ -123,4 +128,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderSubtle,
     marginHorizontal: spacing.md
   }
-})
+}))

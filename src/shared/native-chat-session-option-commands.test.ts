@@ -2,17 +2,17 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   CLAUDE_SESSION_OPTION_CATALOG,
   CODEX_SESSION_OPTION_CATALOG
-} from './agent-session-option-catalog-claude-codex'
-import { GROK_SESSION_OPTION_CATALOG } from './agent-session-option-catalog-grok'
+} from './agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex'
+import { GROK_SESSION_OPTION_CATALOG } from './agent-session/options/catalog-providers/agent-session-option-catalog-grok'
 import {
   buildNativeChatSessionOptionCommand,
   parseBuiltSessionOptionCommand,
   recordNativeChatSessionOptionCommand
-} from './native-chat-session-option-commands'
+} from './native-chat/input/session-options/native-chat-session-option-commands'
 import {
   createNativeChatSessionOptionRecord,
   type NativeChatSessionOptionRecord
-} from './native-chat-session-option-state'
+} from './native-chat/input/session-options/native-chat-session-option-state'
 
 function claudeRecord(model?: string): NativeChatSessionOptionRecord {
   const record = createNativeChatSessionOptionRecord('claude')

@@ -1,4 +1,4 @@
-import { isForkDesktopVersion } from '../shared/release-channel'
+import { isForkDesktopVersion } from '../shared/updater/release-channel'
 
 export type ReleaseFeedConfig = {
   repoAtomUrl: string

@@ -1,9 +1,11 @@
+import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
+import { useMobileColors } from '../src/theme/use-mobile-color-scheme'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text, StyleSheet, Pressable, Switch, ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
-import { colors, spacing, typography } from '../src/theme/mobile-theme'
+import { spacing, typography } from '../src/theme/mobile-theme'
 import {
   USAGE_PROVIDERS,
   DEFAULT_VISIBLE_USAGE_PROVIDERS,
@@ -15,6 +17,8 @@ import {
 } from '../src/storage/preferences'
 
 export default function AccountUsageSettingsScreen() {
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   // Why: null until the stored set loads. Switches stay disabled while null so a
@@ -116,7 +120,7 @@ export default function AccountUsageSettingsScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const stylesSheet = themedStyleSheet((colors) => ({
   container: {
     flex: 1,
     backgroundColor: colors.bgBase,
@@ -169,4 +173,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderSubtle,
     marginLeft: spacing.md + 2
   }
-})
+}))

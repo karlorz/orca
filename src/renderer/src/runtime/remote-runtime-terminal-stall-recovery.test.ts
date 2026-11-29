@@ -6,11 +6,11 @@ import {
   encodeTerminalStreamFrame,
   encodeTerminalStreamJson,
   encodeTerminalStreamText
-} from '../../../shared/terminal-stream-protocol'
+} from '../../../shared/terminal/stream/terminal-stream-protocol'
 import {
   REMOTE_TERMINAL_COMMAND_RESPONSE_TIMEOUT_MS,
   REMOTE_TERMINAL_DELIVERY_STALL_TIMEOUT_MS
-} from './remote-terminal-stream-watchdog'
+} from './hosted-terminals/streams/recovery/remote-terminal-stream-watchdog'
 import { TERMINAL_MULTIPLEX_ACK_FLUSH_MS } from '../../../shared/terminal-multiplex-flow-control'
 
 describe('remote terminal stalled stream recovery', () => {
@@ -56,7 +56,7 @@ describe('remote terminal stalled stream recovery', () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
       await import('./remote-runtime-terminal-multiplexer')
     const { takeCurrentTerminalDeliveryCredit } =
-      await import('../lib/pane-manager/terminal-delivery-credit')
+      await import('../lib/pane-manager/terminal-output/terminal-delivery-credit')
     const stalledCredits: (() => void)[] = []
     const onTransportClose = vi.fn()
     const multiplexer = getRemoteRuntimeTerminalMultiplexer('windows-test')
@@ -124,7 +124,7 @@ describe('remote terminal stalled stream recovery', () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
       await import('./remote-runtime-terminal-multiplexer')
     const { takeCurrentTerminalDeliveryCredit } =
-      await import('../lib/pane-manager/terminal-delivery-credit')
+      await import('../lib/pane-manager/terminal-output/terminal-delivery-credit')
     const credits: (() => void)[] = []
     const onTransportClose = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({
@@ -159,7 +159,7 @@ describe('remote terminal stalled stream recovery', () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
       await import('./remote-runtime-terminal-multiplexer')
     const { takeCurrentTerminalDeliveryCredit } =
-      await import('../lib/pane-manager/terminal-delivery-credit')
+      await import('../lib/pane-manager/terminal-output/terminal-delivery-credit')
     const credits: (() => void)[] = []
     const onTransportClose = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({

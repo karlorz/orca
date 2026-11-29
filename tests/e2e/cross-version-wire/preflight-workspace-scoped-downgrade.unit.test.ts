@@ -18,9 +18,9 @@ import {
   RUNTIME_CAPABILITIES
 } from '../../../src/shared/protocol-version'
 import { RPC_PARAMS_BY_METHOD } from '../../../src/shared/rpc-contract/rpc-params-catalog.generated'
-import { parseRpcRequestParams } from '../../../src/main/runtime/rpc/dispatcher-request-parsing'
+import { parseRpcRequestParams } from '../../../src/main/runtime/rpc/dispatch/dispatcher-request-parsing'
 import type { RpcAnyMethodDeclaration, RpcRequest } from '../../../src/main/runtime/rpc/core'
-import { getRuntimeAgentInventoryKey } from '../../../src/renderer/src/store/slices/runtime-agent-inventory-key'
+import { getRuntimeAgentInventoryKey } from '../../../src/renderer/src/store/slices/agent-inventory/runtime-agent-inventory-key'
 import {
   importReleaseCheckoutModule,
   materializeReleaseCheckout,

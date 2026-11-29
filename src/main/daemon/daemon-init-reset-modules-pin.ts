@@ -23,7 +23,7 @@ export async function pinDaemonInitMocksAfterReset(
   vi.doMock('node:net', factories.net)
   vi.doMock('../ipc/pty/provider/registry', factories.ptyProviderRegistry)
   vi.doMock('../ipc/pty/provider/listener-lifecycle', factories.ptyListenerLifecycle)
-  vi.doMock('./daemon-spawner', factories.daemonSpawner)
-  vi.doMock('./daemon-pty-adapter', factories.daemonPtyAdapter)
+  vi.doMock('./launch/daemon-spawner', factories.daemonSpawner)
+  vi.doMock('./providers/adapter/daemon-pty-adapter', factories.daemonPtyAdapter)
   await import('../ipc/pty/provider/registry')
 }

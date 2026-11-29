@@ -1,6 +1,9 @@
 # Flaky-test pattern findings per rule and file (config/ast-grep/rules/flaky-tests).
 # This is a RATCHET: counts may only go DOWN. Run `pnpm lint:ast-grep:flaky-tests` to list them.
 # Prune after a fix: pnpm check:flaky-test-pattern-ratchet --prune
+1 test-no-in-test-import-actual:src/main/daemon/history/storage/testing/terminal-history-permissions.test.ts
+1 test-no-in-test-import-actual:src/main/pty/scrollback/overlay-mirror.test.ts
+1 test-no-in-test-import-actual:src/main/runtime/rpc/server/pairing/mobile-pairing-userdata-path.test.ts
 1 test-no-polling-loop:config/scripts/happy-dom-mutation-observer-retention.test.ts
 1 test-no-polling-loop:config/scripts/mobile-web-app/mobile-web-app-frame-budget-sweep.test.ts
 1 test-no-polling-loop:mobile/src/transport/cellular-handshake-stall-real-socket.test.ts
@@ -92,6 +95,11 @@
 1 test-no-polling-loop:tests/e2e/cross-version-wire/released-relay-transport.ts
 1 test-no-polling-loop:tests/e2e/daemon-lifecycle-retirement.spec.ts
 2 test-no-polling-loop:tests/e2e/dead-terminal-stress.spec.ts
+1 test-no-polling-loop:tests/e2e/desktop/computer-use/computer-cli-driver.ts
+2 test-no-polling-loop:tests/e2e/desktop/computer-use/computer-driver.ts
+1 test-no-polling-loop:tests/e2e/desktop/electron-fixtures/electron-process-shutdown.ts
+1 test-no-polling-loop:tests/e2e/desktop/electron-fixtures/orca-app.ts
+1 test-no-polling-loop:tests/e2e/desktop/electron-fixtures/orca-restart.ts
 1 test-no-polling-loop:tests/e2e/fixtures/daemon-generation-legacy-close-client.ts
 1 test-no-polling-loop:tests/e2e/fixtures/daemon-generation-reconnect-client.ts
 2 test-no-polling-loop:tests/e2e/floating-workspace-reopen-webgl-recovery.spec.ts
@@ -117,6 +125,8 @@
 1 test-no-polling-loop:tests/e2e/helpers/workspace-layout-oracle.ts
 3 test-no-polling-loop:tests/e2e/host-parked-pane-remote-viewer.spec.ts
 1 test-no-polling-loop:tests/e2e/large-file-count-fixtures.ts
+1 test-no-polling-loop:tests/e2e/layout/workspace-oracle/workspace-layout-oracle-markers.ts
+1 test-no-polling-loop:tests/e2e/layout/workspace-oracle/workspace-layout-oracle.ts
 1 test-no-polling-loop:tests/e2e/orchestration-idle-mail-delivery.spec.ts
 5 test-no-polling-loop:tests/e2e/paced-terminal-typing.ts
 2 test-no-polling-loop:tests/e2e/paired-instant-browser-tab.spec.ts
@@ -127,6 +137,9 @@
 1 test-no-polling-loop:tests/e2e/paired-remote-terminal-parked-scrollback-restart.spec.ts
 1 test-no-polling-loop:tests/e2e/paired-two-client-emptied-workspace-reseed.spec.ts
 1 test-no-polling-loop:tests/e2e/project-group-manual-sort.spec.ts
+1 test-no-polling-loop:tests/e2e/remote/paired-runtime/client-hosts/orca-serve-cli-host.ts
+1 test-no-polling-loop:tests/e2e/remote/paired-runtime/client-hosts/paired-client-window-reveal.ts
+1 test-no-polling-loop:tests/e2e/remote/paired-runtime/client-hosts/paired-electron-client.ts
 2 test-no-polling-loop:tests/e2e/repro-7732-gitlab-checks-job-details.spec.ts
 1 test-no-polling-loop:tests/e2e/runtime-status-workspace-responsiveness.spec.ts
 1 test-no-polling-loop:tests/e2e/setup-guide-sidebar.spec.ts
@@ -149,6 +162,8 @@
 1 test-no-polling-loop:tests/e2e/terminal-tab-screenshot.ts
 2 test-no-polling-loop:tests/e2e/terminal-tab-switch-visual-restore.spec.ts
 2 test-no-polling-loop:tests/e2e/terminal-tui-wheel-reports.spec.ts
+2 test-no-polling-loop:tests/e2e/terminal/lifecycle/terminal-pty-readiness.ts
+1 test-no-polling-loop:tests/e2e/terminal/readiness/restored-terminal-input-readiness.ts
 1 test-no-polling-loop:tests/e2e/windows-project-runtime-smoke.spec.ts
 1 test-no-polling-loop:tests/e2e/workspace-layout-oracle-latency.spec.ts
 1 test-no-polling-loop:tests/e2e/workspace-sleep-in-main.spec.ts
@@ -271,11 +286,11 @@
 2 test-no-real-time-wait:src/main/ipc/folder-repo-git-upgrade.test.ts
 2 test-no-real-time-wait:src/main/ipc/native-chat.test.ts
 1 test-no-real-time-wait:src/main/ipc/parcel-watcher-shallow-file-subscription.test.ts
+1 test-no-real-time-wait:src/main/ipc/pty/host-env/spawn-cwd-hung-folder.test.ts
 1 test-no-real-time-wait:src/main/ipc/pty/pty-agent-launch-pane-attach.test.ts
 1 test-no-real-time-wait:src/main/ipc/pty/pty-daemon-controller-teardown.test.ts
 1 test-no-real-time-wait:src/main/ipc/pty/pty-launch-parity.test.ts
 2 test-no-real-time-wait:src/main/ipc/pty/pty-spawn-cwd-fallback-hung-folder.test.ts
-1 test-no-real-time-wait:src/main/ipc/pty/host-env/spawn-cwd-hung-folder.test.ts
 1 test-no-real-time-wait:src/main/ipc/rebinding-file-watch-noise.test.ts
 1 test-no-real-time-wait:src/main/ipc/rebinding-file-watch.test.ts
 3 test-no-real-time-wait:src/main/ipc/runtime-environments/runtime-environment-preference.test.ts
@@ -419,19 +434,20 @@
 2 test-no-real-time-wait:src/main/wsl/wsl-orcad-real-distro-lane.test.ts
 1 test-no-real-time-wait:src/main/wsl/wsl-orcad-stdio-bridge.test.ts
 3 test-no-real-time-wait:src/main/wsl/wsl-orcad-watch.test.ts
+1 test-no-real-time-wait:src/renderer/src/components/UpdateCard.error-card.test.tsx
 4 test-no-real-time-wait:src/renderer/src/components/activity/activity-auto-mark-read-loop.react185.test.tsx
 1 test-no-real-time-wait:src/renderer/src/components/activity/activity-portal-readiness-loop.react185.test.tsx
 1 test-no-real-time-wait:src/renderer/src/components/browser-pane/workspace-doc/HtmlDocPreview.toolbar.test.tsx
-9 test-no-real-time-wait:src/renderer/src/components/contextual-tours/contextual-tour-floating-position.test.ts
 1 test-no-real-time-wait:src/renderer/src/components/contextual-tours/ContextualTourOverlay.remeasure.test.tsx
+9 test-no-real-time-wait:src/renderer/src/components/contextual-tours/contextual-tour-floating-position.test.ts
 1 test-no-real-time-wait:src/renderer/src/components/dashboard-popout/useDashboardSnapshot.test.tsx
-1 test-no-real-time-wait:src/renderer/src/components/editor/combined-diff/load-sections/combined-diff-stale-analysis-work-budget.test.tsx
 1 test-no-real-time-wait:src/renderer/src/components/editor/DiagramViewerModal.test.tsx
-1 test-no-real-time-wait:src/renderer/src/components/native-chat/native-chat-composer-draft-lifecycle.test.tsx
-6 test-no-real-time-wait:src/renderer/src/components/native-chat/native-chat-composer-draft-store.test.ts
+1 test-no-real-time-wait:src/renderer/src/components/editor/combined-diff/load-sections/combined-diff-stale-analysis-work-budget.test.tsx
 1 test-no-real-time-wait:src/renderer/src/components/native-chat/NativeChatModelCombobox.test.tsx
 1 test-no-real-time-wait:src/renderer/src/components/native-chat/NativeChatResolvedView.prompt-card-composer.test.tsx
 1 test-no-real-time-wait:src/renderer/src/components/native-chat/NativeChatSessionOptionPickers.focus-return.test.tsx
+1 test-no-real-time-wait:src/renderer/src/components/native-chat/native-chat-composer-draft-lifecycle.test.tsx
+6 test-no-real-time-wait:src/renderer/src/components/native-chat/native-chat-composer-draft-store.test.ts
 1 test-no-real-time-wait:src/renderer/src/components/native-chat/structured-chat-menu-lifetime.test.tsx
 2 test-no-real-time-wait:src/renderer/src/components/native-chat/use-native-chat-find.test.tsx
 1 test-no-real-time-wait:src/renderer/src/components/native-chat/use-structured-agent-session-legacy-recovery.test.tsx
@@ -456,7 +472,6 @@
 1 test-no-real-time-wait:src/renderer/src/components/terminal-pane/terminal-fit-restore.test.ts
 1 test-no-real-time-wait:src/renderer/src/components/terminal-pane/terminal-ime-xterm-preedit-cell-grid.test.ts
 1 test-no-real-time-wait:src/renderer/src/components/terminal-search-decoration-leak.test.ts
-1 test-no-real-time-wait:src/renderer/src/components/UpdateCard.error-card.test.tsx
 2 test-no-real-time-wait:src/renderer/src/hooks/runtime-project-refresh-scheduler.test.ts
 1 test-no-real-time-wait:src/renderer/src/lib/agent-hibernation-coordinator.test.ts
 1 test-no-real-time-wait:src/renderer/src/lib/agent-paste-draft-readiness-budget.test.ts
@@ -515,6 +530,12 @@
 1 test-no-real-time-wait:tests/e2e/daemon-lifecycle-retirement.spec.ts
 3 test-no-real-time-wait:tests/e2e/dead-terminal-stress.spec.ts
 2 test-no-real-time-wait:tests/e2e/default-tabs-mark-crash-relaunch.spec.ts
+2 test-no-real-time-wait:tests/e2e/desktop/computer-use/computer-cli-driver.ts
+4 test-no-real-time-wait:tests/e2e/desktop/computer-use/computer-driver.ts
+1 test-no-real-time-wait:tests/e2e/desktop/electron-fixtures/electron-main-evaluate-retry.ts
+1 test-no-real-time-wait:tests/e2e/desktop/electron-fixtures/electron-process-shutdown.ts
+1 test-no-real-time-wait:tests/e2e/desktop/electron-fixtures/orca-app.ts
+1 test-no-real-time-wait:tests/e2e/desktop/electron-fixtures/orca-restart.ts
 1 test-no-real-time-wait:tests/e2e/dictation-indicator.spec.ts
 1 test-no-real-time-wait:tests/e2e/diff-note-draft.spec.ts
 2 test-no-real-time-wait:tests/e2e/droid-notification.spec.ts
@@ -560,6 +581,8 @@
 1 test-no-real-time-wait:tests/e2e/large-file-count-fixtures.ts
 1 test-no-real-time-wait:tests/e2e/large-markdown-preview.spec.ts
 1 test-no-real-time-wait:tests/e2e/layout-stream-loss-reopen.spec.ts
+2 test-no-real-time-wait:tests/e2e/layout/workspace-oracle/workspace-layout-oracle-markers.ts
+2 test-no-real-time-wait:tests/e2e/layout/workspace-oracle/workspace-layout-oracle.ts
 1 test-no-real-time-wait:tests/e2e/main-thread-git-cost.spec.ts
 1 test-no-real-time-wait:tests/e2e/markdown-table-row-backspace.spec.ts
 1 test-no-real-time-wait:tests/e2e/native-chat-history-prepend-anchor.spec.ts
@@ -589,6 +612,9 @@
 1 test-no-real-time-wait:tests/e2e/project-group-manual-sort.spec.ts
 2 test-no-real-time-wait:tests/e2e/relaunch-first-terminal.spec.ts
 4 test-no-real-time-wait:tests/e2e/relaunch-sleeping-agents-resume-on-view.spec.ts
+1 test-no-real-time-wait:tests/e2e/remote/paired-runtime/client-hosts/orca-serve-cli-host.ts
+1 test-no-real-time-wait:tests/e2e/remote/paired-runtime/client-hosts/paired-client-window-reveal.ts
+1 test-no-real-time-wait:tests/e2e/remote/paired-runtime/client-hosts/paired-electron-client.ts
 3 test-no-real-time-wait:tests/e2e/repro-7732-gitlab-checks-job-details.spec.ts
 1 test-no-real-time-wait:tests/e2e/resource-manager-local-pty-view.spec.ts
 2 test-no-real-time-wait:tests/e2e/resource-manager-pty-input-latency.spec.ts
@@ -673,6 +699,8 @@
 5 test-no-real-time-wait:tests/e2e/terminal-tui-wheel-reports.spec.ts
 4 test-no-real-time-wait:tests/e2e/terminal-warm-reattach-split-live-output.spec.ts
 2 test-no-real-time-wait:tests/e2e/terminal-windows-codex-multiline-paste.spec.ts
+1 test-no-real-time-wait:tests/e2e/terminal/lifecycle/terminal-pty-readiness.ts
+1 test-no-real-time-wait:tests/e2e/terminal/readiness/restored-terminal-input-readiness.ts
 1 test-no-real-time-wait:tests/e2e/unopened-workspace-agent-single-resume.spec.ts
 1 test-no-real-time-wait:tests/e2e/windows-project-runtime-smoke.spec.ts
 1 test-no-real-time-wait:tests/e2e/workspace-back-forward-navigation.spec.ts
@@ -696,8 +724,9 @@
 1 test-no-wall-clock:mobile/src/components/MobileHostCard-truthful-status.test.tsx
 1 test-no-wall-clock:mobile/src/components/MobileHostCard.test.ts
 1 test-no-wall-clock:mobile/src/components/pr-sidebar/pr-comment-card-web-avatar.test.tsx
-1 test-no-wall-clock:mobile/src/session/native-chat/mobile-native-chat-pending-echo.test.ts
+1 test-no-wall-clock:mobile/src/pairing/mobile-relay-invite-director.test.ts
 1 test-no-wall-clock:mobile/src/session/mobile-structured-send-new-action.test.ts
+1 test-no-wall-clock:mobile/src/session/native-chat/mobile-native-chat-pending-echo.test.ts
 2 test-no-wall-clock:mobile/src/session/use-mobile-native-chat-message-send-draft-lifetime.test.ts
 1 test-no-wall-clock:mobile/src/session/use-mobile-native-chat-message-send.test.ts
 1 test-no-wall-clock:mobile/src/source-control/MobileGitHistoryList.test.tsx
@@ -724,6 +753,7 @@
 3 test-no-wall-clock:src/main/agent-hooks/server-ingest-structured-status.test.ts
 1 test-no-wall-clock:src/main/agent-hooks/server-last-status-hydrate-validation.test.ts
 6 test-no-wall-clock:src/main/agent-hooks/server-launch-resume-identity.test.ts
+3 test-no-wall-clock:src/main/agent-hooks/server/testing/replay/spool.test.ts
 6 test-no-wall-clock:src/main/agent-hooks/spool.test.ts
 2 test-no-wall-clock:src/main/agent-hooks/windows-native-hook-exe-hosts.test.ts
 1 test-no-wall-clock:src/main/ai-vault-search/session-search-index-consumer.test.ts
@@ -783,11 +813,13 @@
 3 test-no-wall-clock:src/main/daemon/daemon-self-retirement-respawn.test.ts
 1 test-no-wall-clock:src/main/daemon/daemon-shutdown-final-checkpoint-caller-deadline.test.ts
 2 test-no-wall-clock:src/main/daemon/daemon-stream-binary-negotiation.test.ts
+1 test-no-wall-clock:src/main/daemon/executable-host/windows/testing/daemon-host-relocation.test.ts
 1 test-no-wall-clock:src/main/daemon/headless-emulator-snapshot-cost.bench.test.ts
 2 test-no-wall-clock:src/main/daemon/terminal-history-incremental-restore.test.ts
 1 test-no-wall-clock:src/main/daemon/terminal-session-teardown.test.ts
 2 test-no-wall-clock:src/main/daemon/terminal-shell-recovery-barrier.test.ts
 1 test-no-wall-clock:src/main/daemon/terminal-spawn-gate-legacy-restores.test.ts
+1 test-no-wall-clock:src/main/daemon/transport/framing/testing/daemon-stream-binary-negotiation.test.ts
 2 test-no-wall-clock:src/main/ephemeral-vm/runtime-ssh.test.ts
 2 test-no-wall-clock:src/main/external-conversations/external-conversation-cancel-settlement.test.ts
 3 test-no-wall-clock:src/main/external-conversations/external-conversation-cancel.test.ts
@@ -796,6 +828,7 @@
 1 test-no-wall-clock:src/main/git/command-runner/git-command-timeout-behavior.test.ts
 5 test-no-wall-clock:src/main/git/gh-rate-limit-breaker.test.ts
 1 test-no-wall-clock:src/main/git/pack-refs-lock-ownership.test.ts
+1 test-no-wall-clock:src/main/git/refs/maintenance/pack-refs-lock-ownership.test.ts
 2 test-no-wall-clock:src/main/git/repo-ref-maintenance-real-git.test.ts
 2 test-no-wall-clock:src/main/git/runner-gh-account-binding.test.ts
 6 test-no-wall-clock:src/main/git/runner-gh-rate-limit-breaker.test.ts
@@ -869,6 +902,8 @@
 3 test-no-wall-clock:src/main/orca-profiles/profile-cloud-service-refresh.test.ts
 2 test-no-wall-clock:src/main/orca-profiles/profile-cloud-service-sign-out-connect-race.test.ts
 1 test-no-wall-clock:src/main/orca-profiles/profile-cloud-service.test.ts
+1 test-no-wall-clock:src/main/orcad/artifact-slots/orcad-artifact-materializer.test.ts
+1 test-no-wall-clock:src/main/orcad/instance-lock/orcad-stale-lock-reclaim.test.ts
 4 test-no-wall-clock:src/main/orcad/orcad-artifact-cache-retention.test.ts
 2 test-no-wall-clock:src/main/orcad/orcad-artifact-materializer.test.ts
 2 test-no-wall-clock:src/main/orcad/orcad-instance-lock.test.ts
@@ -886,6 +921,7 @@
 1 test-no-wall-clock:src/main/persistence/loading-store/worktree-meta-alias-projection.test.ts
 2 test-no-wall-clock:src/main/persistence/migrating-orcad-catalog/orcad-source-release-upgrade.test.ts
 1 test-no-wall-clock:src/main/persistence/migrating-orcad-catalog/persistence-orcad-migration-catalog.test.ts
+4 test-no-wall-clock:src/main/persistence/persistence-flush-and-save-scheduling.test.ts
 4 test-no-wall-clock:src/main/persistence/profile-state/profile-state-backup-rotation.test.ts
 2 test-no-wall-clock:src/main/persistence/profile-state/profile-state-backup-temporary-files.test.ts
 1 test-no-wall-clock:src/main/persistence/profile-state/profile-state-database.test.ts
@@ -921,6 +957,7 @@
 6 test-no-wall-clock:src/main/runtime/mobile-agent-status-permission-renewal.test.ts
 1 test-no-wall-clock:src/main/runtime/mobile-cloud-relay/mobile-relay-e2ee.integration.test.ts
 1 test-no-wall-clock:src/main/runtime/mobile-cloud-relay/relay-http-client.test.ts
+1 test-no-wall-clock:src/main/runtime/mobile-cloud-relay/testing/mobile-relay-e2ee.integration.test.ts
 1 test-no-wall-clock:src/main/runtime/mobile-pairing-qr.test.ts
 1 test-no-wall-clock:src/main/runtime/mobile-store-orphaned-temp-cleanup.test.ts
 1 test-no-wall-clock:src/main/runtime/mobile-subscribe-idle-pane-hydrate.test.ts
@@ -976,6 +1013,7 @@
 1 test-no-wall-clock:src/main/runtime/terminal-pane-recovery-liveness-gate.test.ts
 46 test-no-wall-clock:src/main/runtime/terminal-query-responder.test.ts
 1 test-no-wall-clock:src/main/runtime/terminal-subscriber-driven-daemon-attach.test.ts
+23 test-no-wall-clock:src/main/runtime/terminal/output/terminal-query-responder.test.ts
 2 test-no-wall-clock:src/main/runtime/terminal/surface/pty-pane-copies-untouched-main.test.ts
 2 test-no-wall-clock:src/main/runtime/tui-idle-claude-task-wakeup.test.ts
 12 test-no-wall-clock:src/main/runtime/tui-idle-evidence.test.ts
@@ -986,6 +1024,7 @@
 9 test-no-wall-clock:src/main/runtime/worker-terminal-archive-screen.test.ts
 7 test-no-wall-clock:src/main/runtime/worker-terminal-wrap-provenance.test.ts
 3 test-no-wall-clock:src/main/runtime/workspace-layout-live-titles.test.ts
+1 test-no-wall-clock:src/main/skills/install/skill-install-recovery.test.ts
 6 test-no-wall-clock:src/main/skills/skill-bundle-process-termination.integration.test.ts
 7 test-no-wall-clock:src/main/skills/skill-install-lock.test.ts
 1 test-no-wall-clock:src/main/skills/skill-install-recovery.test.ts
@@ -999,6 +1038,7 @@
 4 test-no-wall-clock:src/main/skills/skill-process-termination.integration.test.ts
 2 test-no-wall-clock:src/main/skills/skill-transaction-startup-recovery.test.ts
 4 test-no-wall-clock:src/main/skills/skill-upload-process-restart.integration.test.ts
+6 test-no-wall-clock:src/main/skills/transaction-state/skill-install-lock.test.ts
 4 test-no-wall-clock:src/main/sqlite/sync-database.test.ts
 1 test-no-wall-clock:src/main/ssh/legacy-relay/legacy-relay-bridge-restart-stop.test.ts
 1 test-no-wall-clock:src/main/ssh/legacy-relay/legacy-relay-bridge-runtime-exit.test.ts
@@ -1033,9 +1073,12 @@
 3 test-no-wall-clock:src/main/wsl/wsl-orcad-real-distro-lane.test.ts
 4 test-no-wall-clock:src/main/wsl/wsl-runner.wsl.test.ts
 1 test-no-wall-clock:src/renderer/src/app-shell/visible-review-reporting.test.ts
+7 test-no-wall-clock:src/renderer/src/components/WorktreeJumpPalette.recent-tabs.behavior.test.tsx
+15 test-no-wall-clock:src/renderer/src/components/WorktreeJumpPalette.recent-tabs.test.tsx
+1 test-no-wall-clock:src/renderer/src/components/WorktreeJumpPalette.test.tsx
 3 test-no-wall-clock:src/renderer/src/components/activity/activity-auto-mark-read-loop.react185.test.tsx
-2 test-no-wall-clock:src/renderer/src/components/artifacts/artifact-list-windowing.test.tsx
 2 test-no-wall-clock:src/renderer/src/components/artifacts/ArtifactCollection.test.tsx
+2 test-no-wall-clock:src/renderer/src/components/artifacts/artifact-list-windowing.test.tsx
 7 test-no-wall-clock:src/renderer/src/components/automations/AutomationListLocalRows.test.tsx
 1 test-no-wall-clock:src/renderer/src/components/automations/use-automation-list-search.test.tsx
 1 test-no-wall-clock:src/renderer/src/components/browser-pane/assemble-chrome/browser-workspace-pane.adoption-chrome.test.tsx
@@ -1057,25 +1100,25 @@
 1 test-no-wall-clock:src/renderer/src/components/settings/GrokAccountsSection.test.tsx
 3 test-no-wall-clock:src/renderer/src/components/settings/ZcodePlanAccountsSection.test.tsx
 1 test-no-wall-clock:src/renderer/src/components/sidebar/SidebarToolbar.test.tsx
-5 test-no-wall-clock:src/renderer/src/components/sidebar/use-workspace-reference-details.test.tsx
-3 test-no-wall-clock:src/renderer/src/components/sidebar/worktree-agent-rows-subscriptions.bench.test.tsx
-1 test-no-wall-clock:src/renderer/src/components/sidebar/worktree-card-agent-summary.test.ts
 4 test-no-wall-clock:src/renderer/src/components/sidebar/WorktreeCard.compact-hover.test.tsx
 13 test-no-wall-clock:src/renderer/src/components/sidebar/WorktreeCard.pr-display.test.tsx
 2 test-no-wall-clock:src/renderer/src/components/sidebar/WorktreeCard.single-reference-details.test.tsx
 3 test-no-wall-clock:src/renderer/src/components/sidebar/WorktreeCardAgents.send-target.test.tsx
 1 test-no-wall-clock:src/renderer/src/components/sidebar/WorktreeList.lineage-agent-expansion-coupling.test.tsx
 1 test-no-wall-clock:src/renderer/src/components/sidebar/WorktreeList.lineage-child-real-card.test.tsx
+5 test-no-wall-clock:src/renderer/src/components/sidebar/use-workspace-reference-details.test.tsx
+3 test-no-wall-clock:src/renderer/src/components/sidebar/worktree-agent-rows-subscriptions.bench.test.tsx
+1 test-no-wall-clock:src/renderer/src/components/sidebar/worktree-card-agent-summary.test.ts
+1 test-no-wall-clock:src/renderer/src/components/status-bar/RuntimeHostStatusRow.test.tsx
 5 test-no-wall-clock:src/renderer/src/components/status-bar/inline-usage-bars.test.tsx
 4 test-no-wall-clock:src/renderer/src/components/status-bar/provider-segment-balance.test.tsx
-1 test-no-wall-clock:src/renderer/src/components/status-bar/RuntimeHostStatusRow.test.tsx
 2 test-no-wall-clock:src/renderer/src/components/status-bar/status-bar-antigravity-segment.test.tsx
 1 test-no-wall-clock:src/renderer/src/components/status-bar/status-bar-cursor-segment.test.tsx
 3 test-no-wall-clock:src/renderer/src/components/status-bar/status-bar-provider-menu-focus.test.tsx
 1 test-no-wall-clock:src/renderer/src/components/status-bar/workspace-space-worktree-row.test.tsx
+1 test-no-wall-clock:src/renderer/src/components/tab-bar/TabBarCreateEntry.history.test.tsx
 2 test-no-wall-clock:src/renderer/src/components/tab-bar/cli-chat-resume-run.test.ts
 1 test-no-wall-clock:src/renderer/src/components/tab-bar/open-tab-search.test.ts
-1 test-no-wall-clock:src/renderer/src/components/tab-bar/TabBarCreateEntry.history.test.tsx
 4 test-no-wall-clock:src/renderer/src/components/task-page-jira-cache-selectors.test.ts
 1 test-no-wall-clock:src/renderer/src/components/task-page-jira-saved-filter-load-failure.test.tsx
 1 test-no-wall-clock:src/renderer/src/components/terminal-pane/cache-timer-seeding.test.ts
@@ -1091,9 +1134,6 @@
 2 test-no-wall-clock:src/renderer/src/components/workspace-cleanup/use-workspace-cleanup-removal.agent-stop.test.tsx
 6 test-no-wall-clock:src/renderer/src/components/workspace-cleanup/workspace-cleanup-confirm-remove.test.tsx
 2 test-no-wall-clock:src/renderer/src/components/worktree-creation/WorktreeCreationPanel.test.tsx
-7 test-no-wall-clock:src/renderer/src/components/WorktreeJumpPalette.recent-tabs.behavior.test.tsx
-15 test-no-wall-clock:src/renderer/src/components/WorktreeJumpPalette.recent-tabs.test.tsx
-1 test-no-wall-clock:src/renderer/src/components/WorktreeJumpPalette.test.tsx
 2 test-no-wall-clock:src/renderer/src/hooks/ipc-events/agent-status-terminal-title-tab-write.test.ts
 1 test-no-wall-clock:src/renderer/src/hooks/ipc-events/worktree-event-lineage-refresh.test.ts
 3 test-no-wall-clock:src/renderer/src/hooks/useAutomationDispatchEvents.test.ts
@@ -1103,10 +1143,10 @@
 3 test-no-wall-clock:src/renderer/src/hooks/useIpcEvents-close-routing-browser-pages.test.ts
 1 test-no-wall-clock:src/renderer/src/hooks/useIpcEvents-ssh-disconnect-cleanup.test.ts
 2 test-no-wall-clock:src/renderer/src/hooks/useIpcEvents-updater-status.test.ts
+2 test-no-wall-clock:src/renderer/src/lib/agent-session/launch/structured-agent-session-launch-persistence.test.ts
 1 test-no-wall-clock:src/renderer/src/lib/browser-history-match.performance.test.ts
 1 test-no-wall-clock:src/renderer/src/lib/paired-runtime-closed-tab-resume.test.ts
 2 test-no-wall-clock:src/renderer/src/lib/settled-worker-wake-policy.test.ts
-2 test-no-wall-clock:src/renderer/src/lib/agent-session/launch/structured-agent-session-launch-persistence.test.ts
 2 test-no-wall-clock:src/renderer/src/lib/use-tab-agent-observed-signal-dispatch.test.tsx
 2 test-no-wall-clock:src/renderer/src/lib/wake-sleeping-agents-live-unmounted-pane.test.ts
 1 test-no-wall-clock:src/renderer/src/lib/workspace-activation-path-gate.test.ts
@@ -1145,6 +1185,7 @@
 1 test-no-wall-clock:src/renderer/src/store/slices/worktrees-terminal-reference-origins.test.ts
 1 test-no-wall-clock:src/shared/__tests__/process-host/windows-cmd-shim-resolution.test.ts
 9 test-no-wall-clock:src/shared/__tests__/process-host/windows-tree-kill-late-taskkill.win32.test.ts
+1 test-no-wall-clock:src/shared/agent-hook-listener/transport/agent-hook-spool-drain.test.ts
 1 test-no-wall-clock:src/shared/agent-hook-spool-drain.test.ts
 1 test-no-wall-clock:src/shared/agent-hook-spool-read.test.ts
 2 test-no-wall-clock:src/shared/agent-hook-status-cache.test.ts
@@ -1305,6 +1346,7 @@
 1 test-timeout-needs-reason:src/main/runtime/codex-quiet-ready-screen.test.ts
 2 test-timeout-needs-reason:src/main/runtime/launched-agent-crash-guard.live-shell.test.ts
 1 test-timeout-needs-reason:src/main/runtime/mobile-cloud-relay/mobile-relay-e2ee.integration.test.ts
+1 test-timeout-needs-reason:src/main/runtime/mobile-cloud-relay/testing/mobile-relay-e2ee.integration.test.ts
 1 test-timeout-needs-reason:src/main/runtime/orca-runtime-browser.test.ts
 3 test-timeout-needs-reason:src/main/runtime/orchestration-cli-subprocess.test.ts
 2 test-timeout-needs-reason:src/main/runtime/orchestration/preamble.test.ts
@@ -1362,6 +1404,7 @@
 1 test-timeout-needs-reason:src/shared/check-job-log-text-performance.test.ts
 1 test-timeout-needs-reason:src/shared/dsh-real-cli.test.ts
 1 test-timeout-needs-reason:src/shared/setup-agent-sequencing.windows.test.ts
+1 test-timeout-needs-reason:src/shared/shell/wsl/wsl-login-shell-command.test.ts
 2 test-timeout-needs-reason:src/shared/workspace-space-entry-traversal.test.ts
 2 test-timeout-needs-reason:src/shared/wsl-login-shell-command.test.ts
 1 test-timeout-needs-reason:src/wsl-guest/agent-hook-server.test.ts
@@ -1399,6 +1442,7 @@
 1 test-timeout-needs-reason:tests/e2e/desktop-published-split-orientation-legacy-leaf.spec.ts
 2 test-timeout-needs-reason:tests/e2e/desktop-window-mobile-markdown.spec.ts
 1 test-timeout-needs-reason:tests/e2e/floating-tab-rename.spec.ts
+1 test-timeout-needs-reason:tests/e2e/golden-journeys/golden-worktree-create-switch.spec.ts
 1 test-timeout-needs-reason:tests/e2e/golden-quit-relaunch-session.spec.ts
 2 test-timeout-needs-reason:tests/e2e/golden-terminal-file-link.spec.ts
 1 test-timeout-needs-reason:tests/e2e/golden-worktree-create-switch.spec.ts

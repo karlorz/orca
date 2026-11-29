@@ -4,7 +4,7 @@ import type { Socket } from 'node:net'
 import { ALL_RPC_METHODS } from './rpc/methods'
 import type { RpcContext, RpcMethod } from './rpc/core'
 import { PetVoiceRelay, type PetSpeakEvent, type PetVoiceRelayOptions } from './pet-voice-relay'
-import { RuntimeRpcState } from './runtime-rpc/runtime-rpc-state'
+import { RuntimeRpcState } from './rpc/server/runtime-rpc-state'
 import { OrcaRuntimeService } from './orca-runtime'
 
 type MockPetSocket = EventEmitter & {

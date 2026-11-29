@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs'
-import { DaemonPtyRouter } from '../daemon/daemon-pty-router'
+import { DaemonPtyRouter } from '../daemon/providers/routing/daemon-pty-router'
 import {
   createMockSubprocess,
   startDaemonAdapterHarness

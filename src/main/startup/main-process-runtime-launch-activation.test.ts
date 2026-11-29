@@ -14,7 +14,7 @@ const launchHooks = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({ app: electronApp, powerMonitor: { on: vi.fn() } }))
-vi.mock('../orca-profiles/profile-cloud-auth-config', () => ({
+vi.mock('../orca-profiles/cloud-auth/profile-cloud-auth-config', () => ({
   getOrcaCloudAuthConfig: () => ({ configured: false })
 }))
 vi.mock('../orca-profiles/profile-storage-paths', () => ({ getProfileUserDataPath: vi.fn() }))
@@ -45,15 +45,15 @@ vi.mock('../ipc/runtime-environments/runtime-environment-mobile-relay-hosts', ()
 }))
 vi.mock('../ipc/pty/provider/registry', () => ({ getLocalPtyProvider: vi.fn() }))
 vi.mock('../ipc/pty/register-headless-runtime', () => ({ registerHeadlessPtyRuntime: vi.fn() }))
-vi.mock('../providers/local-pty-provider', () => ({ LocalPtyProvider: class {} }))
+vi.mock('../providers/local-pty/local-pty-provider', () => ({ LocalPtyProvider: class {} }))
 vi.mock('../browser/offscreen-browser-backend', () => ({ OffscreenBrowserBackend: class {} }))
 vi.mock('../browser/browser-manager', () => ({ browserManager: {} }))
 vi.mock('./main-process-relay-status', () => ({
   getDesktopRelayStatus: vi.fn(),
   publishDesktopRelayStatus: vi.fn()
 }))
-vi.mock('./main-process-relay-startup', () => ({ startDesktopRelayService: vi.fn() }))
-vi.mock('./main-process-serve', () => ({
+vi.mock('./cloud-startup/main-process-relay-startup', () => ({ startDesktopRelayService: vi.fn() }))
+vi.mock('./serve-launch/main-process-serve', () => ({
   getServeOptions: vi.fn(() => null),
   getBundledWebClientRoot: vi.fn(() => null),
   printServeReady: vi.fn()
@@ -64,9 +64,13 @@ vi.mock('./main-process-pty-startup', () => ({
   handlePtyExit: vi.fn(),
   startTerminalRuntimeStartupServices: vi.fn(() => ({}))
 }))
-vi.mock('./codex-launch-preparation', () => ({ prepareCodexRuntimeHomeForLaunch: vi.fn() }))
-vi.mock('./codex-session-resume-launch', () => ({ prepareCodexSessionResumeForLaunch: vi.fn() }))
-vi.mock('./windows-install-dir-acl-recovery', () => ({
+vi.mock('./agent-accounts/codex-launch-preparation', () => ({
+  prepareCodexRuntimeHomeForLaunch: vi.fn()
+}))
+vi.mock('./agent-accounts/codex-session-resume-launch', () => ({
+  prepareCodexSessionResumeForLaunch: vi.fn()
+}))
+vi.mock('./windows-install-permissions/windows-install-dir-acl-recovery', () => ({
   // Model the awaited repair gap in which a second-instance activation can arrive.
   repairKnownPoisonedInstallDirBeforeWindow: vi.fn(async () => {
     launchHooks.duringInstallDirRepair()
@@ -76,16 +80,20 @@ vi.mock('./windows-install-dir-acl-recovery', () => ({
     return 'not-marked'
   })
 }))
-vi.mock('./serve-signal-handlers', () => ({ registerServeSignalHandlers: vi.fn() }))
-vi.mock('./serve-native-quit-guard', () => ({ installServeNativeQuitGuard: vi.fn() }))
-vi.mock('../runtime/runtime-rpc-startup-failure', () => ({
+vi.mock('./serve-launch/serve-signal-handlers', () => ({ registerServeSignalHandlers: vi.fn() }))
+vi.mock('./serve-launch/serve-native-quit-guard', () => ({ installServeNativeQuitGuard: vi.fn() }))
+vi.mock('../runtime/rpc/server/runtime-rpc-startup-failure', () => ({
   recordRuntimeRpcStartFailure: vi.fn(),
   showRuntimeRpcStartupFailureDialog: vi.fn()
 }))
 vi.mock('../cli/cli-installer', () => ({ CliInstaller: class {} }))
-vi.mock('../cli/linux-bare-orca-dispatcher', () => ({ installLinuxBareOrcaDispatcher: vi.fn() }))
-vi.mock('../terminal-history-deletion', () => ({ scheduleAllPendingHistoryTreeRemovals: vi.fn() }))
-vi.mock('../ipc/startup-notification-registration', () => ({
+vi.mock('../cli/launchers/linux-bare-orca-dispatcher', () => ({
+  installLinuxBareOrcaDispatcher: vi.fn()
+}))
+vi.mock('../pty/history/terminal-history-deletion', () => ({
+  scheduleAllPendingHistoryTreeRemovals: vi.fn()
+}))
+vi.mock('../ipc/notifications/startup-notification-registration', () => ({
   triggerStartupNotificationRegistration: vi.fn()
 }))
 vi.mock('./main-process-push-startup', () => ({ startDesktopPushService: vi.fn() }))
@@ -93,7 +101,7 @@ vi.mock('./startup-diagnostics', () => ({ logStartupMilestone: vi.fn() }))
 const setupHeadlessServeAutoUpdater = vi.hoisted(() => vi.fn())
 vi.mock('../window/main-window-updater', () => ({ setupHeadlessServeAutoUpdater }))
 vi.mock('../server/serve-stdout-boundary', () => ({ emitServeBrowserIdentityActionLine: vi.fn() }))
-vi.mock('../browser/browser-identity-mode-store', () => ({
+vi.mock('../browser/identity/mode/browser-identity-mode-store', () => ({
   getBrowserIdentityModeStatus: vi.fn()
 }))
 const showWindowWithoutStealingFocus = vi.hoisted(() => vi.fn())
@@ -109,7 +117,9 @@ vi.mock('../tray/system-tray', () => ({
 vi.mock('../window/attach-main-window-services', () => ({ ensureAutoUpdaterConfigured: vi.fn() }))
 vi.mock('../window/dashboard-popout-window', () => ({ getDashboardPopoutWindow: () => null }))
 vi.mock('../window/createMainWindow', () => ({ loadMainWindow: vi.fn() }))
-vi.mock('../window/renderer-recovery-prompt', () => ({ presentRendererRecoveryPrompt: vi.fn() }))
+vi.mock('../window/renderer-recovery/renderer-recovery-prompt', () => ({
+  presentRendererRecoveryPrompt: vi.fn()
+}))
 
 vi.mock('./main-process-ready-foundation', () => ({
   initializeReadyFoundation: vi.fn(async () => {})
@@ -117,20 +127,21 @@ vi.mock('./main-process-ready-foundation', () => ({
 vi.mock('./main-process-ready-runtime', () => ({
   initializeReadyRuntimeServices: vi.fn(async () => {})
 }))
-vi.mock('./main-process-i18n-menu', () => ({
+vi.mock('./main-window/main-process-i18n-menu', () => ({
   initializeMainProcessI18nAndMenu: vi.fn(async () => {})
 }))
 
 const { initializeMainProcessReady } = await import('./main-process-ready')
 const { mainProcessState: state } = await import('./main-process-state')
-const { createServeDesktopActivationGate } = await import('./serve-desktop-activation')
-const { focusExistingMainWindow } = await import('../window/focus-existing-window')
-const { AGENT_LAUNCH_RECORD_WARMUP_DELAY_MS } = await import('./agent-launch-record-warmup')
-const { getServeOptions } = await import('./main-process-serve')
-const { registerServeSignalHandlers } = await import('./serve-signal-handlers')
-const { installServeNativeQuitGuard } = await import('./serve-native-quit-guard')
-const { quitProcess } = await import('./process-quit-request')
-const { quitFromUserCommand } = await import('./main-window-actions')
+const { createServeDesktopActivationGate } = await import('./serve-launch/serve-desktop-activation')
+const { focusExistingMainWindow } = await import('../window/activation/focus-existing-window')
+const { AGENT_LAUNCH_RECORD_WARMUP_DELAY_MS } =
+  await import('./agent-accounts/agent-launch-record-warmup')
+const { getServeOptions } = await import('./serve-launch/main-process-serve')
+const { registerServeSignalHandlers } = await import('./serve-launch/serve-signal-handlers')
+const { installServeNativeQuitGuard } = await import('./serve-launch/serve-native-quit-guard')
+const { quitProcess } = await import('./quit/process-quit-request')
+const { quitFromUserCommand } = await import('./main-window/main-window-actions')
 
 type FakeWindow = {
   id: number

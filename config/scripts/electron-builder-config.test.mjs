@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url)
 const electronBuilderConfig = require('../electron-builder.config.cjs')
 const { copyFiles, FileMatcher } = require('app-builder-lib/out/fileMatcher')
 const FpmTarget = require('app-builder-lib/out/targets/FpmTarget').default
-const electronBuilderNativeRebuild = require('./electron-builder-native-rebuild.cjs')
+const electronBuilderNativeRebuild = require('./desktop-distribution/runtime-verification/electron-builder-native-rebuild.cjs')
 
 describe('electron-builder config', () => {
   it('keeps the packaged app identity aligned with local-build validation', () => {

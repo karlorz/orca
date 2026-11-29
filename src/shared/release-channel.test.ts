@@ -19,8 +19,8 @@ import {
   sortReleaseBuildsNewestFirst,
   type ReleaseBuild,
   type ReleaseChannel
-} from './release-channel'
-import { compareAppVersions } from './app-version'
+} from './updater/release-channel'
+import { compareAppVersions } from './app-lifecycle/identity/app-version'
 
 describe('release channel', () => {
   it('classifies versions by channel', () => {

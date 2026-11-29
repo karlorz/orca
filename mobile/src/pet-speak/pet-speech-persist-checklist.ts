@@ -1,6 +1,6 @@
 import { Linking } from 'react-native'
 import { getExpoPetSpeechModule, type PetSpeechPersistChecklist } from '@orca/expo-pet-speech'
-import { ensureNotificationPermissions } from '../notifications/notification-permissions'
+import { ensureNotificationPermissions } from '../notifications/delivery-policy/notification-permissions'
 import type { PetSpeechPreferences } from './pet-speech-preferences'
 import { persistWriteReleaseReason } from './pet-speech-persist-write-decision'
 

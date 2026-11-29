@@ -3,10 +3,10 @@ import { useAppStore } from '@/store'
 import {
   assertEditorFileOperationCurrent,
   captureEditorFileOperationProvenance,
-  getEditorFileOperationContext,
   OWNER_CHANGED_MESSAGE
-} from './editor-file-operation-owner'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/constants'
+} from './editor/file-operations/editor-file-operation-provenance'
+import { getEditorFileOperationContext } from './editor/file-operations/editor-file-operation-owner'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 
 const worktreeId = 'repo::/remote/repo'
 

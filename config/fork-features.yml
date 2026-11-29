@@ -1,6 +1,7 @@
 # Fork-only feature inventory for karlorz/orca.
 # Working branch is fork-main. GitHub `main` is a disposable upstream mirror.
 # Add a row when a feat lands on fork-main. Do not file upstream issues/PRs.
+# Sync acceptance rules: docs/fork-preservation.md (relay, pet voice, and all active features).
 fork:
   workingBranch: fork-main
   mirrorBranch: main
@@ -14,7 +15,7 @@ features:
     kind: product
     status: landed
     paths:
-      - src/main/app-relaunch.ts
+      - src/main/startup/quit/app-relaunch.ts
       - src/main/app-relaunch.test.ts
   - id: linux-home-appimage-cached-launch-updater
     title: Recover the managed updater from cached launches and report inactive checks accurately
@@ -23,9 +24,9 @@ features:
     paths:
       - src/main/linux-home-update-policy.ts
       - src/main/home-appimage-runtime.ts
-      - src/main/updater/updater-setup.ts
-      - src/main/updater/updater-check-state.ts
-      - src/main/updater/updater-remote-status.ts
+      - src/main/updater/lifecycle/updater-setup.ts
+      - src/main/updater/lifecycle/updater-check-state.ts
+      - src/main/updater/lifecycle/updater-remote-status.ts
   - id: pairing-offer-cli
     title: CLI orca pairing offer --scope mobile for desktop Share-this-host mobile QR
     kind: product
@@ -33,9 +34,9 @@ features:
     paths:
       - src/shared/mobile-pairing-offer-contract.ts
       - src/main/runtime/mobile-pairing-offer.ts
-      - src/main/runtime/rpc/methods/pairing.ts
+      - src/main/runtime/rpc/methods/pairing/pairing.ts
       - src/cli/specs/environment.ts
-      - src/cli/handlers/environment.ts
+      - src/cli/hosts/environment.ts
       - skill-guides/orca-cli.md
   - id: pairing-offer-runtime-scope
     title: CLI orca pairing offer --scope runtime remints a headless pairing URL
@@ -43,9 +44,9 @@ features:
     status: landed
     paths:
       - src/shared/runtime-pairing-offer-contract.ts
-      - src/main/runtime/rpc/methods/pairing.ts
-      - src/cli/handlers/environment.ts
-      - src/cli/cli-error.ts
+      - src/main/runtime/rpc/methods/pairing/pairing.ts
+      - src/cli/hosts/environment.ts
+      - src/cli/output/cli-error.ts
       - src/main/runtime/sibling-profile-runtime-warning.ts
       - skill-guides/orca-cli.md
   - id: serve-cli-flag-aliases
@@ -54,9 +55,9 @@ features:
     status: landed
     paths:
       - src/cli/runtime/serve-cli-flag-aliases.ts
-      - src/cli/handlers/core.ts
+      - src/cli/hosts
       - src/cli/specs/serve.ts
-      - src/shared/cli-argument-boundary.ts
+      - src/shared/cli/cli-argument-boundary.ts
   - id: own-mobile-relay-password-origin
     title: Reject present opaque Origin and foreign Referer on Relay password routes; 14-char password floor
     kind: product
@@ -81,15 +82,15 @@ features:
     status: landed
     paths:
       - src/renderer/src/components/terminal-pane/terminal-right-click-ownership.ts
-      - src/renderer/src/components/terminal-pane/terminal-right-click-paste-gesture.ts
-      - src/renderer/src/components/terminal-pane/use-terminal-context-menu-trigger.ts
+      - src/renderer/src/components/terminal-pane/input/paste/terminal-right-click-paste-gesture.ts
+      - src/renderer/src/components/terminal-pane/context-menu/use-terminal-context-menu-trigger.ts
       - tests/e2e/terminal-right-click-mouse-tracking.spec.ts
   - id: runtime-environment-unreachable-hint
     title: Select WSL, managed SSH/tunnel, or ordinary network guidance without changing liveness
     kind: product
     status: landed
     paths:
-      - src/main/ipc/runtime-environments/runtime-environment-unreachable-hint.ts
+      - src/main/ipc/runtime-environments/requests/runtime-environment-unreachable-hint.ts
   - id: linux-home-appimage-update-check
     title: Home AppImage update-check diagnostics, atom fallback, fail-closed identity, and skip fork agent-state-rules fetch
     kind: product
@@ -142,7 +143,7 @@ features:
       - src/cli/home-appimage-cli-update.ts
       - src/cli/home-appimage-cli-update-session.ts
       - src/cli/home-appimage-cli-daemon-inventory.ts
-      - src/cli/handlers/update.ts
+      - src/cli/workspaces/update.ts
       - src/cli/specs/update.ts
       - src/main/orca-home-appimage-install.ts
       - src/main/orca-home-appimage-verification.ts
@@ -151,19 +152,19 @@ features:
     kind: release
     status: landed
     paths:
-      - src/shared/agent-feature-install-commands.ts
+      - src/shared/skills/installation/agent-feature-install-commands.ts
       - packages/orca-cli
       - .github/workflows/fork-npm-cli-release.yml
       - docs/fork-entry-points.md
-      - config/scripts/run-node-server-tests.mjs
+      - config/scripts/ci/unit-selection/run-node-server-tests.mjs
   - id: cmd-j-recent-agent-activity
     title: Cmd+J recent chats and worktrees follow agent activity
     kind: product
     status: landed
     paths:
-      - src/renderer/src/components/use-worktree-jump-palette-recent-tabs.ts
+      - src/renderer/src/components/worktree-jump/tabs/use-worktree-jump-palette-recent-tabs.ts
       - src/renderer/src/components/worktree-jump-palette-recent-worktree-order.ts
-      - src/renderer/src/lib/recent-workspace-tab-rows.ts
+      - src/renderer/src/lib/workspace/search/palette/recent-workspace-tab-rows.ts
   - id: fork-skill-stick-cc-switch
     title: Fork skill guide for the Tasks inbox and CC-Switch provider aliases
     kind: product
@@ -203,7 +204,7 @@ features:
     status: landed
     paths:
       - mobile
-      - mobile/patches/@xterm__addon-webgl@0.20.0-beta.299.patch
+      - mobile/patches/@xterm__addon-webgl@0.20.0-beta.329.patch
   - id: fork-mobile-android-tags
     title: Mobile tags stay on the published upstream train with APK-only fork workflow
     kind: release
@@ -222,7 +223,7 @@ features:
       - config/scripts/fork-next-desktop-tag.mjs
       - config/scripts/ci-dependency-download-cache.test.mjs
       - config/scripts/verify-fork-desktop-release-artifacts.mjs
-      - config/scripts/verify-packaged-daemon-entry.cjs
+      - config/scripts/desktop-distribution/runtime-verification/verify-packaged-daemon-entry.cjs
   - id: fork-desktop-orcad-template
     title: Fork desktop releases ship the managed SSH orcad template
     kind: release
@@ -318,7 +319,7 @@ features:
     status: landed
     paths:
       - src/main/orca-profiles/fork-own-relay-defaults.ts
-      - src/main/orca-profiles/profile-cloud-auth-config.ts
+      - src/main/orca-profiles/cloud-auth/profile-cloud-auth-config.ts
     wiki: projects/orca/work/2026-08-26-self-hosted-mobile-relay-sg01
   - id: own-mobile-relay-durable-security-state
     title: Durable SQLite account, session, grant, and device state for own Relay
@@ -336,8 +337,8 @@ features:
     paths:
       - CONTEXT.md
       - docs/reference/own-mobile-relay-key-expiry.md
-      - src/main/orca-profiles/profile-cloud-auth-config.ts
-      - src/main/orca-profiles/profile-cloud-session-store.ts
+      - src/main/orca-profiles/cloud-auth/profile-cloud-auth-config.ts
+      - src/main/orca-profiles/cloud-session/profile-cloud-session-store.ts
       - src/main/runtime/mobile-cloud-relay
     wiki: projects/orca/work/2026-08-31-own-relay-durable-desktop-session
 
@@ -355,7 +356,7 @@ features:
     status: landed
     paths:
       - src/main/updater-prerelease-feed.ts
-      - src/main/updater.ts
+      - src/main/updater/lifecycle
       - .github/workflows/fork-desktop-voice-release.yml
   - id: fork-mobile-apk-update-feed
     title: Android APK in-app update checks karlorz/orca mobile-android-v* releases
@@ -363,7 +364,7 @@ features:
     status: landed
     paths:
       - mobile/src/app-update
-      - mobile/src/components/ProtocolBlockScreen.tsx
+      - mobile/src/components/host-connection/ProtocolBlockScreen.tsx
       - mobile/src/settings/about-screen.tsx
       - mobile/src/settings/settings-menu-screen.tsx
       - config/scripts/fork-mobile-voice-release.test.mjs
@@ -427,7 +428,7 @@ features:
       - src/renderer/src/components/terminal-pane
       - src/main/runtime/runtime-mobile-dictation-controller.ts
       - mobile/src/session
-      - mobile/src/session/MobileNativeChatView.tsx
+      - mobile/src/session/native-chat/MobileNativeChatView.tsx
       - native/speech-macos
     wiki: projects/orca/work/2026-09-05-orca-dictation-stt-backends-no-macos-system
 
@@ -450,7 +451,7 @@ features:
       - mobile/src/pet-speak
       - src/main/runtime/pet-voice-relay.ts
       - src/main/runtime/rpc/methods/pet-speak.ts
-      - src/main/runtime/runtime-rpc
+      - src/main/runtime/rpc
     wiki: projects/grok-desktop-pet/work/2026-09-09-progress-aware-mobile-speech-timeout
 
   - id: pet-speak-rec4-truthful-settlement
@@ -491,9 +492,9 @@ features:
       - mobile/src/settings
       - mobile/src/dictation
       - mobile/src/components/VoiceSpeechModelSection.tsx
-      - src/main/runtime/rpc/methods/speech.ts
-      - src/main/runtime/runtime-mobile-speech-catalog.ts
-      - src/shared/rpc-contract/speech-params.ts
+      - src/main/runtime/rpc/methods/speech/speech.ts
+      - src/main/runtime/speech/runtime-mobile-speech-catalog.ts
+      - src/shared/rpc-contract/speech/speech-params.ts
     wiki: projects/orca/work/2026-09-05-orca-dictation-stt-backends-no-macos-system
 
   - id: own-mobile-relay-coolify-deploy
@@ -517,7 +518,7 @@ features:
       - src/main/runtime/mobile-cloud-relay/own-mobile-relay-main.ts
       - config/docker/own-mobile-relay/Dockerfile
       - cloud/apps/relay/src/config.ts
-      - cloud/apps/relay/src/credential-store.ts
+      - cloud/apps/relay/src/credentials/credential-store.ts
       - cloud/apps/relay/src/relay-server.ts
       - .github/workflows/fork-official-relay-image.yml
     wiki: projects/orca/work/2026-09-16-official-relay-harvest-combined
@@ -538,9 +539,9 @@ features:
     status: landed
     paths:
       - src/main/runtime/mobile-cloud-relay
-      - src/main/ipc/orca-profiles.ts
+      - src/main/ipc/profiles/orca-profiles.ts
       - src/preload/api
-      - src/renderer/src/components/settings/MobilePairingConnectionOptions.tsx
+      - src/renderer/src/components/mobile/pairing/MobilePairingConnectionOptions.tsx
     wiki: projects/orca/work/2026-09-16-own-auth-multiuser-password
 
   - id: desktop-relay-missed-launch-retry
@@ -548,11 +549,11 @@ features:
     kind: product
     status: landed
     paths:
-      - src/main/startup/main-process-relay-startup.ts
+      - src/main/startup/cloud-startup/main-process-relay-startup.ts
       - src/main/startup/main-process-relay-install-retry.test.ts
       - src/main/startup/main-process-runtime-launch.ts
-      - src/main/startup/main-window-core-services.ts
-      - src/main/startup/main-process-quit.ts
+      - src/main/startup/main-window/main-window-core-services.ts
+      - src/main/startup/quit/main-process-quit.ts
     wiki: projects/orca/work/2026-09-21-desktop-relay-missed-launch-construct
 
   - id: automation-model-effort-profile
@@ -597,8 +598,8 @@ features:
     status: landed
     paths:
       - src/shared/automation-model.ts
-      - src/shared/agent-session-option-catalog-grok.ts
-      - src/shared/agent-session-option-launch.ts
+      - src/shared/agent-session/options/catalog-providers/agent-session-option-catalog-grok.ts
+      - src/shared/agent-session/options/launch/agent-session-option-launch.ts
       - src/renderer/src/components/automations
     wiki: projects/orca/work/2026-10-23-automation-effort-and-profile-gating
 
@@ -607,16 +608,16 @@ features:
     kind: product
     status: superseded
     paths:
-      - src/shared/agent-session-option-catalog-grok.ts
-      - src/shared/agent-session-option-launch.ts
+      - src/shared/agent-session/options/catalog-providers/agent-session-option-catalog-grok.ts
+      - src/shared/agent-session/options/launch/agent-session-option-launch.ts
 
   - id: grok-pet-session-nav-question-answer
     title: Verified Grok session navigation and pet question-answer from OpenPets
     kind: product
     status: landed
     paths:
-      - src/cli/handlers/terminal-question-answer.ts
-      - src/cli/handlers/terminal-session-navigation.ts
+      - src/cli/workspaces/terminal-question-answer.ts
+      - src/cli/workspaces/terminal-session-navigation.ts
       - src/main/agent-hooks/grok-session-binding.ts
       - src/main/runtime/terminal-question-answer.ts
       - src/main/runtime/terminal-session-navigation.ts
@@ -627,12 +628,12 @@ features:
     kind: product
     status: landed
     paths:
-      - src/renderer/src/components/automations/automation-run-resume-target.ts
+      - src/renderer/src/components/automations/runs/automation-run-open-target.ts
       - src/renderer/src/components/terminal-pane/queued-agent-resume-failure.ts
       - src/shared/agent-hook-result-retry-identity.ts
       - src/shared/agent-hook-listener/grok-result-retry.ts
-      - src/relay/agent-hook-result-retry-scheduler.ts
-      - src/renderer/src/hooks/automation-dispatch-completion.ts
+      - src/wsl-guest/agent-hooks/results/agent-hook-result-retry-scheduler.ts
+      - src/main/automations/observation/run-completion-watcher.ts
       - src/renderer/src/hooks/automation-run-session-persistence.ts
       - src/main/automations/automation-run-result-capture.ts
       - src/main/automations/automation-run-agent-result-source.ts
@@ -647,7 +648,7 @@ features:
     status: landed
     paths:
       - src/shared/agent-hook-listener/grok-session-start-order.ts
-      - src/shared/agent-hook-listener.ts
+      - src/shared/agent-hook-listener
       - src/main/agent-hooks/server/server-status-update.ts
       - src/main/automations/automation-run-report-flush.test.ts
       - src/main/automations/service-late-agent-result.test.ts
@@ -660,7 +661,7 @@ features:
     paths:
       - src/shared/runtime-environments.ts
       - src/main/managed-server/install/orcad-remote-launch.ts
-      - src/main/ssh/orcad-tunneled-pairing.ts
+      - src/main/managed-server/lifecycle/orcad-tunneled-pairing.ts
       - src/main/managed-server/lifecycle/orcad-managed-runtime-context.ts
 
   - id: grok-bound-structured-session-controls
@@ -672,7 +673,7 @@ features:
       - src/main/native-chat/agent-session-wire/structured-agent-session-bound-controls.ts
       - src/main/native-chat/agent-session-wire/structured-agent-session-control-target.ts
       - src/main/acp/acp-structured-session-adapter.ts
-      - src/cli/handlers/agent-session-control.ts
+      - src/cli/workspaces/agent-session-control.ts
     wiki: projects/openpets/work/2026-10-11-codex-overlay-card-followups
 
   - id: orcad-template-fork-version-stamp
@@ -681,7 +682,7 @@ features:
     status: landed
     paths:
       - config/scripts/orcad-template-app-version.mjs
-      - config/scripts/build-orcad-template.mjs
+      - config/scripts/orcad-distribution/template/build-orcad-template.mjs
       - .github/workflows/node-server-tests.yml
       - .github/workflows/fork-desktop-voice-release.yml
       - .github/workflows/fork-mac-package.yml
@@ -701,15 +702,15 @@ features:
     kind: product
     status: landed
     paths:
-      - src/renderer/src/hooks/ipc-events/terminal-presentation-ipc-bridge.ts
+      - src/renderer/src/hooks/ipc-events/terminal/terminal-presentation-ipc-bridge.ts
       - src/main/runtime/orca-runtime-guarded-pty-reveal.ts
       - src/main/runtime/terminal/focus/focus-terminal.ts
       - src/main/runtime/terminal-originating-pane-navigation.ts
       - src/main/runtime/terminal-originating-pane-navigation-types.ts
       - src/main/runtime/rpc/methods/terminal/terminal-lifecycle-methods.ts
-      - src/main/runtime/runtime-notifier-contract.ts
+      - src/main/runtime/client/events/runtime-notifier-contract.ts
       - src/main/window/runtime-window-lifecycle.ts
-      - src/preload/api/ui-command-event-api.ts
+      - src/preload/api/window-ui/ui-command-event-api.ts
 
   - id: worktree-gc-cli
     title: Native orca worktree gc with dry-run default and four removal rules
@@ -723,7 +724,7 @@ features:
       - src/cli/worktree-gc-terminal-scope.ts
       - src/cli/worktree-gc-apply.ts
       - src/cli/worktree-gc-run.ts
-      - src/cli/handlers/worktree-gc.ts
+      - src/cli/workspaces/worktree-gc.ts
       - src/cli/specs/worktree-gc.ts
 
   - id: skill-freshness-auto-check-noise
@@ -731,8 +732,8 @@ features:
     kind: product
     status: landed
     paths:
-      - src/main/skills/bundled-skill-install/targets.ts
-      - src/main/skills/bundled-skill-install/layouts.test.ts
+      - src/main/skills/bundled-skill-install/bundled-skill-targets.ts
+      - src/main/skills/bundled-skill-install/bundled-skill-auto-update-eligibility.test.ts
 
   - id: automation-full-final-report
     title: Preserve bounded same-turn final automation reports through delayed completion flush and terminal retirement
@@ -759,7 +760,7 @@ features:
     kind: product
     status: landed
     paths:
-      - src/main/runtime/agent-session-record-rows.ts
+      - src/main/runtime/agent-session/records/agent-session-record-rows.ts
       - src/main/native-chat/agent-session-wire/structured-agent-session-bound-controls.test.ts
 
   - id: remote-editor-image-preview-owner-routing
@@ -768,10 +769,10 @@ features:
     status: landed
     paths:
       - src/renderer/src/components/editor/useEditorPanelFileContentLoader.ts
-      - src/renderer/src/lib/file-owner-runtime-target.ts
+      - src/renderer/src/lib/files/access/file-owner-runtime-target.ts
       - src/renderer/src/runtime/runtime-file-read-client.ts
-      - src/renderer/src/runtime/runtime-file-routing.ts
-      - src/renderer/src/runtime/runtime-paged-file-read.ts
+      - src/renderer/src/runtime/files/runtime-file-routing.ts
+      - src/renderer/src/runtime/files/reads/runtime-paged-file-read.ts
 
   - id: runtime-owner-dual-env-alias-identity
     title: Treat a paired server's dual environment aliases as one owner across sidebar, explorer, and quick open
@@ -779,11 +780,11 @@ features:
     status: landed
     paths:
       - src/shared/runtime-environment-owner.ts
-      - src/renderer/src/lib/resolve-owner.ts
+      - src/renderer/src/lib/workspace/ownership/resolve-owner.ts
       - src/renderer/src/lib/runtime-owner-catalog.ts
       - src/renderer/src/lib/runtime-owner-route-state.ts
-      - src/renderer/src/lib/single-runtime-legacy-owner.ts
-      - src/renderer/src/lib/worktree-operation-route.ts
+      - src/renderer/src/lib/workspace/ownership/single-runtime-legacy-owner.ts
+      - src/renderer/src/lib/workspace/ownership/worktree-operation-route.ts
       - src/shared/sidebar-list/runtime-owner-worktrees.ts
       - src/shared/sidebar-list/sidebar-row-plan.ts
 
@@ -793,7 +794,7 @@ features:
     status: landed
     paths:
       - src/renderer/src/lib/editor-file-operation-owner.ts
-      - src/renderer/src/runtime/web-session-tabs-sync/mirrored-editor-file-identity.ts
+      - src/renderer/src/runtime/web-session-tabs-sync/tab-projection/mirrored-editor-file-identity.ts
       - src/renderer/src/runtime/web-session-tabs-sync/cross-runtime-mirror-suppression.ts
-      - src/renderer/src/runtime/web-session-tabs-sync/terminal-surfaces.ts
+      - src/renderer/src/runtime/web-session-tabs-sync/tab-projection/terminal-surfaces.ts
       - src/renderer/src/store/slices/editor/file-ids/editor-file-ids.ts

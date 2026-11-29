@@ -5,7 +5,7 @@ import { WORKSPACE_ON_OTHER_RUNTIME } from '../../../src/shared/preflight-other-
 import {
   loadMobileNewTabAgentOptions,
   MobileWorkspaceOnOtherRuntimeError
-} from './mobile-new-tab-agent-loader'
+} from './agent-launch/mobile-new-tab-agent-loader'
 
 async function loadOptions(
   args: Parameters<typeof loadMobileNewTabAgentOptions>[0]

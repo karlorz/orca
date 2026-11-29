@@ -1,7 +1,7 @@
 import { bindPtyConnectionTestMocks } from './pty-connection-mocks.spec'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/layout-owner-switch'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import {
   bindsPaneInStore,
   expectNoWindowStart,
@@ -9,17 +9,20 @@ import {
   mainLayoutApplyTransport,
   mainStartsPaneAs
 } from './pty-connection-test-main-pane-start-fixtures'
-import { createDeferred, flushAsyncTicks } from './pty-connection-test-async'
+import {
+  createDeferred,
+  flushAsyncTicks
+} from './pty-connection/test-fixtures/pty-connection-test-async'
 import {
   LEAF_2,
   createMockTransport,
   createPane,
   createManager
-} from './pty-connection-test-pane-fixtures'
+} from './pty-connection/test-fixtures/pty-connection-test-pane-fixtures'
 import { buildPaneConnectionDeps } from './pty-connection-test-deps'
 import { createInitialStoreState } from './pty-connection-test-store-fixtures'
 import type { StoreState } from './pty-connection-test-store-state'
-import type { MockTransport } from './pty-connection-test-pane-fixtures'
+import type { MockTransport } from './pty-connection/test-fixtures/pty-connection-test-pane-fixtures'
 import type { connectPanePty } from './pty-connection'
 import {
   installTerminalTestGlobals,
@@ -250,7 +253,8 @@ export function registerPtyConnectionHiddenSleepingResumeTests(): void {
 
     it('owns its record while held, so an activation sweep does not relaunch it elsewhere', async () => {
       seedSleepingPane(null)
-      const { isPaneSpawnDeferred } = await import('@/lib/pane-spawn-deferral-registry')
+      const { isPaneSpawnDeferred } =
+        await import('@/components/terminal-pane/session-restore/spawn-deferral/pane-spawn-deferral-registry')
       const { binding, isVisibleRef } = connectHiddenPane(null)
       await flushAsyncTicks(10)
       expect(isPaneSpawnDeferred(PANE_KEY)).toBe(true)
@@ -289,7 +293,8 @@ export function registerPtyConnectionHiddenSleepingResumeTests(): void {
 
     it('keeps owning its record while the woken resume is still starting', async () => {
       seedSleepingPane(null)
-      const { isPaneSpawnDeferred } = await import('@/lib/pane-spawn-deferral-registry')
+      const { isPaneSpawnDeferred } =
+        await import('@/components/terminal-pane/session-restore/spawn-deferral/pane-spawn-deferral-registry')
       const spawn = createDeferred<string>()
       const { transport, binding, isVisibleRef } = connectHiddenPane(null)
       transport.connect.mockImplementation(() =>
@@ -313,7 +318,8 @@ export function registerPtyConnectionHiddenSleepingResumeTests(): void {
 
     it('does not count a later in-session sleep of the woken pane as held', async () => {
       seedSleepingPane(null)
-      const { isPaneSpawnDeferred } = await import('@/lib/pane-spawn-deferral-registry')
+      const { isPaneSpawnDeferred } =
+        await import('@/components/terminal-pane/session-restore/spawn-deferral/pane-spawn-deferral-registry')
       const isVisibleRef = { current: false }
       const transport = createResumingTransport()
       transportFactoryQueue.push(transport)
@@ -396,7 +402,8 @@ export function registerPtyConnectionHiddenSleepingResumeTests(): void {
     it('keeps holding while a woken reattach falls back to a fresh resume', async () => {
       seedSleepingPane(DEAD_SESSION_ID)
       setHostLiveness(false)
-      const { isPaneSpawnDeferred } = await import('@/lib/pane-spawn-deferral-registry')
+      const { isPaneSpawnDeferred } =
+        await import('@/components/terminal-pane/session-restore/spawn-deferral/pane-spawn-deferral-registry')
       const { transport, binding, isVisibleRef } = connectHiddenPane(DEAD_SESSION_ID)
       await flushAsyncTicks(10)
       const fallback = createDeferred<string>()
@@ -421,7 +428,8 @@ export function registerPtyConnectionHiddenSleepingResumeTests(): void {
 
     it('keeps holding when an exit lands that its held wake did not start', async () => {
       seedSleepingPane(null)
-      const { isPaneSpawnDeferred } = await import('@/lib/pane-spawn-deferral-registry')
+      const { isPaneSpawnDeferred } =
+        await import('@/components/terminal-pane/session-restore/spawn-deferral/pane-spawn-deferral-registry')
       connectHiddenPane(null)
       await flushAsyncTicks(10)
       const onPtyExit = createdTransportOptions[0]?.onPtyExit

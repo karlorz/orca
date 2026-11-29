@@ -5,16 +5,16 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import {
   AGENT_SESSION_RECORD_SCHEMA_VERSION,
   type AgentSessionRecord
-} from '../../../shared/agent-session-record'
-import type { AgentSessionRecordStore } from '../../runtime/agent-session-record-store'
+} from '../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionRecordStore } from '../../runtime/agent-session/records/agent-session-record-store'
 import {
   closeTestJournalHostDatabases,
   openTestJournalHostDatabase
-} from '../agent-session-journal/journal-host-database-test-support'
-import { StructuredAgentSessionHostRuntimeState } from './structured-agent-session-host-runtime-state'
-import type { StructuredAgentSessionHostDeps } from './structured-agent-session-host-types'
-import { recordingStructuredAgentSessionLogger } from './structured-agent-session-logger-test-support'
-import { createStructuredAgentSessionLogger } from './structured-agent-session-logger'
+} from '../agent-session-journal/store-lifecycle/journal-host-database-test-support'
+import { StructuredAgentSessionHostRuntimeState } from './host/structured-agent-session-host-runtime-state'
+import type { StructuredAgentSessionHostDeps } from './host/structured-agent-session-host-types'
+import { recordingStructuredAgentSessionLogger } from './host/testing/structured-agent-session-logger.test-fixture'
+import { createStructuredAgentSessionLogger } from './host/structured-agent-session-logger'
 
 const NOW = 1_800_000_000_000
 

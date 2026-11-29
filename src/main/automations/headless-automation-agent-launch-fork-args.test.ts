@@ -10,13 +10,13 @@ import {
   assertAutomationAgentFlags,
   buildAutomationModelLaunchPreferences
 } from '../../shared/automation-model'
-import { resolveAgentStartupPlanInputs } from '../../shared/agent-startup-plan-inputs'
-import { buildAgentStartupPlan } from '../../shared/tui-agent-startup'
-import type { TuiAgent } from '../../shared/tui-agent'
+import { resolveAgentStartupPlanInputs } from '../../shared/agent-launch/startup/agent-startup-plan-inputs'
+import { buildAgentStartupPlan } from '../../shared/agent-launch/startup/tui-agent-startup'
+import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 
 type LaunchAgentTerminalOpts = {
   agent: TuiAgent
-  launchPreferences?: Record<string, unknown>
+  sessionOptions?: Record<string, unknown>
   extraAgentArgs?: string
 }
 
@@ -35,12 +35,21 @@ function harness() {
       ptyId: 'pty-1',
       worktreeId: 'wt-1'
     })),
+    resolveManagedTerminalWorkspaceTarget: vi.fn(async () => ({
+      managedWorktree: { id: 'wt-1', displayName: 'repo', hostId: 'local' },
+      scope: {}
+    })),
     showManagedWorktree: vi.fn(async () => ({ displayName: 'repo' })),
     deliverStartupFollowup: vi.fn(async () => true)
   }
 }
 
-const RUN = { id: 'run-1', title: 'Nightly', scheduledFor: Date.UTC(2026, 9, 10, 3) }
+const RUN = {
+  trigger: 'scheduled' as const,
+  id: 'run-1',
+  title: 'Nightly',
+  scheduledFor: Date.UTC(2026, 9, 10, 3)
+}
 const TARGET = { ok: true, repo: { id: 'repo-1', path: '/repo', displayName: 'repo' } }
 
 function launch(runtime: ReturnType<typeof harness>, overrides: Record<string, unknown>) {
@@ -75,7 +84,7 @@ function spawnedCommand(args: LaunchAgentTerminalOpts): string | undefined {
     shell: undefined,
     ...(args.extraAgentArgs ? { extraAgentArgs: args.extraAgentArgs } : {}),
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: launch preferences are the session option map.
-    ...(args.launchPreferences ? { sessionOptions: args.launchPreferences as never } : {})
+    ...(args.sessionOptions ? { sessionOptions: args.sessionOptions as never } : {})
   })
   return buildAgentStartupPlan({ ...inputs, prompt: 'triage' })?.launchCommand
 }
@@ -98,7 +107,7 @@ describe('headless automation launch: fork per-automation args', () => {
       reasoningEffort: 'max',
       agentProfile: 'minimal'
     })
-    expect(opts.launchPreferences).toEqual(
+    expect(opts.sessionOptions).toEqual(
       buildAutomationModelLaunchPreferences('grok', 'deepseek-v4-flash', 'max', 'minimal')
     )
     expect(opts.extraAgentArgs).toBeUndefined()
@@ -109,7 +118,7 @@ describe('headless automation launch: fork per-automation args', () => {
 
   it('leaves Agent default effort out of the spawned Grok command', async () => {
     const opts = await launchedOptions({ model: 'deepseek-v4-flash', reasoningEffort: null })
-    expect(opts.launchPreferences).toEqual({ model: 'deepseek-v4-flash' })
+    expect(opts.sessionOptions).toEqual({ model: 'deepseek-v4-flash' })
     const command = spawnedCommand(opts)
     expect(command).toContain("'-m' 'deepseek-v4-flash'")
     expect(command).not.toContain('--effort')
@@ -122,21 +131,21 @@ describe('headless automation launch: fork per-automation args', () => {
       model: 'opus',
       agentProfile: 'minimal'
     })
-    expect(opts.launchPreferences).toEqual({ model: 'opus' })
+    expect(opts.sessionOptions).toEqual({ model: 'opus' })
     expect(spawnedCommand(opts)).not.toContain('--agent')
     expect(spawnedCommand(opts)).not.toContain('--effort')
   })
 
   it('passes agentFlags into the spawned args', async () => {
     const opts = await launchedOptions({ agentId: 'claude', agentFlags: '--verbose' })
-    expect(opts.launchPreferences).toEqual({ extraArgs: '--verbose' })
+    expect(opts.sessionOptions).toEqual({ extraArgs: '--verbose' })
     expect(opts.extraAgentArgs).toBeUndefined()
     expect(spawnedCommand(opts)).toContain("'--verbose'")
   })
 
   it('passes upstream extraAgentArgs into the spawned args', async () => {
     const opts = await launchedOptions({ agentId: 'claude', extraAgentArgs: '--effort high' })
-    expect(opts.launchPreferences).toBeUndefined()
+    expect(opts.sessionOptions).toBeUndefined()
     expect(opts.extraAgentArgs).toBe('--effort high')
     const command = spawnedCommand(opts)
     expect(command).toContain('--effort')
@@ -150,7 +159,7 @@ describe('headless automation launch: fork per-automation args', () => {
       agentFlags: '--verbose',
       extraAgentArgs: '--add-dir docs'
     })
-    expect(opts.launchPreferences).toEqual(
+    expect(opts.sessionOptions).toEqual(
       buildAutomationModelLaunchPreferences('claude', 'opus', undefined, undefined, '--verbose')
     )
     expect(opts.extraAgentArgs).toBe('--add-dir docs')
@@ -172,7 +181,7 @@ describe('headless automation launch: fork per-automation args', () => {
       extraAgentArgs: '--effort high'
     })
     const create = runtime.createManagedWorktree.mock.calls[0]![0]
-    expect(create.startupLaunchPreferences).toEqual(
+    expect(create.startupSessionOptions).toEqual(
       buildAutomationModelLaunchPreferences('claude', 'opus', undefined, undefined, '--verbose')
     )
     expect(create.startupExtraAgentArgs).toBe('--effort high')

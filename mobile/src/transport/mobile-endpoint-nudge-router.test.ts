@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { MobileEndpointNudgeRouter } from './mobile-endpoint-nudge-router'
-import type { RelayReconnectController } from './mobile-relay-reconnect-controller'
-import type { StableLogicalRpcClient } from './stable-logical-rpc-client'
+import { MobileEndpointNudgeRouter } from './connection/mobile-endpoint-nudge-router'
+import type { RelayReconnectController } from './relay/mobile-relay-reconnect-controller'
+import type { StableLogicalRpcClient } from './connection/stable-logical-rpc-client'
 
 function routerFixture(shouldRetain = () => false) {
   let foreground = false

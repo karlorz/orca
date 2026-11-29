@@ -1,6 +1,6 @@
-import { LOCAL_EXECUTION_HOST_ID } from '../shared/execution-host'
-import { hostScopeCensusIsComplete } from '../shared/runtime-listing-host-scope'
-import type { RuntimeTerminalListResult } from '../shared/runtime-types'
+import { LOCAL_EXECUTION_HOST_ID } from '../shared/execution-host/execution-host'
+import { hostScopeCensusIsComplete } from '../shared/execution-host/runtime-listing-host-scope'
+import type { RuntimeTerminalListResult } from '../shared/terminal/runtime/runtime-terminal-contracts'
 import type {
   WorktreeGcRuntimeTerminal,
   WorktreeGcRuntimeWorktree,

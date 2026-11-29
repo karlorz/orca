@@ -3,9 +3,9 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OpenFile } from '@/store/slices/editor'
-import type { GitStatusEntry } from '../../../../shared/git-status-types'
-import type { DiffContent, FileContent } from './editor-panel-content-types'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
+import type { GitStatusEntry } from '../../../../shared/git/status/git-status-types'
+import type { DiffContent, FileContent } from './loading/editor-panel-content-types'
 
 const mocks = vi.hoisted(() => ({
   readRuntimeFileContent: vi.fn(),
@@ -43,7 +43,7 @@ vi.mock('@/lib/connection-context', () => ({
   isWorktreeConnectionResolved: mocks.isWorktreeConnectionResolved
 }))
 
-vi.mock('@/lib/worktree-host-connection-phase', () => import('./local-host-test-fixture'))
+vi.mock('@/lib/worktree-host-connection-phase', () => import('./file-ownership/local-host-test-fixture'))
 
 vi.mock('@/lib/runtime-workspace-file-route', () => ({
   findWorkspaceFileRoute: vi.fn(() => null)
@@ -69,10 +69,10 @@ vi.mock('@/store', () => ({
   )
 }))
 
-import { useEditorPanelContentState } from './useEditorPanelContentState'
+import { useEditorPanelContentState } from './loading/useEditorPanelContentState'
 import { createTestStore } from '@/store/slices/store-test-helpers'
-import { getDiskBaselineSignature } from '../../../../shared/disk-baseline-signature'
-import { ORCA_EDITOR_EXTERNAL_FILE_CHANGE_EVENT } from './editor-autosave'
+import { getDiskBaselineSignature } from '../../../../shared/file-write/disk-baseline-signature'
+import { ORCA_EDITOR_EXTERNAL_FILE_CHANGE_EVENT } from './autosave/editor-autosave'
 
 type Deferred<T> = {
   promise: Promise<T>

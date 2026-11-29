@@ -1,4 +1,4 @@
-import type { RuntimeListingHostScope } from '../shared/runtime-listing-host-scope'
+import type { RuntimeListingHostScope } from '../shared/execution-host/runtime-listing-host-scope'
 import { WORKTREE_GC_BUSY_MARKS as SHARED_WORKTREE_GC_BUSY_MARKS } from '../shared/worktree-gc-terminal-idle'
 
 export const WORKTREE_GC_LIST_LIMIT = 10_000

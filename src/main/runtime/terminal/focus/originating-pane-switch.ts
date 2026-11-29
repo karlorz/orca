@@ -21,7 +21,7 @@ export abstract class OrcaRuntimeWithOriginatingPaneSwitch extends OrcaRuntimeWi
         assertGraphReady: () => this.assertGraphReady(),
         leaves: this.leaves,
         getLeafKey: (tabId, leafId) => this.getLeafKey(tabId, leafId),
-        resolveWorktreeSelector: (selector) => this.resolveWorktreeSelector(selector),
+        resolveWorktreeSelector: (selector) => this.resolveGitWorktreeSelector(selector),
         focusTerminal: (handle, focusOptions) => this.focusTerminal(handle, focusOptions)
       }),
       target,

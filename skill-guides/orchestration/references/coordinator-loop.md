@@ -1,27 +1,26 @@
 # Coordinator loop
 
-Load this reference for expanded DAG waves, per-invocation launch preferences,
-same-terminal reuse, or review ownership. The compact guide remains the source
-of truth for the loop order and completion boundary.
+## Task DAGs
 
-## Ready waves
-
-Create independent Tasks before the first wait. Encode only real dependencies,
-then use the ready view as external memory:
+A Task needs a Run, so create one first. Workers editing the same files at once
+need separate workspaces.
 
 ```text
-ORCA orchestration task-create --spec "<dependent work>" --deps <json_array> --json
-ORCA orchestration task-list --ready --brief --json
+ORCA orchestration run-create --environment local --objective "<goal>"
+ORCA orchestration task-create --environment local --spec "<dependent work>" --deps <json_array>
+ORCA orchestration task-list --environment local --ready --brief
+ORCA orchestration worker-start --environment local --task <task_id> --worktree current --agent <agent>
 ```
 
-`--brief` collapses whitespace and caps echoed specs at 160 characters;
-`spec_truncated` identifies shortened rows. Omit it when full specs are needed or
-when an older CLI rejects the flag. A nested worker must respect
-`nested_worker_depth_exceeded`; creating another Run does not reset depth.
-Helpers a worker starts appear in this Run's `worker-list` with their
-`creatorDispatchId`, and report to that worker rather than to you.
+On every wake, start the Tasks `task-list --ready` shows.
 
-## Launch preferences
+## Several Runs
+
+A later `run-create` keeps your earlier Runs: their mail still wakes you, but
+commands without `--run` use the newest Run, so pass `--run <id>` for an earlier
+one. `run-use` keeps only the Run it names.
+
+## Model and effort
 
 For a fresh Claude, Codex, Cursor, Antigravity, or Muse terminal, `--model`
 accepts an opaque provider model ID. Pass it only when the user named a model;
@@ -44,21 +43,6 @@ override explicitly.
 connected worker server must advertise launch-preference support before Orca
 forwards either field. Compare `launch.requested` with `launch.effective`; never
 claim a model or effort from requested arguments alone.
-
-## Reuse after settlement
-
-Choose the terminal's next owner before acknowledging the Delivery. When the
-same exact agent has immediate follow-up work, recover the proven handle and
-transfer cleanup ownership to the new Dispatch:
-
-```text
-ORCA orchestration worker-show --dispatch <dispatch_id> --json
-ORCA orchestration worker-start --task <next_task_id> --worktree id:<verified-full-workspace-id> --terminal <agent_terminal_handle> --json
-```
-
-Verify that the proven terminal belongs to that exact workspace before reuse.
-Otherwise explicitly retain or release the settled worker. Do not leave it live
-only to inspect output; archived output remains available through `worker-read`.
 
 ## Review ownership
 

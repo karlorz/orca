@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pathWorktreeSelectorForContainedFile } from './runtime-file-routing'
+import { pathWorktreeSelectorForContainedFile } from './files/runtime-file-routing'
 
 describe('pathWorktreeSelectorForContainedFile', () => {
   it('builds a path: selector from an absolute file and its relative path', () => {

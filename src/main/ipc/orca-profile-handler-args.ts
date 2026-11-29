@@ -2,8 +2,8 @@ import type {
   CreateCloudLinkedOrcaProfileArgs,
   FindOrcaProfileProjectsByPathArgs,
   SelectOrcaProfileOrgArgs
-} from '../../shared/orca-profiles'
-import { normalizeExecutionHostId } from '../../shared/execution-host'
+} from '../../shared/orca-profiles/orca-profiles'
+import { normalizeExecutionHostId } from '../../shared/execution-host/execution-host'
 
 export function profileIdFromArgs(args: unknown): string {
   const profileId =

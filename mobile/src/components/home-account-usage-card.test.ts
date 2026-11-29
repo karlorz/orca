@@ -13,7 +13,7 @@ vi.mock('react-native', () => ({
 }))
 
 vi.mock('lucide-react-native', () => ({ Gauge: 'Gauge' }))
-vi.mock('./AgentIcons', () => ({
+vi.mock('./icons/AgentIcons', () => ({
   ClaudeIcon: 'ClaudeIcon',
   OpenAIIcon: 'OpenAIIcon',
   GrokIcon: 'GrokIcon'

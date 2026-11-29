@@ -3,8 +3,8 @@
 
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
-import { GROK_SESSION_OPTION_CATALOG } from './agent-session-option-catalog-grok'
-import type { CatalogOption } from './agent-session-option-catalog-types'
+import { GROK_SESSION_OPTION_CATALOG } from './agent-session/options/catalog-providers/agent-session-option-catalog-grok'
+import type { CatalogOption } from './agent-session/options/catalog-providers/agent-session-option-catalog-types'
 
 const REAL_GROK_CLI_TEST_ENV = 'ORCA_REAL_GROK_CLI_TEST'
 

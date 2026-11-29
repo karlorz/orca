@@ -1,8 +1,8 @@
-import { normalizeAgentStatusPayload } from '../agent-status-types'
+import { normalizeAgentStatusPayload } from '../agent-status/contracts/agent-status-types'
 import { readGrokAutomationAssistantResult } from '../automation-assistant-result'
 import type { AgentHookEventPayload } from './listener-event'
 import { parseHookBodyPayloadRecord, readGrokHomeEnvelope } from './grok-result-discovery'
-import { extractGrokToolFields } from './providers/grok-tool-fields'
+import { extractGrokToolFields } from './providers/grok/grok-tool-fields'
 
 export function isGrokAutomationResultPending(
   event: Pick<

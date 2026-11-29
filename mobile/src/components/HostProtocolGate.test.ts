@@ -2,8 +2,8 @@ import { createElement, useEffect, type ComponentProps } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RpcClient } from '../transport/rpc-client'
-import { HostProtocolGate } from './HostProtocolGate'
-import { useHostProtocolGates } from './host-protocol-gates-context'
+import { HostProtocolGate } from './host-connection/HostProtocolGate'
+import { useHostProtocolGates } from './host-connection/host-protocol-gates-context'
 import { findAllByHostType } from '../test-support/react-test-renderer-host-nodes'
 
 const nativeTestState = vi.hoisted(() => ({
@@ -34,13 +34,13 @@ vi.mock('expo-router', () => ({
 const hostClient = vi.hoisted(() => ({
   current: { client: null as RpcClient | null, state: 'disconnected' as string }
 }))
-vi.mock('../transport/host-client-hooks', () => ({
+vi.mock('../transport/connection/host-client-hooks', () => ({
   useHostClient: () => hostClient.current
 }))
 // The wall's release offer: the native hook imports the update checker module.
 vi.mock('../app-update/use-wall-app-update', () => ({ useWallAppUpdate: () => null }))
 // Descriptor bookkeeping only; the real recorder reaches the native keychain through host-store.
-vi.mock('../transport/host-descriptor-recorder', () => ({
+vi.mock('../host-descriptors/host-descriptor-recorder', () => ({
   recordHostDescriptorFromStatus: vi.fn()
 }))
 

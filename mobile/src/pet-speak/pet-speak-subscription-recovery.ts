@@ -1,4 +1,4 @@
-import type { RpcClient } from '../transport/rpc-client'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { PetSpeakHandlerOptions } from './pet-speak-types'
 import { subscribeToPetSpeak } from './pet-speak-subscription'
 import type { PetSpeakSessionState, PetSpeakSubscriptionEntry } from './pet-speak-root-bridge-hold'

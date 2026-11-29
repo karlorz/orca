@@ -10,7 +10,7 @@ const {
   runTerminalHostRoundTrip,
   verifyPackagedDaemonEntryBoots,
   verifyPackagedMacTerminalHostBoots
-} = require('./verify-packaged-daemon-entry.cjs')
+} = require('./desktop-distribution/runtime-verification/verify-packaged-daemon-entry.cjs')
 
 describe('verify-packaged-daemon-entry', () => {
   let resourcesDir

@@ -3,8 +3,8 @@ import { OrcaRuntimeService } from '../orca-runtime'
 import type { RpcRequest, RpcResponse } from './core'
 import { RpcDispatcher } from './dispatcher'
 import { ALL_RPC_METHODS } from './methods'
-import type { RpcCallerScope } from './rpc-caller-scope'
-import { RPC_METHOD_PERMISSIONS } from './rpc-method-permission'
+import type { RpcCallerScope } from './callers/rpc-caller-scope'
+import { RPC_METHOD_PERMISSIONS } from './callers/rpc-method-permission'
 
 const PAIRED: RpcCallerScope = { kind: 'runtime-paired', grants: [] }
 

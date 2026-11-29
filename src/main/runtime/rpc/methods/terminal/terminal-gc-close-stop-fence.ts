@@ -1,9 +1,11 @@
 import { classifyGcTerminalIdle } from '../../../../../shared/worktree-gc-terminal-idle'
+import type { TerminalSurfaceCloseCapture } from '../../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-close'
 
 export type TerminalGcCloseStopOptions = {
   expectedIncarnationId?: string
   gcIdleTermMin?: number
   gcCoordHandle?: string
+  originalPresentation?: TerminalSurfaceCloseCapture
 }
 
 export function capturePtyIncarnationIds(
@@ -91,5 +93,12 @@ export async function finishGuardedPtyStop(
   if (!verdict.ok) {
     throw gcCloseRefuseError(verdict.why, options?.gcIdleTermMin)
   }
-  return host.stopExplicitlyClosedTabPtys(ptyIds, addressedPtyId, capturedIncarnations)
+  const stop = await host.stopExplicitlyClosedTabPtys(ptyIds, addressedPtyId, capturedIncarnations)
+  if (
+    options?.expectedIncarnationId &&
+    host.ptysById.get(addressedPtyId)?.incarnationId !== options.expectedIncarnationId
+  ) {
+    throw new Error('terminal_handle_stale')
+  }
+  return stop
 }

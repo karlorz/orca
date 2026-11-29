@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getVoicePaneSearchEntries } from './voice-pane-search'
+import { getVoicePaneSearchEntries } from './voice/voice-pane-search'
 
 describe('voice-pane-search', () => {
   it('associates Mac speech and Apple Speech keywords with Use Mac speech entry, not Speech Model entry', () => {

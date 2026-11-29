@@ -14,11 +14,11 @@ vi.mock('../install/remote-install-lock', async (importOriginal) => ({
 import { execCommand } from '../../ssh/remote-exec/remote-exec-command'
 import { acquireInstallLock, RemoteInstallLockBusyError } from '../install/remote-install-lock'
 import { wakeStoppedManagedOrcad } from './orcad-managed-wake'
-import { getRemoteHostPlatform } from '../../ssh/ssh-remote-platform'
-import type { OrcadHostTransport } from '../../ssh/orcad-host-transport'
+import { getRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
+import type { OrcadHostTransport } from '../install/orcad-host-transport'
 import { FakeOrcadHost, OLD } from '../activation/orcad-activation-host-test-harness'
-import { ORCAD_E2E_IDLE_TIMEOUT_ENV } from '../../../shared/orcad-idle-exit'
-import { ORCAD_MANAGED_ACTIVATION_ROOT_ENV } from '../../../shared/orcad-managed-launch-env'
+import { ORCAD_E2E_IDLE_TIMEOUT_ENV } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-idle-exit'
+import { ORCAD_MANAGED_ACTIVATION_ROOT_ENV } from '../../../shared/remote-runtime/serve-supervisor/orcad-managed-launch-env'
 
 let host = new FakeOrcadHost()
 

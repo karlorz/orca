@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppState, Platform, Pressable, Switch, Text, View } from 'react-native'
-import { colors } from '../theme/mobile-theme'
-import { styles } from './pet-speech-settings-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { usePetSpeechSettingsStyles } from './pet-speech-settings-styles'
 import {
   setPetSpeechKeepHostConnection,
   setPetSpeechKeepWhenNoHost,
@@ -26,6 +26,8 @@ export function PetSpeechPersistSettingsPanel({
   prefs: PetSpeechPreferences
   onPrefsPatch: (patch: Partial<PetSpeechPreferences>) => void
 }) {
+  const colors = useMobileColors()
+  const styles = usePetSpeechSettingsStyles()
   const [checklist, setChecklist] = useState<PetSpeechPersistChecklist | null>(null)
 
   useEffect(() => {

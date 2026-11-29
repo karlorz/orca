@@ -8,7 +8,7 @@ import {
   enableNativeChatSetting,
   seedZcodeProviderSession,
   toggleTerminalTabToChatView
-} from './helpers/native-chat-transcript-fixture'
+} from './agents/session-fixtures/native-chat-transcript-fixture'
 
 test('ZCode native chat reads ordered visible history and follows new messages', async ({
   orcaPage,

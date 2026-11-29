@@ -5,7 +5,7 @@ import {
   canRerunAutomationRun,
   getAutomationRerunPendingRemainingMs,
   getAutomationRunViewState
-} from './automation-run-view-state'
+} from './runs/automation-run-view-state'
 
 function makeAutomation(overrides: Partial<Automation> = {}): Automation {
   return {

@@ -214,7 +214,7 @@ describe('orca pairing offer', () => {
   })
 
   it('turns an unknown local method into desktop-update guidance', async () => {
-    const { RuntimeRpcFailureError } = await import('./runtime/types.js')
+    const { RuntimeRpcFailureError } = await import('./runtime/connection/types.js')
     callMock.mockRejectedValue(
       new RuntimeRpcFailureError({
         id: 'req',
@@ -235,7 +235,7 @@ describe('orca pairing offer', () => {
   })
 
   it('turns an unknown runtime method into serve/orcad update guidance', async () => {
-    const { RuntimeRpcFailureError } = await import('./runtime/types.js')
+    const { RuntimeRpcFailureError } = await import('./runtime/connection/types.js')
     callMock.mockRejectedValue(
       new RuntimeRpcFailureError({
         id: 'req',

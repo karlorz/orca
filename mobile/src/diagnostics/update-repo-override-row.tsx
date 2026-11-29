@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { Check } from 'lucide-react-native'
+import { ListGroup, ListRow, SectionHeader } from '../components/list/ListGroup'
 import {
   buildTimeMobileUpdateRepo,
   isAllowedMobileUpdateRepo,
@@ -10,8 +10,8 @@ import {
   loadAppUpdateRepoOverride,
   saveAppUpdateRepoOverride
 } from '../storage/app-update-preferences'
-import { colors } from '../theme/mobile-theme'
-import { troubleshootScreenStyles as styles } from './troubleshoot-screen-styles'
+import { useThemedStyles } from '../theme/themed-styles'
+import { troubleshootScreenStylesSheet } from './troubleshoot-screen-styles'
 
 /**
  * Development-only: points the Android updater at another repo from the fixed allow-list in
@@ -21,6 +21,7 @@ import { troubleshootScreenStyles as styles } from './troubleshoot-screen-styles
  * next update check.
  */
 export function UpdateRepoOverrideRow() {
+  const styles = useThemedStyles(troubleshootScreenStylesSheet)
   const buildRepo = buildTimeMobileUpdateRepo()
   const [override, setOverride] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -49,33 +50,20 @@ export function UpdateRepoOverrideRow() {
   const effective = override ?? buildRepo
   return (
     <View>
-      <Text style={styles.sectionHeading}>Update source (development)</Text>
-      <View style={styles.section}>
-        {MOBILE_UPDATE_REPO_ALLOW_LIST.map((repo, index) => (
-          <View key={repo}>
-            {index > 0 ? <View style={styles.separator} /> : null}
-            <Pressable
-              style={({ pressed }) => [styles.checkRow, pressed && styles.rowPressed]}
-              testID={`update-repo-option-${repo}`}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: repo === effective }}
-              onPress={() => choose(repo)}
-            >
-              <Text style={styles.checkLabel}>{repo}</Text>
-              <Text style={styles.checkDetail}>{repo === buildRepo ? 'default' : ''}</Text>
-              {repo === effective ? <Check size={16} color={colors.textPrimary} /> : null}
-            </Pressable>
-          </View>
+      <SectionHeader title="Update source (development)" />
+      <ListGroup style={styles.group}>
+        {MOBILE_UPDATE_REPO_ALLOW_LIST.map((repo) => (
+          <ListRow
+            key={repo}
+            title={repo}
+            value={repo === buildRepo ? 'default' : undefined}
+            selected={repo === effective}
+            testID={`update-repo-option-${repo}`}
+            onPress={() => choose(repo)}
+          />
         ))}
-        {error ? (
-          <>
-            <View style={styles.separator} />
-            <View style={styles.checkRow}>
-              <Text style={[styles.checkDetail, styles.checkDetailFail]}>{error}</Text>
-            </View>
-          </>
-        ) : null}
-      </View>
+        {error ? <ListRow title={error} destructive wrapTitle /> : null}
+      </ListGroup>
       <Pressable
         style={({ pressed }) => [
           styles.diagnosticButton,

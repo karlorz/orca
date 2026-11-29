@@ -1,4 +1,4 @@
-import type { RuntimeClient } from './runtime-client'
+import type { RuntimeClient } from './runtime/client'
 import { listSavedTaskReviewRows } from './tasks-review-view'
 import { startTaskReview, type TaskReviewStartOptions } from './tasks-review-start'
 
@@ -24,7 +24,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     return
   }
   try {
-    const { RuntimeClient } = await import('./runtime-client.js')
+    const { RuntimeClient } = await import('./runtime/client.js')
     const result = await runTasksReview(new RuntimeClient(), argv)
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
     if ('complete' in result && !result.complete) {

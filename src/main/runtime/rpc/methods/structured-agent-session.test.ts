@@ -1,7 +1,7 @@
 // Exercise structured capability admission and wire shapes through the shared dispatcher fixture.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/structured-agent-session-registry'
+import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY,
   AGENT_SESSION_CONVERSATION_STOP_RUNTIME_CAPABILITY,
@@ -13,12 +13,12 @@ import {
   STRUCTURED_AGENT_SESSION_REVEAL_RUNTIME_CAPABILITY,
   STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY
 } from '../../../../shared/protocol-version'
-import { STRUCTURED_AGENT_SESSION_START_WAIT_MS } from '../../../native-chat/agent-session-wire/structured-agent-session-send-settlement'
-import { computeAgentSessionPayloadFingerprint } from '../../../../shared/agent-session-mutation-envelope'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
+import { STRUCTURED_AGENT_SESSION_START_WAIT_MS } from '../../../native-chat/agent-session-wire/delivery/structured-agent-session-send-settlement'
+import { computeAgentSessionPayloadFingerprint } from '../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import { ALL_RPC_METHODS } from './index'
-import { STRUCTURED_AGENT_SESSION_METHODS } from './structured-agent-session'
-import { CLEANUP_METHODS } from './structured-agent-session-gate-classification.test-fixture'
+import { STRUCTURED_AGENT_SESSION_METHODS } from './structured-sessions/structured-agent-session'
+import { CLEANUP_METHODS } from './structured-sessions/creation/structured-agent-session-gate-classification.test-fixture'
 import {
   attachParams,
   call,
@@ -32,7 +32,7 @@ import {
   STATUS_SESSION,
   STRUCTURED_CLIENT,
   STRUCTURED_MOBILE_CLIENT
-} from './structured-agent-session-rpc.test-fixture'
+} from './structured-sessions/protocol/structured-agent-session-rpc.test-fixture'
 
 beforeEach(() => {
   installStructuredHostStub()

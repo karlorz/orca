@@ -1,5 +1,5 @@
-import type { OrcadDeployOptions } from './orcad-remote-deploy'
-import { getRemoteHostPlatform } from './ssh-remote-platform'
+import type { OrcadDeployOptions } from '../managed-server/install/orcad-remote-deploy'
+import { getRemoteHostPlatform } from './remote-host/ssh-remote-platform'
 
 export function options(overrides: Partial<OrcadDeployOptions> = {}): OrcadDeployOptions {
   const census = overrides.census ?? {

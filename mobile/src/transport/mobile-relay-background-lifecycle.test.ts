@@ -10,8 +10,8 @@ import {
   FakeSession,
   host,
   relay
-} from './mobile-endpoint-supervisor-test-fakes'
-import { MobileEndpointSupervisor } from './mobile-endpoint-supervisor'
+} from './connection/mobile-endpoint-supervisor-test-fakes'
+import { MobileEndpointSupervisor } from './connection/mobile-endpoint-supervisor'
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }))
 vi.mock('expo-secure-store', () => ({ WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'when-unlocked' }))

@@ -1,18 +1,18 @@
-import { suspendRelayIfStillConnected } from './mobile-endpoint-supervisor-support'
-import type { MobileEndpointSupervisorDependencies } from './mobile-endpoint-supervisor-contract'
-import type { MobileRelayCredentialBundle } from './mobile-relay-credential-bundle'
-import { selectDialableRelayCredentials } from './mobile-relay-credential-selection'
+import { suspendRelayIfStillConnected } from './connection/mobile-relay-replacement'
+import type { MobileEndpointSupervisorDependencies } from './connection/mobile-endpoint-supervisor-contract'
+import type { MobileRelayCredentialBundle } from '../host-credentials/mobile-relay-credential-bundle'
+import { selectDialableRelayCredentials } from './relay/mobile-relay-credential-selection'
 import {
   mobileRelayCredentialNeedsRotation,
   rotateMobileRelayCredential
-} from './mobile-relay-credential-rotation'
-import { logRelayCredentialUnavailable } from './mobile-relay-diagnostic-log'
-import type { RelayLeaseRotationTimer } from './mobile-relay-lease-rotation-timer'
-import type { RelayReconnectController } from './mobile-relay-reconnect-controller'
-import * as recoveryPresentation from './mobile-relay-recovery-presentation'
-import type { RelayRecoveryLog } from './mobile-relay-recovery-log'
-import type { MobileRelaySessionEstablisher } from './mobile-relay-session-establisher'
-import type { StableLogicalRpcClient } from './stable-logical-rpc-client'
+} from './relay/mobile-relay-credential-rotation'
+import { logRelayCredentialUnavailable } from '../diagnostics/connection/mobile-relay-diagnostic-log'
+import type { RelayLeaseRotationTimer } from './relay/mobile-relay-lease-rotation-timer'
+import type { RelayReconnectController } from './relay/mobile-relay-reconnect-controller'
+import * as recoveryPresentation from './relay/mobile-relay-recovery-presentation'
+import type { RelayRecoveryLog } from '../diagnostics/connection/mobile-relay-recovery-log'
+import type { MobileRelaySessionEstablisher } from './relay/mobile-relay-session-establisher'
+import type { StableLogicalRpcClient } from './connection/stable-logical-rpc-client'
 
 export type SupervisorRecoveryContext = {
   isActive: () => boolean
@@ -62,7 +62,7 @@ export async function recoverMobileRelay(
   }
   // Why: revival and lease timers can overlap resume failures; one shared cooldown
   // prevents PEER_DROPPED/LIMIT_EXCEEDED reconnect churn.
-  if (ctx.relayReconnect.shouldDefer()) {
+  if (ctx.relayReconnect.deferral()) {
     if (ownsRecovery) {
       // Why: never tear down a session no dial has disproven — the intent stays
       // queued so the armed retry runs forced once the cooldown lapses.

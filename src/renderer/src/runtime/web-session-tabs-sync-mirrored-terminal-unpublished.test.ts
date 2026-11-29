@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   UNPUBLISHED_WORKTREE_PUBLICATION_EPOCH,
   type RuntimeMobileSessionTabsRemovedResult
-} from '../../../shared/runtime-types'
-import { toWebTerminalSurfaceTabId } from '../../../shared/terminal-surface-id'
-import { applyWebSessionTabsSnapshot } from './web-session-tabs-sync/snapshot-api'
+} from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { toWebTerminalSurfaceTabId } from '../../../shared/workspace-layout/terminal-surface-id'
+import { applyWebSessionTabsSnapshot } from './web-session-tabs-sync/snapshots/snapshot-api'
 import type { WebSessionTabsSyncState } from './web-session-tabs-sync/state'
 import {
   ENV,
@@ -15,7 +15,7 @@ import {
   makeSnapshot,
   makeState,
   resetWebSessionTabsSyncTestState
-} from './web-session-tabs-sync-test-harness'
+} from './web-session-tabs-sync/testing/web-session-tabs-sync.test-fixture'
 
 vi.mock('../store', () => ({
   useAppStore: {

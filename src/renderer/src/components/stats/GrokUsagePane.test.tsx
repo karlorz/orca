@@ -7,7 +7,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppState } from '../../store'
-import { createEmptyRateLimitState } from '../../../../shared/rate-limit-state-factory'
+import { createEmptyRateLimitState } from '../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 
 const storeMocks = vi.hoisted(() => ({
   refreshGrokRateLimits: vi.fn(),

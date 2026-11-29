@@ -3,7 +3,7 @@ import {
   displayNameFromPreviewPath,
   mobileFilePreviewShellParams,
   normalizeMobileFilePreviewRouteParams
-} from './mobile-file-preview-route'
+} from './preview/mobile-file-preview-route'
 
 describe('mobile-file-preview-route', () => {
   it('normalizes valid route params without changing encoded-sensitive path characters', () => {

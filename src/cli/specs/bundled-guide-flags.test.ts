@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { BUNDLED_SKILL_GUIDES } from '../bundled-skill-guides'
-import { validateCommandAndFlags, type CommandSpec } from '../args'
+import { BUNDLED_SKILL_GUIDES } from '../skills/bundled-skill-guides'
+import { validateCommandAndFlags } from '../arguments/args'
+import type { CommandSpec } from '../discovery/command-spec'
 import { COMMAND_SPECS } from './index'
 
 type GuideInvocation = {
@@ -27,7 +28,9 @@ function findSpecForInvocation(invocation: string): CommandSpec | undefined {
 function collectGuideInvocations(): GuideInvocation[] {
   const found: GuideInvocation[] = []
   for (const guide of BUNDLED_SKILL_GUIDES) {
-    for (const match of guide.fullMarkdown.matchAll(CLI_INVOCATION)) {
+    for (const match of [guide.markdown, ...guide.references.map((ref) => ref.markdown)]
+      .join('\n')
+      .matchAll(CLI_INVOCATION)) {
       const invocation = match[1].trim()
       const spec = findSpecForInvocation(invocation)
       if (!spec) {
@@ -59,8 +62,12 @@ describe('bundled skill guides', () => {
     expect(guide?.markdown).toContain('Share this host')
     expect(guide?.markdown).toContain('orca pairing offer --scope mobile')
     expect(guide?.markdown).toContain('orca pairing offer --scope runtime')
-    expect(guide?.fullMarkdown).toContain('orca serve --mobile-pairing')
-    expect(guide?.fullMarkdown).toContain('combined local-and-remote view')
+    expect(
+      [guide?.markdown, ...(guide?.references.map((ref) => ref.markdown) ?? [])].join('\n')
+    ).toContain('orca serve --mobile-pairing')
+    expect(
+      [guide?.markdown, ...(guide?.references.map((ref) => ref.markdown) ?? [])].join('\n')
+    ).toContain('combined local-and-remote view')
   })
 
   // Why: the guides ship inside the binary, so an example the parser rejects is a shipped defect.

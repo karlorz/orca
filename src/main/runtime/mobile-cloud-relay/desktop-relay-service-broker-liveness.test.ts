@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { OrcaCloudAuthConfig } from '../../orca-profiles/profile-cloud-auth-config'
-import type { OrcaRuntimeRpcServer } from '../runtime-rpc'
-import { deriveRelayHostId } from './relay-http-client'
+import type { OrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
+import type { OrcaRuntimeRpcServer } from '../rpc/server/runtime-rpc'
+import { deriveRelayHostId } from './director/relay-http-client'
 
 const fakes = vi.hoisted(() => ({
   readRelayAuthContext: vi.fn(),
@@ -10,7 +10,7 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock('./relay-auth-context', () => ({ readRelayAuthContext: fakes.readRelayAuthContext }))
 
-vi.mock('./relay-session-broker', () => {
+vi.mock('./session-lifecycle/relay-session-broker', () => {
   class RelaySessionBroker {
     live = true
     onBadOuterCredential: (() => void) | null = null

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeAgentSessionPayloadFingerprint } from './agent-session-mutation-envelope'
+import { computeAgentSessionPayloadFingerprint } from './agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import {
   AgentSessionControlReceiptSchema,
   AgentSessionControlTargetSchema

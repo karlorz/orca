@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { DESKTOP_STABLE_TAG, DESKTOP_RC_TAG } from './release-tag-patterns.mjs'
+import { DESKTOP_STABLE_TAG, DESKTOP_RC_TAG } from './release/versioning/release-tag-patterns.mjs'
 
 const MOBILE_TAG = /^mobile-android-v\d+\.\d+\.\d+$/
 

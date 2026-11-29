@@ -1,8 +1,11 @@
-import { findCatalogModel, getAgentSessionOptionCatalog } from './agent-session-option-catalog'
-import { hasUnsafeProviderSessionIdChars } from './agent-session-resume'
-import type { TuiAgent } from './tui-agent'
-import type { AgentLaunchPreferences } from './agent-session-host-authority'
-import { tokenizeStartupCommand } from './tui-agent-startup-shell'
+import {
+  findCatalogModel,
+  getAgentSessionOptionCatalog
+} from './agent-session/options/agent-session-option-catalog'
+import { hasUnsafeProviderSessionIdChars } from './agent-session/lifecycle/agent-session-resume'
+import type { TuiAgent } from './agent-launch/catalog/tui-agent'
+import type { AgentLaunchPreferences } from './agent-session/lifecycle/operations/agent-session-host-authority'
+import { tokenizeStartupCommand } from './agent-launch/startup/tui-agent-startup-shell'
 
 /** Same bound as `MAX_LAUNCH_PREFERENCE_LENGTH`, which already carries model ids
  *  from pickers and workers over the wire. */

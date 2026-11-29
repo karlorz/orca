@@ -1,4 +1,4 @@
-import { AGENT_LAUNCH_RUNTIME_CAPABILITIES } from './agent-launch-runtime-capability'
+import { AGENT_LAUNCH_RUNTIME_CAPABILITIES } from './agent-launch/contracts/agent-launch-runtime-capability'
 
 // Why a separate module: protocol-version.ts sits at its max-lines ceiling, so these fork
 // terminal navigation/question capabilities live here and ride the tail of RUNTIME_CAPABILITIES

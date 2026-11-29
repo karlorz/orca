@@ -6,7 +6,7 @@ import { TerminalQuestionAnswer } from '../../../terminal-question-answer'
 import { verifyGrokQuestionNavigationScreen } from '../../../grok-question-navigation-screen'
 import { verifyGrokQuestionAnswer } from '../../../grok-question-answer-proof'
 import { TerminalAnswerQuestion } from '../../../../../shared/rpc-contract/terminal-question-answer-params'
-import { resolveGrokChatHistoryPathSync } from '../../../../../shared/grok-session-paths'
+import { resolveGrokChatHistoryPathSync } from '../../../../../shared/agent-hook-listener/providers/grok/grok-session-paths'
 import { sameGrokSessionBinding } from '../../../../../shared/grok-session-binding'
 
 const answers = new TerminalQuestionAnswer()

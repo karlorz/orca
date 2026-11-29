@@ -24,7 +24,7 @@ vi.mock('expo-router', () => ({
 }))
 vi.mock('lucide-react-native', () => ({ ChevronLeft: 'Icon', ChevronRight: 'Icon' }))
 vi.mock('../components/BottomDrawer', () => ({ BottomDrawer: () => null }))
-vi.mock('../components/VoiceModelList', () => ({ VoiceModelList: () => null }))
+vi.mock('../dictation/setup/VoiceModelList', () => ({ VoiceModelList: () => null }))
 vi.mock('../dictation/use-dictation-setup-poller', () => ({
   useDictationSetupPoller: ({ refresh }: { refresh: () => Promise<unknown> }) => {
     useEffect(() => {

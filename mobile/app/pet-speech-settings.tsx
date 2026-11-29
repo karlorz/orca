@@ -3,8 +3,9 @@ import { AppState, Pressable, ScrollView, Switch, Text, View } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
-import { colors, spacing } from '../src/theme/mobile-theme'
-import { styles } from '../src/pet-speak/pet-speech-settings-styles'
+import { spacing } from '../src/theme/mobile-theme'
+import { useMobileColors } from '../src/theme/use-mobile-color-scheme'
+import { usePetSpeechSettingsStyles } from '../src/pet-speak/pet-speech-settings-styles'
 import type { CanonicalLanguage } from '../src/pet-speak/pet-language-normalizer'
 import {
   loadPetSpeechPreferences,
@@ -23,6 +24,8 @@ import { PetSpeechPersistSettingsPanel } from '../src/pet-speak/pet-speech-persi
 import { PetSpeechSettingsEnabledControls } from '../src/pet-speak/pet-speech-settings-enabled-controls'
 
 export default function PetSpeechSettingsScreen() {
+  const colors = useMobileColors()
+  const styles = usePetSpeechSettingsStyles()
   const router = useRouter()
   const insets = useSafeAreaInsets()
 

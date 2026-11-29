@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTerminalSessionStateSaveFailureMessage } from '../../../../shared/terminal-session-state-save-failure'
+import { createTerminalSessionStateSaveFailureMessage } from '../../../../shared/workspace-session/terminal-session-state-save-failure'
 import { installIpcPtyWindow, restorePtySpecWindow } from './pty-transport-test-harness'
 
 describe('createIpcPtyTransport', () => {
@@ -21,7 +21,7 @@ describe('createIpcPtyTransport', () => {
   ])(
     'reports only definitive fresh-spawn rejection: %s, %s',
     async (message, sessionId, rejected) => {
-      const { createIpcPtyTransport } = await import('./pty-transport')
+      const { createIpcPtyTransport } = await import('./pty-transport/ipc/pty-transport')
       vi.mocked(window.api.pty.spawn).mockRejectedValueOnce(new Error(message))
       const onSpawnRejected = vi.fn()
       await createIpcPtyTransport().connect({
@@ -35,7 +35,7 @@ describe('createIpcPtyTransport', () => {
 
   it('suppresses the error toast when pty:spawn rejects with TerminalKilledError', async () => {
     // Why: a killed-session TerminalKilledError is intended, not a bug, so no toast; string is Electron's IPC-wrapped form to hit the real path.
-    const { createIpcPtyTransport } = await import('./pty-transport')
+    const { createIpcPtyTransport } = await import('./pty-transport/ipc/pty-transport')
     const spawnMock = vi
       .fn()
       .mockRejectedValue(
@@ -76,7 +76,7 @@ describe('createIpcPtyTransport', () => {
 
   it('still surfaces non-kill spawn errors via onError', async () => {
     // Why: keep TerminalKilledError suppression narrow so real spawn failures (bad cwd, missing shell) still reach the user.
-    const { createIpcPtyTransport } = await import('./pty-transport')
+    const { createIpcPtyTransport } = await import('./pty-transport/ipc/pty-transport')
     const spawnMock = vi.fn().mockRejectedValue(new Error('ENOENT: spawn /bin/nope not found'))
 
     ;(globalThis as { window: typeof window }).window = {
@@ -108,7 +108,7 @@ describe('createIpcPtyTransport', () => {
   })
 
   it('surfaces the SSH-not-active toast for a regular SSH target with no PTY provider', async () => {
-    const { createIpcPtyTransport } = await import('./pty-transport')
+    const { createIpcPtyTransport } = await import('./pty-transport/ipc/pty-transport')
     const spawnMock = vi.fn().mockRejectedValue(new Error('No PTY provider for connection ssh-1'))
     ;(globalThis as { window: typeof window }).window = {
       ...originalWindow,
@@ -140,7 +140,7 @@ describe('createIpcPtyTransport', () => {
 
   it('suppresses the SSH-not-active toast for a runtime-owned (per-workspace-env) target', async () => {
     // Why: a runtime-owned SSH target disappearing is expected teardown (no reconnect dialog exists), so no toast should fire.
-    const { createIpcPtyTransport } = await import('./pty-transport')
+    const { createIpcPtyTransport } = await import('./pty-transport/ipc/pty-transport')
     const spawnMock = vi
       .fn()
       .mockRejectedValue(new Error('No PTY provider for connection runtime-ssh-orca-1'))
@@ -172,7 +172,7 @@ describe('createIpcPtyTransport', () => {
 
   it('refuses to call a cross-connection SSH reattach expired, and still raises no error toast', async () => {
     // Client-side connection mismatch proves no host exit, even after same-machine re-adoption; keep it unverifiable to avoid duplicate resume while preserving toast suppression (#7661).
-    const { createIpcPtyTransport } = await import('./pty-transport')
+    const { createIpcPtyTransport } = await import('./pty-transport/ipc/pty-transport')
     const spawnMock = vi
       .fn()
       .mockRejectedValue(
@@ -211,7 +211,7 @@ describe('createIpcPtyTransport', () => {
 
   it('still calls a relay-attested gone session expired so a truly dead PTY respawns', async () => {
     // Relay-proven expiry still authorizes respawn; only client mismatch lost that authority.
-    const { createIpcPtyTransport } = await import('./pty-transport')
+    const { createIpcPtyTransport } = await import('./pty-transport/ipc/pty-transport')
     const spawnMock = vi.fn().mockRejectedValue(new Error('SSH_SESSION_EXPIRED: ssh:ssh-1@@pty-3'))
     ;(globalThis as { window: typeof window }).window = {
       ...originalWindow,
@@ -242,7 +242,7 @@ describe('createIpcPtyTransport', () => {
   })
 
   it('surfaces terminal session state save failures without the Electron IPC wrapper', async () => {
-    const { createIpcPtyTransport } = await import('./pty-transport')
+    const { createIpcPtyTransport } = await import('./pty-transport/ipc/pty-transport')
     const wrappedMessage = `Error invoking remote method 'pty:spawn': Error: ${createTerminalSessionStateSaveFailureMessage()}`
     const spawnMock = vi.fn().mockRejectedValue(new Error(wrappedMessage))
 
@@ -275,7 +275,7 @@ describe('createIpcPtyTransport', () => {
   })
 
   it('keeps every line of a multi-line spawn failure for the pane toast (#20386)', async () => {
-    const { createIpcPtyTransport } = await import('./pty-transport')
+    const { createIpcPtyTransport } = await import('./pty-transport/ipc/pty-transport')
     const diagnosis =
       'Remote terminals are unavailable: make and a C++ compiler are not installed. Install them on the remote host, then reconnect:\n' +
       '  sudo apt-get install -y build-essential python3\n' +

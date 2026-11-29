@@ -1,29 +1,29 @@
-import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session-journal-types'
+import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { vi } from 'vitest'
-import { computeAgentSessionPayloadFingerprint } from '../../../shared/agent-session-mutation-envelope'
+import { computeAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { AgentSessionControlTarget } from '../../../shared/agent-session-bound-control'
-import { acpLaunchSpecFor } from '../../acp/acp-launch-specs'
-import { acpStructuredAgentDefinition } from '../../acp/acp-structured-agent-definitions'
-import { openTestAgentSessionRecordStore } from '../../runtime/agent-session-record-store-test-harness'
+import { acpLaunchSpecFor } from '../../acp/launch/acp-launch-registry'
+import { acpStructuredAgentDefinition } from '../../acp/session/acp-structured-agent-definitions'
 import {
-  openTestJournalHostDatabase,
-  closeTestJournalHostDatabase
-} from '../agent-session-journal/journal-host-database-test-support'
-import { StructuredAgentSessionHost } from './structured-agent-session-host'
-import { StructuredAgentRegistry } from './structured-agent-registry'
-import type { StructuredAgentSessionAdapter } from './structured-agent-session-adapter'
-import { createStructuredAgentSessionLogger } from './structured-agent-session-logger'
-import { attachFingerprintFields } from './structured-agent-session-attach'
+  openTestAgentSessionDatabase,
+  closeTestAgentSessionDatabase,
+  openTestAgentSessionRecordStore
+} from '../../runtime/agent-session/records/agent-session-record-store-test-harness'
+import { StructuredAgentSessionHost } from './host/structured-agent-session-host'
+import { StructuredAgentRegistry } from './providers/structured-agent-registry'
+import type { StructuredAgentSessionAdapter } from './providers/structured-agent-session-adapter'
+import { createStructuredAgentSessionLogger } from './host/structured-agent-session-logger'
+import { attachFingerprintFields } from './acquisition/structured-agent-session-attach'
 import {
   HOST_TEST_NOW,
   HOST_TEST_SESSION,
   hostTestAttachParams,
   hostTestMessage,
   hostTestOperationId
-} from './structured-agent-session-host-test-data'
+} from './host/testing/structured-agent-session-host-test-data.test-fixture'
 
 export const BOUND_CALLER = { callerKey: 'bound-client' }
 export const BOUND_NATIVE = 'native-grok-1'
@@ -114,7 +114,7 @@ export async function openBoundControlRig() {
     store,
     adapter,
     agents,
-    journalDatabase: openTestJournalHostDatabase(root),
+    journalDatabase: await openTestAgentSessionDatabase(root),
     claimKeyId: 'fixture-key',
     now: () => HOST_TEST_NOW,
     logger: createStructuredAgentSessionLogger()
@@ -176,7 +176,7 @@ export async function openBoundControlRig() {
     },
     dispose: async () => {
       await host.flushAllStreamedEvents()
-      closeTestJournalHostDatabase(root)
+      await closeTestAgentSessionDatabase(root)
       await rm(root, { recursive: true, force: true })
     }
   }

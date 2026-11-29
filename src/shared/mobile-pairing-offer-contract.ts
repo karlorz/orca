@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import type { MobilePairingConnectionMode } from './mobile-pairing-connection-mode'
-import type { MobileRelayMintFailure } from './mobile-relay-mint-failure'
+import type { MobilePairingConnectionMode } from './remote-runtime/pairing/mobile-pairing-connection-mode'
+import type { MobileRelayMintFailure } from './remote-runtime/relay/mobile-relay-mint-failure'
 
 export const MOBILE_PAIRING_CREATE_OFFER_METHOD = 'pairing.createMobileOffer'
 export const MOBILE_PAIRING_OFFER_UNAVAILABLE_CODE = 'mobile_pairing_offer_unavailable'

@@ -2,9 +2,9 @@ import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { KnownAppUpdate } from '../storage/app-update-preferences'
-import type { BlockedVerdict } from './ProtocolBlockScreen'
+import type { BlockedVerdict } from './host-connection/ProtocolBlockScreen'
 import { MOBILE_ANDROID_RELEASES_PAGE } from '../app-update/github-release-update-source'
-import { ProtocolBlockScreen } from './ProtocolBlockScreen'
+import { ProtocolBlockScreen } from './host-connection/ProtocolBlockScreen'
 
 const nativeTestState = vi.hoisted(() => {
   // Declared wide so a test can switch stores; an assertion here would only widen the same literal.

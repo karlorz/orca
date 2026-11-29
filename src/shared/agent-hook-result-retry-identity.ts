@@ -1,5 +1,5 @@
 import type { AgentHookEventPayload } from './agent-hook-listener/listener-event'
-import { isSameAgentProcess } from './agent-process-presence'
+import { isSameAgentProcess } from './agent-status/process/agent-process-presence'
 
 type RetryRow = AgentHookEventPayload & { turnStartedAt?: number }
 

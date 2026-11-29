@@ -35,6 +35,10 @@ const githubReleaseUpdateSource = createGithubReleaseUpdateSource(
     })
 )
 
+// The fork keeps supporting its existing APK identity and signing key.
+export const isRetiredGithubAndroidApp = false
+export const isGooglePlayInstall = false
+
 /** The channel that installed this binary. */
 function resolveAppUpdateSource(): AppUpdateSource | null {
   if (Platform.OS === 'android') {
@@ -46,8 +50,13 @@ function resolveAppUpdateSource(): AppUpdateSource | null {
   return null
 }
 
+const appUpdateSource = resolveAppUpdateSource()
+
+/** False where no channel can be asked, so there is nothing to check by hand. */
+export const canCheckForAppUpdates = appUpdateSource !== null
+
 export const appUpdateChecker = createAppUpdateChecker({
-  source: resolveAppUpdateSource(),
+  source: appUpdateSource,
   installedVersion: installedAppVersion,
   now: () => Date.now(),
   setTimer: (run, delayMs) => setTimeout(run, delayMs),
@@ -69,7 +78,7 @@ export function useAppUpdateState(): AppUpdateState {
   return useSyncExternalStore(appUpdateChecker.subscribe, appUpdateChecker.getSnapshot)
 }
 
-/** Opens the channel's page for the update: the GitHub release (Android) or App Store (iOS). */
+/** Opens the update the check found: the GitHub release (Android) or App Store (iOS). */
 export function openAppUpdate(url: string): void {
   void Linking.openURL(url).catch(() => {})
 }

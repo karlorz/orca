@@ -10,7 +10,7 @@ import {
 import { PetSpeakRootBridge } from './pet-speak-root-bridge'
 import { hidePetSpeakCaptionPreview, showPetSpeakCaptionPreview } from './pet-speak-caption-preview'
 import { setPetSpeechCaptionsEnabled } from './pet-speech-preferences'
-import { RpcClientProvider } from '../transport/client-context'
+import { RpcClientProvider } from '../transport/connection/client-context'
 import type { HostProfile } from '../transport/types'
 
 vi.mock('expo-notifications', () => ({
@@ -92,25 +92,25 @@ vi.mock('./pet-speech-preferences', () => ({
   setPetSpeechCaptionOffset: vi.fn(async () => {})
 }))
 
-vi.mock('../notifications/notification-permissions', () => ({
+vi.mock('../notifications/delivery-policy/notification-permissions', () => ({
   ensureNotificationPermissions: vi.fn(async () => true)
 }))
 
 const openHostLogicalClientMock = vi.fn()
 const loadHostCatalogMock = vi.fn()
 
-vi.mock('../transport/host-logical-client', () => ({
+vi.mock('../transport/connection/host-logical-client', () => ({
   openHostLogicalClient: (...args: unknown[]) => openHostLogicalClientMock(...args)
 }))
 // These voice-session fakes have no RPC surface for the opener's descriptor probe.
-vi.mock('../transport/runtime-status-probe', () => ({
+vi.mock('../transport/connection/runtime-status-probe', () => ({
   startRuntimeStatusProbe: () => () => {}
 }))
-vi.mock('../transport/host-store', () => ({
+vi.mock('../host-catalog/host-store', () => ({
   loadHostCatalog: () => loadHostCatalogMock(),
   loadHosts: () => loadHostCatalogMock()
 }))
-vi.mock('../transport/connection-revival-triggers', () => ({
+vi.mock('../diagnostics/connection/connection-revival-triggers', () => ({
   subscribeConnectionRevivalTriggers: () => () => {}
 }))
 

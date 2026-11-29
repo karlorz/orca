@@ -1,7 +1,7 @@
 import { useAppStore } from '@/store'
-import { agentProviderSessionsEqual } from '../../../../shared/agent-session-resume'
-import type { PtyPaneStartup } from './pty-connection-types'
-import { paneOwnsQueuedStartup } from './terminal-pane-lifecycle-primitives'
+import { agentProviderSessionsEqual } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
+import type { PtyPaneStartup } from './pty-connection/startup/pty-pane-startup'
+import { paneOwnsQueuedStartup } from './mounting/queued-pane-startup'
 
 export function createQueuedAgentResumeFailureHandler(
   tabId: string,

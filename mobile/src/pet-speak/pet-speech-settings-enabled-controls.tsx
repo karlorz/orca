@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react'
 import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native'
 import { Captions, Play } from 'lucide-react-native'
-import { colors } from '../theme/mobile-theme'
-import { styles } from './pet-speech-settings-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { usePetSpeechSettingsStyles } from './pet-speech-settings-styles'
 import { CANONICAL_LANGUAGES, type CanonicalLanguage } from './pet-language-normalizer'
 import {
   setPetSpeechRate,
@@ -43,6 +43,8 @@ export function PetSpeechSettingsEnabledControls({
   onPrefsPatch: (patch: Partial<PetSpeechPreferences>) => void
   previewActive: boolean
 }) {
+  const colors = useMobileColors()
+  const styles = usePetSpeechSettingsStyles()
   const [testVoiceBusy, setTestVoiceBusy] = useState(false)
   const [testVoiceOutcome, setTestVoiceOutcome] = useState<string | null>(null)
 

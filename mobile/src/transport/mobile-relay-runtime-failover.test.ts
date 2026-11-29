@@ -4,17 +4,17 @@ import {
   createStableLogicalRpcClient,
   type MobileConnectionPath,
   type StableLogicalRpcClient
-} from './stable-logical-rpc-client'
-import { MobileE2EEAuthenticationError } from './mobile-e2ee-v2-physical-channel'
-import { RelayOuterError } from './mobile-relay-e2ee-link'
-import type { RelayHostReachability } from './relay-host-reachability'
-import type { MobileRelayCredentialBundle } from './mobile-relay-credential-bundle'
-import type { MobileRelayRpcSession } from './mobile-relay-rpc-session'
-import { RelayDialStageTracker, type RelayDialStage } from './relay-dial-stage'
+} from './connection/stable-logical-rpc-client'
+import { MobileE2EEAuthenticationError } from './encryption/mobile-e2ee-v2-physical-channel'
+import { RelayOuterError } from './encryption/mobile-relay-e2ee-link'
+import type { RelayHostReachability } from './relay/relay-host-reachability'
+import type { MobileRelayCredentialBundle } from '../host-credentials/mobile-relay-credential-bundle'
+import type { MobileRelayRpcSession } from './relay/mobile-relay-rpc-session'
+import { RelayDialStageTracker, type RelayDialStage } from './relay/relay-dial-stage'
 import {
   MobileEndpointSupervisor,
   type MobileEndpointSupervisorDependencies
-} from './mobile-endpoint-supervisor'
+} from './connection/mobile-endpoint-supervisor'
 import type { ConnectionState, HostProfile, RpcResponse } from './types'
 
 // Exercise relay-paired phones with unreachable direct endpoints so LAN retry cannot starve relay recovery.
@@ -27,7 +27,7 @@ vi.mock('expo-crypto', () => ({
   getRandomBytes: (length: number) => new Uint8Array(length)
 }))
 
-vi.mock('./e2ee', () => ({
+vi.mock('./encryption/e2ee', () => ({
   generateKeyPair: () => ({
     publicKey: new Uint8Array(32),
     secretKey: new Uint8Array(32)

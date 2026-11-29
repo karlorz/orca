@@ -1,9 +1,9 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import TerminalContextMenu from './TerminalContextMenu'
+import TerminalContextMenu from './context-menu/TerminalContextMenu'
 import { translate } from '@/i18n/i18n'
-import type { KeybindingOverrides } from '../../../../shared/keybindings'
+import type { KeybindingOverrides } from '../../../../shared/keybindings/types'
 
 type ItemProps = { onSelect?: () => void; children?: React.ReactNode }
 
@@ -42,7 +42,7 @@ vi.mock('@/components/ui/dropdown-menu', async () => {
 })
 vi.mock('@/i18n/i18n', () => ({ translate: vi.fn((_key: string, fallback: string) => fallback) }))
 vi.mock('@/lib/agent-catalog-icon', () => ({ AgentIcon: () => null }))
-vi.mock('./terminal-context-menu-dismiss', () => ({
+vi.mock('./context-menu/terminal-context-menu-dismiss', () => ({
   shouldIgnoreTerminalMenuPointerDownOutside: () => false
 }))
 

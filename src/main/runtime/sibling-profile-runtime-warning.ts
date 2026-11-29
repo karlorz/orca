@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { getRuntimeMetadataPath, type RuntimeMetadata } from '../../shared/runtime-bootstrap'
+import {
+  getRuntimeMetadataPath,
+  type RuntimeMetadata
+} from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { isProcessRunning } from '../../shared/runtime-pid-liveness'
 import {
   siblingWellKnownUserDataPath,

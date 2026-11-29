@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OrcaCloudAuthConfig } from '../../orca-profiles/profile-cloud-auth-config'
+import type { OrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { ActiveOrcaProfileState } from '../../orca-profiles/profile-index-store'
-import type { OrcaCloudSession } from '../../orca-profiles/profile-cloud-session-store'
+import type { OrcaCloudSession } from '../../orca-profiles/cloud-session/profile-cloud-session-store'
 
 const fakes = vi.hoisted(() => ({
   ensureActiveOrcaProfile: vi.fn(),
@@ -14,16 +14,16 @@ vi.mock('../../orca-profiles/profile-index-store', () => ({
   ensureActiveOrcaProfile: fakes.ensureActiveOrcaProfile
 }))
 
-vi.mock('../../orca-profiles/profile-cloud-session-refresh', () => ({
+vi.mock('../../orca-profiles/cloud-session/profile-cloud-session-refresh', () => ({
   readFreshOrcaCloudSession: fakes.readFreshOrcaCloudSession,
   forceRefreshOrcaCloudSession: fakes.forceRefreshOrcaCloudSession
 }))
 
-vi.mock('../../orca-profiles/profile-cloud-session-store', () => ({
+vi.mock('../../orca-profiles/cloud-session/profile-cloud-session-store', () => ({
   readOrcaCloudSession: fakes.readOrcaCloudSession
 }))
 
-import { readRelayAuthContext } from './relay-auth-context'
+import { readRelayAuthContext } from './authentication/relay-auth-context'
 
 const authConfig = {
   relayDirectorUrl: 'https://relay.example.test',

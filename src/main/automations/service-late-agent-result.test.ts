@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
-import { installFakeAppEnvironment } from '../../../config/scripts/vitest-host-ports-setup'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import { AgentHookServer } from '../agent-hooks/server'
 import { AutomationService } from './service'
 import { createAutomationAgentResultSource } from './automation-run-agent-result-source'
 import * as discoveryApi from '../../shared/agent-hook-listener/grok-result-discovery'
-import { makePaneKey } from '../../shared/stable-pane-id'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 
 const state = { dir: '' }
 const paneKey = makePaneKey('tab-1', '11111111-1111-4111-8111-111111111111')
@@ -40,7 +40,8 @@ describe('durable late automation result', () => {
     async (status) => {
       vi.resetModules()
       installFakeAppEnvironment({ getPath: () => state.dir })
-      const { Store, initDataPath } = await import('../persistence')
+      const { Store } = await import('../persistence/loading-store/store')
+      const { initDataPath } = await import('../persistence/loading-store/user-data-path')
       initDataPath()
       const store = await createSqliteTestStore(Store, {
         dataFile: join(state.dir, 'orca-data.json')

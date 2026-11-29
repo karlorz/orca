@@ -3,8 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   CURSOR_MODELS_BUCKET_NAME,
   CURSOR_OTHER_MODELS_BUCKET_NAME
-} from '../../../../shared/cursor-usage-buckets'
-import type { ProviderRateLimits, RateLimitWindow } from '../../../../shared/rate-limit-types'
+} from '../../../../shared/agent-usage/rate-limits/cursor-usage-buckets'
+import type {
+  ProviderRateLimits,
+  RateLimitWindow
+} from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 vi.mock('@/i18n/i18n', () => ({
   i18n: { language: 'en' },

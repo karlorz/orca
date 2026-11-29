@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { TERMINAL_WRITE_MAX_PENDING_UNITS } from '../terminal/terminal-write-coalescer'
+import { TERMINAL_WRITE_MAX_PENDING_UNITS } from '../terminal/output-flow/terminal-write-coalescer'
 
 describe('mobile RAM current bounds characterization', () => {
   it('pins terminal write max pending units to 512 KiB UTF-16 units', () => {

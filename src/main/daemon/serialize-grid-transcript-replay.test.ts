@@ -10,7 +10,7 @@ import {
   runSerializeFuzzCase,
   verdicts,
   type Verdict
-} from './serialize-grid-roundtrip'
+} from './emulation/testing/serialize-grid-roundtrip'
 
 // Replay captured PTY streams with synthetic resizes and random snapshot boundaries.
 // ORCA_OLD_SERIALIZE_ADDON enables baseline comparisons; see serialize-grid.differential.fuzz.test.ts.

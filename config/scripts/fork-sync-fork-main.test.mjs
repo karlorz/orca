@@ -25,7 +25,7 @@ const hasMobileExpoTsconfig = existsSync(
 const tempRepos = []
 
 const IGNORE_PATH = '.gitignore'
-const NATIVE_PATH = 'config/scripts/build-native-for-platform.mjs'
+const NATIVE_PATH = 'config/scripts/native-build/composition/build-native-for-platform.mjs'
 const HASH_PATH = 'mobile/src/terminal/terminal-webview-payload-hash.test.ts'
 
 const NATIVE_THEIRS = `const exitCodes = await Promise.all(
@@ -157,7 +157,7 @@ describe('fork-sync-fork-main helper', () => {
     expect(
       isAutoResolvableSyncConflict([
         '.gitignore',
-        'config/scripts/build-native-for-platform.mjs',
+        'config/scripts/native-build/composition/build-native-for-platform.mjs',
         'mobile/src/terminal/terminal-webview-payload-hash.test.ts'
       ])
     ).toBe(true)

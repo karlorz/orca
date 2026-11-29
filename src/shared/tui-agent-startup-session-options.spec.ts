@@ -1,10 +1,10 @@
+import { buildAgentResumeStartupPlan } from './agent-launch/startup/tui-agent-resume-startup'
 import { describe, expect, it } from 'vitest'
 import {
   buildAgentDraftLaunchPlan,
-  buildAgentResumeStartupPlan,
   buildAgentStartupPlan
-} from './tui-agent-startup'
-import { resolveAgentLaunchCommand } from './tui-agent-launch-command'
+} from './agent-launch/startup/tui-agent-startup'
+import { resolveAgentLaunchCommand } from './agent-launch/startup/tui-agent-launch-command'
 
 describe('tui agent startup session options', () => {
   it('sends neither the picked model nor its options when user arguments set the model', () => {

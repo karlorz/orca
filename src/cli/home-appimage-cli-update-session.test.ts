@@ -13,7 +13,7 @@ import {
   probeLiveHomeDaemonProtocols,
   type HomeDaemonInventoryHost
 } from './home-appimage-cli-daemon-inventory'
-import { RuntimeClientError } from './runtime/types'
+import { RuntimeClientError } from './runtime/connection/types'
 
 const roots: string[] = []
 afterEach(async () => {

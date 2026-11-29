@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { AUTOMATION_ORPHAN_ISSUES } from '../shared/automation-list-scope'
+import { AUTOMATION_ORPHAN_ISSUES } from '../shared/automations/ownership/automation-list-scope'
 import type { Automation } from '../shared/automations-types'
-import { formatAutomationList, formatAutomationShow } from './automation-format'
+import { formatAutomationList, formatAutomationShow } from './automations/automation-format'
 
 function automation(overrides: Partial<Automation> = {}): Automation {
   return {

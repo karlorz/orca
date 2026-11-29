@@ -1,3 +1,4 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 // @vitest-environment happy-dom
 
 import { act } from 'react'
@@ -6,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ReactI18Next from 'react-i18next'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
-import { emitCmdJRowIndexJump } from '@/lib/cmd-j-row-index-jump'
-import WorktreeJumpPalette from './WorktreeJumpPalette'
-import { encodePaletteIdentity } from '@/lib/palette-match/palette-ranking'
-import { makePaneKey } from '../../../shared/stable-pane-id'
+import { emitCmdJRowIndexJump } from '@/lib/workspace/search/palette/cmd-j-row-index-jump'
+import WorktreeJumpPalette from './worktree-jump/WorktreeJumpPalette'
+import { encodePaletteIdentity } from '../../../shared/palette-match/palette-ranking'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import {
   LEAF_ID,
   makeAgentEntry,
@@ -21,7 +22,7 @@ import {
   makeTerminalTab,
   makeUnifiedTab,
   makeWorktree
-} from './worktree-jump-palette-test-fixtures'
+} from './worktree-jump/worktree-jump-palette-test-fixtures'
 
 vi.mock('react-i18next', async (importOriginal) => {
   const actual = await importOriginal<typeof ReactI18Next>()
@@ -47,7 +48,11 @@ vi.mock('@/hooks/useSettingsNavigationMetadata', () => ({
   useSettingsNavigationMetadata: () => []
 }))
 
-vi.mock('@/components/sidebar/StatusIndicator', () => ({
+vi.mock('@/lib/bot-group-list', () => ({
+  useBotGroups: () => []
+}))
+
+vi.mock('@/components/sidebar/workspace-card/surface/StatusIndicator', () => ({
   default: () => <span data-status-indicator="true" />
 }))
 
@@ -63,7 +68,7 @@ vi.mock('@/components/cmd-j/palette-host-badge', () => ({
 const { activateWorkspaceTabPaletteResult } = vi.hoisted(() => ({
   activateWorkspaceTabPaletteResult: vi.fn((_result: unknown) => ({ status: 'activated' }) as const)
 }))
-vi.mock('@/lib/workspace-tab-palette-activation', () => ({
+vi.mock('@/lib/workspace/search/tabs/workspace-tab-palette-activation', () => ({
   activateWorkspaceTabPaletteResult: (result: unknown) => activateWorkspaceTabPaletteResult(result)
 }))
 
@@ -145,6 +150,7 @@ let setCommandSelection: ((next: string) => void) | null = null
 
 async function flushEffects(): Promise<void> {
   await act(async () => {
+    await vi.advanceTimersByTimeAsync(100)
     await Promise.resolve()
     await Promise.resolve()
   })
@@ -230,6 +236,7 @@ function clickSeeMore(): void {
 
 describe('WorktreeJumpPalette recent chats & terminals', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     setCommandQuery = null
     setCommandSelection = null
@@ -246,6 +253,7 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
     })
     document.body.replaceChildren()
     useAppStore.setState(initialAppState, true)
+    vi.useRealTimers()
   })
 
   it('leads the empty-query list with the recent section', async () => {
@@ -566,9 +574,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
   it('preserves activity ordering and selection when terminal entities hydrate', async () => {
     const now = Date.now()
     const hydrated = makeRecentTabState({
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({
         [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', now)
-      },
+      })),
       unifiedTabsByWorktree: {
         'wt-alpha': [
           {
@@ -609,9 +617,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
       activeTabId: 'term-alpha',
       activeTabIdByWorktree: { 'wt-alpha': 'term-alpha' },
       activeTabTypeByWorktree: { 'wt-alpha': 'terminal' },
-      agentStatusByPaneKey: {
+      agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({
         [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', Date.now())
-      }
+      }))
     })
     await renderPalette({ ...hydrated, tabsByWorktree: {} })
     expect(getTabRowIds()).toEqual(['tab-beta'])
@@ -627,9 +635,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
   it('ranks fresh agent activity above a more recently focused idle tab', async () => {
     await renderPalette(
       makeRecentTabState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', Date.now())
-        },
+        })),
         unifiedTabsByWorktree: {
           'wt-alpha': [
             {
@@ -688,9 +696,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
           'wt-alpha': now - 3_600_000,
           'wt-beta': now - 60_000
         },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'working', now)
-        }
+        }))
       })
     )
 
@@ -725,9 +733,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
 
     await act(async () => {
       useAppStore.setState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', Date.now())
-        }
+        }))
       } as Partial<AppState>)
     })
     await flushEffects()
@@ -767,9 +775,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
         activeTabId: 'term-alpha',
         activeTabIdByWorktree: { 'wt-alpha': 'term-alpha' },
         activeTabTypeByWorktree: { 'wt-alpha': 'terminal' },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'blocked', now)
-        },
+        })),
         unifiedTabsByWorktree: {
           'wt-alpha': [
             {
@@ -801,11 +809,11 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
         activeTabId: 'term-alpha',
         activeTabIdByWorktree: { 'wt-alpha': 'term-alpha' },
         activeTabTypeByWorktree: { 'wt-alpha': 'terminal' },
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'done', Date.now(), {
             interrupted
           })
-        }
+        }))
       })
     )
 
@@ -816,9 +824,9 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
   it('still lists a non-current tab whose agent is done', async () => {
     await renderPalette(
       makeRecentTabState({
-        agentStatusByPaneKey: {
+        agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({
           [makePaneKey('term-alpha', LEAF_ID)]: makeAgentEntry('term-alpha', 'done', Date.now())
-        }
+        }))
       })
     )
 

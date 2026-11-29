@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { hookMount, performHookAction } from '../test-support/rpc-recording/hook-mount'
-import { mountFixture } from '../test-support/rpc-recording/recorder-fixture-shape'
+import { mountFixture } from '../test-support/rpc-recording/react-mounting/recorder-fixture-shape'
 import type { RpcResponse } from '../transport/types'
 import type { MarkdownDocState, MobileSessionTab } from './mobile-session-route-types'
-import { useMobileSessionDocumentReaders } from './use-mobile-session-document-readers'
+import { useMobileSessionDocumentReaders } from '../files/session-documents/use-mobile-session-document-readers'
 import { useMobileSessionCloseActions } from './use-mobile-session-close-actions'
 
 type ReaderScope = Parameters<typeof useMobileSessionDocumentReaders>[0]

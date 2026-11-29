@@ -41,8 +41,8 @@ vi.mock('react-native', () => ({
 vi.mock('lucide-react-native', () => ({ RefreshCw: 'Icon' }))
 
 const { createTerminalDocument } = await import('./document/create-terminal-document')
-const { mountTerminalWebDocument } = await import('./terminal-web-document-mount')
-const { TerminalWebView } = await import('./TerminalWebView.web')
+const { mountTerminalWebDocument } = await import('./document/terminal-web-document-mount')
+const { TerminalWebView } = await import('./webview/TerminalWebView.web')
 
 const HOST_CLASS = 'orca-terminal-document-host'
 

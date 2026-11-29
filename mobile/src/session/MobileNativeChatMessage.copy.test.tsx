@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NativeChatMessage } from '../../../src/shared/native-chat-types'
+import type { NativeChatMessage } from '../../../src/shared/native-chat/native-chat-types'
 import { colors } from '../theme/mobile-theme'
 
 const { writeText, alert } = vi.hoisted(() => ({
@@ -20,15 +20,19 @@ vi.mock('react-native', () => ({
 vi.mock('lucide-react-native', () => ({ Copy: 'Copy', Check: 'Check' }))
 vi.mock('../components/MobileMarkdown', () => ({ MobileMarkdown: 'MobileMarkdown' }))
 vi.mock('../platform/clipboard', () => ({ useClipboardWriter: () => ({ writeText }) }))
-vi.mock('./MobileNativeChatMessageActionsSheet', () => ({
+vi.mock('./native-chat/transcript/message-actions/MobileNativeChatMessageActionsSheet', () => ({
   MobileNativeChatMessageActionsSheet: 'MessageActionsSheet'
 }))
-vi.mock('./MobileNativeChatReasoningRow', () => ({ MobileNativeChatReasoningRow: 'Reasoning' }))
+vi.mock('./native-chat/transcript/message-content/MobileNativeChatReasoningRow', () => ({
+  MobileNativeChatReasoningRow: 'Reasoning'
+}))
 vi.mock('./MobileNativeChatTurnStatus', () => ({ MobileNativeChatTurnStatus: 'TurnStatus' }))
-vi.mock('./MobileNativeChatToolRun', () => ({ ToolRun: 'ToolRun' }))
+vi.mock('./native-chat/transcript/tool-results/MobileNativeChatToolRun', () => ({
+  ToolRun: 'ToolRun'
+}))
 
 import { MobileNativeChatMessage } from './MobileNativeChatMessage'
-import { MobileNativeChatLongPressContent } from './MobileNativeChatLongPressContent'
+import { MobileNativeChatLongPressContent } from './native-chat/transcript/message-content/MobileNativeChatLongPressContent'
 
 const first = '# Answer\n\n- first\n  - nested\n\n```ts\n  const x = 1\n```'
 const last = '| Name | Value |\n| --- | --- |\n| x | 1 |\n\nFinal paragraph.\n'

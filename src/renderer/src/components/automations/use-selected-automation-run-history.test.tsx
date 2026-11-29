@@ -6,20 +6,23 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AutomationRun } from '../../../../shared/automations-types'
-import type { AutomationOwnerRef } from '../../../../shared/automation-owner-ref'
-import { ownerKey } from '../../../../shared/automation-owner-key'
+import type { AutomationOwnerRef } from '../../../../shared/automations/ownership/automation-owner-ref'
+import { ownerKey } from '../../../../shared/automations/ownership/automation-owner-key'
 import { makeAutomation, makeRun } from './automations-page-fixtures'
-import { automationListRowKey, type AutomationListRow } from './automation-list-row-identity'
-import * as automationHostClient from './automation-host-client'
+import {
+  automationListRowKey,
+  type AutomationListRow
+} from './listing/automation-list-row-identity'
+import * as automationHostClient from './hosts/automation-host-client'
 import {
   useSelectedAutomationRunHistory,
   type SelectedAutomationRunHistoryInput,
   type SelectedAutomationRunHistoryOutcome
-} from './use-selected-automation-run-history'
+} from './runs/use-selected-automation-run-history'
 
 const mocks = vi.hoisted(() => ({ dispatch: vi.fn() }))
 
-vi.mock('./automation-row-action-dispatch', () => ({
+vi.mock('./hosts/automation-row-action-dispatch', () => ({
   dispatchAutomationRunHistory: (...args: unknown[]) => mocks.dispatch(...args)
 }))
 

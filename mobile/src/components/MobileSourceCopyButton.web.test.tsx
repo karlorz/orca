@@ -4,23 +4,23 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Alert } from 'react-native'
 import type * as ReactNative from 'react-native'
-import { RpcClientProvider } from '../transport/client-context.web'
+import { RpcClientProvider } from '../transport/connection/client-context.web'
 import {
   createFakeBridgePortPair,
   type BridgePortPair
 } from '../mobile-web-shell/bridge/bridge-port-pair-test-harness'
-import { MobileSourceCopyButton } from './MobileSourceCopyButton'
+import { MobileSourceCopyButton } from './code-presentation/MobileSourceCopyButton'
 import { colors } from '../theme/mobile-theme'
 
 vi.mock('react-native', () => vi.importActual<typeof ReactNative>('react-native-web'))
-vi.mock('../platform/clipboard', () => import('../platform/clipboard.web'))
+vi.mock('../platform/clipboard', () => import('../platform/clipboard/clipboard.web'))
 vi.mock('lucide-react-native', () => ({
   Copy: ({ size, color }: { size: number; color: string }) =>
     createElement('svg', { 'data-icon': 'copy', width: size, height: size, stroke: color }),
   Check: ({ size, color }: { size: number; color: string }) =>
     createElement('svg', { 'data-icon': 'check', width: size, height: size, stroke: color })
 }))
-vi.mock('../transport/host-client-hooks', () => ({
+vi.mock('../transport/connection/host-client-hooks', () => ({
   useDisconnectHostClient: () => () => {},
   useForceReconnect: () => null,
   useForgetHostClient: () => () => {},

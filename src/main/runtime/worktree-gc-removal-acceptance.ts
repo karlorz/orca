@@ -1,6 +1,6 @@
-import { listWorktreesStrict } from '../git/worktree'
+import { listWorktreesStrict } from '../git/worktrees/catalog/worktree-listing'
 import type { GitWorktreeInfo } from '../../shared/worktree/types'
-import type { LocalProjectWorktreeGitOptions } from '../project-runtime-git-options'
+import type { LocalProjectWorktreeGitOptions } from '../workspaces/execution-host/project-runtime-git-options'
 import {
   enforceGcWorktreeRemovalAcceptance,
   shortGcBranchName,

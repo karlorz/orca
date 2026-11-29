@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   getAgentSessionOptionCatalog,
   mergeCatalogModels,
-  mergeDiscoveredAuthoritativeModels,
-  type CatalogModel,
-  type CatalogOption
-} from './agent-session-option-catalog'
-import { GROK_SESSION_OPTION_CATALOG } from './agent-session-option-catalog-grok'
-import { resolveAgentSessionOptionLaunch } from './agent-session-option-launch'
-import { parseBuiltSessionOptionCommand } from './native-chat-session-option-commands'
+  mergeDiscoveredAuthoritativeModels
+} from './agent-session/options/agent-session-option-catalog'
+import type {
+  CatalogModel,
+  CatalogOption
+} from './agent-session/options/catalog-providers/agent-session-option-catalog-types'
+import { GROK_SESSION_OPTION_CATALOG } from './agent-session/options/catalog-providers/agent-session-option-catalog-grok'
+import { resolveAgentSessionOptionLaunch } from './agent-session/options/launch/agent-session-option-launch'
+import { parseBuiltSessionOptionCommand } from './native-chat/input/session-options/native-chat-session-option-commands'
 
 function grokEffortOption(modelId = 'grok-4.7'): CatalogOption {
   const model = GROK_SESSION_OPTION_CATALOG.models.find((candidate) => candidate.id === modelId)!
@@ -125,6 +127,20 @@ describe('grok session option catalog', () => {
 })
 
 describe('grok launch args', () => {
+  it('keeps the minimal profile independent from positional option lookalikes', () => {
+    expect(
+      resolveAgentSessionOptionLaunch('grok', { agentProfile: 'minimal' }, ['--', '--agent=other'])
+    ).toEqual({
+      args: ['--agent', 'minimal'],
+      appliedValues: { agentProfile: 'minimal' }
+    })
+    expect(
+      resolveAgentSessionOptionLaunch('grok', { agentProfile: 'minimal' }, ['--agent=other'])
+    ).toEqual({
+      args: [],
+      appliedValues: {}
+    })
+  })
   it('emits the model flag first, then the picked effort', () => {
     expect(resolveAgentSessionOptionLaunch('grok', { model: 'grok-4.5', effort: 'high' })).toEqual({
       args: ['-m', 'grok-4.5', '--reasoning-effort', 'high'],
@@ -241,15 +257,14 @@ describe('grok launch args', () => {
     })
   })
 
-  it('spawns vanilla when no model was ever picked, even with an effort picked', () => {
+  it('supports model-independent effort without choosing a model', () => {
     expect(resolveAgentSessionOptionLaunch('grok', undefined)).toEqual({
       args: [],
       appliedValues: {}
     })
-    // Session-option launch preferences require a selected model.
     expect(resolveAgentSessionOptionLaunch('grok', { effort: 'max' })).toEqual({
-      args: [],
-      appliedValues: {}
+      args: ['--reasoning-effort', 'max'],
+      appliedValues: { effort: 'max' }
     })
   })
 })

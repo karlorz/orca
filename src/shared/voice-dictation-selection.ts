@@ -1,4 +1,4 @@
-import type { VoiceSettings } from './speech-types'
+import type { VoiceSettings } from './speech/speech-types'
 
 export const MAC_SYSTEM_SPEECH_MODEL_ID = 'mac-system-speech'
 

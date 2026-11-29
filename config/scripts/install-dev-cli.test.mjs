@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { shouldSkipDevCliInstall, runInstallDevCli } from './install-dev-cli.mjs'
+import { shouldSkipDevCliInstall, runInstallDevCli } from './development/setup/install-dev-cli.mjs'
 
 describe('install-dev-cli', () => {
   it('shouldSkipDevCliInstall returns true for "1" or "true", false otherwise', () => {

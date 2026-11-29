@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getTerminalTailSentinelMatches } from '../terminal-tail-sentinel-index'
+import { getTerminalTailSentinelMatches } from '../terminal/output/tail/terminal-tail-sentinel-index'
 import {
   activateAgentStateRules,
   BUNDLED_AGENT_STATE_RULES,
@@ -18,7 +18,7 @@ import {
   agentStateRulesDownloadUrl,
   type AgentStateRulesLiveUpdateDeps
 } from './agent-state-rules-live-update'
-import { detectExplicitIdleStatusFromTitle } from '../terminal-wait-detection'
+import { detectExplicitIdleStatusFromTitle } from '../terminal/wait/terminal-wait-detection'
 import { showsIdleTitleAnchor } from './agent-state-title-anchors'
 
 const NEWER = 9999

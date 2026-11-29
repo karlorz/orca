@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RelayHttpError } from './relay-http-client'
-import { RelayAuthCoordinator } from './relay-auth-coordinator'
-import type { RelayAuthContext } from './relay-auth-identity'
-import type { RelayAccessTokenRefresh } from './relay-session-broker-contract'
+import { RelayHttpError } from './director/relay-http-client'
+import { RelayAuthCoordinator } from './authentication/relay-auth-coordinator'
+import type { RelayAuthContext } from './authentication/relay-auth-identity'
+import type { RelayAccessTokenRefresh } from './session-lifecycle/relay-session-broker-contract'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PROTOCOL_VERSION } from './types'
-import type * as EndpointProbe from './daemon-endpoint-probe'
+import { PROTOCOL_VERSION } from './protocol/daemon-protocol-version'
+import type * as EndpointProbe from './endpoint/publication/daemon-endpoint-probe'
 const { recoverRetired } = vi.hoisted(() => ({ recoverRetired: vi.fn(async () => {}) }))
-vi.mock('./macos-retired-daemon-recovery', () => ({ recoverRetiredMacDaemonJobs: recoverRetired }))
+vi.mock('./executable-host/macos/macos-retired-daemon-recovery', () => ({
+  recoverRetiredMacDaemonJobs: recoverRetired
+}))
 const { endpointProbe } = vi.hoisted(() => {
   const state: { outcome: null | 'missing' | 'unknown' | 'connected' } = { outcome: null }
   return { endpointProbe: state }
 })
-vi.mock('./daemon-endpoint-probe', async (importOriginal) => {
+vi.mock('./endpoint/publication/daemon-endpoint-probe', async (importOriginal) => {
   const actual = await importOriginal<typeof EndpointProbe>()
   return {
     ...actual,
@@ -39,7 +41,7 @@ const {
   installDefaultNetConnectStub,
   moduleFactories
 } = await vi.hoisted(async () =>
-  (await import('./daemon-init-test-harness')).createDaemonInitMocks()
+  (await import('./providers/lifecycle/testing/daemon-init-test-harness')).createDaemonInitMocks()
 )
 
 vi.mock('fs', () => moduleFactories.fs())
@@ -47,17 +49,19 @@ vi.mock('child_process', async (importOriginal) =>
   moduleFactories.childProcess(await importOriginal<Record<string, unknown>>())
 )
 vi.mock('net', () => moduleFactories.net())
-vi.mock('./daemon-health', () => moduleFactories.daemonHealth())
-vi.mock('./daemon-pid-identity', () => moduleFactories.daemonPidIdentity())
-vi.mock('./daemon-tcc-attribution', () => moduleFactories.daemonTccAttribution())
-vi.mock('./daemon-bundle-staleness', () => moduleFactories.daemonBundleStaleness())
-vi.mock('./daemon-stale-kill', () => moduleFactories.daemonStaleKill())
-vi.mock('./daemon-process-start-time', () => moduleFactories.daemonProcessStartTime())
-vi.mock('./daemon-pid-file-parse', () => moduleFactories.daemonPidFileParse())
+vi.mock('./health/daemon-health', () => moduleFactories.daemonHealth())
+vi.mock('./endpoint/identity/daemon-pid-identity', () => moduleFactories.daemonPidIdentity())
+vi.mock('./permissions/daemon-tcc-attribution', () => moduleFactories.daemonTccAttribution())
+vi.mock('./launch/daemon-bundle-staleness', () => moduleFactories.daemonBundleStaleness())
+vi.mock('./launch/daemon-stale-kill', () => moduleFactories.daemonStaleKill())
+vi.mock('./endpoint/identity/daemon-process-start-time', () =>
+  moduleFactories.daemonProcessStartTime()
+)
+vi.mock('./endpoint/identity/daemon-pid-file-parse', () => moduleFactories.daemonPidFileParse())
 vi.mock('./client', () => moduleFactories.client())
-vi.mock('./daemon-lifecycle-event', () => moduleFactories.daemonLifecycleEvent())
-vi.mock('./daemon-spawner', () => moduleFactories.daemonSpawner())
-vi.mock('./daemon-pty-adapter', () => moduleFactories.daemonPtyAdapter())
+vi.mock('./observability/daemon-lifecycle-event', () => moduleFactories.daemonLifecycleEvent())
+vi.mock('./launch/daemon-spawner', () => moduleFactories.daemonSpawner())
+vi.mock('./providers/adapter/daemon-pty-adapter', () => moduleFactories.daemonPtyAdapter())
 vi.mock('../ipc/pty/provider/registry', () => moduleFactories.ptyProviderRegistry())
 vi.mock('../ipc/pty/provider/listener-lifecycle', () => moduleFactories.ptyListenerLifecycle())
 
@@ -203,7 +207,8 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
     }))
     await mod.initDaemonPtyProvider()
 
-    const { DegradedDaemonPtyProvider } = await import('./degraded-daemon-pty-provider')
+    const { DegradedDaemonPtyProvider } =
+      await import('./providers/routing/degraded-daemon-pty-provider')
     const provider = mod.getDaemonProvider()
     expect(provider).toBeInstanceOf(DegradedDaemonPtyProvider)
     const degradedProvider = provider as InstanceType<typeof DegradedDaemonPtyProvider>
@@ -369,8 +374,8 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
     // Install a router directly so legacy discovery cannot affect the restart test.
     await mod.initDaemonPtyProvider()
 
-    const { DaemonPtyRouter } = await import('./daemon-pty-router')
-    const { DaemonPtyAdapter } = await import('./daemon-pty-adapter')
+    const { DaemonPtyRouter } = await import('./providers/routing/daemon-pty-router')
+    const { DaemonPtyAdapter } = await import('./providers/adapter/daemon-pty-adapter')
     const currentAtConstruction = adapterInstances[0]
     const legacyAdapter = new DaemonPtyAdapter({
       socketPath: '/fake/legacy.sock',
@@ -408,8 +413,8 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
     const mod = await importFresh()
     await mod.initDaemonPtyProvider()
 
-    const { DaemonPtyRouter } = await import('./daemon-pty-router')
-    const { DaemonPtyAdapter } = await import('./daemon-pty-adapter')
+    const { DaemonPtyRouter } = await import('./providers/routing/daemon-pty-router')
+    const { DaemonPtyAdapter } = await import('./providers/adapter/daemon-pty-adapter')
     const legacyAdapter = new DaemonPtyAdapter({
       socketPath: '/fake/legacy.sock',
       tokenPath: '/fake/legacy.token',
@@ -439,7 +444,7 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
 
     await mod.initDaemonPtyProvider()
 
-    const { DaemonPtyRouter } = await import('./daemon-pty-router')
+    const { DaemonPtyRouter } = await import('./providers/routing/daemon-pty-router')
     expect(mod.getDaemonProvider()).toBeInstanceOf(DaemonPtyRouter)
     expect(adapterInstances.some((instance) => instance.protocolVersion === 9)).toBe(true)
   })
@@ -448,8 +453,8 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
     const mod = await importFresh()
     await mod.initDaemonPtyProvider()
 
-    const { DaemonPtyAdapter } = await import('./daemon-pty-adapter')
-    const { DaemonPtyRouter } = await import('./daemon-pty-router')
+    const { DaemonPtyAdapter } = await import('./providers/adapter/daemon-pty-adapter')
+    const { DaemonPtyRouter } = await import('./providers/routing/daemon-pty-router')
     expect(mod.getDaemonProvider()).toBeInstanceOf(DaemonPtyAdapter)
 
     await mod.restartDaemon()

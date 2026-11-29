@@ -17,7 +17,7 @@ vi.mock('expo-notifications', () => notifications)
 import {
   ensureNotificationPermissions,
   getNotificationPermissionState
-} from './notification-permissions'
+} from './delivery-policy/notification-permissions'
 
 describe('notification OS permission consent', () => {
   beforeEach(() => {

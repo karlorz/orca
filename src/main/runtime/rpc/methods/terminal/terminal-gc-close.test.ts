@@ -9,8 +9,8 @@ import type {
   RuntimeTerminalListResult,
   RuntimeTerminalRead,
   RuntimeTerminalSummary
-} from '../../../../../shared/runtime-types'
-import { TerminalHandle } from '../../../../../shared/rpc-contract/terminal-unary-params'
+} from '../../../../../shared/terminal/runtime/runtime-terminal-contracts'
+import { TerminalHandle } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
 import { OrcaRuntimeWithCloseTerminal } from '../../../session-tabs/explicit-terminal-close'
 import { TERMINAL_LIFECYCLE_METHODS } from './terminal-lifecycle-methods'
 import type { TerminalGcCloseRuntime } from './terminal-gc-close'
@@ -176,7 +176,9 @@ function realCloseHost(state: {
     killed,
     ptysById,
     getRuntimeId: () => 'runtime-test',
-    tabs: new Set(['tab-1']),
+    terminalIdentity: { tabs: new Map([['tab-1', {}]]) },
+    closeMainOwnedTerminal: async () => null,
+    paneOfPty: (pty: { tabId: string; paneKey?: string }) => pty,
     notifier: {
       closeTerminalTab: async () => {
         state.onTabClose?.()

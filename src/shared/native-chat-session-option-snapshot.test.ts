@@ -2,24 +2,24 @@ import { describe, expect, it } from 'vitest'
 import {
   sessionOptionDispatchUnconfirmed,
   type SessionOptionDescriptor
-} from './native-chat-session-options'
-import { mergeDiscoveredAuthoritativeModels } from './agent-session-option-catalog'
+} from './native-chat/input/native-chat-session-options'
+import { mergeDiscoveredAuthoritativeModels } from './agent-session/options/agent-session-option-catalog'
 import {
   CLAUDE_SESSION_OPTION_CATALOG,
   CODEX_SESSION_OPTION_CATALOG
-} from './agent-session-option-catalog-claude-codex'
-import { CURSOR_SESSION_OPTION_CATALOG } from './agent-session-option-catalog-gemini-cursor'
-import { GROK_SESSION_OPTION_CATALOG } from './agent-session-option-catalog-grok'
-import { resolveAgentSessionOptionLaunch } from './agent-session-option-launch'
+} from './agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex'
+import { CURSOR_SESSION_OPTION_CATALOG } from './agent-session/options/catalog-providers/agent-session-option-catalog-cursor'
+import { GROK_SESSION_OPTION_CATALOG } from './agent-session/options/catalog-providers/agent-session-option-catalog-grok'
+import { resolveAgentSessionOptionLaunch } from './agent-session/options/launch/agent-session-option-launch'
 import {
   createNativeChatSessionOptionRecord,
   type NativeChatSessionOptionRecord
-} from './native-chat-session-option-state'
+} from './native-chat/input/session-options/native-chat-session-option-state'
 import {
   buildNativeChatSessionOptionSnapshot,
   sortNativeChatSessionOptions,
   withTrackedNativeChatModel
-} from './native-chat-session-option-snapshot'
+} from './native-chat/input/session-options/native-chat-session-option-snapshot'
 
 function claudeRecord(): NativeChatSessionOptionRecord {
   return createNativeChatSessionOptionRecord('claude')
@@ -187,7 +187,8 @@ describe('buildNativeChatSessionOptionSnapshot', () => {
       )
       expect(reconciled.at(-1)).toEqual({
         id: 'experimental-model',
-        label: 'experimental-model',
+        label: 'Experimental Model',
+        description: 'experimental-model',
         options: []
       })
     })

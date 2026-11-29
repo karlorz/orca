@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { registerRuntimeOwnerEnvironments } from '@/lib/runtime-owner-catalog'
 import { isSameEditorOwner, runtimeOwnerKey } from '../store/slices/editor/file-ids/editor-file-ids'
-import type { OpenFile } from '../store/slices/editor'
-import type { RuntimeMobileSessionFileTab } from '../../../shared/runtime-types'
-import { applyWebSessionTabsSnapshot } from './web-session-tabs-sync/snapshot-api'
-import { createMirroredEditorFileResolver } from './web-session-tabs-sync/mirrored-editor-file-identity'
+import type { OpenFile } from '../store/slices/editor/types/open-file'
+import type { RuntimeMobileSessionFileTab } from '../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
+import { applyWebSessionTabsSnapshot } from './web-session-tabs-sync/snapshots/snapshot-api'
+import { createMirroredEditorFileResolver } from './web-session-tabs-sync/tab-projection/mirrored-editor-file-identity'
 import {
   WT,
   NOW,
   makeState,
   makeSnapshot,
   resetWebSessionTabsSyncTestState
-} from './web-session-tabs-sync-test-harness'
+} from './web-session-tabs-sync/testing/web-session-tabs-sync.test-fixture'
 
 const environments = [
   { id: 'env-a', runtimeId: 'pvelxc' },

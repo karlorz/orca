@@ -1,4 +1,4 @@
-import type { TerminalFocusEvidence } from './terminal-reveal-identity'
+import type { TerminalFocusEvidence } from './workspace-layout/terminal-surfaces/terminal-reveal-identity'
 
 export type RuntimeTerminalFocus = TerminalFocusEvidence & {
   handle: string

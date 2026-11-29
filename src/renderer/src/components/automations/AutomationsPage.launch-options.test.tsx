@@ -2,7 +2,7 @@
 
 import { act } from 'react'
 import { describe, expect, it } from 'vitest'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraft } from './authoring/AutomationEditorDialog'
 import {
   api,
   installAutomationsPageHarness,
@@ -12,7 +12,7 @@ import {
   settleHostQueries
 } from './automations-page-test-harness'
 import { makeAutomation, REPO_ID, WORKSPACE_ID } from './automations-page-fixtures'
-import { buildAutomationEditDraft } from './automation-edit-draft'
+import { buildAutomationEditDraft } from './authoring/automation-edit-draft'
 
 function updateDraft(updates: Partial<AutomationDraft>): void {
   mocks.editorDialog?.onDraftChange((current) => ({

@@ -1,6 +1,6 @@
-import { AGENT_STATUS_STALE_AFTER_MS } from '../../shared/agent-status-types'
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-ipc-payload'
-import { parsePaneKey } from '../../shared/stable-pane-id'
+import { AGENT_STATUS_STALE_AFTER_MS } from '../../shared/agent-status/contracts/agent-status-freshness'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
+import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 
 import type {
   OriginatingPaneTarget,

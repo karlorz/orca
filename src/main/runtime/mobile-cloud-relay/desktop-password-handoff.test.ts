@@ -9,7 +9,7 @@ vi.mock('../../orca-profiles/profile-index-store', () => ({
   ensureActiveOrcaProfile: mocks.ensureActiveOrcaProfile
 }))
 
-vi.mock('../../orca-profiles/profile-cloud-session-refresh', () => ({
+vi.mock('../../orca-profiles/cloud-session/profile-cloud-session-refresh', () => ({
   readFreshOrcaCloudSession: mocks.readFreshOrcaCloudSession
 }))
 

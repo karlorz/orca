@@ -2,11 +2,11 @@
 
 import { act, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type { ProjectAgentSkillRuntime } from '@/lib/project-skill-runtime'
-import type { DiscoveredSkill } from '../../../../shared/skills'
+import type { ProjectAgentSkillRuntime } from '@/lib/skills/runtime/project-skill-runtime'
+import type { DiscoveredSkill } from '../../../../shared/skills/discovery/skills'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '../ui/tooltip'
-import { LinearAgentSkillInstallCta } from './linear-agent-skill-install-cta'
+import { LinearAgentSkillInstallCta } from '../skills/setup/linear-agent-skill-install-cta'
 
 const mocks = vi.hoisted(() => ({
   agentRuntime: ((): ProjectAgentSkillRuntime | undefined => undefined)(),
@@ -21,11 +21,11 @@ const mocks = vi.hoisted(() => ({
   plan: vi.fn(async () => ({ kind: 'unsupported', reason: 'update-server' }))
 }))
 
-vi.mock('@/hooks/use-bundled-skill-install-action', () => ({
+vi.mock('@/hooks/skills/installation/use-bundled-skill-install-action', () => ({
   useBundledSkillInstallAction: () => ({ kind: 'run' })
 }))
 
-vi.mock('@/hooks/useInstalledAgentSkills', async (importOriginal) => ({
+vi.mock('@/hooks/skills/discovery/useInstalledAgentSkills', async (importOriginal) => ({
   ...(await importOriginal()),
   useInstalledAgentSkillNames: mocks.useInstalledAgentSkillNames
 }))

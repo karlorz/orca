@@ -3,14 +3,14 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import {
   useTerminalWebViewController,
   type TerminalWebViewTransport
-} from './use-terminal-webview-controller'
+} from './webview/use-terminal-webview-controller'
 
 vi.mock('react-native', () => ({
   AppState: { currentState: 'active' },
   Platform: { OS: 'android' }
 }))
 
-vi.mock('./terminal-webview-engine-error-state', () => ({
+vi.mock('./webview/terminal-webview-engine-error-state', () => ({
   useTerminalWebViewEngineErrorState: () => ({
     clearEngineError: vi.fn(),
     engineError: null,

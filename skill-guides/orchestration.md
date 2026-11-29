@@ -1,29 +1,30 @@
 ---
 name: orchestration
 description: >-
-  Coordinate supervised Orca workers: threaded messages, blocking ask/reply,
-  task dispatch, worker_done/escalation waits, task DAGs, decision gates,
-  coordinator loops, and decomposing work across agents. Use `orca-cli` for full
-  ownership handoffs — "hand off", "handoff", "handover", "give this to another
-  agent", "another worktree" — unless asked to supervise, monitor, or coordinate
-  a DAG, and for terminal control, lightweight terminal prompts, shell commands,
-  Orca worktree management, and reading or waiting on terminals.
+  Run work in separate Orca worker agents and get their results back. Use when
+  the user invokes /orchestration, asks for Orca workers or supervision
+  (monitor, task DAGs, ask/reply, decision gates), or asks to split,
+  parallelize or fan out code changes across agents, worktrees or branches;
+  use Orca workers for those. Also use when the work needs a different agent
+  (such as Codex from Claude) or its own Orca workspace: "Have Codex (or
+  Claude) review this and report back" means an Orca worker of that agent.
+  Also use when you are a dispatched worker (a prompt with Task and Dispatch
+  IDs: ask, worker_done). Unless the user asks for Orca workers or a named
+  agent, searches, reads and research in your workspace stay with your own
+  subagents, even in parallel. Use `orca-cli` to hand work off
+  with nothing expected back ("hand off", "handover", "give this to another
+  agent", "another worktree"), and for terminal control, shell commands,
+  worktree management, and reading or waiting on terminals.
 ---
 
 # Orca orchestration
 
-Orchestration is Orca's structured coordination layer. It records who owns work,
-which attempt is authoritative, and when supervised work has settled.
-
-## Outcome
-
-**Result:** every in-scope Task has one explicit outcome and every settled worker
-terminal has a next owner or cleanup decision. **Next consumer:** the user who
-requested supervision. **Done:** all expected Dispatches have settled, every
-delivered message was processed before acknowledgment, each settled worker was
-reused, explicitly retained, or released, and the turn ends only when the report
-to that user names, per Task, its outcome, the evidence behind it, and any
-unresolved blocker.
+If your prompt has a preamble with Task and Dispatch IDs, you are a worker:
+follow the preamble. To ask your coordinator, run `ask`, then end your turn;
+Orca wakes you with the answer. To hand work off with nothing back, use `orca-cli`.
+When you report your effort, take it from the dispatch's `--effort` or your process
+argv, not from a numeric `reasoning_effort`: that number is not on a 0–100 scale
+(claude-opus-5-5: low=5, medium=10, high=15, xhigh=40).
 
 **Safe failure:** preserve work and authority and report the state as unknown or
 `unverifiable`. Silence or missing status never authorizes stop, abandon, or
@@ -96,146 +97,148 @@ The injected preamble is authoritative. A dispatched worker must:
 A direct user instruction after completion starts new user-owned work and takes
 precedence over the idle rule. Do not reuse the settled lifecycle IDs.
 
-## Canonical supervised loop
 
-Verify that the injected Orca session or `ORCA_TERMINAL_HANDLE` really belongs to
-this coordinator before `run-create` or `run-use`. Inspect its actual workspace;
-a shell inherited from another live session can carry that session's identity.
-Exact worker placement does not repair coordinator routing: Run notifications
-go to the bound coordinator handle/session. Cross-project coordination is valid
-when intentional, but do not borrow another live agent's identity. If the current
-environment names another session, keep inspection read-only, launch a dedicated
-coordinator in the verified target workspace, and have it bind the Run from its
-own terminal/session with `run-use --id`. Verify `run-show`'s coordinator binding
-before resuming; never spoof `--from` or environment variables. Current nonlegacy
-Run rebinding preserves worker assignments and fences the old consumer. For an
-adopted legacy Run, use the separate legacy recovery reference instead.
+## Recipe
 
-Confirm the runtime and intended execution workspace before dispatch. For a named
-target, discover its full ID with `worktree list --json`, then verify host, path,
-and branch (when Git) with `worktree show`. Pass that exact `id:<full-id>` to each
-start. `--worktree current` (also the default when omitted) means the
-coordinator's recorded workspace, not shell cwd. Changing cwd, running
-`worktree current`, or putting absolute paths in a Task spec does not change that
-placement. Do not change caller identity to force a target workspace.
+`ORCA` stands for the executable you used to run `skills get`; type it in its
+place and use it for every command.
 
-Bind one Run and start the full independent wave before waiting.
-`worker-start --spec` creates the Task and its attempt in one call:
+Write multiline text to a file with your file tool, then pass that file: --body-file, --spec-file, git commit -F, gh ... --body-file.
+Never use heredocs (<<) or here-strings (<<<); they can hang the shell.
+If send, reply or worker-start fails, do only what the CLI prints and keep that file unchanged. Never retry on your own or with a new ID.
 
 ```text
-ORCA status --json
-ORCA worktree list --json
-ORCA worktree show --worktree id:<verified-full-workspace-id> --json
-ORCA orchestration run-create --objective "<objective>" --json
-ORCA orchestration worker-start --spec "<worker A task>" --worktree id:<verified-full-workspace-id> --agent codex --json
-ORCA orchestration worker-start --spec "<worker B task>" --worktree id:<verified-full-workspace-id> --agent claude --json
-ORCA orchestration check --wait --types "worker_done,escalation,question" --timeout-ms 900000 --json
+ORCA orchestration worker-start --environment local --spec "<task>" --worktree current --agent <agent>
 ```
 
-Verify each receipt's resolved workspace/effects and returned agent handle; use
-`worker-show` if the receipt lacks placement detail. Include a pre-edit cwd and
-workspace check in each Task spec (Git top-level/branch only for Git workspaces).
-Require the worker to report the verified workspace, and to pause and ask on any
-mismatch before editing.
-If placement differs, do not accept cross-repository absolute-path edits as a
-workaround or launch a duplicate editor. Load recovery guidance, halt that
-attempt, and prove it stopped before replacement. `current` is appropriate only
-when the coordinator's recorded workspace has itself been verified as the target.
+`--environment local` keeps a command on this machine's Orca whatever
+`ORCA_ENVIRONMENT` or a pairing code in your shell selects. Put it on every
+start you mean to run here, and on the commands that create or list that
+Run's Tasks and workers (`run-create`, `task-create`, `task-list`,
+`worker-list`) so they reach the same Orca; a start on a paired server takes
+`--on <server>` instead.
 
-If `worker-start` exits non-zero, do not relaunch. Read the receipt's
-`failedStage` and `residualResources`, then load
-`references/recovery-and-cleanup.md`.
+`<agent>` is an Orca agent id: one the user named, else the agent you are
+running as when the worker shares your execution host. Otherwise, such as a
+different SSH/WSL host or `--on`, ask the user. `worker-start` does not check
+that the CLI is installed; a missing one fails as an `agent_readiness` timeout.
 
-Use `task-create` plus `worker-start --task <task_id>` for planned fan-out with
-dependencies or a retry of a known Task. Use dependencies only for real ordering
-and prefer parallel waves over chains deeper than three or four steps; nested
-workers obey the depth limit, and a new Run does not reset the caller's depth.
-A dispatched worker starts its own helpers with `worker-start --spec` on the Run
-it works for, without `run-create`; the helpers report to that worker.
+- Start independent workers at the same time, up to about 4 at once, and
+  start the rest as those return. Separate tool calls often run one after
+  another, so start each group from one shell command: load
+  `references/parallel-start.md` for the POSIX and PowerShell forms.
+  Then **end your turn**. "Report back" and
+  "tell me when it's done" still mean end your turn; Orca wakes you and you
+  report then.
+- If a receipt has `next`, follow it. When Orca has nothing for you, end your
+  turn.
+- `--worktree current` uses your workspace. Use a new one only when the user
+  asks or sharing would conflict: `--worktree new-child --name <short-name>`
+  nests it under yours. For one with no parent, use
+  `--worktree new-top-level --repo id:<repoId> --name <short-name>`
+  (`ORCA repo list --json` gives the id). If nothing needs to come back to you
+  (the user will work in those chats), don't start workers; per workspace run
+  `ORCA worktree create --name <name> --no-parent --agent <agent> --prompt "<brief>" --json`
+  and end your turn.
+- Pick the machine before you start when the user named another machine for
+  this project, now or earlier in this Run, when the work is for another
+  project, or when your workspace has no project: load
+  `references/placement-and-remote.md` ("Which machine"). Otherwise your
+  current workspace's project runs where you are, with no host check.
+- Add `--model` only if the user named one.
+- If `worker-start` fails, do not rerun it; read `failedStage` and load
+  `references/recovery-and-cleanup.md`.
+- To talk to a worker, use
+  `ORCA orchestration send --to dispatch:<dispatch_id> --subject "<topic>" --body "<message>"`
+  in any state: a working worker gets it when its current turn ends; a finished
+  or closed one gets it as a follow-up Task and reports with `worker_done` (do
+  not pass `--on` for a Dispatch follow-up). The receipt says which.
+  If a legacy paired-server attachment refuses `send` with `dispatch_inactive`,
+  start new work there with `worker-start --on <server>` (load
+  `references/placement-and-remote.md` first).
 
-A consuming `check` names its caller with `--terminal <handle>`, never `--from`;
-omit it inside the coordinator's own Orca terminal. It returns the bound Run's
-oldest FIFO Delivery and replays that batch until acknowledged. Process every
-message: reply to questions, validate each `worker_done` against the expected
-active Dispatch, and decide each settled terminal's next owner before the ack:
+Never:
+
+- Poll or run watch scripts: a script's plain `check` takes your mail, so it is
+  hidden from you and Orca has nothing to wake you with. Orca wakes you.
+- Steer or read through a worker's terminal: a worker may be a chat with none.
+  Use `send` to steer and
+  `ORCA orchestration worker-read --dispatch <dispatch_id>` to read its recent
+  output; both work for every worker.
+- Make checkouts yourself; let `worker-start` create a worker's workspace.
+
+## When Orca wakes you
+
+- In a chat, each message arrives whole as its own message: act on it. A wake
+  that names a `check` command (a terminal, or one message too large for a chat
+  message) means run that command. Answer a `question` with
+  `ORCA orchestration reply --id <message_id> --body "<answer>"` when the answer
+  follows from the task or the user's instructions; otherwise ask the user first.
+- An `escalation` with `stopReason` means the worker stopped without
+  `worker_done`: for `lost`, inspect `worker-show` first — the original agent
+  may still be running, and `unverifiable` liveness does not authorize sending
+  mail or retrying (report the uncertainty instead); for `exited`, process exit
+  is confirmed — stop if needed, then retry it or tell the user; for other stop
+  reasons, steer it with `send`, stop and retry it, or tell the user.
+- A `worker_done` settles its Task; never mark a reported failure completed.
+- When every worker has settled, report to the user per Task: outcome,
+  evidence, open blockers.
+- Lost track? `ORCA orchestration inbox --terminal run:<run_id> --limit 50`
+  shows mail `check` already handled.
+
+Finished workers close on their own unless `worker-list` gives one a `next`; follow
+it. Kept-open workers, including new-workspace ones, stay open for the user.
+A closing worker also closes the setup terminal and startup tabs its start opened,
+and terminals it created without `--keep-open` (workers started before this version,
+or on a legacy paired host, have none); a failed setup stays open.
+`send` reopens a closed worker when you need it again.
+Start a worker in your workspace with `--keep-open` when the user will keep using
+its chat after it reports: they want to watch it or talk to it. To keep one already
+started, run
+`ORCA orchestration worker-keep-open --dispatch <dispatch_id>`.
+
+## Task spec
+
+Make each spec self-contained: the target, the change, constraints, what the
+worker may edit, and the evidence that proves it is done. Say what the
+deliverable is. A failing command or check the worker runs is a result to
+report (succeeded), not a failed Task, unless it keeps the worker from
+finishing. A Task that succeeds unblocks its dependents even when its report
+lists problems; if a later Task should start only on good results, start it
+yourself after reading the report instead of making it depend on this one.
+Send fixes to a worker unless the user gave them to you.
+
+If the user said which machine to use, this one ("here") included, or "Which
+machine" picked it, a new Task's spec ends with a second line, either a line
+break inside the quotes or the last line of a `--spec-file`:
 
 ```text
-ORCA orchestration reply --id <message_id> --body "<answer>" --json
-ORCA orchestration worker-release --dispatch <dispatch_id> --json
-ORCA orchestration check --ack <delivery_id> --wait --types "worker_done,escalation,question" --timeout-ms 900000 --json
+--spec "<task>
+Placement: <machine name> (<kind> <id>), <reason>."
 ```
 
-Keep waiting until every expected Dispatch settles. A timeout or empty result is
-a checkpoint, not a failure. Do not stop, retry, release, or launch a duplicate
-editor without the positive proof `## Outcome` requires.
+This machine is `this machine (local)`; a reason is `the user named it`.
 
-After three consecutive empty waits, stop waiting blindly and enumerate with
-`ORCA orchestration worker-list --include-remote --json` (defaults to the bound
-Run; `--run <run_id>` overrides; the receipt's `scope` names which), acting on
-each row's `projection.attention` categories, `projection.attention.requiresAction`, and literal `projection.nextAction` argv.
-Rows come newest first and page at 100: while `page.hasMore`, follow `page.nextCursor` with `--cursor <value>`.
-A `none` `nextAction` has no argv to run: read `liveness.reason` and keep waiting
-with `check --wait`. Absence never earns an argv; settlement and pending work still do.
-For stall recovery, leave the wait only on positive proof the agent stopped: `exited` liveness, the
-worker's own observation of process exit, or a transcript whose final agent turn
-sent no `worker_done`. Then load `references/recovery-and-cleanup.md` and choose
-`worker-stop` or `worker-abandon` explicitly. `unverifiable` is absence,
-including when `worker-show` reports `agentWait` null. Absence never authorizes
-stop, abandon, retry, or release; keep waiting or inspect.
-Explicit cancellation or verified wrong-target placement follows the separate
-cancellation path in `references/recovery-and-cleanup.md`, not stall inference.
+Fetch this guide once. Summarize the worker's evidence; rerun checks only for a
+gap or contradiction.
 
-`worker-start` is the normal path, composing placement, terminal readiness,
-prompt injection, and supervised resource ownership. `dispatch --inject` leaves
-an operator-created process unsupervised and is only for an expressiveness gap.
+## Safety
 
-## Task-spec contract
+Silence, a timeout, or `unverifiable` liveness alone never proves exit or authorizes
+autonomous recovery. For explicit user cancellation or assignment abandonment,
+load `references/recovery-and-cleanup.md`: requesting a guarded stop or fencing an
+assignment does not prove its agent stopped.
 
-Every Task spec must be self-contained and name:
+## References
 
-- **Target:** the execution host, exact workspace/path, and files or component in
-  scope; require the worker to verify cwd/workspace before its first edit.
-- **Change:** the concrete result to produce.
-- **Constraints:** invariants, compatibility rules, and do-not-touch boundaries.
-- **Ownership:** what this worker may edit and any coordination boundary.
-- **Observable acceptance:** the test, output, or evidence that proves completion.
+`ORCA skills get orchestration --reference references/<file>.md`
 
-## Completion accounting
-
-After an accepted success or failure report, immediately do exactly one:
-
-1. Reuse the same proven agent terminal for an immediate follow-up Dispatch.
-2. Record user-requested retention with `worker-retain`.
-3. Run `worker-release`.
-
-Release is post-settlement cleanup, not cancellation. Only an accepted
-settlement authorizes it; no other observation does. If release is uncertain,
-follow its exact recovery receipt and never substitute `terminal close`.
-
-A valid `worker_done` settles the Task and Dispatch automatically; do not follow
-it with `task-update --status completed`. Enumerate the terminals still owing a
-decision with `worker-list --run <run_id> --terminal-state reclaimable --json`,
-and do not end the coordinator turn until it returns none.
-
-## Conditional references
-
-This compact guide is sufficient for the normal local loop. At an action gate
-below, run `ORCA skills get orchestration --reference references/<file>.md` and
-read only that document; `--references` lists the names. If the CLI rejects
-`--reference`, run `ORCA skills get orchestration --full` once instead: it
-returns this exact kernel and every reference, so read only the named one. If an
-older CLI rejects `--full`, keep this kernel's safety floor, use that command's
-`--help`, and never guess newer flags.
-
-| Action gate                                                                                                   | Bundled reference                         |
-| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Expanded DAG waves, launch model/effort, same-terminal reuse, or review ownership                             | `references/coordinator-loop.md`          |
-| You are a dispatched worker and the live preamble does not answer your question, or `check` returned an error | `references/worker-contract.md`           |
-| New worktree, exact workspace, SSH, WSL, or connected-server placement                                        | `references/placement-and-remote.md`      |
-| Inbox replay, follow-up messages, group addresses, or decision gates                                          | `references/messaging-and-gates.md`       |
-| Failed/stopped/unknown attempts, retry, stop, abandon, retain, or uncertain release                           | `references/recovery-and-cleanup.md`      |
-| Custom argv or terminal topology that `worker-start` cannot express                                           | `references/low-level-topology.md`        |
-| Any legacy label, adopted Run, compatibility receipt, or takeover                                             | `references/legacy-contract-migration.md` |
-
-Retired scheduler commands are not aliases for Run creation. Recovery commands
-must provide their exact next action; follow it with the same selected executable.
+| Situation                                                                 | Reference                            |
+| ------------------------------------------------------------------------- | ------------------------------------ |
+| Task DAGs, several Runs                                                   | `references/coordinator-loop.md`     |
+| Another project or machine, child worktrees, SSH, WSL, a connected server | `references/placement-and-remote.md` |
+| Group messages                                                            | `references/messaging-and-gates.md`  |
+| A failed or unknown worker; retry, stop, reset                            | `references/recovery-and-cleanup.md` |
+| How a worker ends: settled, ended, destroyed                              | `references/worker-teardown.md`      |
+| Several independent workers at once                                       | `references/parallel-start.md`       |
+| Custom argv or terminal layout                                            | `references/low-level-topology.md`   |

@@ -7,6 +7,7 @@ export interface VoiceSettingsOperations {
     modelId?: string
     useMacSpeech?: boolean
     dictationMode?: 'toggle' | 'hold'
+    dictationHoldToRecord?: boolean
   }): Promise<MobileSpeechSetup>
   download(modelId: string): Promise<void>
   delete(modelId: string): Promise<MobileSpeechSetup>

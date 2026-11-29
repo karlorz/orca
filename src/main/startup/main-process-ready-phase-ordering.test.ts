@@ -15,7 +15,7 @@ vi.mock('./main-process-ready-runtime', () => ({
     phaseEvents.push('runtime-services')
   })
 }))
-vi.mock('./main-process-i18n-menu', () => ({
+vi.mock('./main-window/main-process-i18n-menu', () => ({
   initializeMainProcessI18nAndMenu: vi.fn(
     () =>
       new Promise<void>((resolve) => {
@@ -27,7 +27,7 @@ vi.mock('./main-process-i18n-menu', () => ({
       })
   )
 }))
-vi.mock('./main-process-runtime-launch', () => ({
+vi.mock('./runtime-startup/main-process-runtime-launch', () => ({
   initializeMainProcessRuntimeLaunch: vi.fn(async () => {
     phaseEvents.push('launch-start')
     await Promise.resolve()
