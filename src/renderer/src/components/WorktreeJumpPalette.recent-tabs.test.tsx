@@ -756,7 +756,7 @@ describe('WorktreeJumpPalette recent chats & terminals', () => {
             )
           })
         )
-      } as Partial<AppState>)
+      })
     })
     await flushEffects()
 

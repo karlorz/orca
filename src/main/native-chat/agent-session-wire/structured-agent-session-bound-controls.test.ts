@@ -216,27 +216,35 @@ describe('bound Grok controls over the real host, store and journal', () => {
   it('does not promote cancellation return alone, bounds observation and never reissues unconfirmed Stop', async () => {
     await rig.turn('turn-1')
     const params = boundStop(await rig.target())
+    const closeSession = rig.host.deps.adapter.closeSession
     rig.host.deps.adapter.closeSession = async () => false
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-    const schedule = vi.spyOn(globalThis, 'setTimeout')
-    const call = rig.host.cancel(BOUND_CALLER, params)
-    await vi.waitFor(() => expect(schedule).toHaveBeenCalledWith(expect.any(Function), 20))
-    schedule.mockRestore()
-    await vi.advanceTimersByTimeAsync(5100)
-    expect(await call).toMatchObject({
-      ok: true,
-      value: { controlReceipt: { state: 'unconfirmed' } }
-    })
-    vi.useRealTimers()
-    expect(await rig.host.cancel(BOUND_CALLER, params)).toMatchObject({
-      ok: true,
-      replayed: true,
-      value: { controlReceipt: { state: 'unconfirmed' } }
-    })
-    expect(rig.cancelTurn).toHaveBeenCalledOnce()
-    rig.host.deps.adapter.closeSession = async () => {
-      rig.state.live = false
-      return true
+    try {
+      let settled = false
+      const call = rig.host.cancel(BOUND_CALLER, params).finally(() => {
+        settled = true
+      })
+      await vi.waitFor(() => expect(rig.cancelTurn).toHaveBeenCalledOnce())
+      // SQLite reads stay on the real event loop between observation polls.
+      for (let tick = 0; tick < 400 && !settled; tick++) {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        await vi.advanceTimersByTimeAsync(20)
+      }
+      expect(settled).toBe(true)
+      expect(await call).toMatchObject({
+        ok: true,
+        value: { controlReceipt: { state: 'unconfirmed' } }
+      })
+      vi.useRealTimers()
+      expect(await rig.host.cancel(BOUND_CALLER, params)).toMatchObject({
+        ok: true,
+        replayed: true,
+        value: { controlReceipt: { state: 'unconfirmed' } }
+      })
+      expect(rig.cancelTurn).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+      rig.host.deps.adapter.closeSession = closeSession
     }
   })
 

@@ -11,6 +11,7 @@ vi.hoisted(() => {
 
 vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: () => {} }) },
+  Animated: { View: 'View' },
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -19,6 +20,16 @@ vi.mock('react-native', () => ({
   View: 'View',
   ActivityIndicator: 'ActivityIndicator',
   Platform: { OS: 'android', Version: 34 }
+}))
+
+vi.mock('@orca/expo-two-way-audio', () => ({
+  hasNativeSpeech: () => false,
+  addExpoTwoWayAudioEventListener: () => ({ remove() {} }),
+  speechAvailability: async () => ({ status: 'unsupported', locale: null }),
+  speechDownload: async () => {}
+}))
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: { getItem: async () => null, setItem: async () => {} }
 }))
 
 vi.mock('expo-localization', () => ({
@@ -35,6 +46,7 @@ vi.mock('expo-router', () => ({
 }))
 
 vi.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: 'SafeAreaView',
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 })
 }))
 
@@ -55,7 +67,13 @@ vi.mock('lucide-react-native', () => {
     MessageSquare: Icon,
     Terminal: Icon,
     KeyRound: Icon,
-    Gauge: Icon
+    Gauge: Icon,
+    X: Icon,
+    SunMoon: Icon,
+    ArrowUpRight: Icon,
+    Check: Icon,
+    ChevronDown: Icon,
+    RefreshCw: Icon
   }
 })
 
@@ -97,6 +115,15 @@ vi.mock('../src/dictation/mobile-dictation-setup', () => ({
   downloadDictationModel: vi.fn(async () => {}),
   deleteDictationModel: vi.fn(async () => {}),
   isModelInFlight: vi.fn(() => false)
+}))
+
+vi.mock('./components/controls/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('./components/motion/use-working-motion', () => ({
+  useWorkingSweep: () => ({ style: {}, onLayout: undefined }),
+  useWorkingPulse: () => ({ style: {} })
+}))
+vi.mock('./platform/accessibility/use-reduced-motion', () => ({
+  useReducedMotionEnabled: () => false
 }))
 
 vi.mock('../src/components/bottom-drawer/BottomDrawer', () => ({

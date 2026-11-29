@@ -323,11 +323,11 @@ describe('Browser automation pipeline (integration)', () => {
     const userDataPath = mkdtempSync(join(tmpdir(), 'browser-e2e-'))
     const runtime = new OrcaRuntimeService()
     runtime.setAgentBrowserBridge(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: RPC fixture supplies the bridge routing methods exercised by these tests.
       Object.assign(cdpBridge, {
         getRoutedPageId: () => null,
         getRegisteredPageWebContentsId: (pageId: string) =>
           browserManager.getWebContentsIdByTabId().get(pageId)
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: RPC fixture supplies the bridge routing methods exercised by these tests.
       }) as never
     )
 
@@ -572,11 +572,11 @@ describe('Browser automation pipeline (integration)', () => {
     const userDataPath2 = mkdtempSync(join(tmpdir(), 'browser-e2e-empty-'))
     const runtime2 = new OrcaRuntimeService()
     runtime2.setAgentBrowserBridge(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: RPC fixture supplies the bridge routing methods exercised by these tests.
       Object.assign(emptyBridge, {
         getRoutedPageId: () => null,
         getRegisteredPageWebContentsId: (pageId: string) =>
           emptyManager.getWebContentsIdByTabId().get(pageId)
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: RPC fixture supplies the bridge routing methods exercised by these tests.
       }) as never
     )
 

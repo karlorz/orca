@@ -6,6 +6,7 @@ import { neverThrowingStructuredAgentSessionLogger } from './host/structured-age
 import { cp, readdir, readFile, rm } from 'node:fs/promises'
 import { afterEach, expect, it, vi } from 'vitest'
 import {
+  openTestAgentSessionDatabase,
   openTestAgentSessionRecordStore,
   seedTestAgentSessionStoreFromNewerBuild
 } from '../../runtime/agent-session/records/agent-session-record-store-test-harness'
@@ -24,7 +25,6 @@ import {
   HOST_TEST_SESSION as SESSION,
   hostTestAttachParams
 } from './host/testing/structured-agent-session-host-test-data.test-fixture'
-import { openTestAgentSessionDatabase } from '../../runtime/agent-session/records/agent-session-record-store-test-harness'
 
 const IO_ERROR = expect.objectContaining({ message: 'disk I/O error' })
 

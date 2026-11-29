@@ -597,6 +597,7 @@ import {
 import {
   ManagedServerRecover,
   ManagedServerSelector,
+  ManagedServerStatus,
   ManagedServerUpdate
 } from './host-management/managed-server-params'
 import {
@@ -1953,7 +1954,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'managedServer.forget': ManagedServerSelector,
   'managedServer.recover': ManagedServerRecover,
   'managedServer.rollback': ManagedServerSelector,
-  'managedServer.status': ManagedServerSelector,
+  'managedServer.status': ManagedServerStatus,
   'managedServer.stop': ManagedServerSelector,
   'managedServer.update': ManagedServerUpdate,
   'markdown.readTab': ActivateTab,
