@@ -57,7 +57,7 @@ function respondWithForkAtom(
     }
 
     const manifestMatch = url.match(
-      /https:\/\/github\.com\/karlorz\/orca\/releases\/download\/([^/]+)\/latest(?:-[a-z]+)?\.yml$/
+      /https:\/\/github\.com\/karlorz\/orca\/releases\/download\/([^/]+)\/latest(?:-[a-z0-9]+)*\.yml$/
     )
     if (manifestMatch) {
       const tag = decodeURIComponent(manifestMatch[1])
