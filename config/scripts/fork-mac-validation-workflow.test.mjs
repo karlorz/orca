@@ -170,7 +170,9 @@ describe('actual both-slice evidence', () => {
     expect(() => requireForkSignature('flags=0x2(adhoc)\nAuthority=Orca Fork (karlorz)')).toThrow()
   })
   it('retains computed OK 42, 60-second deadline, signed helper clone, and required CI execution', () => {
-    const verifier = read('config/scripts/verify-packaged-daemon-entry.cjs')
+    const verifier = read(
+      'config/scripts/desktop-distribution/runtime-verification/verify-packaged-daemon-entry.cjs'
+    )
     expect(verifier).toContain('const TERMINAL_HOST_BOOT_TIMEOUT_MS = 60_000')
     expect(verifier).toContain('deadline: Date.now() + TERMINAL_HOST_BOOT_TIMEOUT_MS')
     expect(verifier).toContain('OK 42')

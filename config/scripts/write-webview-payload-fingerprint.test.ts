@@ -9,7 +9,7 @@ it.skipIf(!process.env.WEBVIEW_FINGERPRINT_OUT)(
     if (!out) {
       throw new Error('WEBVIEW_FINGERPRINT_OUT is required')
     }
-    const { XTERM_HTML } = await import('../../mobile/src/terminal/terminal-webview-html')
+    const { XTERM_HTML } = await import('../../mobile/src/terminal/document/native-terminal-html')
     writeFileSync(
       out,
       `${JSON.stringify({

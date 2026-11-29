@@ -6,6 +6,7 @@ import type * as InstallLock from '../managed-server/install/remote-install-lock
 import type * as VersionedInstall from '../managed-server/install/remote-versioned-install'
 import type * as ShellArgumentQuoting from '../../shared/shell/launch/shell-argument-quoting'
 
+import type * as OrcadRemotePreflight from '../managed-server/install/orcad-remote-preflight'
 vi.mock('./remote-exec/remote-exec-command', async (importOriginal) => ({
   ...(await importOriginal<typeof ExecCommandModule>()),
   execCommand: vi.fn()
@@ -28,7 +29,7 @@ vi.mock('../managed-server/install/remote-versioned-install', async (importOrigi
 }))
 vi.mock('../managed-server/install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() }))
 vi.mock('../managed-server/install/orcad-remote-preflight', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../managed-server/install/orcad-remote-preflight')>()),
+  ...(await importOriginal<typeof OrcadRemotePreflight>()),
   preflightInstalledOrcad: vi.fn(async () => ({ liveDaemonProtocols: [] }))
 }))
 vi.mock('../managed-server/install/orcad-local-build-hash', () => ({
