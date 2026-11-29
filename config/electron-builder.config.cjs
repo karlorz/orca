@@ -411,7 +411,7 @@ module.exports = {
     'out/main/agent-hooks/**',
     'out/main/antigravity/**',
     'out/main/claude/**',
-    'out/main/daemon/daemon-pid-file-parse.js',
+    'out/main/daemon/endpoint/identity/daemon-pid-file-parse.js',
     'out/main/codex/**',
     // The CLI loads the socket-dir check; tsc-emitted output also needs its mode constants beside it.
     'out/main/daemon/endpoint/publication/daemon-{socket-endpoint-path,private-file-modes}.js',
