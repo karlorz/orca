@@ -20017,6 +20017,15 @@
         "ownerConflict": {
           "dismiss": "Dismiss"
         },
+        "externalScope": {
+          "uncheckedHost": "Couldn't check {{host}}",
+          "retryUncheckedHosts": "Retry",
+          "uncheckedHostActions": "Host actions",
+          "removeNamedUncheckedHost": "Remove {{host}}…",
+          "removeUncheckedHost": "Remove host…",
+          "uncheckedHostCount_one": "Couldn't check {{count}} host",
+          "uncheckedHostCount_other": "Couldn't check {{count}} hosts"
+        },
         "recentRuns": {
           "title": "Recent runs",
           "allRuns": "All {{count}} runs",
