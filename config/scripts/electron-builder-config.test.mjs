@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { writeMobileWebBundleFixtureTree } from './mobile-web-bundle-fixture-tree.mjs'
+import { writeMobileWebBundleFixtureTree } from './build/mobile-web-app/mobile-web-bundle-fixture-tree.mjs'
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..')
 
@@ -17,7 +17,8 @@ const electronBuilderNativeRebuild = require('./desktop-distribution/runtime-ver
 describe('electron-builder config', () => {
   it('keeps the packaged app identity aligned with local-build validation', () => {
     expect(electronBuilderConfig.appId).toBe(
-      require('../../src/shared/local-build-compatibility-contract.json').appId
+      require('../../src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.json')
+        .appId
     )
   })
 
@@ -48,8 +49,8 @@ describe('electron-builder config', () => {
       expect(packs(sourcePath), sourcePath).toBe(false)
     }
     expect(packs('out/main/index.js')).toBe(true)
-    expect(packs('node_modules/example/docs/index.js')).toBe(true)
-    expect(packs('node_modules/example/src/index.js')).toBe(true)
+    expect(packs('node_modules/example/docs/index.js')).toBe(false)
+    expect(packs('node_modules/example/src/index.js')).toBe(false)
   })
 
   it('keeps release build staging out of app.asar while preserving runtime output', () => {
@@ -396,7 +397,7 @@ describe('electron-builder config', () => {
         'out/package.json',
         'out/cli/**',
         'out/shared/**',
-        'out/main/daemon/daemon-pid-file-parse.js',
+        'out/main/daemon/endpoint/identity/daemon-pid-file-parse.js',
         'out/main/home-appimage-*.js',
         'out/main/orca-home-appimage-*.js',
         'out/main/linux-home-update-policy.js'
@@ -419,7 +420,14 @@ describe('electron-builder config', () => {
   // CLI Node mode cannot read asar; packed entry sends orca serve to Electron (#27307).
   it('unpacks the orcad serve-selection entry the CLI runs', async () => {
     const sharedSource = await readFile(
-      join(REPO_ROOT, 'src', 'shared', 'orcad-local-serve-selection.ts'),
+      join(
+        REPO_ROOT,
+        'src',
+        'shared',
+        'remote-runtime',
+        'serve-supervisor',
+        'orcad-local-serve-selection.ts'
+      ),
       'utf8'
     )
     const entryName = sharedSource.match(/ORCAD_LOCAL_SERVE_SELECTION_ENTRY = '([^']+)'/)?.[1]

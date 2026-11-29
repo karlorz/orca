@@ -28,12 +28,12 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('@/runtime/runtime-bundled-skills-client', () => ({
+vi.mock('@/runtime/skills/bundled/runtime-bundled-skills-client', () => ({
   planBundledSkillsOnTarget: mocks.plan,
   executeBundledSkillsOnTarget: mocks.execute
 }))
 
-vi.mock('@/hooks/useActiveProjectSkillRuntime', () => ({
+vi.mock('@/hooks/skills/runtime/useActiveProjectSkillRuntime', () => ({
   useActiveProjectSkillRuntime: () => ({
     bundledSkillTarget: mocks.target,
     agentRuntime: mocks.agentRuntime,
@@ -326,7 +326,7 @@ describe('AgentSkillSetupPanel', () => {
 
     mocks.plan.mockResolvedValue({ kind: 'plan', plan: replaced })
     mocks.execute.mockResolvedValueOnce(doneResult(replaced))
-    await clickButton("Replace with Orca's copy")
+    await clickButton('Replace with Orca’s')
 
     const path = '/home/u/.agents/skills/orca-cli'
     expect(mocks.plan).toHaveBeenCalledWith(
@@ -346,10 +346,10 @@ describe('AgentSkillSetupPanel', () => {
     mocks.execute.mockResolvedValueOnce(doneResult(plan))
     await renderInteractivePanel()
 
-    await clickButton("Replace with Orca's copy")
+    await clickButton('Replace with Orca’s')
 
     expect(container?.textContent).toContain(
-      'Installed · Update skipped in Shared folder: Skill edited outside Orca'
+      "Installed · Update skipped in Shared folder: This copy differs from Orca's"
     )
     expect(container?.textContent).not.toContain('Needs attention')
   })
@@ -496,7 +496,7 @@ describe('AgentSkillSetupPanel', () => {
     await renderInteractivePanel()
     await clickButton('Install')
     expect(container?.querySelector('[data-testid="wsl-terminal"]')?.textContent).toBe(
-      `npx skills@1.7.2 add https://github.com/karlorz/orca/tree/${'0'.repeat(40)} --skill orca-cli --global`
+      `env LC_ALL=C npx skills@1.7.2 add https://github.com/karlorz/orca/tree/${'0'.repeat(40)} --skill orca-cli --global`
     )
     expect(mocks.plan).not.toHaveBeenCalled()
     expect(mocks.execute).not.toHaveBeenCalled()

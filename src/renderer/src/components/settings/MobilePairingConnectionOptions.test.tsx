@@ -299,7 +299,7 @@ describe('MobilePairingConnectionOptions', () => {
 
     expect(screen.getByTestId('anywhere-sign-in-panel')).toBeVisible()
     expect(screen.getByText('Sign in again to refresh Orca Mobile Relay access.')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Sign in again for Relay' }))
+    await user.click(screen.getByRole('button', { name: 'Sign in again' }))
     expect(screen.getByRole('radio', { name: /Orca Relay/i })).toHaveAttribute(
       'aria-checked',
       'true'
@@ -410,7 +410,7 @@ describe('MobilePairingConnectionOptions', () => {
       </StrictMode>
     )
 
-    expect(await screen.findByRole('button', { name: 'Sign in again for Relay' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeVisible()
     expect(fetchAuthStatus).toHaveBeenCalledTimes(2)
   })
 })

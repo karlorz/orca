@@ -30,12 +30,12 @@ vi.mock('@/hooks/skills/discovery/useInstalledAgentSkills', async (importOrigina
   useInstalledAgentSkillNames: mocks.useInstalledAgentSkillNames
 }))
 
-vi.mock('@/runtime/runtime-bundled-skills-client', () => ({
+vi.mock('@/runtime/skills/bundled/runtime-bundled-skills-client', () => ({
   planBundledSkillsOnTarget: mocks.plan,
   executeBundledSkillsOnTarget: vi.fn()
 }))
 
-vi.mock('@/hooks/useActiveProjectSkillRuntime', () => ({
+vi.mock('@/hooks/skills/runtime/useActiveProjectSkillRuntime', () => ({
   useActiveProjectSkillRuntime: () => ({
     bundledSkillTarget: mocks.agentRuntime?.runtime === 'wsl' ? null : { kind: 'local' },
     agentRuntime: mocks.agentRuntime
