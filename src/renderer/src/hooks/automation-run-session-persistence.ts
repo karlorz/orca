@@ -14,7 +14,7 @@ export function createAutomationRunSessionPersistence(args: {
     }
     const state = useAppStore.getState()
     return (
-      state.agentStatusByPaneKey?.[paneKey]?.providerSession?.id?.trim() ||
+      state.agentStatusByPaneKey?.get(paneKey)?.providerSession?.id?.trim() ||
       state.sleepingAgentSessionsByPaneKey?.[paneKey]?.providerSession?.id?.trim() ||
       null
     )

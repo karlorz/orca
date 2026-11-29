@@ -136,29 +136,6 @@
         "stoppedUpdate_one": "{{count}} agent stopped when Orca updated.",
         "stoppedUpdate_other": "{{count}} agents stopped when Orca updated."
       },
-      "NewWorkspaceComposerCard": {
-        "0e587e31fb": "yaml",
-        "2132b670da": "both",
-        "7711ad5122": "Local setup command",
-        "addHostHint": "Register another machine or Orca server",
-        "cloneDestinationPlaceholder": "/parent/directory/on/host",
-        "cloneHostSetup": "Clone",
-        "cloneProjectOnHost": "Clone project",
-        "cloneUrlPlaceholder": "https://github.com/owner/repo.git",
-        "cloningHostSetup": "Cloning...",
-        "connectSourceLookup": "Connect",
-        "e5db1b0419": "Combined setup command",
-        "importExistingFolderOnHost": "Import existing folder",
-        "importHostSetup": "Import",
-        "importingHostSetup": "Importing...",
-        "reconnectSourceLookup": "Reconnect",
-        "setupHostExistingFolderHelp": "Link a checkout that already exists there, then create this workspace on that host.",
-        "setupHostExistingFolderPlaceholder": "/path/to/project/on/host",
-        "setupHostExistingFolderTitle": "Set up {{value0}}",
-        "setupKindFolder": "Folder",
-        "setupKindGit": "Git repo",
-        "waitForSetupBeforeAgentHelp": "Turn this on when setup installs dependencies, MCP servers, or config files the agent needs during startup."
-      },
       "PullRequestPage": {
         "statusChecksFailing_one": "{{count}} check failing",
         "statusChecksFailing_other": "{{count}} checks failing"
@@ -236,15 +213,6 @@
           "graceMinutes_other": "{{count}} minutes",
           "usageDetail_one": "{{tokens}} tokens · {{known}}/{{count}} run reported",
           "usageDetail_other": "{{tokens}} tokens · {{known}}/{{count}} runs reported"
-        },
-        "AutomationEditorSettingsSidebar": {
-          "agentFlagsNeedFreshSession": "Agent flags require a fresh session for every run. Turn off session reuse or clear the agent flags."
-        },
-        "AutomationModelField": {
-          "extraHigh": "Extra high",
-          "high": "High",
-          "low": "Low",
-          "medium": "Medium"
         },
         "AutomationRunsDashboard": {
           "filters": "Filters",
@@ -416,149 +384,6 @@
           }
         }
       },
-      "emulator": {
-        "pane": {
-          "MobileEmulatorAgentSetupGuide": {
-            "72736b051f": "Set up Orca CLI + skill when you want agents to drive this simulator."
-          },
-          "MobileEmulatorAgentSetupGuideSteps": {
-            "3941719a56": "Checking Orca CLI before opening skill setup.",
-            "3be27641c9": "so emulator commands can run from agent shells.",
-            "3d34423e88": "Registering the Orca CLI",
-            "3d8dc52c93": "Registers the orca command for emulator control in agent shells.",
-            "5c59ea96ca": "Mobile emulator Orca CLI skill setup",
-            "9b49d892e3": "Enable Orca CLI",
-            "bff5341ac3": "Mobile emulator Orca CLI skill install terminal"
-          },
-          "emulator": {
-            "device": {
-              "frame": {
-                "0022420df0": "phone"
-              }
-            },
-            "unavailable": {
-              "pane": {
-                "b2c268a0b9": "Mobile Emulator is macOS only",
-                "f630b9ca9f": "Mobile Emulator requires a Mac with Xcode and the iOS Simulator runtime. On Linux or Windows, use a physical device or a remote Mac build host."
-              }
-            }
-          },
-          "use": {
-            "mobile": {
-              "emulator": {
-                "agent": {
-                  "setup": {
-                    "state": {
-                      "15986a1080": "Orca CLI is ready. Install the skill to finish setup.",
-                      "2b519eed94": "Registered the Orca CLI in PATH.",
-                      "4c26913def": "Still not set up. Complete both steps to enable agent control.",
-                      "51074ccb05": "Failed to load CLI status.",
-                      "69fb2c2289": "Enabled",
-                      "7c1b6bdb1e": "Enable",
-                      "9dff3a6338": "Skill is installed. Enable the Orca CLI to finish setup.",
-                      "c6705092ba": "Fix PATH",
-                      "fdcca1ec75": "Registering..."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "feature": {
-        "tips": {
-          "CmdJPaletteFeatureTipVisual": {
-            "0418f9becc": "open",
-            "379d776971": "typing",
-            "d20ccf1e61": "done"
-          }
-        },
-        "wall": {
-          "AgentCapabilitiesSetupAction": {
-            "allInstalled": "All skills installed",
-            "c89534cbe9": "Install CLI & Skills"
-          },
-          "ComputerUseAnimatedVisual": {
-            "1719b28a81": "found \"Approve\"",
-            "2adb561b44": "Claude Code session started",
-            "3cc2df3671": "Done",
-            "6804cb356f": "click sent",
-            "79445f7512": "approve the note in my app",
-            "94787f01f8": "Claude Code",
-            "9634d870d1": "Approve",
-            "99a8624bcb": ">",
-            "9cddfe96b2": "Local app",
-            "bdd5312213": "Pending",
-            "c11dda000b": "Approved",
-            "d8401975b1": "approved",
-            "f27676a92c": "status:"
-          },
-          "FeatureWallBrowserAction": {
-            "c2df599513": "Install CLI & Skill"
-          },
-          "FeatureWallSetupChecklist": {
-            "0235b268b2": "Not done yet",
-            "b1f1981c5e": "See tasks"
-          },
-          "ReviewAnimatedVisual": {
-            "8ab622e4d6": "notes",
-            "8df4d52b68": "pr-view"
-          },
-          "TasksAnimatedVisual": {
-            "72f9e516a3": "pressing"
-          },
-          "agent": {
-            "capability": {
-              "setup": {
-                "status": {
-                  "21d4f79c93": "click Install CLI & Skills to open macOS access settings",
-                  "4c8e1f92a7": "open Orca Desktop on this Mac",
-                  "aae94eeb52": "Click Install CLI & Skills"
-                }
-              }
-            }
-          },
-          "agents": {
-            "orchestration": {
-              "orchestration": {
-                "cards": {
-                  "da6f1f97c9": "working"
-                }
-              },
-              "steps": {
-                "description": "Enable agents to manage and coordinate Orca workspaces to execute larger tasks.",
-                "name": "Orchestration",
-                "subtitle": "Orchestration"
-              },
-              "types": {
-                "claudeBeat1": "Wiring withSession middleware…",
-                "claudeInitial": "Sketching withSession middleware…",
-                "codexBeat1": "Adding the email_verified column…",
-                "codexInitial": "Writing the users table migration…",
-                "coordinatorBeat1": "PR 1/2 ready",
-                "coordinatorBeat2": "PR 2/2 ready",
-                "coordinatorInitial": "Splitting auth rewrite into 2 PRs…"
-              }
-            }
-          },
-          "feature": {
-            "wall": {
-              "setup": {
-                "checklist": {
-                  "localized": {
-                    "copy": {
-                      "7bcb4097fa": "Register the Orca shell command and install agent skills for browser, computer, and orchestration workflows.",
-                      "ec0a363633": "Multi-task",
-                      "fee5557b02": "Enable Orca CLI"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
       "github": {
         "PRFilterSections": {
           "authorCount_one": "{{count}} author",
@@ -597,18 +422,7 @@
         "AgentStep": {
           "showMoreAgents": "Show {{value0}} more agents →",
           "showMoreAgents_one": "Show {{count}} more agent →",
-          "showMoreAgents_other": "Show {{count}} more agents →",
-          "yoloPermissionsInfo": "Agent permission info",
-          "yoloPermissionsLabel": "Yolo / Dangerously skip permissions",
-          "yoloPermissionsTooltip": "Skip permission checks for agents for less interruptions"
-        },
-        "NotificationStep": {
-          "2c47f5465f": "Turn on Allow notifications for Orca in System Settings. This step updates automatically once enabled.",
-          "53aaffe49a": "Notification Sound",
-          "8124d085a6": "Open Mac Settings",
-          "94562ba367": "macOS is asking for permission. Click Allow in the dialog and this step updates automatically.",
-          "aa36281b00": "Open System Settings and make sure Orca is allowed to send notifications.",
-          "d2dba86837": "Allow Orca in macOS"
+          "showMoreAgents_other": "Show {{count}} more agents →"
         }
       },
       "prCheckCounts": {
@@ -897,29 +711,6 @@
         }
       },
       "settings": {
-        "BrowserUsePane": {
-          "0289434ed6": "Enabled",
-          "180a9abf3a": "Failed to load CLI status.",
-          "702488a5f7": "Let coding agents drive this browser with your logins. Finish the three steps below.",
-          "721aee31b4": "Registered the Orca CLI in PATH.",
-          "8b3054dac7": "Registering...",
-          "9fca1f7f5d": "Registers the Orca CLI command so agents can orchestrate the browser from their shell.",
-          "ad8cb0ee22": "Fix PATH",
-          "c6065d205d": "Enable Orca CLI",
-          "c79eff0213": "Register the Orca CLI so agents can drive the browser.",
-          "de9b2f32f3": "Enable",
-          "e44c5d681e": "From",
-          "e9f3f3b488": "Installed at"
-        },
-        "CliSection": {
-          "4c7e3e4c5f": "install",
-          "5d432fe44d": "installed",
-          "6930feda9e": "Use Orca from your terminal to open the app, manage worktrees, and interact with Orca terminals.",
-          "8a9b784c60": "stale",
-          "8d96213669": "remove",
-          "cliSkillTerminalAria": "CLI skill install terminal",
-          "cliSkillTerminalTitle": "CLI skill setup"
-        },
         "ComputerUsePane": {
           "07bbe4c4cb": "Screenshots",
           "0c9a33f468": "Capture app windows so agents can inspect visual state.",
@@ -929,16 +720,6 @@
         "McpConfigSection": {
           "detectedServers_one": "{{detected}} detected · {{count}} server",
           "detectedServers_other": "{{detected}} detected · {{count}} servers"
-        },
-        "MobileEmulatorAgentControlRow": {
-          "1861982430": "Failed to load CLI status.",
-          "2fef055608": "Registers the Orca CLI command so agents can control the active emulator from their shell.",
-          "3941719a56": "Checking Orca CLI before opening skill setup.",
-          "3be27641c9": "so emulator commands can run from agent shells.",
-          "3d34423e88": "Registering the Orca CLI",
-          "4f2205f3b6": "Enable Orca CLI",
-          "aaf62a3dd2": "Installed at",
-          "cdeaed9e37": "Registered the Orca CLI in PATH."
         },
         "OrchestrationPane": {
           "coordinatorApprovalsKeywordApprove": "approve",
@@ -1001,15 +782,6 @@
         },
         "ReleaseChannelSection": {
           "devChannelPlatforms": "macOS and Windows"
-        },
-        "RepositoryHooksSection": {
-          "0e0dd5b9a5": "loaded",
-          "32f417fe17": "text-emerald-700 dark:text-emerald-300",
-          "8dbe6bedf5": "invalid",
-          "925f9e0dc4": "text-foreground",
-          "b5e3e77e89": "action",
-          "c90b858573": "text-amber-700 dark:text-amber-300",
-          "waitForSetupBeforeAgentHelp": "Turn this on when setup installs dependencies, MCP servers, or config files the agent needs during startup."
         },
         "RepositoryRemoveProjectSection": {
           "checkoutCount_one": "{{count}} checkout",
@@ -1103,21 +875,6 @@
             "ff8de8a2ad": "display"
           }
         },
-        "browser": {
-          "use": {
-            "search": {
-              "034c5e8d7f": "enable",
-              "30c74aaa1f": "path",
-              "3ffafc9b95": "command",
-              "50f0860e18": "Enable Orca CLI",
-              "7e0dcb257a": "shell",
-              "85fab5e12c": "cli",
-              "890ddf943d": "Register the Orca CLI so agents can drive the browser.",
-              "e56c7b55c9": "setup",
-              "ff05cbc344": "orca"
-            }
-          }
-        },
         "claudeSubagentNavigation": {
           "search": {
             "mod": "mod",
@@ -1185,13 +942,6 @@
           "over_limit_other": "Importing these themes would exceed the {{value0}} custom terminal theme limit. Deselect {{value1}} new themes and try again."
         }
       },
-      "setup": {
-        "guide": {
-          "SetupGuideModal": {
-            "28cf59fcb4": "This will hide the checklist from the sidebar"
-          }
-        }
-      },
       "sidebar": {
         "AddRemoteHostDialog": {
           "sshImportSynced": "Added {{value0}} host{{value1}} to Orca.",
@@ -1201,10 +951,6 @@
         "AddRepoNestedImportStep": {
           "foundRepositories_one": "Found {{count}} repository in {{path}}.",
           "foundRepositories_other": "Found {{count}} repositories in {{path}}."
-        },
-        "AddRepoSteps": {
-          "04a4c4e84a": "Clone location",
-          "fe8e629fe3": "Navigate to a directory and click Select to choose it."
         },
         "DeleteWorktreeDialog": {
           "removeBatchFolder_one": "Remove <target>{{count}} workspace</target> from Orca. Project folders on disk will not be deleted.",
@@ -1244,18 +990,6 @@
           "keepHiddenAriaLabel_other": "Keep {{count}} discovered worktrees hidden for {{repo}}; recover from the project menu",
           "moreLocations_one": "+ {{count}} more location",
           "moreLocations_other": "+ {{count}} more locations"
-        },
-        "LinearAgentSkillSetupPrompt": {
-          "install": "Install CLI & Skill",
-          "missingBoth": "Orca CLI and Linear agent skill are missing.",
-          "missingCli": "Orca CLI is missing.",
-          "missingCliAndSkill": "Orca CLI and Linear agent skill are missing.",
-          "panelDescription": "Install the host agent skill for linked Linear task handoffs.",
-          "panelTitle": "Linear agent skill",
-          "toastInstallCliAndSkillDescription": "Install the Orca CLI and the Linear skill to enable your agents to read and edit Linear tasks.",
-          "toastInstallCliDescription": "Install the Orca CLI to enable your agents to read and edit Linear tasks.",
-          "toastMissingCli": "Orca CLI is missing",
-          "toastMissingCliAndSkill": "Orca CLI and Linear skill are missing"
         },
         "LocalGitToolchainScanBanner": {
           "affectedProjects_one": "Worktree scan paused for {{count}} project",
@@ -1613,10 +1347,6 @@
     },
     "hooks": {
       "useComposerState": {
-        "attachSkipMissing": "No longer at its original path.",
-        "attachSkipPermissionDenied": "Permission denied.",
-        "attachSkipSymlink": "Symbolic links cannot be attached.",
-        "attachSkipUnsupported": "Unsupported file type.",
         "dropPartiallyAttached": "{{failureCount}} of {{count}} items could not be attached.",
         "dropPartiallyAttached_one": "{{failureCount}} of {{count}} item could not be attached.",
         "dropPartiallyAttached_other": "{{failureCount}} of {{count}} items could not be attached."
@@ -3777,11 +3507,6 @@
       "startRefUnresolved": "Could not resolve provisioned-root start ref: {{ref}}",
       "suspendExited": "Suspend exited with code {{exitCode}}.",
       "suspendExitedWithoutCode": "Suspend exited with code unknown."
-    }
-  },
-  "featureTips": {
-    "nativeChatUpgrade": {
-      "chatModeNote": "New agent tabs still open in the terminal, as before."
     }
   },
   "jira": {

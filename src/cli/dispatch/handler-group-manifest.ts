@@ -2,6 +2,7 @@ import type { CommandHandler } from './dispatch'
 import { AUTH_HANDLER_GROUP } from '../accounts/auth-handler-group'
 import { BOT_HANDLER_GROUPS } from '../bots/bot-handler-groups'
 import { BROWSER_HANDLER_GROUPS } from '../browser/browser-handler-groups'
+import { FORK_HANDLER_GROUPS } from '../fork-handler-groups'
 import { JIRA_HANDLER_GROUP } from '../jira/jira-handler-group'
 import { LINEAR_HANDLER_GROUP } from '../linear/linear-handler-group'
 import { REFERENCE_HANDLER_GROUP } from '../references/reference-handler-group'
@@ -18,21 +19,7 @@ export type HandlerGroup = {
 }
 
 export const HANDLER_GROUPS: readonly HandlerGroup[] = [
-  {
-    name: 'fork-update',
-    keys: ['update check', 'update apply'],
-    load: async () => (await import('../workspaces/update.js')).UPDATE_HANDLERS
-  },
-  {
-    name: 'fork-agent-session-control',
-    keys: ['agent-session control-target', 'agent-session follow-up', 'agent-session stop'],
-    load: async () => (await import('../workspaces/agent-session-control.js')).AGENT_SESSION_CONTROL_HANDLERS
-  },
-  {
-    name: 'fork-worktree-gc',
-    keys: ['worktree gc'],
-    load: async () => (await import('../workspaces/worktree-gc.js')).WORKTREE_GC_HANDLERS
-  },
+  ...FORK_HANDLER_GROUPS,
   JIRA_HANDLER_GROUP,
   LINEAR_HANDLER_GROUP,
   REFERENCE_HANDLER_GROUP,

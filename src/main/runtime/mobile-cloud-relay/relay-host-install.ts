@@ -103,7 +103,9 @@ export function installRelayHost(options: RelayHostOptions): RelayHost {
       signingOut = false
       cancelInstallRetry()
       void installer.authChanged().then((installed) => {
-        if (!installed) retryInstall()
+        if (!installed) {
+          retryInstall()
+        }
       })
       service?.authMutated()
     },

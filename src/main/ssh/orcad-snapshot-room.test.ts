@@ -1,3 +1,4 @@
+import { RemoteInstallLockBusyError } from '../managed-server/install/remote-install-lock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ExecCommandModule from './remote-exec/remote-exec-command'
 import type * as RecordFile from '../managed-server/install/orcad-remote-record-file'
@@ -26,8 +27,9 @@ vi.mock('../managed-server/install/remote-versioned-install', async (importOrigi
   readLocalFullVersion: () => '0.2.0+bb01'
 }))
 vi.mock('../managed-server/install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() }))
-vi.mock('../managed-server/install/orcad-remote-preflight', () => ({
-  preflightInstalledOrcad: vi.fn()
+vi.mock('../managed-server/install/orcad-remote-preflight', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../managed-server/install/orcad-remote-preflight')>()),
+  preflightInstalledOrcad: vi.fn(async () => ({ liveDaemonProtocols: [] }))
 }))
 vi.mock('../managed-server/install/orcad-local-build-hash', () => ({
   computeLocalOrcadBuildHash: () => 'abc123def4567890'
@@ -87,9 +89,6 @@ beforeEach(() => {
   host = FakeOrcadHost.deployedOld()
   vi.mocked(acquireInstallLock).mockImplementation(async (_conn, dir, _host, options) => {
     if (!host.acquireFence(options)) {
-      const { RemoteInstallLockBusyError } = await vi.importActual<typeof InstallLock>(
-        '../managed-server/install/remote-install-lock'
-      )
       throw new RemoteInstallLockBusyError(dir, 0)
     }
   })

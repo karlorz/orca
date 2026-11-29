@@ -148,12 +148,12 @@ export async function fetchPRForBranch(
         }
       )
       if (adopt && sourceMismatch && contract.routeCurrent()) {
-        return observe(false, true)
+        return await observe(false, true)
       }
       const result: GitHubPrForBranchRead = read.ok ? { ok: true, ...read.result } : read
       if (!contract.current()) {
         if (adopt && !contract.complete && contract.routeCurrent()) {
-          return observe(false)
+          return await observe(false)
         }
         return { ok: false, error: GITHUB_CONNECTION_CHANGED }
       }

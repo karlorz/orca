@@ -18,7 +18,7 @@ async function dispatchAs(
   params?: unknown,
   runtime = new OrcaRuntimeService()
 ): Promise<RpcResponse> {
-  return new RpcDispatcher({ runtime }).dispatch(
+  return new RpcDispatcher({ runtime, methods: ALL_RPC_METHODS }).dispatch(
     request(method, params),
     scope ? { callerScope: scope } : undefined
   )
@@ -133,6 +133,7 @@ describe('a pinned in-process bridge dispatcher', () => {
   it('ignores a wider per-call scope', async () => {
     const dispatcher = new RpcDispatcher({
       runtime: new OrcaRuntimeService(),
+      methods: ALL_RPC_METHODS,
       callerScope: PAIRED
     })
     const response = await dispatcher.dispatch(request('computer.click', { app: 'Finder' }), {

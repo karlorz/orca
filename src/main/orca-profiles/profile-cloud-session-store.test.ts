@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setSecretStore } from '../../shared/secure-storage/secret-store'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import type { OrcaCloudSession } from './cloud-session/profile-cloud-session-store'
 
 const safeStorageMock = vi.hoisted(() => ({
@@ -67,6 +69,8 @@ describe('Orca cloud session store', () => {
   beforeEach(() => {
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-cloud-session-'))
     isPackaged = false
+    installFakeAppEnvironment({ isPackaged: () => isPackaged, getPath: () => userDataPath })
+    setSecretStore({ ...safeStorageMock, describeProtectionGap: () => null })
     vi.unstubAllEnvs()
     safeStorageMock.decryptString.mockClear()
     safeStorageMock.encryptString.mockClear()
@@ -142,6 +146,7 @@ describe('Orca cloud session store', () => {
   })
 
   it('bounds memory-session cache churn', async () => {
+    safeStorageMock.isEncryptionAvailable.mockReturnValue(false)
     const store = await loadSessionStore()
     const session = makeSession()
 
@@ -149,7 +154,16 @@ describe('Orca cloud session store', () => {
       store.saveOrcaCloudSession(`profile-${index}`, userDataPath, session)
     }
 
-    expect(store.getOrcaCloudMemorySessionCountForTests()).toBe(store.MAX_MEMORY_CLOUD_SESSIONS)
+    expect(store.readOrcaCloudSession('profile-0', userDataPath)).toEqual({
+      status: 'missing',
+      persistence: 'none'
+    })
+    expect(
+      store.readOrcaCloudSession(`profile-${store.MAX_MEMORY_CLOUD_SESSIONS + 3}`, userDataPath)
+    ).toMatchObject({
+      status: 'found',
+      session
+    })
   })
 
   it('writes explicit dev plaintext only when the dev escape hatch is enabled', async () => {

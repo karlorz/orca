@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { updaterMainWindow } from './updater-test-main-window'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { appMock, autoUpdaterMock, moduleFactories, resetUpdaterMocks } = await vi.hoisted(
   async () => (await import('./updater-test-harness')).createUpdaterMocks()
@@ -9,7 +10,7 @@ const fetchNewerForkDesktopReleaseTagMock = vi.fn()
 vi.mock('electron', () => moduleFactories.electron())
 vi.mock('electron-updater', () => moduleFactories.electronUpdater())
 vi.mock('./updater/electron-updater-loader', () => moduleFactories.electronUpdaterLoader())
-vi.mock('./ipc/pty/kill-all', () => moduleFactories.ptyKillAll())
+vi.mock('./ipc/pty/provider/kill-all', () => moduleFactories.ptyKillAll())
 vi.mock('./updater/linux-package/linux-update-package-type', () =>
   moduleFactories.linuxUpdatePackageType()
 )
@@ -17,9 +18,9 @@ vi.mock('./updater/updater-lifecycle-diagnostics', () =>
   moduleFactories.updaterLifecycleDiagnostics()
 )
 vi.mock('./updater/releases/updater-changelog', () => moduleFactories.updaterChangelog())
-vi.mock('./updater-nudge', () => moduleFactories.updaterNudge())
+vi.mock('./updater/nudges/nudge-campaign', () => moduleFactories.updaterNudge())
 vi.mock('./updater/update-install-exit-watchdog', () => moduleFactories.updateInstallExitWatchdog())
-vi.mock('./updater/releases/updater-prerelease-feed', () => {
+vi.mock('./updater-prerelease-feed', () => {
   const KARLORZ_FORK_RELEASE_FEED = {
     repoAtomUrl: 'https://github.com/karlorz/orca/releases.atom',
     releaseDownloadBase: 'https://github.com/karlorz/orca/releases/download',
@@ -54,19 +55,23 @@ vi.mock('./local-builds/local-build-feed-server', () => moduleFactories.localBui
 
 describe('updater fork feed selection', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T00:00:00Z'))
     resetUpdaterMocks()
     fetchNewerForkDesktopReleaseTagMock.mockReset()
   })
+
+  afterEach(() => vi.useRealTimers())
 
   it('pins a karlorz release URL when a newer fork tag is resolved', async () => {
     appMock.getVersion.mockReturnValue('1.4.190-4')
     fetchNewerForkDesktopReleaseTagMock.mockResolvedValue('v1.4.190-5')
     autoUpdaterMock.checkForUpdates.mockResolvedValue(undefined)
 
-    const { setupAutoUpdater, checkForUpdatesFromMenu } = await import('./updater')
+    const { setupAutoUpdater, checkForUpdatesFromMenu } = await import('./updater/updater-service')
 
-    const mainWindow = { webContents: { send: vi.fn() } }
-    setupAutoUpdater(mainWindow as never, { getLastUpdateCheckAt: () => Date.now() })
+    const mainWindow = updaterMainWindow(vi.fn())
+    setupAutoUpdater(mainWindow, { getLastUpdateCheckAt: () => Date.now() })
 
     // Setup does NOT pin releases/latest/download for canonical fork build
     expect(autoUpdaterMock.setFeedURL).not.toHaveBeenCalledWith(
@@ -92,10 +97,10 @@ describe('updater fork feed selection', () => {
     fetchNewerForkDesktopReleaseTagMock.mockResolvedValue(null)
     autoUpdaterMock.checkForUpdates.mockResolvedValue(undefined)
 
-    const { setupAutoUpdater, checkForUpdatesFromMenu } = await import('./updater')
+    const { setupAutoUpdater, checkForUpdatesFromMenu } = await import('./updater/updater-service')
 
-    const mainWindow = { webContents: { send: vi.fn() } }
-    setupAutoUpdater(mainWindow as never, { getLastUpdateCheckAt: () => Date.now() })
+    const mainWindow = updaterMainWindow(vi.fn())
+    setupAutoUpdater(mainWindow, { getLastUpdateCheckAt: () => Date.now() })
 
     checkForUpdatesFromMenu()
 

@@ -29,8 +29,8 @@ include:
 exclude:
   - '**/own-mobile-relay-*'
   - src/relay/**
-  - src/shared/agent-hook-relay.ts
-  - src/shared/wsl-hook-relay-contract.ts
-  - src/shared/relay-frame-decoder.ts
-  - src/shared/relay-frame-decoder-contract.ts
-  - src/shared/relay-frame-buffer.ts
+  - src/shared/agent-hook-listener/transport/agent-hook-relay.ts
+  - src/shared/agent-hook-listener/transport/wsl-hook-relay-contract.ts
+  - src/shared/remote-runtime/relay/relay-frame-decoder.ts
+  - src/shared/remote-runtime/relay/relay-frame-decoder-contract.ts
+  - src/shared/remote-runtime/relay/relay-frame-buffer.ts

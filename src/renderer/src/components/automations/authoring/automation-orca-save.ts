@@ -2,7 +2,7 @@ import {
   recordedAutomationRunContext,
   isSameAutomationWorkspace
 } from './automation-recorded-target'
-import { automationCanonicalLaunchSetup } from '../../../../../shared/automations/launch/automation-canonical-launch-setup'
+import { automationForkLaunchInput } from './automation-fork-launch-input'
 import { capturedAutomationOwner } from '../hosts/automation-captured-owner'
 import {
   automationChatSupport,
@@ -16,7 +16,7 @@ import type {
   AutomationCreateInput,
   AutomationUpdateInput
 } from '../../../../../shared/automations/automation-definition'
-import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { automationSaveProjectHostSetups } from './automation-save-project-host-setups'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
 import { listAutomationsForTarget } from '../hosts/automation-host-client'
@@ -42,8 +42,7 @@ export async function saveOrcaAutomation(
   context: AutomationSaveContext,
   time: { hour: number; minute: number; now: number; surface: 'chat' | 'terminal' }
 ): Promise<void> {
-  const { store, local, setup, destination, destinationForm } = context
-  const { projectHostSetups } = store
+  const { local, setup, destination, destinationForm } = context
   const {
     draft,
     editingAutomationId,
@@ -111,16 +110,10 @@ export async function saveOrcaAutomation(
       : createCheck
         ? { status: 'ready' as const, ...createCheck.destination }
         : null
-  const selectedRepos = dialogRepos.filter((repo) => repo.id === draft.projectId)
-  const setupHostId =
-    setupResolution?.status === 'ready' && selectedRepos.length === 1
-      ? getRepoExecutionHostId(selectedRepos[0])
-      : undefined
-  const setupProjectHostSetups = setupHostId
-    ? projectHostSetups.filter(
-        (candidate) => candidate.repoId !== draft.projectId || candidate.hostId === setupHostId
-      )
-    : projectHostSetups
+  const { setupHostId, setupProjectHostSetups } = automationSaveProjectHostSetups(
+    context,
+    setupResolution?.status === 'ready'
+  )
   let setupDecision =
     !currentAutomation || edited('setupDecision')
       ? resolveAutomationSetupDecisionForSave({
@@ -188,18 +181,7 @@ export async function saveOrcaAutomation(
     edited('surface') ? surface : (currentAutomation?.surface ?? surface),
     currentAutomation
   )
-  const currentSetup = currentAutomation ? automationCanonicalLaunchSetup(currentAutomation) : null
-  const forkLaunch = {
-    agentProfile:
-      draft.agentId === 'grok'
-        ? edited('agentProfile')
-          ? (draft.agentProfile ?? null)
-          : (currentSetup?.agentProfile ?? null)
-        : null,
-    agentFlags: edited('agentFlags')
-      ? draft.agentFlags?.trim() || null
-      : (currentSetup?.agentFlags ?? null)
-  }
+  const forkLaunch = automationForkLaunchInput(draft, currentAutomation, edited)
   const updates: AutomationUpdateInput = {
     ...(edited('name') ? { name: draft.name } : {}),
     ...(edited('prompt') ? { prompt: draft.prompt } : {}),

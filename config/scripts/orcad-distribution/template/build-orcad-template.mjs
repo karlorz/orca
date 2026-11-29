@@ -42,7 +42,10 @@ import { runProcess } from '@orca/process-host'
 import { verifyPackagedOrcadTemplate } from './verify-packaged-orcad-template.cjs'
 import { readOrcadMobileWebAssetFilenames } from '../server-bundle/orcad-mobile-web-bundle.mjs'
 import { assertNotDarkBuild, darkBuildMarkers } from '../../../dark-build-switches.cjs'
-import { resolveOrcadTemplateAppVersion, stampOrcadTemplatePackageJson } from '../../orcad-template-app-version.mjs'
+import {
+  resolveOrcadTemplateAppVersion,
+  stampOrcadTemplatePackageJson
+} from '../../orcad-template-app-version.mjs'
 
 const root = resolve(import.meta.dirname, '../../../..')
 const outputDir = join(root, 'out', 'orcad-template')

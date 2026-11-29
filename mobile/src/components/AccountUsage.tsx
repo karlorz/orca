@@ -1,6 +1,6 @@
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, Text, ActivityIndicator } from 'react-native'
 import { spacing, typography } from '../theme/mobile-theme'
 import { getUsageWindowResetLabel, type UsageWindowRow } from './account-usage-state'
 

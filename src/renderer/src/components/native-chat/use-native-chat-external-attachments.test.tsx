@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type * as AttachmentUploadModule from './native-chat-attachment-upload'
+import type * as AttachmentOwnerModule from './attachments/uploads/native-chat-attachment-owner'
 import {
   holdBrowserAttachmentFiles,
   takeBrowserAttachmentFile
@@ -26,11 +26,13 @@ vi.mock('@/store', () => ({
   useAppStore: { getState: () => mocks.storeState }
 }))
 
-// Keep real notice exports so mocks cannot hide wording regressions or newly added notices.
-vi.mock('./native-chat-attachment-upload', async (importOriginal) => ({
-  ...(await importOriginal<typeof AttachmentUploadModule>()),
+vi.mock('./attachments/uploads/native-chat-attachment-owner', async (importOriginal) => ({
+  ...(await importOriginal<typeof AttachmentOwnerModule>()),
   resolveNativeChatAttachmentOwner: mocks.resolveNativeChatAttachmentOwner,
-  resolveNativeChatAttachmentOwnerForWorktree: mocks.resolveNativeChatAttachmentOwnerForWorktree,
+  resolveNativeChatAttachmentOwnerForWorktree: mocks.resolveNativeChatAttachmentOwnerForWorktree
+}))
+
+vi.mock('./attachments/uploads/native-chat-session-attachment-upload', () => ({
   prepareNativeChatSessionAttachmentUpload: mocks.prepareNativeChatSessionAttachmentUpload,
   uploadNativeChatSessionAttachmentPaths: mocks.uploadNativeChatSessionAttachmentPaths
 }))
@@ -39,7 +41,7 @@ import { useNativeChatExternalAttachments } from './attachments/intake/use-nativ
 import type { NativeChatPendingAttachmentChips } from './attachments/intake/native-chat-session-attachment-drop'
 import type { AgentSessionAttachmentPathUploadResult } from '../../../../shared/agent-session/agent-session-attachments'
 import { replaceRuntimeEnvironmentRevisions } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
-import type { NativeChatStructuredAttachmentSession } from './native-chat-attachment-upload'
+import type { NativeChatStructuredAttachmentSession } from './attachments/uploads/native-chat-attachment-owner'
 
 type HookApi = ReturnType<typeof useNativeChatExternalAttachments>
 

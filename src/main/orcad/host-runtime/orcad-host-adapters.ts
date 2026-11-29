@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
 import { ORCAD_CLI_PACKAGE_FILENAME } from '../../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
@@ -45,11 +45,13 @@ export async function prepareOrcadSecretStore(
 }
 
 /** Stamp the bundle’s own release so inherited desktop versions cannot misidentify this server. */
-export function stampOrcadAppVersion(installRoot: () => string = resolveOrcadInstallRoot): void {
+export async function stampOrcadAppVersion(
+  installRoot: () => string = resolveOrcadInstallRoot
+): Promise<void> {
   let version: unknown
   try {
     const path = join(installRoot(), ...ORCAD_CLI_PACKAGE_FILENAME.split('/'))
-    const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+    const parsed: unknown = JSON.parse(await readFile(path, 'utf8'))
     version = parsed && typeof parsed === 'object' && 'version' in parsed ? parsed.version : null
   } catch {
     return
@@ -59,8 +61,8 @@ export function stampOrcadAppVersion(installRoot: () => string = resolveOrcadIns
   }
 }
 
-export function installOrcadHostAdapters(): void {
-  stampOrcadAppVersion()
+export async function installOrcadHostAdapters(): Promise<void> {
+  await stampOrcadAppVersion()
   setAppEnvironment(createNodeAppEnvironment())
   orcadSecretStore = createOrcadSecretStore()
   setSecretStore(orcadSecretStore)

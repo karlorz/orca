@@ -1,5 +1,11 @@
-import { agentHookResultRetryMatchesTurn } from '../../../shared/agent-hook-result-retry-identity'
-import { isGrokAutomationResultPending, recoverGrokHookResult } from '../../../shared/agent-hook-listener/grok-result-retry'
+import { applyAssistantResultRetry } from './agent-hook-assistant-result-retry'
+import {
+  scheduleHookTranscriptPoll,
+  type TranscriptPollArgs
+} from './agent-hook-transcript-poll-schedule'
+import type { TranscriptPoll, AgentHookResultRetryHost } from './agent-hook-result-retry-contract'
+export type { AgentHookResultRetryHost } from './agent-hook-result-retry-contract'
+import { isGrokAutomationResultPending } from '../../../shared/agent-hook-listener/grok-result-retry'
 import { ClaudeHelperKillPoller } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-helper-kill-poller'
 import {
   pollCodexTranscriptStatus,
@@ -13,15 +19,11 @@ import {
 } from '../../../shared/agent-hook-listener/grok-result-discovery'
 import { normalizeHookPayload } from '../../../shared/agent-hook-listener/normalization/normalize-hook-payload'
 import type { AgentHookEventPayload } from '../../../shared/agent-hook-listener/listener-event'
-import type { HookListenerState } from '../../../shared/agent-hook-listener/listener-state'
 import type { AgentHookSource } from '../../../shared/agent-hook-listener/transport/agent-hook-relay'
-import { pickHostTurnEnd } from '../../../shared/agent-status/contracts/agent-status-types'
 import {
   museHookPollPane,
   museLogOffset,
   nextMusePollDelay,
-  shouldPollHookTranscript,
-  hookTranscriptWatchPath,
   transcriptPollUpdate
 } from '../../../shared/agent-hook-listener/transcript-poll-policy'
 import { AgentTranscriptPollScheduler } from '../../../shared/agent-hook-listener/transcripts/agent-transcript-poll-scheduler'
@@ -31,28 +33,6 @@ import { AgentHookStopTranscriptReads } from './agent-hook-stop-transcript-reads
 const ASSISTANT_MESSAGE_RETRY_ATTEMPTS = 5
 const ASSISTANT_MESSAGE_RETRY_MS = 50
 const CODEX_SUBAGENT_POLL_MS = 1_000
-
-type TranscriptPoll = {
-  source: AgentHookSource
-  body: unknown
-  original: AgentHookEventPayload
-  env?: string
-  version?: string
-  delayMs?: number
-}
-
-export type AgentHookResultRetryHost = {
-  state: HookListenerState
-  env: string
-  /** Why: must be read live — a retry armed before stop() must not resurrect on a downed server. */
-  isListening: () => boolean
-  applyEvent: (
-    event: AgentHookEventPayload,
-    source: AgentHookSource,
-    env?: string,
-    version?: string
-  ) => AgentHookEventPayload | undefined
-}
 
 export class AgentHookResultRetryScheduler {
   private assistantMessageRetryTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -125,40 +105,8 @@ export class AgentHookResultRetryScheduler {
     this.claudeHelperKills.activate()
   }
 
-  scheduleTranscriptPoll(
-    source: AgentHookSource,
-    body: unknown,
-    original: AgentHookEventPayload,
-    env?: string,
-    version?: string,
-    delayMs?: number
-  ): void {
-    if (source === 'claude') {
-      return
-    }
-    // Why: a nested CLI of another kind inherits ORCA_PANE_KEY, so clearing here would silently end a live poll.
-    if (source !== 'codex' && source !== 'muse') {
-      return
-    }
-    if (!shouldPollHookTranscript(this.host.state, source, original)) {
-      this.transcriptPollScheduler.clear(original.paneKey)
-      return
-    }
-    // Codex keeps the scheduler's cadence; a Muse poll without a delay is a fresh hook's 1s poll.
-    const museDelayMs = source === 'muse' ? (delayMs ?? nextMusePollDelay()) : undefined
-    this.transcriptPollScheduler.schedule(
-      original.paneKey,
-      {
-        source,
-        body,
-        original,
-        env,
-        version,
-        delayMs: museDelayMs
-      },
-      hookTranscriptWatchPath(this.host.state, source, original.paneKey),
-      museDelayMs
-    )
+  scheduleTranscriptPoll(...args: TranscriptPollArgs): void {
+    scheduleHookTranscriptPoll(this.transcriptPollScheduler, this.host.state, ...args)
   }
 
   rearmIgnoredMuseHook(body: unknown): void {
@@ -305,55 +253,24 @@ export class AgentHookResultRetryScheduler {
     nextAttempt: number,
     requireExactOriginal: boolean
   ): void {
-    const current = this.host.state.lastStatusByPaneKey.get(original.paneKey)
-    if (
-      !current ||
-      ((requireExactOriginal || source === 'grok') &&
-        !agentHookResultRetryMatchesTurn(original, current)) ||
-      current.payload.agentType !== original.payload.agentType ||
-      current.payload.prompt !== original.payload.prompt ||
-      (current.payload.lastAssistantMessage &&
-        current.payload.lastAssistantMessageIsToolOutput !== true &&
-        !isGrokAutomationResultPending(current))
-    ) {
-      return
-    }
-    const event =
-      source === 'grok'
-        ? recoverGrokHookResult(body, original, current)
-        : normalizeHookPayload(this.host.state, source, body, this.host.env)
-    if (
-      !event?.payload.lastAssistantMessage ||
-      event.payload.lastAssistantMessageIsToolOutput === true
-    ) {
-      this.scheduleAssistantMessageRetry(
-        source,
-        body,
-        original,
-        env,
-        version,
-        nextAttempt,
-        requireExactOriginal
-      )
-      return
-    }
-    // Why: the retry only adds text to the same turn end, so it restates that end instead of minting one.
-    const updated = this.host.applyEvent(
-      { ...event, ...pickHostTurnEnd(current) },
+    applyAssistantResultRetry({
+      host: this.host,
       source,
+      body,
+      original,
       env,
-      version
-    )
-    if (updated && isGrokAutomationResultPending(updated)) {
-      this.scheduleAssistantMessageRetry(
-        source,
-        body,
-        updated,
-        env,
-        version,
-        nextAttempt,
-        requireExactOriginal
-      )
-    }
+      version,
+      requireExactOriginal,
+      rearm: (row) =>
+        this.scheduleAssistantMessageRetry(
+          source,
+          body,
+          row,
+          env,
+          version,
+          nextAttempt,
+          requireExactOriginal
+        )
+    })
   }
 }

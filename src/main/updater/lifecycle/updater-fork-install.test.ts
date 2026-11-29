@@ -81,7 +81,9 @@ class InstallOwner extends UpdaterSetup {
     this.currentStatus = { state: 'available', version: '1.4.281-1', changelog: null }
   }
   protected override sendToMainWindow(channel: string, status: UpdateStatus): void {
-    if (channel === 'updater:status') this.statuses.push(status)
+    if (channel === 'updater:status') {
+      this.statuses.push(status)
+    }
   }
   protected override async preflightMacInstall(): Promise<boolean> {
     return true

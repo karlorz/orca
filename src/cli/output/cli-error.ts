@@ -1,3 +1,8 @@
+import {
+  formatMessageWithNextSteps,
+  mergeContextRecovery,
+  nextStepsFromData
+} from './cli-error-next-steps'
 import type { CliErrorContext } from './cli-error-context'
 import { computerUseErrorRecoveryData } from '../../shared/computer/computer-use-error-recovery'
 import {
@@ -241,56 +246,6 @@ function withAutomationOwnerConflictRecovery(response: RuntimeRpcFailure): Runti
       data: response.error.data ?? conflict
     }
   }
-}
-
-function formatMessageWithNextSteps(message: string, nextSteps: readonly string[]): string {
-  if (nextSteps.length === 0) {
-    return message
-  }
-  return `${message}\n${nextSteps.map((step) => `Next step: ${step}`).join('\n')}`
-}
-
-// Preserve both mutation request IDs and selector recovery hints.
-function mergeContextRecovery(
-  data: unknown,
-  selector: ReturnType<typeof contextRecovery>
-): unknown {
-  if (!selector) {
-    return data
-  }
-  if (
-    data &&
-    typeof data === 'object' &&
-    'validSelectorForms' in data &&
-    'nextSteps' in data &&
-    Array.isArray(data.validSelectorForms) &&
-    data.validSelectorForms.every((form: unknown) => typeof form === 'string') &&
-    Array.isArray(data.nextSteps) &&
-    data.nextSteps.every((step: unknown) => typeof step === 'string')
-  ) {
-    return data
-  }
-  if (data === null || typeof data !== 'object') {
-    return selector
-  }
-  return {
-    ...selector,
-    ...data,
-    nextSteps: [...selector.nextSteps, ...nextStepsFromData(data)]
-  }
-}
-
-function nextStepsFromData(data: unknown): string[] {
-  if (
-    data &&
-    typeof data === 'object' &&
-    Array.isArray((data as { nextSteps?: unknown }).nextSteps)
-  ) {
-    return (data as { nextSteps: unknown[] }).nextSteps.filter(
-      (step): step is string => typeof step === 'string'
-    )
-  }
-  return []
 }
 
 // Older servers do not include this recovery hint in error data.

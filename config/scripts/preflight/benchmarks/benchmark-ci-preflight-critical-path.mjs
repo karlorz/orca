@@ -91,7 +91,11 @@ function baselineSource(file) {
     cwd: root
   })
   if (result.code !== 0 || result.outputTruncated) {
-    result = runProcessSync({ program: 'git', args: ['show', `HEAD:${currentScriptPaths[file] ?? file}`], cwd: root })
+    result = runProcessSync({
+      program: 'git',
+      args: ['show', `HEAD:${currentScriptPaths[file] ?? file}`],
+      cwd: root
+    })
   }
   if (result.code !== 0 || result.outputTruncated) {
     throw new Error(`Cannot read baseline ${file}`)

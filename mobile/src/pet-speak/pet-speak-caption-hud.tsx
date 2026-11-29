@@ -1,3 +1,4 @@
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import {
   PanResponder,
@@ -90,6 +91,8 @@ const styles = StyleSheet.create({
 })
 
 export function PetSpeakCaptionHud(props: PetSpeakCaptionHudProps): ReactElement {
+  const t = useMobileTranslation()
+
   const [offset, setOffset] = useState<CaptionOffset | null>(null)
   const offsetRef = useRef<CaptionOffset>({ x: 0, y: 0 })
   const startRef = useRef<CaptionOffset>({ x: 0, y: 0 })
@@ -217,7 +220,10 @@ export function PetSpeakCaptionHud(props: PetSpeakCaptionHudProps): ReactElement
           </View>
           {props.onDisable ? (
             <Pressable
-              accessibilityLabel="Turn off live captions"
+              accessibilityLabel={t(
+                'fork.pet.speak.caption.hud.6a62456c55',
+                'Turn off live captions'
+              )}
               hitSlop={8}
               onPress={props.onDisable}
               style={styles.close}

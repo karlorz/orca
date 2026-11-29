@@ -784,6 +784,7 @@
     "chat": {
       "permissionsAgentsLink": "Einstellungen → Agenten",
       "permissionsTitle": "Berechtigungen für neue Chats",
+      "permissionsAgentList": "Berechtigungen für neue Chats, nach Agent",
       "permissionsDescription": "Nur für neue Chats. Agentenspezifische Standardwerte befinden sich unter Einstellungen → Agenten.",
       "description": "Aussehen und Verhalten von Chats auswählen.",
       "names": {
@@ -7529,7 +7530,6 @@
           "3d4acbe693": "Git-URL",
           "5b2ea674b1": "Die Git-URL eingeben und einen Speicherort zum Klonen auswählen.",
           "c05f88a31f": "Von URL klonen",
-          "fe8e629fe3": "Zu einem Verzeichnis navigieren und zum Auswählen auf „Auswählen“ klicken.",
           "df8b0e6c22": "Projekt auf SSH-Host hinzugefügt",
           "3e64e8a70d": "Verbindung fehlgeschlagen",
           "32a7256d85": "Klonen",
@@ -13934,8 +13934,6 @@
           "rcDescription": "Release-Kandidaten vor der Veröffentlichung einer stabilen Version.",
           "hourlyLabel": "Stündlich",
           "hourlyDescription": "Wird stündlich aus main gebaut.",
-          "dailyLabel": "Täglich",
-          "dailyDescription": "Wird einmal täglich aus main gebaut.",
           "adhocLabel": "Ad hoc",
           "adhocDescription": "Einmalige Versionen aus einem Branch, um Änderungen vor dem Merge auszuprobieren.",
           "devChannelPlatforms": "macOS und Windows",

@@ -1,12 +1,15 @@
+import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { useMobileColors } from '../src/theme/use-mobile-color-scheme'
 import { useRouter } from 'expo-router'
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react-native'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { spacing, typography } from '../src/theme/mobile-theme'
 
 export default function PluginsSettingsScreen() {
+  const t = useMobileTranslation()
+
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
   const router = useRouter()
@@ -18,7 +21,7 @@ export default function PluginsSettingsScreen() {
         <Pressable style={styles.backButton} onPress={() => router.back()}>
           <ChevronLeft size={22} color={colors.textSecondary} />
         </Pressable>
-        <Text style={styles.heading}>Plugins</Text>
+        <Text style={styles.heading}>{t('fork.plugins.settings.9514b7ff48', 'Plugins')}</Text>
       </View>
 
       <ScrollView
@@ -32,8 +35,15 @@ export default function PluginsSettingsScreen() {
           >
             <Sparkles size={16} color={colors.textSecondary} />
             <View style={styles.rowContent}>
-              <Text style={styles.rowLabel}>Pet Speech</Text>
-              <Text style={styles.rowSublabel}>Device-local voice output for Grok Desktop Pet</Text>
+              <Text style={styles.rowLabel}>
+                {t('fork.plugins.settings.e24af4209e', 'Pet Speech')}
+              </Text>
+              <Text style={styles.rowSublabel}>
+                {t(
+                  'fork.plugins.settings.51e84fc708',
+                  'Device-local voice output for Grok Desktop Pet'
+                )}
+              </Text>
             </View>
             <ChevronRight size={16} color={colors.textMuted} />
           </Pressable>

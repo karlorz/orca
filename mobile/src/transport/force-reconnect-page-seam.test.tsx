@@ -1,7 +1,10 @@
 import { act, create } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BRIDGE_PROTOCOL_VERSION } from '../mobile-web-shell/bridge/protocol/bridge-envelope'
-import type { ForceReconnect, RpcClientContextValue } from './connection/rpc-client-context-contract'
+import type {
+  ForceReconnect,
+  RpcClientContextValue
+} from './connection/rpc-client-context-contract'
 
 const page = vi.hoisted(() => ({ read: (): RpcClientContextValue | null => null }))
 

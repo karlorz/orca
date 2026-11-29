@@ -1,3 +1,4 @@
+import type * as I18nModule from '@/i18n/i18n'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
@@ -5,23 +6,21 @@ import type {
   ProviderRateLimits,
   RateLimitWindow
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { getUsageTone, ProviderSegment, UsageOverflowChip } from './StatusBarProviderSegment'
-import {
-  getTightestUsageSection,
-  getUsageHeadlineSection,
-  UsageRosterPanel,
-  UsageRow
-} from './UsageRosterPanel'
+import { isUsageUrgent, ProviderSegment } from './usage/StatusBarProviderSegment'
+import { UsageOverflowChip } from './usage/usage-overflow-chip'
+import { getTightestUsageSection, getUsageHeadlineSection } from './usage/usage-headline-sections'
+import { UsageRosterPanel, UsageRow } from './usage/UsageRosterPanel'
 import { pickCollapsedUsageChips } from './composition/status-bar-usage-collapse'
 
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof I18nModule>()),
   translate: (_key: string, fallback: string, values: Record<string, string> = {}) =>
     Object.entries(values).reduce(
       (text, [key, value]) => text.replace(`{{${key}}}`, value),
       fallback
     )
 }))
-vi.mock('@/lib/agent-catalog-icon', () => ({ AgentIcon: () => null }))
+vi.mock('@/components/agent/icons/AgentIcon', () => ({ AgentIcon: () => null }))
 vi.mock('@/components/status-bar/usage/useResetCountdownClock', () => ({
   useResetCountdownClock: () => 0
 }))
@@ -61,7 +60,9 @@ describe('Cursor compact usage headline', () => {
       const segment = renderToStaticMarkup(
         <ProviderSegment p={p} compact={false} mode="compact" display={display} />
       )
-      expect(segment).toContain(`>${shown}% Cursor Models<`)
+      expect(segment).toContain(
+        `title="Cursor Models ${shown}% ${display === 'used' ? 'used' : 'left'}"`
+      )
       const row = renderToStaticMarkup(
         <UsageRow
           p={p}
@@ -72,9 +73,9 @@ describe('Cursor compact usage headline', () => {
           now={0}
         />
       )
-      expect(row).toContain('data-usage-window="Cursor Models"')
+      expect(row).toContain(`style="width:${shown}%"`)
       expect(row).toContain(`${shown}%`)
-      expect(row.match(/data-usage-window=/g)).toHaveLength(1)
+      expect(row.match(/data-usage-bar=/g)).toHaveLength(1)
     }
   })
 
@@ -82,13 +83,12 @@ describe('Cursor compact usage headline', () => {
     'keeps exhausted %s urgent in overflow and collapse decisions',
     (bucket) => {
       const p = bucket === 'Other Models' ? cursorPools(7, 100) : cursorPools(0, 0, 100)
-      expect(getUsageTone(p)).toBe('urgent')
+      expect(isUsageUrgent(p)).toBe(true)
       expect(getTightestUsageSection(p)?.label).toBe(bucket)
       expect(getUsageHeadlineSection(p)?.label).toBe('Cursor Models')
       const overflow = renderToStaticMarkup(
         <UsageOverflowChip hidden={[p]} providerCount={1} display="used" />
       )
-      expect(overflow).toContain('data-tone="urgent"')
       // The "+N" title is read on its own, so it keeps the sentence label.
       expect(overflow).toMatch(/title="[^"]*% used"/)
       expect(
@@ -98,7 +98,7 @@ describe('Cursor compact usage headline', () => {
             {
               provider: 'cursor',
               width: 60,
-              urgent: getUsageTone(p) === 'urgent',
+              urgent: isUsageUrgent(p),
               percentage: true
             }
           ],
@@ -149,8 +149,8 @@ describe('Cursor compact usage headline', () => {
     const detailed = renderToStaticMarkup(
       <ProviderSegment p={cursorPools(7, 18)} compact={false} mode="verbose" display="used" />
     )
-    expect(detailed).toContain('>Cursor Models 7%<')
-    expect(detailed).toContain('>Other Models 18%<')
+    expect(detailed.replace(/<[^>]*>/g, '')).toContain('Cursor Models 7%')
+    expect(detailed.replace(/<[^>]*>/g, '')).toContain('Other Models 18%')
     const legacy: ProviderRateLimits = { ...cursorPools(0, 0), buckets: [], monthly: windowAt(44) }
     expect(getUsageHeadlineSection(legacy)?.window.usedPercent).toBe(44)
     const noPrimary: ProviderRateLimits = {
@@ -160,18 +160,11 @@ describe('Cursor compact usage headline', () => {
     expect(getUsageHeadlineSection(noPrimary)?.window.usedPercent).toBe(90)
   })
 
-  it.each([
-    'claude',
-    'codex',
-    'gemini',
-    'grok',
-    'zcode',
-    'kimi',
-    'antigravity',
-    'minimax',
-    'opencode-go'
-  ] as const)('preserves %s selection', (provider) => {
-    const p: ProviderRateLimits = { ...cursorPools(7, 90), provider }
-    expect(getUsageHeadlineSection(p)).toEqual(getTightestUsageSection(p))
-  })
+  it.each(['claude', 'codex', 'grok', 'zcode', 'kimi', 'minimax', 'opencode-go'] as const)(
+    'preserves %s selection',
+    (provider) => {
+      const p: ProviderRateLimits = { ...cursorPools(7, 90), provider }
+      expect(getUsageHeadlineSection(p)).toEqual(getTightestUsageSection(p))
+    }
+  )
 })

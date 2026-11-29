@@ -22,11 +22,31 @@ import {
   resolveWorkspaceAgentDetectionHost,
   type WorkspaceAgentDetectionStore
 } from './workspace-agent-detection'
-import { _resetWslCachesForTests, _setWslCachesForTests } from '../wsl'
 
-const { detectInstalledMock, refreshMock } = vi.hoisted(() => ({
-  detectInstalledMock: vi.fn(),
-  refreshMock: vi.fn()
+const { detectInstalledMock, refreshMock, wslCache } = vi.hoisted(() => {
+  const wslCache: { available: boolean | null; distros: string[] | null } = {
+    available: null,
+    distros: null
+  }
+  return {
+    wslCache,
+    detectInstalledMock: vi.fn(),
+    refreshMock: vi.fn()
+  }
+})
+
+vi.mock('../wsl/discovery/wsl-availability', () => ({
+  hasCachedWslAvailability: () => wslCache.available !== null,
+  getCachedWslAvailability: () => wslCache.available
+}))
+
+vi.mock('../wsl/discovery/distro-catalog', () => ({
+  hasCachedWslDistros: () => wslCache.distros !== null,
+  getCachedWslDistros: () => wslCache.distros
+}))
+
+vi.mock('../wsl/discovery/wsl-background-exec-gate', () => ({
+  assertWslDistroRunningForExec: vi.fn(async () => {})
 }))
 
 vi.mock('./agent-detection', () => ({
@@ -142,7 +162,8 @@ describe('resolveWorkspaceAgentDetectionHost on a Windows host', () => {
   })
   afterEach(() => {
     Object.defineProperty(process, 'platform', { value: originalPlatform })
-    _resetWslCachesForTests()
+    wslCache.available = null
+    wslCache.distros = null
   })
 
   it('keeps the host default for a workspace no repo row owns', () => {
@@ -184,7 +205,8 @@ describe('resolveWorkspaceAgentDetectionHost on a Windows host', () => {
   })
 
   it("trusts a WSL-share workspace's distro over a stale cached list", () => {
-    _setWslCachesForTests({ available: true, distros: ['Debian'] })
+    wslCache.available = true
+    wslCache.distros = ['Debian']
     const s = store({ repos: [repo({ id: 'r1', path: WSL_REPO_PATH })] })
     expect(resolveFor(s, `r1::${WSL_REPO_PATH}`)).toEqual({
       kind: 'local',
@@ -248,8 +270,9 @@ describe('resolveWorkspaceAgentDetectionHost on a Windows host', () => {
       context: wslContext('Ubuntu-24.04', 'r1', 'project-override')
     })
   })
-  it("keeps a folder's repo runtime when only its group names another host", () => {
-    _setWslCachesForTests({ available: true, distros: ['Ubuntu'] })
+  it('refuses a folder when its group places it on another runtime', () => {
+    wslCache.available = true
+    wslCache.distros = ['Ubuntu']
     const s = store({
       repos: [
         repo({ id: 'r1', path: 'C:\\src\\r1', executionHostId: 'local', projectGroupId: 'g1' })
@@ -258,12 +281,7 @@ describe('resolveWorkspaceAgentDetectionHost on a Windows host', () => {
       projectGroups: [{ ...GROUP, executionHostId: 'runtime:paired' }],
       folderWorkspaces: [{ ...FOLDER, folderPath: 'C:\\work' }]
     })
-    expect(resolveFor(s, folderWorkspaceKey('f1'))).toMatchObject({
-      kind: 'local',
-      context: {
-        projectRuntime: { status: 'resolved', runtime: { kind: 'wsl', distro: 'Ubuntu' } }
-      }
-    })
+    expect(() => resolveFor(s, folderWorkspaceKey('f1'))).toThrow(WORKSPACE_ON_OTHER_RUNTIME)
   })
   it('refuses a folder whose candidate repos live on different SSH hosts', () => {
     const s = store({
@@ -327,7 +345,8 @@ describe('preflight.detectAgents resolves the workspace on the host', () => {
       params: { worktreeId: `r1::${WSL_REPO_PATH}` }
     })
     expect(detectInstalledMock).toHaveBeenCalledWith(
-      wslContext('Ubuntu-24.04', 'r1', 'project-override')
+      wslContext('Ubuntu-24.04', 'r1', 'project-override'),
+      undefined
     )
     expect(response).toMatchObject({ ok: true, result: ['claude', 'codex'] })
   })

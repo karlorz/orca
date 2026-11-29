@@ -1,4 +1,7 @@
-import { isMacSpeechSelected, MAC_SYSTEM_SPEECH_MODEL_ID } from '../../../shared/voice-dictation-selection'
+import {
+  isMacSpeechSelected,
+  MAC_SYSTEM_SPEECH_MODEL_ID
+} from '../../../shared/voice-dictation-selection'
 import { getDefaultVoiceSettings } from '../../../shared/orca-profiles/constants'
 import { MOBILE_DICTATION_RECONNECT_GRACE_MS } from '../../../shared/rpc-contract/speech/speech-params'
 import { speechModelNotReadyError } from '../../../shared/speech/models/speech-model-retirement'
@@ -59,7 +62,8 @@ export class RuntimeMobileDictationController {
     if (!voice.enabled) {
       throw new Error('voice_dictation_disabled')
     }
-    const modelId = params.modelId || (isMacSpeechSelected(voice) ? MAC_SYSTEM_SPEECH_MODEL_ID : voice.sttModel)
+    const modelId =
+      params.modelId || (isMacSpeechSelected(voice) ? MAC_SYSTEM_SPEECH_MODEL_ID : voice.sttModel)
     if (!modelId) {
       throw new Error('voice_model_not_selected')
     }
@@ -131,7 +135,11 @@ export class RuntimeMobileDictationController {
     sampleRate: number
     seq?: number
     clientId?: string
-  }): { dictationId: string; audioLimitReached?: true } & Partial<DictationTranscriptSnapshot> & { live?: true; committedText?: string; partialText?: string } {
+  }): { dictationId: string; audioLimitReached?: true } & Partial<DictationTranscriptSnapshot> & {
+      live?: true
+      committedText?: string
+      partialText?: string
+    } {
     const session = this.requireOwnedSession(params)
     if (session.state !== 'active') {
       throw new Error('dictation_stream_closing')
@@ -158,11 +166,17 @@ export class RuntimeMobileDictationController {
     session.reportedRevision = revision
     session.reportedAt = now
     const snapshot = session.transcript.snapshot()
-    return { ...reply, ...snapshot, ...(session.live ? {
-      live: true as const,
-      committedText: snapshot.committed,
-      partialText: snapshot.tentative
-    } : {}) }
+    return {
+      ...reply,
+      ...snapshot,
+      ...(session.live
+        ? {
+            live: true as const,
+            committedText: snapshot.committed,
+            partialText: snapshot.tentative
+          }
+        : {})
+    }
   }
 
   /** `agentEnv`: what AI cleanup runs the user's agent with, when it's on. */

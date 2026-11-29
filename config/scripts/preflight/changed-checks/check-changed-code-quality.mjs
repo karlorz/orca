@@ -6,8 +6,10 @@ import { pathToFileURL } from 'node:url'
 import { runProcessSync } from '@orca/process-host'
 import { scanAstGrep } from '../../static-analysis/structural-scan/ast-grep-scan.mjs'
 import { resolvePullRequestDiffBase } from '../../git/pr-diff-base/git-pull-request-diff-base.mjs'
-import { resolveOxlintInvocation } from '../../tool-invocation/oxlint-cli-invocation.mjs'
+import { runOxlintScan } from '../../tool-invocation/oxlint-json-scan.mjs'
+export { runOxlintScan } from '../../tool-invocation/oxlint-json-scan.mjs'
 import { createExistingTypeAssertionMatcher } from '../../static-analysis/type-assertion-budget/existing-type-assertions.mjs'
+import { batchPaths } from '../../ci/main-push-lint/oxlint-batches.mjs'
 import {
   JS_PLUGINS_CONFIG,
   JS_PLUGIN_DISABLE_PATTERN,
@@ -217,15 +219,6 @@ export function collectAddedLineRanges(
     rangesByFile.set(file, [{ start: 1, end: lineCount }])
   }
   return { comparisonBase, rangesByFile }
-}
-
-function parseOxlintOutput(stdout, label) {
-  const start = stdout.indexOf('{')
-  const end = stdout.lastIndexOf('}')
-  if (start === -1 || end === -1) {
-    throw new Error(`${label} did not return Oxlint JSON output.`)
-  }
-  return JSON.parse(stdout.slice(start, end + 1))
 }
 
 function normalizedDiagnosticPath(root, filename) {
@@ -542,40 +535,24 @@ function isSuppressedDiagnostic(diagnostic, root) {
   return files?.has(normalizedDiagnosticPath(root, diagnostic.filename)) ?? false
 }
 
-function runOxlintScan(root, scan, files) {
-  const { command, prefixArgs } = resolveOxlintInvocation(root)
-  const result = spawnSync(command, [...prefixArgs, ...scan.args, '--format', 'json', ...files], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 128 * 1024 * 1024,
-    windowsHide: true
-  })
-  if (result.error) {
-    throw result.error
-  }
-  if (!result.stdout.trim()) {
-    process.stderr.write(result.stderr)
-    throw new Error(`${scan.label} failed before producing diagnostics.`)
-  }
-  return parseOxlintOutput(result.stdout, scan.label).diagnostics ?? []
-}
-
 /** ast-grep matches as Oxlint-shaped diagnostics; `info` flaky-test rules are owned by their ratchet. */
 export function runAstGrepScan(root, files) {
-  return scanAstGrep(root, { minSeverity: 'warning', paths: files }).map((match) => ({
-    filename: match.file,
-    code: `ast-grep(${match.ruleId})`,
-    message: match.message,
-    labels: [
-      {
-        span: {
-          line: match.range.start.line + 1,
-          offset: match.range.byteOffset.start,
-          length: match.range.byteOffset.end - match.range.byteOffset.start
+  return batchPaths(files)
+    .flatMap((paths) => scanAstGrep(root, { minSeverity: 'warning', paths }))
+    .map((match) => ({
+      filename: match.file,
+      code: `ast-grep(${match.ruleId})`,
+      message: match.message,
+      labels: [
+        {
+          span: {
+            line: match.range.start.line + 1,
+            offset: match.range.byteOffset.start,
+            length: match.range.byteOffset.end - match.range.byteOffset.start
+          }
         }
-      }
-    ]
-  }))
+      ]
+    }))
 }
 
 export function main(

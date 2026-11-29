@@ -13,7 +13,13 @@ export function createTerminalRightClickPasteCapture({
 }) {
   const onMouseDownCapture = (event: React.MouseEvent<HTMLDivElement>): void => {
     const clickedPane = findClickedPane(event.target)
-    if (!isTerminalRightClickPasteGesture(event, rightClickToPaste, clickedPane?.terminal.modes.mouseTrackingMode)) {
+    if (
+      !isTerminalRightClickPasteGesture(
+        event,
+        rightClickToPaste,
+        clickedPane?.terminal.modes.mouseTrackingMode
+      )
+    ) {
       return
     }
     if (clickedPane) {

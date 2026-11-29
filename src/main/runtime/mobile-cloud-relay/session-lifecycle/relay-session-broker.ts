@@ -1,9 +1,7 @@
+import { publishRelayBrokerStatus } from './relay-session-broker-status'
 import { StaleRelayBrokerError } from './relay-session-broker-contract'
 import type { RelaySessionBrokerOptions } from './relay-session-broker-contract'
-import {
-  relayStatusCellUrl,
-  type MobileRelayStatus as RelayBrokerStatus
-} from '../../../../shared/remote-runtime/relay/mobile-relay-status'
+import type { MobileRelayStatus as RelayBrokerStatus } from '../../../../shared/remote-runtime/relay/mobile-relay-status'
 import type { PairingRelay } from '../../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import type * as RelayCredentials from '../../../../shared/remote-runtime/relay/mobile-relay-credential-contract'
 import type { RelayHostCloseReason } from '../../../../shared/remote-runtime/relay/relay-host-close-reason'
@@ -319,11 +317,6 @@ export class RelaySessionBroker {
     if (!this.isCurrent()) {
       return
     }
-    const cellUrl = this.originPool.activeAssignment?.cellUrl
-    this.options.onStatus(status, relayStatusCellUrl(status, cellUrl))
-    if (status === 'registered' && cellUrl) {
-      // Cell probes must never delay the live session.
-      this.options.onAssignedCellActive?.(cellUrl)
-    }
+    publishRelayBrokerStatus(this.options, status, this.originPool.activeAssignment?.cellUrl)
   }
 }

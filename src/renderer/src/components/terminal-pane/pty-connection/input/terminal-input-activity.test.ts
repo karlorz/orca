@@ -1,21 +1,38 @@
 import { expect, it, vi } from 'vitest'
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
-import { initializeTerminalInputActivityState, installTerminalInputActivity, bindAcceptedTerminalInputActivity } from './terminal-input-activity'
+import {
+  initializeTerminalInputActivityState,
+  installTerminalInputActivity,
+  bindAcceptedTerminalInputActivity
+} from './terminal-input-activity'
 
 const record = vi.hoisted(() => vi.fn())
 vi.mock('@/store', () => ({ useAppStore: { getState: () => ({ recordTerminalInput: record }) } }))
-vi.mock('@/lib/pane-manager/terminal-output/terminal-write-pipeline-health', () => ({ requestTerminalWritePipelineProbe: vi.fn() }))
+vi.mock('@/lib/pane-manager/terminal-output/terminal-write-pipeline-health', () => ({
+  requestTerminalWritePipelineProbe: vi.fn()
+}))
 
 function fixture(coreSignal: boolean) {
   record.mockClear()
   let userInput: (() => void) | undefined
   const observe = vi.fn()
-  const terminal = { _core: coreSignal ? { coreService: { onUserInput: (listener: () => void) => {
-    userInput = listener
-    return { dispose: vi.fn() }
-  } } } : undefined }
+  const terminal = {
+    _core: coreSignal
+      ? {
+          coreService: {
+            onUserInput: (listener: () => void) => {
+              userInput = listener
+              return { dispose: vi.fn() }
+            }
+          }
+        }
+      : undefined
+  }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the input activity owner only reads the pane core signal, lifecycle fields and completion coordinator provided here.
-  const session = { pane: { terminal }, cacheKey: 'pane', disposed: false,
+  const session = {
+    pane: { terminal },
+    cacheKey: 'pane',
+    disposed: false,
     agentCompletionCoordinator: { observeInputActivity: observe }
   } as unknown as ConnectPanePtySession
   initializeTerminalInputActivityState(session)

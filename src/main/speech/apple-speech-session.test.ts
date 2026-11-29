@@ -41,6 +41,16 @@ describe('AppleSpeechSession', () => {
     spawnMock.mockReturnValue(mockChild)
   })
 
+  it('does not launch a helper when stopped during executable discovery', async () => {
+    const events: SttEvent[] = []
+    const session = new AppleSpeechSession('mac-system-speech', (event) => events.push(event))
+    const starting = session.start()
+    await session.stop()
+    await starting
+    expect(spawnMock).not.toHaveBeenCalled()
+    expect(events).toEqual([{ type: 'stopped' }])
+  })
+
   it('performs sample-rate handshake on spawn and emits ready', async () => {
     const events: SttEvent[] = []
     const session = new AppleSpeechSession('mac-system-speech', (e) => events.push(e), {

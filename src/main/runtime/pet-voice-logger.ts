@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { getLogsDirectory } from '../observability/logs-directory'
-import { createLocalFileSink, type LocalFileSink } from '../observability/local-file-sink'
+import { createAsyncLocalFileSink, type LocalFileSink } from '../observability/local-file-sink'
 import type { AudioSessionState, PetSpeakOutcome } from './pet-voice-relay'
 import type {
   PetSpeakBoundary,
@@ -84,7 +84,7 @@ export class PetVoiceLogger {
 
   constructor(options: PetVoiceLoggerOptions = {}) {
     const filePath = options.filePath ?? defaultPetVoiceLogPath()
-    this.sink = createLocalFileSink({
+    this.sink = createAsyncLocalFileSink({
       filePath,
       maxBytes: options.maxBytes ?? 1024 * 1024, // ~1 MB
       maxFiles: options.maxFiles ?? 2, // 2 files
@@ -181,6 +181,10 @@ export class PetVoiceLogger {
 
   flush(): void {
     this.sink.flush()
+  }
+
+  flushAsync(): Promise<void> {
+    return this.sink.flushAsync()
   }
 
   close(): void {

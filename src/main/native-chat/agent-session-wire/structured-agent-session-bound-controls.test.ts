@@ -217,9 +217,11 @@ describe('bound Grok controls over the real host, store and journal', () => {
     await rig.turn('turn-1')
     const params = boundStop(await rig.target())
     rig.host.deps.adapter.closeSession = async () => false
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const schedule = vi.spyOn(globalThis, 'setTimeout')
     const call = rig.host.cancel(BOUND_CALLER, params)
-    await vi.waitFor(() => expect(rig.cancelTurn).toHaveBeenCalledOnce())
-    vi.useFakeTimers()
+    await vi.waitFor(() => expect(schedule).toHaveBeenCalledWith(expect.any(Function), 20))
+    schedule.mockRestore()
     await vi.advanceTimersByTimeAsync(5100)
     expect(await call).toMatchObject({
       ok: true,
@@ -270,7 +272,6 @@ describe('bound Grok controls over the real host, store and journal', () => {
     await rig.turn('turn-1')
     const params = boundStop(await rig.target())
     rig.host.deps.adapter.awaitStoppedRequestEnd = async () => {
-      await new Promise<void>((resolve) => setTimeout(resolve, 30))
       await rig.turn('turn-1', true)
     }
     rig.cancelTurn.mockImplementationOnce(async (input) => {

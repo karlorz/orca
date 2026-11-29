@@ -328,7 +328,6 @@
 2 src/main/orcad/host-lifecycle/managed-stop/orcad-managed-stop-request.ts
 1 src/main/orcad/host-lifecycle/managed-stop/orcad-stop-request-listener.ts
 1 src/main/orcad/host-runtime/orcad-app-paths.ts
-1 src/main/orcad/host-runtime/orcad-host-adapters.ts
 2 src/main/orcad/instance-lock/orcad-data-root-locality.ts
 3 src/main/orcad/instance-lock/orcad-data-root-privacy.ts
 3 src/main/orcad/instance-lock/orcad-instance-lock-hold.ts

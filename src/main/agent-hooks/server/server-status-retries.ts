@@ -1,4 +1,3 @@
-import { ClaudeHelperKillPoller } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-helper-kill-poller'
 import { retainTmuxHookWriterTopology } from './cli-writer-observation'
 import {
   pollCodexTranscriptStatus,
@@ -8,7 +7,8 @@ import {
 import { normalizeHookPayload } from '../../../shared/agent-hook-listener/normalization/normalize-hook-payload'
 import {
   hasPendingAgentResultText,
-  preparePendingGrokResultDiscovery
+  preparePendingGrokResultDiscovery,
+  prefetchGrokHookResult
 } from '../../../shared/agent-hook-listener/grok-result-discovery'
 import type { AgentHookSource } from '../../../shared/agent-hook-listener/transport/agent-hook-relay'
 import { pickHostTurnEnd } from '../../../shared/agent-status/contracts/agent-status-types'
@@ -21,14 +21,14 @@ import {
   transcriptPollUpdate
 } from '../../../shared/agent-hook-listener/transcript-poll-policy'
 import { AgentTranscriptPollScheduler } from '../../../shared/agent-hook-listener/transcripts/agent-transcript-poll-scheduler'
-import type { EnrichedAgentHookEventPayload, IncomingAgentHookEvent } from './server-types'
+import type { EnrichedAgentHookEventPayload } from './server-types'
 import { codexReplayLeftTranscriptWork } from '../../../shared/agent-hook-listener/providers/codex/codex-state'
 import {
   ASSISTANT_MESSAGE_RETRY_ATTEMPTS,
   ASSISTANT_MESSAGE_RETRY_MS,
   CODEX_SUBAGENT_POLL_MS
 } from './server-constants'
-import { AgentHookServerStatusUpdate } from './server-status-update'
+import { AgentHookServerClaudeObservations } from './server-claude-observations'
 import { agentHookResultRetryMatchesTurn } from '../../../shared/agent-hook-result-retry-identity'
 import {
   isGrokAutomationResultPending,
@@ -42,17 +42,7 @@ type TranscriptPoll = {
   delayMs?: number
 }
 
-export abstract class AgentHookServerStatusRetries extends AgentHookServerStatusUpdate {
-  private observedLocalHook?: { accepted: boolean; receivedAt?: number }
-  private readonly claudeHelperKills = new ClaudeHelperKillPoller(this.state, {
-    current: (paneKey) => this.state.lastStatusByPaneKey.get(paneKey),
-    publish: (event) => {
-      this.applyRestatedStatus(event)
-    },
-    listening: () =>
-      this.server?.listening === true && this.statusHooksEnabled && this.ownerStateInitialized
-  })
-
+export abstract class AgentHookServerStatusRetries extends AgentHookServerClaudeObservations {
   private readonly transcriptPollScheduler = new AgentTranscriptPollScheduler<TranscriptPoll>(
     CODEX_SUBAGENT_POLL_MS,
     (paneKey, poll) => this.runTranscriptPoll(paneKey, poll)
@@ -62,47 +52,6 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
     string,
     { body: unknown; original: EnrichedAgentHookEventPayload }
   >()
-
-  protected applyObservedLocalHook(
-    incoming: IncomingAgentHookEvent,
-    onAccepted?: () => void,
-    receivedAt?: number
-  ): EnrichedAgentHookEventPayload | undefined {
-    const previous = this.observedLocalHook
-    const context = { accepted: false, receivedAt }
-    this.observedLocalHook =
-      incoming.payload.agentType === 'claude' && incoming.connectionId === null
-        ? context
-        : undefined
-    try {
-      return this.applyNormalizedStatus(incoming, () => {
-        onAccepted?.()
-        context.accepted = true
-      })
-    } finally {
-      this.observedLocalHook = previous
-    }
-  }
-
-  protected override commitStatusRowMutation(
-    before: EnrichedAgentHookEventPayload | null | undefined,
-    after: EnrichedAgentHookEventPayload | null | undefined,
-    emit = true
-  ): boolean {
-    const hook = this.observedLocalHook
-    // Held/restated rows retain their stamp; only a newly admitted typed hook owns observation.
-    if (hook?.accepted) {
-      hook.accepted = false
-      if (after?.observation?.origin === 'hook' && after.observation !== before?.observation) {
-        this.claudeHelperKills.schedule(after, hook.receivedAt)
-      }
-    }
-    return super.commitStatusRowMutation(before, after, emit)
-  }
-
-  protected activateClaudeHelperObservations(): void {
-    this.claudeHelperKills.activate()
-  }
 
   protected clearAllTranscriptPolls(): void {
     this.replayTranscriptPolls.clear()
@@ -307,8 +256,31 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
     body: unknown,
     original: EnrichedAgentHookEventPayload,
     nextAttempt: number,
-    requireExactOriginal: boolean
+    requireExactOriginal: boolean,
+    prefetched = false
   ): void {
+    if (source === 'grok' && !prefetched) {
+      void Promise.resolve(
+        prefetchGrokHookResult(source, body, {
+          sessionId: original.providerSession?.id,
+          promptId: original.providerPromptId
+        })
+      )
+        .then(() => {
+          if (this.server && this.statusHooksEnabled) {
+            this.applyAssistantMessageRetry(
+              source,
+              body,
+              original,
+              nextAttempt,
+              requireExactOriginal,
+              true
+            )
+          }
+        })
+        .catch((error) => console.error('[agent-hooks] Grok result read failed:', error))
+      return
+    }
     const current = this.state.lastStatusByPaneKey.get(original.paneKey) as
       | EnrichedAgentHookEventPayload
       | undefined

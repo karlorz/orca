@@ -8,11 +8,9 @@ import {
   hasInstallableArtifactForPlatform,
   isAdhocVersion,
   isChannelSupportedOnPlatform,
-  isDailyVersion,
   isHourlyVersion,
   isReleaseChannel,
   parseAdhocVersionStamp,
-  parseDailyVersionStamp,
   parseDevBuildStamp,
   parseHourlyVersionStamp,
   requiresManualDevChannelInstall,
@@ -28,15 +26,12 @@ describe('release channel', () => {
     expect(getVersionChannel('v1.4.160')).toBe('stable')
     expect(getVersionChannel('1.4.160-rc.3')).toBe('rc')
     expect(getVersionChannel('1.4.160-hourly.202607281400')).toBe('hourly')
-    expect(getVersionChannel('1.4.160-daily.202607281300')).toBe('daily')
     expect(getVersionChannel('1.4.160-adhoc.20260728140533')).toBe('adhoc')
     expect(getVersionChannel('not-a-version')).toBeNull()
   })
 
-  // The main release Atom feed holds only 10 entries; daily/hourly tags would evict stable/RC updates.
   it('keeps dev builds out of the main release repo, and apart from each other', () => {
     expect(getReleaseRepoForChannel('hourly')).toBe('stablyai/orca-hourly')
-    expect(getReleaseRepoForChannel('daily')).toBe('stablyai/orca-daily')
     // Keep unlanded adhoc branch builds away from users following main’s hourly channel.
     expect(getReleaseRepoForChannel('adhoc')).toBe('stablyai/orca-adhoc')
     expect(getReleaseRepoForChannel('stable')).toBe('stablyai/orca')
@@ -45,7 +40,6 @@ describe('release channel', () => {
 
   it('marks exactly the dev channels as having their own repo', () => {
     expect(hasDedicatedReleaseRepo('hourly')).toBe(true)
-    expect(hasDedicatedReleaseRepo('daily')).toBe(true)
     expect(hasDedicatedReleaseRepo('adhoc')).toBe(true)
     expect(hasDedicatedReleaseRepo('stable')).toBe(false)
     expect(hasDedicatedReleaseRepo('rc')).toBe(false)
@@ -55,9 +49,6 @@ describe('release channel', () => {
   it('builds release-notes links against the repo that published the version', () => {
     expect(getReleaseNotesUrlForVersion('1.4.160-hourly.202607281400')).toBe(
       'https://github.com/stablyai/orca-hourly/releases/tag/v1.4.160-hourly.202607281400'
-    )
-    expect(getReleaseNotesUrlForVersion('1.4.160-daily.202607281300')).toBe(
-      'https://github.com/stablyai/orca-daily/releases/tag/v1.4.160-daily.202607281300'
     )
     expect(getReleaseNotesUrlForVersion('1.4.160')).toBe(
       'https://github.com/stablyai/orca/releases/tag/v1.4.160'
@@ -89,12 +80,6 @@ describe('release channel', () => {
     expect(parseHourlyVersionStamp(version)?.toISOString()).toBe('2026-07-28T14:05:00.000Z')
   })
 
-  it('round-trips a daily version stamp as UTC', () => {
-    const version = '1.4.160-daily.202607281300'
-    expect(isDailyVersion(version)).toBe(true)
-    expect(parseDailyVersionStamp(version)?.toISOString()).toBe('2026-07-28T13:00:00.000Z')
-  })
-
   it('rejects malformed hourly identifiers', () => {
     expect(isHourlyVersion('1.4.160-hourly')).toBe(false)
     expect(isHourlyVersion('1.4.160-hourly.2026')).toBe(false)
@@ -113,8 +98,6 @@ describe('release channel', () => {
     expect(parseHourlyVersionStamp('1.4.160-hourly.202802290000')?.toISOString()).toBe(
       '2028-02-29T00:00:00.000Z'
     )
-    expect(parseDailyVersionStamp('1.4.160-daily.202602300000')).toBeNull()
-    expect(parseDailyVersionStamp('not-a-version-daily.202601010000')).toBeNull()
   })
 
   // Concurrent adhoc branches can build within a minute; second-resolution tags avoid collisions.
@@ -127,9 +110,6 @@ describe('release channel', () => {
   it('keeps the dev stamp formats from matching each other', () => {
     expect(isAdhocVersion('1.4.160-hourly.202607281400')).toBe(false)
     expect(isHourlyVersion('1.4.160-adhoc.20260728140533')).toBe(false)
-    expect(isDailyVersion('1.4.160-hourly.202607281400')).toBe(false)
-    expect(isHourlyVersion('1.4.160-daily.202607281300')).toBe(false)
-    expect(isDailyVersion('1.4.160-adhoc.20260728140533')).toBe(false)
     // Minute-only tails are not valid second-resolution adhoc stamps.
     expect(isAdhocVersion('1.4.160-adhoc.202607281405')).toBe(false)
   })
@@ -147,9 +127,6 @@ describe('release channel', () => {
     expect(parseDevBuildStamp('1.4.160-hourly.202607281405')?.toISOString()).toBe(
       '2026-07-28T14:05:00.000Z'
     )
-    expect(parseDevBuildStamp('1.4.160-daily.202607281300')?.toISOString()).toBe(
-      '2026-07-28T13:00:00.000Z'
-    )
     expect(parseDevBuildStamp('1.4.160-adhoc.20260728140533')?.toISOString()).toBe(
       '2026-07-28T14:05:33.000Z'
     )
@@ -159,7 +136,7 @@ describe('release channel', () => {
 
   // Dev workflows publish macOS/Windows only; picker and update checks must not offer uninstallable Linux channels.
   it('offers the dev channels on macOS and Windows but not Linux', () => {
-    for (const channel of ['hourly', 'daily', 'adhoc'] as const) {
+    for (const channel of ['hourly', 'adhoc'] as const) {
       expect(isChannelSupportedOnPlatform(channel, 'darwin')).toBe(true)
       expect(isChannelSupportedOnPlatform(channel, 'win32')).toBe(true)
       expect(isChannelSupportedOnPlatform(channel, 'linux')).toBe(false)
@@ -174,7 +151,6 @@ describe('release channel', () => {
 
     expect(manual('stable', 'adhoc')).toBe(true)
     expect(manual('rc', 'hourly')).toBe(true)
-    expect(manual('stable', 'daily')).toBe(true)
     // Unknown running versions conservatively assume signed and offer a working manual download.
     expect(manual(null, 'adhoc')).toBe(true)
 
@@ -235,7 +211,7 @@ describe('release channel', () => {
 
   it('accepts only known channels', () => {
     expect(isReleaseChannel('hourly')).toBe(true)
-    expect(isReleaseChannel('daily')).toBe(true)
+    expect(isReleaseChannel('daily')).toBe(false)
     expect(isReleaseChannel('adhoc')).toBe(true)
     expect(isReleaseChannel('stable')).toBe(true)
     expect(isReleaseChannel('nightly')).toBe(false)
@@ -271,20 +247,12 @@ describe('release channel', () => {
     expect(compareAppVersions('1.4.160-hourly.202607281400', '1.4.160')).toBeLessThan(0)
   })
 
-  it('orders a daily below its own stable release and below hourly of the same base', () => {
-    expect(compareAppVersions('1.4.160-daily.202607281300', '1.4.160')).toBeLessThan(0)
-    expect(
-      compareAppVersions('1.4.160-daily.202607281300', '1.4.160-hourly.202607281400')
-    ).toBeLessThan(0)
-  })
-
   // Unlanded adhoc builds rank below all same-base channels; routine updates must never select them.
   it('orders an adhoc build below every other channel of its base version', () => {
     const adhoc = '1.4.160-adhoc.20260728140533'
     expect(compareAppVersions(adhoc, '1.4.160')).toBeLessThan(0)
     expect(compareAppVersions(adhoc, '1.4.160-rc.1')).toBeLessThan(0)
     expect(compareAppVersions(adhoc, '1.4.160-hourly.202607280000')).toBeLessThan(0)
-    expect(compareAppVersions(adhoc, '1.4.160-daily.202607281300')).toBeLessThan(0)
   })
 
   it('sorts consecutive adhoc builds newest first', () => {

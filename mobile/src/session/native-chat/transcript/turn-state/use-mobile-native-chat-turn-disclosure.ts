@@ -1,3 +1,7 @@
+import type {
+  MobileNativeChatTurnDisclosureInput,
+  MobileNativeChatTurnDisclosureResult
+} from './mobile-native-chat-turn-disclosure-contract'
 import { useMobileNativeChatGeneratedImageAnswers } from '../message-content/use-mobile-native-chat-generated-image-answers'
 import { useMobileNativeChatTurnDiffs } from './use-mobile-native-chat-turn-diffs'
 import type { MobileNativeChatTurnRow } from '../projection/use-mobile-native-chat-row-props'
@@ -12,20 +16,11 @@ import {
   nativeChatLiveLine,
   type NativeChatLiveLine
 } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-live-line'
-import type {
-  NativeChatSettledTurns,
-  NativeChatTurnStatus
-} from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
 import { isNativeChatRowInLiveWorkingTurn } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-live-turn-membership'
-import {
-  nativeChatTurnMembership,
-  type NativeChatTurnJournal
-} from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-membership'
+import { nativeChatTurnMembership } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-membership'
 import { nativeChatMessagesWaitingBehindLiveTurn } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-messages-waiting-behind-live-turn'
 import { NATIVE_CHAT_STREAMING_ID } from '../../../../../../src/shared/native-chat/transcript/streaming/native-chat-streaming'
-import type { NativeChatResolvedPrompt } from '../../../../../../src/shared/native-chat/input/questions/native-chat-resolution-receipt'
 import { useMobileNativeChatTranscriptRows } from './use-mobile-native-chat-transcript-rows'
-import type { MobileNativeChatRunPresentation } from '../projection/mobile-native-chat-run-descriptors'
 import {
   nativeChatRowsInDrawOrder,
   nativeChatTurnBarRows
@@ -52,32 +47,7 @@ export function useMobileNativeChatTurnDisclosure({
   receipts,
   scopeKey,
   showsTurnDiffs = true
-}: {
-  messages: readonly NativeChatMessage[]
-  enabled: boolean
-  isWorking: boolean
-  workingStartedAt?: number | null
-  settledTurns?: NativeChatSettledTurns | null
-  turnJournal?: NativeChatTurnJournal | null
-  thinking?: boolean
-  activityText?: string | null
-  stopping?: boolean
-  lineYields?: boolean
-  receipts?: ReadonlyMap<string, NativeChatResolvedPrompt> | null
-  scopeKey: string
-  /** Off in a bot's chat, whose own edits are scratch files: its workers do the code work. */
-  showsTurnDiffs?: boolean
-}): {
-  active: NativeChatTurnStatus | null
-  presentation: MobileNativeChatRunPresentation
-  activeActivityText: string | null
-  onToggleTurn: (turnKey: string) => void
-  resolveRow: (index: number, message: NativeChatMessage) => MobileNativeChatTurnRow
-  listMessages: readonly NativeChatMessage[]
-  waitingRows: readonly { item: NativeChatMessage; index: number }[]
-  liveLine: MobileNativeChatLiveLine | null
-  onToggleReasoning: (key: string) => void
-} {
+}: MobileNativeChatTurnDisclosureInput): MobileNativeChatTurnDisclosureResult {
   const {
     rows: sourceRows,
     turnKeys,

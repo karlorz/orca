@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { updaterMainWindow } from './updater-test-main-window'
 import { loadUpdaterModule, warmUpdaterModule } from './updater-test-module-loader'
 import { appImageNamespaceKey } from '../shared/desktop-distribution/appimage/appimage-cache-identity'
 
@@ -18,7 +19,7 @@ const {
 vi.mock('electron', () => moduleFactories.electron())
 vi.mock('electron-updater', () => moduleFactories.electronUpdater())
 vi.mock('./updater/electron-updater-loader', () => moduleFactories.electronUpdaterLoader())
-vi.mock('./ipc/pty/kill-all', () => moduleFactories.ptyKillAll())
+vi.mock('./ipc/pty/provider/kill-all', () => moduleFactories.ptyKillAll())
 vi.mock('./updater/linux-package/linux-update-package-type', () =>
   moduleFactories.linuxUpdatePackageType()
 )
@@ -26,7 +27,7 @@ vi.mock('./updater/updater-lifecycle-diagnostics', () =>
   moduleFactories.updaterLifecycleDiagnostics()
 )
 vi.mock('./updater/releases/updater-changelog', () => moduleFactories.updaterChangelog())
-vi.mock('./updater-nudge', () => moduleFactories.updaterNudge())
+vi.mock('./updater/nudges/nudge-campaign', () => moduleFactories.updaterNudge())
 vi.mock('./updater/update-install-exit-watchdog', () => moduleFactories.updateInstallExitWatchdog())
 vi.mock('./updater/releases/updater-prerelease-feed', () => moduleFactories.updaterPrereleaseFeed())
 vi.mock('./local-builds/local-build-switch', () => moduleFactories.localBuildSwitch())
@@ -63,11 +64,11 @@ describe('updater', () => {
 
   it('does not load or configure electron-updater during dev setup', async () => {
     appMock.isPackaged = false
-    const mainWindow = { webContents: { send: vi.fn() } }
+    const mainWindow = updaterMainWindow(vi.fn())
 
     const { setupAutoUpdater } = await loadUpdaterModule()
 
-    setupAutoUpdater(mainWindow as never)
+    setupAutoUpdater(mainWindow)
 
     expect(autoUpdaterMock.updateConfigPath).toBeUndefined()
     expect(autoUpdaterMock.setFeedURL).not.toHaveBeenCalled()
@@ -83,10 +84,10 @@ describe('updater', () => {
     vi.stubEnv('APPIMAGE', path.join(managedHome, '.local', 'opt', 'orca', 'orca-linux.AppImage'))
     vi.stubGlobal('process', { ...process, platform: 'linux', arch: 'x64' })
     appMock.getPath.mockReturnValue(managedHome)
-    const mainWindow = { webContents: { send: vi.fn() } }
+    const mainWindow = updaterMainWindow(vi.fn())
     const updater = await loadUpdaterModule()
 
-    updater.setupAutoUpdater(mainWindow as never)
+    updater.setupAutoUpdater(mainWindow)
     await vi.waitFor(() => expect(homeUpdaterMock.check).toHaveBeenCalled())
     expect(updater.getRemoteServerUpdateSupport()).toMatchObject({
       automatic: true,
@@ -153,12 +154,12 @@ describe('updater', () => {
   })
 
   it('runs a startup check immediately when the last background check is stale', async () => {
-    const mainWindow = { webContents: { send: vi.fn() } }
+    const mainWindow = updaterMainWindow(vi.fn())
     const setLastUpdateCheckAt = vi.fn()
 
     const { setupAutoUpdater } = await loadUpdaterModule()
 
-    setupAutoUpdater(mainWindow as never, {
+    setupAutoUpdater(mainWindow, {
       getLastUpdateCheckAt: () => Date.now() - 25 * 60 * 60 * 1000,
       setLastUpdateCheckAt
     })
@@ -170,13 +171,13 @@ describe('updater', () => {
   })
 
   it('starts nudge polling only after updater initialization is complete', async () => {
-    const mainWindow = { webContents: { send: vi.fn() } }
+    const mainWindow = updaterMainWindow(vi.fn())
     fetchNudgeMock.mockResolvedValue({ id: 'campaign-1', minVersion: '1.0.0' })
     shouldApplyNudgeMock.mockReturnValue(true)
 
     const { setupAutoUpdater } = await loadUpdaterModule()
 
-    setupAutoUpdater(mainWindow as never)
+    setupAutoUpdater(mainWindow)
 
     expect(autoUpdaterMock.setFeedURL).toHaveBeenCalledTimes(1)
     expect(autoUpdaterMock.on).toHaveBeenCalled()
@@ -193,12 +194,12 @@ describe('updater', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-04-03T12:00:00Z'))
 
-    const mainWindow = { webContents: { send: vi.fn() } }
+    const mainWindow = updaterMainWindow(vi.fn())
     const setLastUpdateCheckAt = vi.fn()
 
     const { setupAutoUpdater } = await loadUpdaterModule()
 
-    setupAutoUpdater(mainWindow as never, {
+    setupAutoUpdater(mainWindow, {
       getLastUpdateCheckAt: () => Date.now() - 23 * 60 * 60 * 1000,
       setLastUpdateCheckAt
     })
@@ -217,13 +218,13 @@ describe('updater', () => {
 
   it('deduplicates rapid focus-triggered daily checks before checking status arrives', async () => {
     let lastUpdateCheckAt = Date.now()
-    const mainWindow = { webContents: { send: vi.fn() } }
+    const mainWindow = updaterMainWindow(vi.fn())
 
     autoUpdaterMock.checkForUpdates.mockImplementation(() => new Promise(() => {}))
 
     const { setupAutoUpdater } = await loadUpdaterModule()
 
-    setupAutoUpdater(mainWindow as never, {
+    setupAutoUpdater(mainWindow, {
       getLastUpdateCheckAt: () => lastUpdateCheckAt
     })
 
@@ -240,7 +241,7 @@ describe('updater', () => {
     let lastUpdateCheckAt = Date.now()
     const setLastUpdateCheckAt = vi.fn()
     const sendMock = vi.fn()
-    const mainWindow = { webContents: { send: sendMock } }
+    const mainWindow = updaterMainWindow(sendMock)
 
     autoUpdaterMock.checkForUpdates.mockImplementation(() => {
       autoUpdaterMock.emit('checking-for-update')
@@ -252,7 +253,7 @@ describe('updater', () => {
 
     const { setupAutoUpdater } = await loadUpdaterModule()
 
-    setupAutoUpdater(mainWindow as never, {
+    setupAutoUpdater(mainWindow, {
       getLastUpdateCheckAt: () => lastUpdateCheckAt,
       setLastUpdateCheckAt
     })
@@ -283,11 +284,11 @@ describe('updater', () => {
     })
 
     const sendMock = vi.fn()
-    const mainWindow = { webContents: { send: sendMock } }
+    const mainWindow = updaterMainWindow(sendMock)
 
     const { setupAutoUpdater } = await loadUpdaterModule()
 
-    setupAutoUpdater(mainWindow as never, {
+    setupAutoUpdater(mainWindow, {
       getLastUpdateCheckAt: () => null,
       setLastUpdateCheckAt: vi.fn()
     })
@@ -319,12 +320,12 @@ describe('updater', () => {
 
     const sendMock = vi.fn()
     const setLastUpdateCheckAt = vi.fn()
-    const mainWindow = { webContents: { send: sendMock } }
+    const mainWindow = updaterMainWindow(sendMock)
 
     const { setupAutoUpdater } = await loadUpdaterModule()
 
     // Start 23h in to distinguish the result handler's re-arm from the initial startup timer.
-    setupAutoUpdater(mainWindow as never, {
+    setupAutoUpdater(mainWindow, {
       getLastUpdateCheckAt: () => Date.now() - 23 * 60 * 60 * 1000,
       setLastUpdateCheckAt
     })
@@ -360,9 +361,9 @@ describe('updater', () => {
     const { setupAutoUpdater } = await loadUpdaterModule()
 
     const sendMock = vi.fn()
-    const mainWindow = { webContents: { send: sendMock } }
+    const mainWindow = updaterMainWindow(sendMock)
 
-    setupAutoUpdater(mainWindow as never)
+    setupAutoUpdater(mainWindow)
 
     expect((autoUpdaterMock as Record<string, unknown>).verifyUpdateCodeSignature).toBeUndefined()
   })

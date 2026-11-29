@@ -45,7 +45,6 @@ const EXPECTED_LANES: Record<TuiAgent, LaunchedAgentReadinessLane> = {
   claude: 'tui-idle',
   'claude-agent-teams': 'tui-idle',
   openclaude: 'tui-idle',
-  gemini: 'tui-idle',
   antigravity: 'tui-idle',
   aider: 'tui-idle',
   openclaw: 'tui-idle',
@@ -140,7 +139,15 @@ describe('which idle-lane worker starts also answer on their composer marker', (
             workerStartReadsComposerMarker(agent)
         )
         .sort()
-    ).toEqual(['claude', 'claude-agent-teams', 'dsh', 'grok', 'mimo-code'])
+    ).toEqual([
+      'antigravity',
+      'claude',
+      'claude-agent-teams',
+      'copilot',
+      'dsh',
+      'grok',
+      'mimo-code'
+    ])
   })
 })
 

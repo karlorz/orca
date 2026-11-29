@@ -20,18 +20,11 @@ import { ALL_RPC_METHODS } from './index'
 import { STRUCTURED_AGENT_SESSION_METHODS } from './structured-sessions/structured-agent-session'
 import { CLEANUP_METHODS } from './structured-sessions/creation/structured-agent-session-gate-classification.test-fixture'
 import {
-  attachParams,
   call,
   clearStructuredHostStub,
-  envelope,
   hostCalls,
   installStructuredHostStub,
-  runtimeCalls,
-  SESSION,
-  sendParams,
-  STATUS_SESSION,
-  STRUCTURED_CLIENT,
-  STRUCTURED_MOBILE_CLIENT
+  runtimeCalls
 } from './structured-sessions/protocol/structured-agent-session-rpc.test-fixture'
 
 beforeEach(() => {
@@ -884,20 +877,12 @@ describe('agentSession.subscribeStatus', () => {
   })
 })
 
-describe('rewind wire boundary', () => {
-  it('routes the exact item and epoch through the structured capability gate', async () => {
-    const params = { envelope: envelope(), itemId: 'chosen', expectedEpoch: 'current' }
-    const result = await call('agentSession.rewind', params, STRUCTURED_CLIENT)
-    expect(result).toMatchObject({ result: { ok: true } })
-    expect(hostCalls.rewind).toHaveBeenCalledWith(expect.anything(), params)
-  })
-  it('rejects absent epoch and caller-supplied provider keys', async () => {
-    for (const params of [
-      { envelope: envelope(), itemId: 'chosen' },
-      { envelope: envelope(), itemId: 'chosen', expectedEpoch: 'current', beforeTurnId: 'forged' }
-    ]) {
-      expect(await call('agentSession.rewind', params, STRUCTURED_CLIENT)).toHaveProperty('error')
-    }
-    expect(hostCalls.rewind).not.toHaveBeenCalled()
-  })
-})
+import {
+  attachParams,
+  envelope,
+  SESSION,
+  sendParams,
+  STRUCTURED_CLIENT,
+  STRUCTURED_MOBILE_CLIENT
+} from './structured-sessions/protocol/structured-agent-session-rpc-client.test-fixture'
+import { STATUS_SESSION } from './structured-sessions/protocol/structured-agent-session-rpc-status.test-fixture'

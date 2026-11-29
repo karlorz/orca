@@ -55,7 +55,7 @@ jobs:
           pnpm exec vitest run src/main/runtime/pet-voice-relay.test.ts \
             src/main/runtime/pet-voice-relay-p2.test.ts \
             src/main/runtime/pet-voice-subscription-presence.test.ts \
-            src/main/runtime/runtime-rpc-mobile-method-allowlist.test.ts \
+            src/main/runtime/rpc/rpc-caller-scope.test.ts \
             src/main/runtime/mobile-rpc-allowlist.test.ts
 
       - name: Run root code quality and reliability gates
@@ -130,9 +130,9 @@ jobs:
         working-directory: mobile
         run: |
           set -euo pipefail
-          cd android && ./gradlew :app:processDebugManifest
+          cd android && ./gradlew :app:processReleaseMainManifest
           cd ..
-          pnpm verify:pet-speech-manifest -- android/app/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
+          pnpm verify:pet-speech-manifest -- android/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
 
       - name: Prove debug keystore release signing in generated build.gradle
         working-directory: mobile

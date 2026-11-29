@@ -1,16 +1,17 @@
+import { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { getDefaultSettings } from '../../src/shared/orca-profiles/constants'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { SleepingAgentSessionRecord } from '../../src/shared/agent-session/lifecycle/agent-session-resume'
 import { makePaneKey } from '../../src/shared/workspace-layout/stable-pane-id'
-import { parseWorkspaceSession } from '../../src/shared/workspace-session-schema'
+import { parseWorkspaceSession } from '../../src/shared/workspace-session/workspace-session-schema'
 import type { TerminalTab } from '../../src/shared/workspace-layout/terminal-tab-types'
 import type { Worktree } from '../../src/shared/worktree/types'
-import { OrchestrationDb } from '../../src/main/runtime/orchestration/db'
+import { OrchestrationDb } from '../../src/main/runtime/orchestration/db/orchestration-db'
 import { OrcaRuntimeService } from '../../src/main/runtime/orca-runtime'
 import type { RpcContext } from '../../src/main/runtime/rpc/core'
-import { ORCHESTRATION_METHODS } from '../../src/main/runtime/rpc/methods/orchestration'
+import { ORCHESTRATION_METHODS } from '../../src/main/runtime/rpc/methods/orchestration/orchestration'
 import { closeTerminalTab } from '@/components/terminal/tab-lifecycle/terminal-tab-actions'
 import {
   resolveLegacyWorkerTerminalRecoveryAction,
@@ -18,7 +19,7 @@ import {
 } from '@/lib/agent-session/resume/legacy-worker-terminal-recovery-event'
 import { useAppStore } from '@/store'
 import { buildWorkspaceSessionPayload } from '@/lib/workspace/persistence/workspace-session'
-import { activateAndRevealWorktree } from '@/lib/worktree-activation'
+import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { resumeSleepingAgentSessionsForWorktree } from '@/lib/agent-session/resume/resume-sleeping-agent-session'
 
 const PROVIDER_SESSION_ID = '019feb51-2269-71c2-89c6-faa8dc65c8dc'
@@ -153,7 +154,7 @@ function seedWorkspace(options: { helper?: boolean } = {}): void {
     activeBrowserTabIdByWorktree: {},
     pendingStartupByTabId: {},
     automaticAgentResumeClaimsByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: new AcceptedAgentStatuses(),
     sleepingAgentSessionsByPaneKey: {},
     everActivatedWorktreeIds: new Set([CANARY_WORKTREE_ID]),
     settings: {
@@ -197,7 +198,7 @@ function completeRecordedWorker(
       { tabId: ORIGINAL_TAB_ID, worktreeId: WORKTREE_ID, terminalHandle: TERMINAL_HANDLE },
       { providerSession }
     )
-  expect(useAppStore.getState().agentStatusByPaneKey[ORIGINAL_PANE_KEY]).toMatchObject({
+  expect(useAppStore.getState().agentStatusByPaneKey.get(ORIGINAL_PANE_KEY)).toMatchObject({
     state: 'done',
     providerSession
   })
@@ -286,7 +287,10 @@ async function releaseCompletedWorker(terminalState: 'running' | 'exited'): Prom
     status: 'running',
     exitCode: null
   })
-  vi.spyOn(runtime, 'getTerminalOrchestrationCliCommand').mockReturnValue('orca')
+  vi.spyOn(runtime, 'getTerminalOrchestrationCliTarget').mockReturnValue({
+    cliCommand: 'orca',
+    runsOnNativeWindows: false
+  })
   vi.spyOn(runtime, 'sendTerminalAgentPrompt').mockResolvedValue({
     handle: TERMINAL_HANDLE,
     accepted: true,
@@ -310,6 +314,7 @@ async function releaseCompletedWorker(terminalState: 'running' | 'exited'): Prom
     closeTerminalTab(ORIGINAL_TAB_ID, {
       force: true,
       skipRunningProcessConfirm: true,
+      hostCloseReason: 'user',
       localPtyTeardownOwnedExternally: true
     })
     return { handle: TERMINAL_HANDLE, tabId: ORIGINAL_TAB_ID, ptyKilled: true }
@@ -411,6 +416,7 @@ describe('completed background-worker retirement resume matrix', () => {
     closeTerminalTab(ORIGINAL_TAB_ID, {
       force: true,
       skipRunningProcessConfirm: true,
+      hostCloseReason: 'user',
       localPtyTeardownOwnedExternally: true
     })
     expect(useAppStore.getState().sleepingAgentSessionsByPaneKey[ORIGINAL_PANE_KEY]).toMatchObject({
@@ -489,6 +495,7 @@ describe('completed background-worker retirement resume matrix', () => {
     closeTerminalTab(ORIGINAL_TAB_ID, {
       force: true,
       skipRunningProcessConfirm: true,
+      hostCloseReason: 'user',
       localPtyTeardownOwnedExternally: true
     })
     expect(useAppStore.getState().sleepingAgentSessionsByPaneKey[ORIGINAL_PANE_KEY]).toMatchObject({
@@ -529,6 +536,7 @@ describe('completed background-worker retirement resume matrix', () => {
     closeTerminalTab(HELPER_TAB_ID, {
       force: true,
       skipRunningProcessConfirm: true,
+      hostCloseReason: 'user',
       localPtyTeardownOwnedExternally: true
     })
     expect(useAppStore.getState().sleepingAgentSessionsByPaneKey[HELPER_PANE_KEY]).toMatchObject({
@@ -584,7 +592,7 @@ describe('completed background-worker retirement resume matrix', () => {
     // Case 8: first activation leaves the completed session for explicit Resume workspace.
     const beforeActivation = useAppStore.getState()
     expect(beforeActivation.everActivatedWorktreeIds.has(WORKTREE_ID)).toBe(false)
-    expect(beforeActivation.agentStatusByPaneKey[ORIGINAL_PANE_KEY]).toBeUndefined()
+    expect(beforeActivation.agentStatusByPaneKey.get(ORIGINAL_PANE_KEY)).toBeUndefined()
     expect(beforeActivation.sleepingAgentSessionsByPaneKey[ORIGINAL_PANE_KEY]).toMatchObject({
       state: 'done'
     })

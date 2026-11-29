@@ -65,7 +65,7 @@ describe('headless automation workspace create args', () => {
     })
 
     expect(args).toMatchObject({
-      repoSelector: 'repo-1',
+      repoSelector: { selector: 'id:repo-1', hostId: 'ssh:ssh-target-1' },
       name: 'auto-nightly-review-run-20260102T0304',
       baseBranch: 'origin/main',
       setupDecision: 'skip',
@@ -126,7 +126,7 @@ describe('headless automation workspace create args', () => {
       repo
     })
 
-    expect(args.startupLaunchPreferences).toEqual({ model: 'deepseek-v4-flash' })
+    expect(args.startupSessionOptions).toEqual({ model: 'deepseek-v4-flash' })
   })
 
   it('omits the launch preference when no model is set', () => {
@@ -140,6 +140,6 @@ describe('headless automation workspace create args', () => {
       repo
     })
 
-    expect(args.startupLaunchPreferences).toBeUndefined()
+    expect(args.startupSessionOptions).toBeUndefined()
   })
 })

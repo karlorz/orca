@@ -1,4 +1,8 @@
-import '../runtime/desktop-browser-bridge/desktop-browser-bridge-allowlist.spec'
+import { EventEmitter } from 'node:events'
+import {
+  BROWSER_INPUT_GUARD,
+  BROWSER_INPUT_GUARD_ACK
+} from '../../shared/browser/element-grab/browser-input-guard'
 import { mkdtempSync } from 'node:fs'
 import { RuntimeBrowserCommands } from '../runtime/browser/commands/browser-commands'
 import { setRuntimeBrowserCommandsFactory } from '../runtime/browser/installation/runtime-browser-commands-factory'
@@ -25,7 +29,7 @@ vi.mock('../git/worktree', () => ({
 
 import { BrowserManager } from './guest-lifecycle/manager/browser-manager'
 import { CdpBridge } from './cdp/commands/cdp-bridge'
-import { BROWSER_TEXT_INSERT_CHUNK_BYTES } from './cdp/input/browser-text-insertion'
+import { BROWSER_TEXT_INSERT_CHUNK_BYTES } from '../../shared/browser/automation/browser-text-insertion-chunks'
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import { readRuntimeMetadata } from '../runtime/rpc/server/runtime-metadata'
@@ -181,9 +185,25 @@ function createMockGuest(
 
   const debuggerListeners = new Map<string, ((...args: unknown[]) => void)[]>()
 
-  const guest = {
+  const events = new EventEmitter()
+  const mainFrame = {
+    send(channel: string, payload: unknown) {
+      if (channel === BROWSER_INPUT_GUARD) {
+        queueMicrotask(() =>
+          events.emit('ipc-message', { senderFrame: mainFrame }, BROWSER_INPUT_GUARD_ACK, payload)
+        )
+      }
+    }
+  }
+  const guest = Object.assign(events, {
     id,
+    mainFrame,
     isDestroyed: vi.fn(() => false),
+    isLoadingMainFrame: vi.fn(() => false),
+    navigationHistory: {
+      canGoBack: () => false,
+      canGoForward: () => false
+    },
     isCurrentlyAudible: vi.fn(() => false),
     setIgnoreMenuShortcuts: vi.fn(),
     getType: vi.fn(() => 'webview'),
@@ -191,8 +211,6 @@ function createMockGuest(
     getTitle: vi.fn(() => currentTitle),
     setBackgroundThrottling: vi.fn(),
     setWindowOpenHandler: vi.fn(),
-    on: vi.fn(),
-    off: vi.fn(),
     debugger: {
       isAttached: vi.fn(() => debuggerAttached),
       attach: vi.fn(() => {
@@ -220,7 +238,7 @@ function createMockGuest(
       }),
       off: vi.fn()
     }
-  }
+  })
 
   return {
     guest,
@@ -304,8 +322,14 @@ describe('Browser automation pipeline (integration)', () => {
 
     const userDataPath = mkdtempSync(join(tmpdir(), 'browser-e2e-'))
     const runtime = new OrcaRuntimeService()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    runtime.setAgentBrowserBridge(cdpBridge as any)
+    runtime.setAgentBrowserBridge(
+      Object.assign(cdpBridge, {
+        getRoutedPageId: () => null,
+        getRegisteredPageWebContentsId: (pageId: string) =>
+          browserManager.getWebContentsIdByTabId().get(pageId)
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: RPC fixture supplies the bridge routing methods exercised by these tests.
+      }) as never
+    )
 
     server = new OrcaRuntimeRpcServer({ runtime, userDataPath })
     await server.start()
@@ -331,7 +355,7 @@ describe('Browser automation pipeline (integration)', () => {
 
   it('takes a snapshot and returns refs for interactive elements', async () => {
     const res = await rpc('browser.snapshot')
-    expect(res.ok).toBe(true)
+    expect(res.ok, JSON.stringify(res)).toBe(true)
 
     const result = res.result as {
       snapshot: string
@@ -359,7 +383,7 @@ describe('Browser automation pipeline (integration)', () => {
     activeGuest.debugger.on('message', externalMessage)
 
     const res = await rpc('browser.snapshot')
-    expect(res.ok).toBe(true)
+    expect(res.ok, JSON.stringify(res)).toBe(true)
 
     activeGuestHarness.emitDebugger('message', {}, 'Runtime.consoleAPICalled', {})
     activeGuestHarness.emitDebugger('detach')
@@ -459,7 +483,7 @@ describe('Browser automation pipeline (integration)', () => {
     const insertCalls = activeGuestHarness.sendCommandMock.mock.calls.filter(
       ([method]) => method === 'Input.insertText'
     )
-    expect(res.ok).toBe(true)
+    expect(res.ok, JSON.stringify(res)).toBe(true)
     expect(insertCalls).toHaveLength(2)
     expect((insertCalls[0]![1] as { text: string }).text).toHaveLength(
       BROWSER_TEXT_INSERT_CHUNK_BYTES
@@ -474,7 +498,7 @@ describe('Browser automation pipeline (integration)', () => {
     const insertCalls = activeGuestHarness.sendCommandMock.mock.calls.filter(
       ([method]) => method === 'Input.insertText'
     )
-    expect(res.ok).toBe(true)
+    expect(res.ok, JSON.stringify(res)).toBe(true)
     expect(insertCalls).toHaveLength(2)
     expect((insertCalls[0]![1] as { text: string }).text).toHaveLength(
       BROWSER_TEXT_INSERT_CHUNK_BYTES
@@ -525,7 +549,7 @@ describe('Browser automation pipeline (integration)', () => {
 
   it('lists open tabs', async () => {
     const res = await rpc('browser.tabList')
-    expect(res.ok).toBe(true)
+    expect(res.ok, JSON.stringify(res)).toBe(true)
     const result = res.result as { tabs: { index: number; url: string; active: boolean }[] }
     expect(result.tabs).toHaveLength(1)
     expect(result.tabs[0]).toMatchObject({
@@ -547,8 +571,14 @@ describe('Browser automation pipeline (integration)', () => {
 
     const userDataPath2 = mkdtempSync(join(tmpdir(), 'browser-e2e-empty-'))
     const runtime2 = new OrcaRuntimeService()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    runtime2.setAgentBrowserBridge(emptyBridge as any)
+    runtime2.setAgentBrowserBridge(
+      Object.assign(emptyBridge, {
+        getRoutedPageId: () => null,
+        getRegisteredPageWebContentsId: (pageId: string) =>
+          emptyManager.getWebContentsIdByTabId().get(pageId)
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: RPC fixture supplies the bridge routing methods exercised by these tests.
+      }) as never
+    )
 
     const server2 = new OrcaRuntimeRpcServer({ runtime: runtime2, userDataPath: userDataPath2 })
     await server2.start()

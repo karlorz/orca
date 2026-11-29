@@ -254,8 +254,9 @@ export default function VoiceSettingsScreen({
   const useMacSpeech = setup?.useMacSpeech === true && macSpeechAvailable
   const offersAuto = setup?.dictationHoldToRecord !== undefined
   const selectedModel = setup?.models.find((m) => m.id === setup.selectedModelId)
-  const selectedModelLabel =
-    useMacSpeech ? 'Mac speech' : selectedModel?.label ?? t('settings.voiceSettingsScreen.noneSelected', 'None selected')
+  const selectedModelLabel = useMacSpeech
+    ? 'Mac speech'
+    : (selectedModel?.label ?? t('settings.voiceSettingsScreen.noneSelected', 'None selected'))
   const loadErrorMessage = voiceSettingsErrorMessage(t, loadError)
   const errorMessage = voiceSettingsErrorMessage(t, error)
 
@@ -380,11 +381,14 @@ export default function VoiceSettingsScreen({
               {macSpeechAvailable ? (
                 <ListRow
                   key="mac-speech"
-                  title="Use Mac speech"
+                  title={t('fork.voice.settings.screen.a29b435225', 'Use Mac speech')}
                   accessory={
                     <MobileSwitch
                       testID="voice-mac-speech"
-                      accessibilityLabel="Use Mac speech"
+                      accessibilityLabel={t(
+                        'fork.voice.settings.screen.a29b435225',
+                        'Use Mac speech'
+                      )}
                       value={useMacSpeech}
                       onValueChange={(value) => void configure({ useMacSpeech: value })}
                     />

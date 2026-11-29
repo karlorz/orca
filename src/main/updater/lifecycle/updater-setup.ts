@@ -1,3 +1,6 @@
+import { getServeUpdateHandoffFailure } from '../serve-update-handoff'
+import type { UpdaterSetupOptions } from './updater-setup-options'
+export type { UpdaterSetupOptions } from './updater-setup-options'
 import { resolveAppImageGenerationOfExecutable } from '../../../shared/desktop-distribution/appimage/appimage-cache-identity'
 import { resolveEnsureManagedHomeAppImage } from '../../linux-home-update-policy'
 import { app, powerMonitor } from 'electron'
@@ -7,8 +10,7 @@ import type { ReleaseBuildListOptions } from '../releases/updater-release-build-
 import {
   managesUpdates,
   requiredMinimumVersion,
-  sameTeamUpdatePolicy,
-  type TeamUpdatePolicy
+  sameTeamUpdatePolicy
 } from '../releases/updater-release-policy'
 import type {
   LinuxPackageInstallInstructions,
@@ -20,46 +22,23 @@ import type {
   RemoteServerUpdaterSnapshot,
   RemoteServerUpdateSupport
 } from '../../../shared/remote-runtime/host-catalog/remote-server-update'
-import { getLinuxPackageType } from '../linux-package/linux-update-package-type'
+import {
+  getLinuxPackageType,
+  getLinuxPackageTypeAsync
+} from '../linux-package/linux-update-package-type'
 import { createUpdaterDiagnosticLogger } from '../linux-package/linux-package-install-diagnostic'
 import { registerAutoUpdaterHandlers } from '../updater-events'
 import { KARLORZ_FORK_RELEASE_FEED, selectReleaseFeed } from '../../updater-prerelease-feed'
-import { getServeUpdateHandoffFailure } from '../serve-update-handoff'
-import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 import { AUTO_UPDATE_CHECK_INTERVAL_MS, TEAM_POLICY_CHECK_RETRY_MS } from './updater-state'
-import { UpdaterDownloadInstall } from './updater-download-install'
-import type { TeamRestartOptions } from './updater-required-restart'
+import { UpdaterSetupConfiguration } from './updater-setup-configuration'
 import { sameTeamUpdateRestartScope } from './team-update-restart-record'
 import { configureMacShipItScheduling } from '../mac-install/macos-shipit-scheduling'
 import { handleElectronUpdaterProxyLogin } from './electron-updater-proxy-session'
 import { resolveWindowsUpdateInstallDirectory } from './windows-update-install-directory'
-import type {
-  PreQuitCleanupFailureMode,
-  UpdateInstallMode,
-  UpdateInstallTrigger
-} from './updater-state'
+import type { UpdateInstallMode, UpdateInstallTrigger } from './updater-state'
 import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
 
-export type UpdaterSetupOptions = {
-  getMainWindow?: () => BrowserWindow | null
-  getLastUpdateCheckAt?: () => number | null
-  onBeforeQuit?: () => void | Promise<void>
-  setLastUpdateCheckAt?: (timestamp: number) => void
-  getPendingUpdateNudgeId?: () => string | null
-  getDismissedUpdateNudgeId?: () => string | null
-  setPendingUpdateNudgeId?: (id: string | null) => void
-  setDismissedUpdateNudgeId?: (id: string | null) => void
-  getReleaseChannelOverride?: () => ReleaseChannel | null
-  getTeamUpdatePolicy?: () => TeamUpdatePolicy | undefined
-  onTeamUpdatePolicyChanged?: (listener: () => void) => void
-  teamRestart?: TeamRestartOptions
-  getUpdateDelayDays?: () => number
-  getAutomaticUpdates?: () => boolean
-  installMode?: UpdateInstallMode
-  onBeforeQuitFailure?: PreQuitCleanupFailureMode
-}
-
-export class UpdaterSetup extends UpdaterDownloadInstall {
+export class UpdaterSetup extends UpdaterSetupConfiguration {
   checkForUpdates(): void {
     this.checkForUpdatesInBackground()
   }
@@ -70,14 +49,6 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
 
   downloadUpdate(automatic = false): void {
     super.downloadUpdate(automatic)
-  }
-
-  applyAutomaticUpdatesSetting(): void {
-    if (this.currentStatus.state === 'downloaded' && !this.currentStatus.installing) {
-      this.publishDownloadStatus(this.currentStatus)
-    } else {
-      this.downloadAvailableUpdateAutomatically()
-    }
   }
 
   override quitAndInstall(
@@ -146,46 +117,26 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
   }
 
   setupAutoUpdater(mainWindow: BrowserWindow | null, opts?: UpdaterSetupOptions): void {
-    // Keep direct-window callers compatible; desktop composition supplies the lifecycle getter.
-    this.getMainWindow = opts?.getMainWindow ?? (mainWindow ? () => mainWindow : this.getMainWindow)
-    this.onBeforeQuitCleanup = opts?.onBeforeQuit ?? null
-    this.onBeforeQuitFailure = opts?.onBeforeQuitFailure ?? 'continue'
-    this.persistLastUpdateCheckAt = opts?.setLastUpdateCheckAt ?? null
-    this._getLastUpdateCheckAt = opts?.getLastUpdateCheckAt ?? null
-    this._getPendingUpdateNudgeId = opts?.getPendingUpdateNudgeId ?? null
-    this._getDismissedUpdateNudgeId = opts?.getDismissedUpdateNudgeId ?? null
-    this._setPendingUpdateNudgeId = opts?.setPendingUpdateNudgeId ?? null
-    this._setDismissedUpdateNudgeId = opts?.setDismissedUpdateNudgeId ?? null
-    this.getReleaseChannelOverride = opts?.getReleaseChannelOverride ?? null
-    this.getTeamUpdatePolicy = opts?.getTeamUpdatePolicy ?? null
-    this.teamRestartOptions = opts?.teamRestart
-    this.getUpdateDelayDays = opts?.getUpdateDelayDays ?? null
-    this.getAutomaticUpdates = opts?.getAutomaticUpdates ?? null
-    this.updateInstallMode = opts?.installMode ?? 'interactive'
-    this.lastInstallDeferralVersion = { download: null, install: null }
-
-    const serveHandoffFailure = getServeUpdateHandoffFailure()
-    if (serveHandoffFailure) {
-      recordUpdaterLifecycle(
-        'headless_serve_handoff_failed',
-        { reason: serveHandoffFailure },
-        { level: 'warn', message: 'Supervised serve update did not complete' }
-      )
-      this.sendErrorStatus(`The server update did not complete: ${serveHandoffFailure}`, true)
-    }
+    this.configureSetupOptions(mainWindow, opts, getServeUpdateHandoffFailure())
 
     if (!app.isPackaged) {
       return
     }
 
+    void this.setupPackagedAutoUpdater(opts).catch((error) =>
+      this.sendErrorStatus(String(error), true)
+    )
+  }
+
+  private async setupPackagedAutoUpdater(opts?: UpdaterSetupOptions): Promise<void> {
     const homeImage =
       process.platform === 'linux' &&
       (process.env.ORCA_HOME_INSTALL_MANAGED === '1' ||
         resolveAppImageGenerationOfExecutable(process.execPath))
-        ? resolveEnsureManagedHomeAppImage({
+        ? await resolveEnsureManagedHomeAppImage({
             platform: process.platform,
             architecture: process.arch,
-            packageType: getLinuxPackageType(),
+            packageType: await getLinuxPackageTypeAsync(),
             managed: process.env.ORCA_HOME_INSTALL_MANAGED,
             appImagePath: process.env.APPIMAGE,
             homeDirectory: app.getPath('home'),
@@ -246,7 +197,10 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     }
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
-    if (this.activeUpdateSource === 'release' && selectReleaseFeed(app.getVersion()) !== KARLORZ_FORK_RELEASE_FEED) {
+    if (
+      this.activeUpdateSource === 'release' &&
+      selectReleaseFeed(app.getVersion()) !== KARLORZ_FORK_RELEASE_FEED
+    ) {
       autoUpdater.setFeedURL(
         getGenericUpdateFeedOptions('https://github.com/stablyai/orca/releases/latest/download')
       )

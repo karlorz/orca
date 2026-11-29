@@ -201,4 +201,3 @@ prove the original editor stopped before replacement; never work around wrong
 placement with absolute paths. For `new-child`, verify the coordinator workspace
 is the intended parent first; use an exact repo for independent creation when
 the coordinator belongs to another project.
-

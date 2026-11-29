@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
@@ -58,30 +59,19 @@ function hasLegacyAppImageRuntimeIdentity(resourcesPath: unknown): boolean {
   })
 }
 
-function readPackageTypeMarker(): LinuxPackageType {
+function packageTypeMarkerLookup(): { value: LinuxPackageType } | { resourcesPath: string } {
   if (process.platform !== 'linux' || !app.isPackaged) {
-    return 'non-root'
+    return { value: 'non-root' }
   }
   const resourcesPath = process.resourcesPath
-  if (typeof resourcesPath !== 'string' || resourcesPath.length === 0) {
-    warnMarkerUnusable('resourcesPath unavailable')
-    return 'unusable'
+  if (typeof resourcesPath === 'string' && resourcesPath.length > 0) {
+    return { resourcesPath }
   }
-  let raw: string
-  try {
-    raw = readFileSync(path.join(resourcesPath, 'package-type'), 'utf8')
-  } catch (error) {
-    if (
-      (error as NodeJS.ErrnoException)?.code === 'ENOENT' &&
-      hasLegacyAppImageRuntimeIdentity(resourcesPath)
-    ) {
-      return 'non-root'
-    }
-    warnMarkerUnusable(
-      (error as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'marker missing' : 'marker unreadable'
-    )
-    return 'unusable'
-  }
+  warnMarkerUnusable('resourcesPath unavailable')
+  return { value: 'unusable' }
+}
+
+function parsePackageTypeMarker(raw: string): LinuxPackageType {
   const value = raw.trim()
   if (value === 'deb' || value === 'rpm') {
     return value
@@ -91,6 +81,28 @@ function readPackageTypeMarker(): LinuxPackageType {
   }
   warnMarkerUnusable('marker is not AppImage, deb, or rpm')
   return 'unusable'
+}
+
+function unreadablePackageTypeMarker(error: unknown, resourcesPath: string): LinuxPackageType {
+  if (isMissingMarker(error) && hasLegacyAppImageRuntimeIdentity(resourcesPath)) {
+    return 'non-root'
+  }
+  warnMarkerUnusable(isMissingMarker(error) ? 'marker missing' : 'marker unreadable')
+  return 'unusable'
+}
+
+function readPackageTypeMarker(): LinuxPackageType {
+  const lookup = packageTypeMarkerLookup()
+  if ('value' in lookup) {
+    return lookup.value
+  }
+  try {
+    return parsePackageTypeMarker(
+      readFileSync(path.join(lookup.resourcesPath, 'package-type'), 'utf8')
+    )
+  } catch (error) {
+    return unreadablePackageTypeMarker(error, lookup.resourcesPath)
+  }
 }
 
 /** Packaged Linux builds require a valid marker, except legacy AppImages with a missing marker. */
@@ -121,4 +133,26 @@ export function isExternallyManagedLinuxInstall(): boolean {
         (packageType === 'deb' && !existsSync(DPKG_FILE_LIST)))
   }
   return cachedExternallyManaged
+}
+
+function isMissingMarker(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+}
+
+async function readPackageTypeMarkerAsync(): Promise<LinuxPackageType> {
+  const lookup = packageTypeMarkerLookup()
+  if ('value' in lookup) {
+    return lookup.value
+  }
+  try {
+    return parsePackageTypeMarker(
+      await readFile(path.join(lookup.resourcesPath, 'package-type'), 'utf8')
+    )
+  } catch (error) {
+    return unreadablePackageTypeMarker(error, lookup.resourcesPath)
+  }
+}
+
+export async function getLinuxPackageTypeAsync(): Promise<LinuxPackageType> {
+  return (cachedPackageType ??= await readPackageTypeMarkerAsync())
 }

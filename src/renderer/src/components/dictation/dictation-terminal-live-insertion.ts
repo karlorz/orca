@@ -14,8 +14,12 @@ export function createTerminalLiveInserter(
   const enqueue = (text: string, final: boolean): Promise<boolean> => {
     queue = queue
       .then(async () => {
-        if (!replace || failed) return false
-        if (text === '' && activeSegment !== '' && !final) return true
+        if (!replace || failed) {
+          return false
+        }
+        if (text === '' && activeSegment !== '' && !final) {
+          return true
+        }
         const landed = text === activeSegment || (await replace(activeSegment, text))
         if (!landed) {
           failed = true
@@ -34,7 +38,9 @@ export function createTerminalLiveInserter(
     hasTarget: replace !== null,
     // A partial is queued; only freezeSegment acknowledges delivery to the caller.
     applyPartial: (text) => {
-      if (!replace || failed) return false
+      if (!replace || failed) {
+        return false
+      }
       void enqueue(text, false)
       return true
     },

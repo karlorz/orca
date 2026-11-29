@@ -1,3 +1,4 @@
+export { isUnprovenServerSshRoute, someWorktreeCopy } from './worktree-owner-evidence'
 import { runtimeOwnerRouteState, runtimeOwnerRouteHost } from '../../runtime-owner-route-state'
 /**
  * The owner of a workspace as a {@link HostAuthority}, decided from the rows alone. It never reads
@@ -336,40 +337,5 @@ export function runtimeEnvironmentIdUnlessTwin(
 }
 
 /** A server route proven only by repo setup has no supporting worktree row. ssh:X and server connectionId X are different namespaces: reads/spawn can follow, but host writes may hit another machine with the same path. */
-export function isUnprovenServerSshRoute(
-  state: Pick<WorktreeOperationRouteState, 'worktreesByRepo' | 'detectedWorktreesByRepo'>,
-  workspaceId: string,
-  owner: HostAuthority
-): boolean {
-  const { endpoint, at } = owner
-  if (
-    endpoint.kind !== 'environment' ||
-    at === 'local' ||
-    parseWorkspaceKey(workspaceId)?.type === 'folder'
-  ) {
-    return false
-  }
-  return !someWorktreeCopy(
-    state,
-    workspaceId,
-    (row) =>
-      parseExecutionHostId(row.hostId)?.id === at &&
-      row.runtimeOwnerEnvironmentId?.trim() === endpoint.environmentId
-  )
-}
-
-type WorktreeCopy = { hostId?: string; runtimeOwnerEnvironmentId?: string }
 
 /** Whether a listed or detected row with this worktree id satisfies `matches`. */
-export function someWorktreeCopy(
-  state: Pick<WorktreeOperationRouteState, 'worktreesByRepo' | 'detectedWorktreesByRepo'>,
-  worktreeId: string,
-  matches: (row: WorktreeCopy) => boolean
-): boolean {
-  const repoId = getRepoIdFromWorktreeId(worktreeId)
-  const copyMatches = (row: WorktreeCopy & { id: string }) => row.id === worktreeId && matches(row)
-  return Boolean(
-    selectWorktreesByRepo(state)?.[repoId]?.some(copyMatches) ||
-    selectDetectedWorktreesByRepo(state)?.[repoId]?.worktrees.some(copyMatches)
-  )
-}

@@ -38,3 +38,16 @@ export function insertUnifiedTabAfterAnchor(
   }
   state.reorderUnifiedTabs(group.id, order, { recordInteraction: false })
 }
+
+export function insertTerminalTabAfterAnchor(
+  worktreeId: string,
+  terminalTabId: string,
+  anchorId: string
+): void {
+  const tabs = useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? []
+  const tab = tabs.find((item) => item.entityId === terminalTabId)
+  const anchor = tabs.find((item) => item.id === anchorId || item.entityId === anchorId)
+  if (tab && anchor) {
+    insertUnifiedTabAfterAnchor(worktreeId, tab.id, anchor.id)
+  }
+}

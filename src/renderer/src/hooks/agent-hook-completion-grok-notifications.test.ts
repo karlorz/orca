@@ -1,9 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type {
-  AgentStatusIpcPayload,
-  ParsedAgentStatusPayload
-} from '../../../shared/agent-status/contracts/agent-status-types'
+import type { ParsedAgentStatusPayload } from '../../../shared/agent-status/contracts/agent-status-types'
+import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { normalizeHookPayload } from '../../../shared/agent-hook-listener/normalization/normalize-hook-payload'
 import { createHookListenerState } from '../../../shared/agent-hook-listener/listener-state'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
@@ -15,7 +13,10 @@ const LEAF_ID = '11111111-1111-4111-8111-111111111111'
 const PANE_KEY = makePaneKey('tab-1', LEAF_ID)
 const WORKTREE_ID = 'wt-1'
 const capturedHooks = readFileSync(
-  new URL('../../../shared/__fixtures__/grok-background-completion-hooks.jsonl', import.meta.url),
+  new URL(
+    '../../../shared/agent-hook-listener/providers/grok/grok-background-completion-hooks.jsonl',
+    import.meta.url
+  ),
   'utf8'
 )
   .trim()
@@ -41,14 +42,16 @@ type MockStoreState = {
   tabsByWorktree: Record<string, { id: string; ptyId?: string | null }[]>
   terminalLayoutsByTabId: Record<string, unknown>
   agentLaunchConfigByPaneKey: Record<string, unknown>
-  agentStatusByPaneKey: Record<string, unknown>
+  agentStatusByPaneKey: Map<string, unknown>
+  cacheTimerByKey: Record<string, number>
+  setCacheTimerStartedAt: () => void
   getAgentLaunchConfigForStatusEntry: () => undefined
 }
 
 let mockStoreState: MockStoreState
 
 vi.mock('@/store', () => ({ useAppStore: { getState: () => mockStoreState } }))
-vi.mock('@/components/terminal-pane/use-notification-dispatch', () => ({
+vi.mock('@/components/terminal-pane/notifications/dispatch-terminal-notification', () => ({
   dispatchTerminalNotification
 }))
 vi.mock('@/components/terminal-pane/agent-completion/agent-hook-terminal-lifecycle', () => ({
@@ -76,7 +79,9 @@ describe('Grok hook completion notifications', () => {
       tabsByWorktree: { [WORKTREE_ID]: [{ id: 'tab-1', ptyId: 'pty-1' }] },
       terminalLayoutsByTabId: {},
       agentLaunchConfigByPaneKey: {},
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: new Map(),
+      cacheTimerByKey: {},
+      setCacheTimerStartedAt: vi.fn(),
       getAgentLaunchConfigForStatusEntry: () => undefined
     }
   })

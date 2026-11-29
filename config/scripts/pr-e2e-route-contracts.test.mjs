@@ -502,7 +502,7 @@ describe('managed-SSH remote sources routing', () => {
       // #30130 and #30120 merged with the lane skipped.
       'src/main/ipc/ssh/ssh.ts',
       'src/cli/runtime/serve-orcad-launch.ts',
-      'src/main/orcad/orcad-entry.ts',
+      'src/main/orcad/host-runtime/orcad-entry.ts',
       'src/main/ssh/connection/ssh-connection.ts',
       'src/main/ipc/runtime-environments/runtime-environment-status-probe.ts',
       'src/main/ipc/runtime-environments/orcad-runtime-lifecycle-handlers.ts',

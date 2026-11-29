@@ -1,4 +1,7 @@
-import { canonicalRuntimeOwnerKey, isSavedRuntimeEnvironment } from '../../../../../shared/runtime-environment-owner'
+import {
+  canonicalRuntimeOwnerKey,
+  isSavedRuntimeEnvironment
+} from '../../../../../shared/runtime-environment-owner'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
@@ -79,7 +82,8 @@ export function captureEditorFileOperationProvenance(
       ? null
       : ownershipProjection === 'legacy' &&
           ownerHintProvided &&
-          (isWorktreePublished(state, worktreeId) || isSavedRuntimeEnvironment(state.runtimeEnvironments, hintedRuntimeEnvironmentId))
+          (isWorktreePublished(state, worktreeId) ||
+            isSavedRuntimeEnvironment(state.runtimeEnvironments, hintedRuntimeEnvironmentId))
         ? {
             executionHostId: hintedRuntimeEnvironmentId
               ? (`runtime:${encodeURIComponent(hintedRuntimeEnvironmentId)}` as const)
@@ -89,7 +93,12 @@ export function captureEditorFileOperationProvenance(
         : owner.kind === 'resolved'
           ? owner.route
           : null
-  if (!route || (ownerHintProvided && canonicalRuntimeOwnerKey(hintedRuntimeEnvironmentId, state.runtimeEnvironments) !== canonicalRuntimeOwnerKey(route.runtimeEnvironmentId, state.runtimeEnvironments))) {
+  if (
+    !route ||
+    (ownerHintProvided &&
+      canonicalRuntimeOwnerKey(hintedRuntimeEnvironmentId, state.runtimeEnvironments) !==
+        canonicalRuntimeOwnerKey(route.runtimeEnvironmentId, state.runtimeEnvironments))
+  ) {
     throw new Error(OWNER_CHANGED_MESSAGE)
   }
   const authority = resolveEditorOperationAuthority(state, worktreeId, route)
@@ -267,7 +276,11 @@ function resolveCurrentEditorRoute(
   if (parseWorkspaceKey(worktreeId)?.type === 'folder') {
     return owner.kind === 'resolved' ? owner.route : null
   }
-  return isWorktreePublished(state, worktreeId) || isSavedRuntimeEnvironment(state.runtimeEnvironments, provenance.generation.route.runtimeEnvironmentId)
+  return isWorktreePublished(state, worktreeId) ||
+    isSavedRuntimeEnvironment(
+      state.runtimeEnvironments,
+      provenance.generation.route.runtimeEnvironmentId
+    )
     ? provenance.generation.route
     : null
 }

@@ -127,7 +127,9 @@ export function useMobileDictationAudioChunks(capture: DictationCapture, run: Mo
       onLiveSnapshot: (snapshot) => {
         if (isMobileDictationLiveSnapshot(snapshot)) {
           const applied = run.onLiveTranscript?.current?.(snapshot)
-          if (applied === true && run.liveApplied) run.liveApplied.current = true
+          if (applied === true && run.liveApplied) {
+            run.liveApplied.current = true
+          }
         }
       },
       heldAudio: run.heldAudio.current,
@@ -292,7 +294,9 @@ async function sendAudioChunk(
     )
     // Only newer hosts send the text, and only when it changed; any other result still acknowledges the chunk.
     const result = dictationAudioChunkSend.interpret(reply)
-    if (queue.isActive(dictationId)) queue.onLiveSnapshot?.(result)
+    if (queue.isActive(dictationId)) {
+      queue.onLiveSnapshot?.(result)
+    }
     const text = isMobileDictationLiveSnapshot(result)
       ? resolveMobileLiveSpoken({ ...result, previousSpoken: '' })
       : result == null

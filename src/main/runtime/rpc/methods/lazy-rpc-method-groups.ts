@@ -4,6 +4,7 @@ import { AGENT_SESSION_AGENTS_METHOD } from '../../../../shared/agent-session/ag
 import { AGENT_SESSION_AVAILABILITY_METHOD } from '../../../../shared/agent-session/agent-discovery/agent-session-agent-availability'
 import { prefixRpcMethodGroup, type LazyRpcMethodGroup } from '../lazy-rpc-method-group'
 import { LAZY_BROWSER_RPC_METHOD_GROUPS } from './lazy-browser-rpc-method-groups'
+import { LAZY_PAIRING_RPC_METHOD_GROUPS } from './lazy-pairing-rpc-method-groups'
 import { LAZY_HOST_RPC_METHOD_GROUPS } from './lazy-host-rpc-method-groups'
 import { LAZY_INTEGRATION_RPC_METHOD_GROUPS } from './lazy-integration-rpc-method-groups'
 
@@ -81,27 +82,7 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     async () => (await import('./host-management/agent-cli-update')).AGENT_CLI_UPDATE_METHODS,
     { streamingNames: ['agentCliUpdate.subscribe'] }
   ),
-  prefixRpcMethodGroup(
-    ['pairing.'],
-    async () => (await import('./pairing/pairing')).PAIRING_METHODS,
-    { exactNames: ['host.peerDesktops', 'host.declareClient', 'host.declareAccount'] }
-  ),
-  prefixRpcMethodGroup(['mobileRelay.', 'mobileWeb.'], async () => {
-    const [
-      { MOBILE_RELAY_HOSTS_METHODS },
-      { MOBILE_PROJECT_SECTIONS_METHODS },
-      { MOBILE_WEB_BUNDLE_METHODS }
-    ] = await Promise.all([
-      import('./pairing/mobile-relay-hosts'),
-      import('./mobile-delivery/mobile-project-sections'),
-      import('./mobile-delivery/mobile-web-bundle')
-    ])
-    return [
-      ...MOBILE_RELAY_HOSTS_METHODS,
-      ...MOBILE_PROJECT_SECTIONS_METHODS,
-      ...MOBILE_WEB_BUNDLE_METHODS
-    ]
-  }),
+  ...LAZY_PAIRING_RPC_METHOD_GROUPS,
   prefixRpcMethodGroup(
     ['orchestration.'],
     async () => (await import('./orchestration/orchestration')).ORCHESTRATION_METHODS,

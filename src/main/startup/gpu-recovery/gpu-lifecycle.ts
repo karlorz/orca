@@ -166,9 +166,9 @@ export async function presentGpuFallbackRecoveredLaunchPrompt(
       recordDurableCrashBreadcrumb('gpu_fallback_safe_graphics_kept', {
         crashesInWindow: marker.crashesInWindow
       }),
-    restartWithHardware: () => {
+    restartWithHardware: async () => {
       state.isQuitting = true
-      relaunchApp('gpu-fallback', {
+      await relaunchApp('gpu-fallback', {
         mode: 'hardware-retry',
         crashesInWindow: marker.crashesInWindow
       })
@@ -268,9 +268,9 @@ export async function handleGpuChildCrash(
         console.warn('[gpu-fallback] failed to show restart prompt:', error),
       onRestartDeferred: () =>
         recordDurableCrashBreadcrumb('gpu_fallback_restart_deferred', fallbackData),
-      restartIntoSafeGraphics: () => {
+      restartIntoSafeGraphics: async () => {
         state.isQuitting = true
-        relaunchApp('gpu-fallback', fallbackData)
+        await relaunchApp('gpu-fallback', fallbackData)
         destroySystemTray()
         app.exit(0)
       }

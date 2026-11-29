@@ -1,4 +1,8 @@
-import { hasUnsafeProviderSessionIdChars, normalizeSessionId, readPathFromKeys } from '../../agent-provider-session-extract'
+import {
+  hasUnsafeProviderSessionIdChars,
+  normalizeSessionId,
+  readPathFromKeys
+} from '../../agent-provider-session-extract'
 import type { SleepingAgentLaunchConfig } from './resume/sleeping-agent-launch-config'
 import { readAgentEffortLevel } from '../../agent-launch/choices/agent-effort-level'
 import { readClaudePermissionMode } from './resume/provider-session-live-settings'

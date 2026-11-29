@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UpdateStatus } from '../shared/updater/update-status-types'
-import type * as UpdaterModule from './updater'
+import type * as UpdaterModule from './updater/updater-service'
+import { updaterMainWindow } from './updater-test-main-window'
 import { loadUpdaterModule, warmUpdaterModule } from './updater-test-module-loader'
 
 const {
@@ -69,15 +70,16 @@ vi.mock('electron-updater', () => ({ autoUpdater: autoUpdaterMock }))
 vi.mock('./updater/electron-updater-loader', () => ({
   loadElectronAutoUpdater: () => autoUpdaterMock
 }))
-vi.mock('./ipc/pty/kill-all', () => ({ killAllPty: vi.fn() }))
+vi.mock('./ipc/pty/provider/kill-all', () => ({ killAllPty: vi.fn() }))
 vi.mock('./updater/releases/updater-changelog', () => ({
   fetchChangelog: vi.fn().mockResolvedValue(null)
 }))
-vi.mock('./updater-nudge', () => ({
+vi.mock('./updater/nudges/nudge-campaign', () => ({
   fetchNudge: vi.fn().mockResolvedValue(null),
   shouldApplyNudge: vi.fn().mockReturnValue(false)
 }))
 vi.mock('./updater/releases/updater-prerelease-feed', () => ({
+  fetchLatestStableReleaseTag: vi.fn().mockResolvedValue('v1.0.51'),
   fetchNewerReleaseTagsWithReadiness: vi.fn().mockResolvedValue({ tags: [], state: 'no-newer' }),
   fetchNewerForkDesktopReleaseTag: vi.fn().mockResolvedValue(null),
   getReleaseDownloadUrl: vi.fn(() => 'https://example.invalid/download'),
@@ -116,6 +118,7 @@ const ARTIFACT = {
 const MANUAL_INSTALL_STATUS = {
   state: 'error',
   message: 'Quit Orca before running the system package install command.',
+  messageCode: 'linuxPackageManualInstall',
   recovery: {
     kind: 'linux-package-install',
     packageType: 'deb',
@@ -159,7 +162,7 @@ describe('linux package recovery actions', () => {
   }> => {
     const send = vi.fn()
     const updater = await loadUpdaterModule()
-    updater.setupAutoUpdater({ webContents: { send } } as never, {
+    updater.setupAutoUpdater(updaterMainWindow(send), {
       getLastUpdateCheckAt: () => Date.now()
     })
     return { send, updater }

@@ -40,7 +40,10 @@ vi.mock('@/components/ui/dropdown-menu', async () => {
     }
   }
 })
-vi.mock('@/i18n/i18n', () => ({ translate: vi.fn((_key: string, fallback: string) => fallback) }))
+vi.mock('@/i18n/i18n', async (original) => ({
+  ...(await original<object>()),
+  translate: vi.fn((_key: string, fallback: string) => fallback)
+}))
 vi.mock('@/lib/agent-catalog-icon', () => ({ AgentIcon: () => null }))
 vi.mock('./context-menu/terminal-context-menu-dismiss', () => ({
   shouldIgnoreTerminalMenuPointerDownOutside: () => false
@@ -66,6 +69,9 @@ function renderMenu(overrides: Record<string, unknown> = {}): string {
     menuPoint: { x: 0, y: 0 },
     menuOpenedAtRef: { current: 0 },
     canClosePane: true,
+    closePaneLabel: 'Close Pane',
+    addToChat: null,
+    onRestoreTerminalFocus: vi.fn(),
     canExpandPane: true,
     menuPaneIsExpanded: false,
     onCopy: vi.fn(),
@@ -165,7 +171,7 @@ describe('TerminalContextMenu', () => {
     })
 
     const handoffItem = items.list.find(
-      (item) => childrenText(item.children) === 'Hand Off to Another Agent'
+      (item) => childrenText(item.children) === 'Hand off to agent'
     )
     expect(handoffItem).toBeDefined()
 

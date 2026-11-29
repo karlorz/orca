@@ -1,3 +1,4 @@
+import { prefetchGrokHookResult } from '../../../shared/agent-hook-listener/grok-result-discovery'
 import {
   retainOpenCodeWriterTopology,
   retainTmuxHookWriterTopology
@@ -107,23 +108,6 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
       this.settleClaudePromptBlocked(applied)
     }
     return applied
-  }
-
-  protected setClaudeBackgroundEvidence(
-    paneKey: string,
-    runningTasks: readonly string[] | undefined,
-    hasActiveCron: boolean
-  ): void {
-    if (runningTasks) {
-      this.state.claudeRunningNonAgentTasksByPaneKey.set(paneKey, runningTasks)
-    } else {
-      this.state.claudeRunningNonAgentTasksByPaneKey.delete(paneKey)
-    }
-    if (hasActiveCron) {
-      this.state.claudeActiveSessionCronPaneKeys.add(paneKey)
-    } else {
-      this.state.claudeActiveSessionCronPaneKeys.delete(paneKey)
-    }
   }
 
   /** Never scans a transcript on the event loop: a skipped Stop-text read comes back as a path. */
@@ -275,6 +259,11 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
     }
     const body = this.normalizeHookBodyPaneKeyAlias(buildSpoolHookBody(record))
     const pending = this.checkHookOwner(record.source, body, answerBy)
+    if (record.source === 'grok') {
+      return Promise.resolve(pending)
+        .then(() => prefetchGrokHookResult('grok', body, undefined, this.state))
+        .then(() => apply())
+    }
     if (record.source === 'codex') {
       // Replayed Codex hooks read live rollouts too; keep those opens off the main thread (#43539).
       return Promise.resolve(pending)

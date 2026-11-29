@@ -90,7 +90,7 @@ export function getAutomationRunStatusLabel(
     case 'dispatched':
       return t('auto.components.automations.automationPageParts.runStatusDispatched', 'Launched')
     case 'completed':
-      return t('auto.components.automations.automationPageParts.runStatusCompleted', 'Session completed')
+      return t('auto.components.automations.automationPageParts.runStatusCompleted', 'Done')
     case 'skipped_precheck':
       return t(
         'auto.components.automations.automationPageParts.runStatusSkippedPrecheck',

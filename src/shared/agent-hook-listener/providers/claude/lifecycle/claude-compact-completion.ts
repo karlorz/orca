@@ -3,6 +3,8 @@
 // PreCompact alone also occurs on aborted compact, so it cannot mark working (STA-2915/STA-4613). Only manual PostCompact clears the pane; auto resumes a turn that emits Stop.
 import type { AgentProviderSessionMetadata } from '../../../../agent-session/lifecycle/agent-session-resume'
 import { agentProviderSessionsEqual } from '../../../../agent-session/lifecycle/resume/agent-provider-session-equality'
+import type { HookListenerState } from '../../../listener-state'
+import type { AgentHookEventPayload } from '../../../listener-event'
 import type { AgentHookSource } from '../../../transport/agent-hook-relay'
 
 export type ClaudeCompactCompletionOwner = {
@@ -76,4 +78,36 @@ export function resolveLegacyCompactTrigger(
     return compactTrigger
   }
   return payloadState === 'done' ? 'manual' : undefined
+}
+
+/** Relay replays defer ownership to client ingest, which retains pane retirement evidence. */
+export function admitNormalizedClaudeCompactCompletion(
+  state: HookListenerState,
+  paneKey: string,
+  previousStatus: AgentHookEventPayload | undefined,
+  incoming: ClaudeCompactCompletionIncoming,
+  deferOwnership: boolean
+): boolean {
+  if (!deferOwnership) {
+    if (
+      isClaudeCompactCompletionConsumed(
+        state.claudeConsumedCompactPromptIdByPaneKey,
+        paneKey,
+        incoming.providerPromptId
+      ) ||
+      !canAcceptClaudeCompactCompletion(previousStatus, incoming)
+    ) {
+      return false
+    }
+    markClaudeCompactCompletionConsumed(
+      state.claudeConsumedCompactPromptIdByPaneKey,
+      paneKey,
+      incoming.providerPromptId
+    )
+  }
+  // Compacts have no prompt; retain the summarized turn's label.
+  if (previousStatus?.payload.prompt && !state.lastPromptByPaneKey.has(paneKey)) {
+    state.lastPromptByPaneKey.set(paneKey, previousStatus.payload.prompt)
+  }
+  return true
 }

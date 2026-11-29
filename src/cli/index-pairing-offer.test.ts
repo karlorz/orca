@@ -18,7 +18,7 @@ const {
   spawnMock: vi.fn()
 }))
 
-vi.mock('./runtime-client', async () => {
+vi.mock('./runtime/client', async () => {
   const { createRuntimeClientModuleMock } = await import('./index-test-harness.js')
   return createRuntimeClientModuleMock({
     callMock,
@@ -28,11 +28,22 @@ vi.mock('./runtime-client', async () => {
   })
 })
 
-vi.mock('./runtime/environments', () => ({
+vi.mock('./runtime/pairing/environments', () => ({
   addEnvironmentFromPairingCode: addEnvironmentFromPairingCodeMock,
   listEnvironments: listEnvironmentsMock,
   removeEnvironment: vi.fn(),
   resolveEnvironment: vi.fn()
+}))
+
+vi.mock('../shared/remote-runtime/host-store/runtime-environment-store', async (original) => ({
+  ...(await original<object>()),
+  listEnvironments: listEnvironmentsMock,
+  resolveEnvironment: vi.fn(async (_path: string, selector: string) => {
+    const rows = await listEnvironmentsMock()
+    return rows.find(
+      (row: { id: string; name: string }) => row.id === selector || row.name === selector
+    )
+  })
 }))
 
 vi.mock('child_process', async () => {

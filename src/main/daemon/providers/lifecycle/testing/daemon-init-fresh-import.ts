@@ -1,4 +1,7 @@
-import { pinDaemonInitMocksAfterReset, type DaemonInitPinFactories } from '../../../daemon-init-reset-modules-pin'
+import {
+  pinDaemonInitMocksAfterReset,
+  type DaemonInitPinFactories
+} from '../../../daemon-init-reset-modules-pin'
 import { vi } from 'vitest'
 import {
   setAppEnvironment,
@@ -131,7 +134,9 @@ export async function importFreshDaemonInit(
     exit: () => {},
     getAppMetrics: () => []
   } as unknown as AppEnvironment)
-  if (pinFactories) { await pinDaemonInitMocksAfterReset(pinFactories) }
+  if (pinFactories) {
+    await pinDaemonInitMocksAfterReset(pinFactories)
+  }
   // Why sequential: concurrent first imports can bypass Vitest's still-pending vi.mock registrations.
   const init = await import('../daemon-provider-init')
   const restart = await import('../daemon-provider-restart')

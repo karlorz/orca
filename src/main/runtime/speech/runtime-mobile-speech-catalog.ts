@@ -1,4 +1,8 @@
-import { isMacSpeechSelected, resolveMacSpeechToggleUpdates, MAC_SYSTEM_SPEECH_MODEL_ID } from '../../../shared/voice-dictation-selection'
+import {
+  isMacSpeechSelected,
+  resolveMacSpeechToggleUpdates,
+  MAC_SYSTEM_SPEECH_MODEL_ID
+} from '../../../shared/voice-dictation-selection'
 import type { VoiceSettings } from '../../../shared/speech/speech-types'
 import { stopAfterSilenceSeconds } from '../../../shared/speech/dictation/dictation-silence-stop'
 import type {

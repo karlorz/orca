@@ -9,7 +9,11 @@ import { pushClosedTerminalTabSnapshot } from '../tabs/recently-closed-terminal-
 import { pushRecentlyClosedTabKind } from '../../slices/tabs/recently-closed-tabs'
 // Use store-free registry to avoid reentering slice creation through terminal-parked-tab-watchers.
 import { retireParkedTerminalTab } from '@/components/terminal-pane/parking/output-watchers/terminal-parked-watcher-registry'
-import { buildTerminalTabRetirementPlan, markClosedTabSessionsForExplicitResume, removeSleepingAgentSessionsForTab } from './terminal-tab-retirement'
+import {
+  buildTerminalTabRetirementPlan,
+  markClosedTabSessionsForExplicitResume,
+  removeSleepingAgentSessionsForTab
+} from './terminal-tab-retirement'
 import { captureSleepingSessionsBeforeUserTabClose } from '../terminal-tab-close-sleeping-preserve'
 import type { TerminalSlice, TerminalStoreGet, TerminalStoreSet } from '../terminal-state'
 import { startTerminalTabProviderRetirement } from './terminal-tab-close-providers'

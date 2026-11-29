@@ -6,13 +6,16 @@ import {
   type ExecutionHostId
 } from '../../shared/execution-host/execution-host'
 import type {
-  RuntimeMobileSessionSnapshotTab,
   RuntimeMobileSessionTabsResult,
   RuntimeMobileSessionTabsSnapshot
 } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import type { RuntimeMobileSessionSnapshotTab } from '../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
 import { OrcaRuntimeService } from './orca-runtime'
-import { setRuntimeDesktopSurface } from './construction/runtime-desktop-surface'
+import {
+  setRuntimeDesktopSurface,
+  type RendererReply
+} from './construction/runtime-desktop-surface'
 import { withDurableRuntimeStore } from './construction/test-context/runtime-durable-store-fixture'
 import { bindPaneFirst } from './terminal/layout/bind-first-pane.test-fixture'
 import type { LayoutCommand } from '../../shared/workspace-layout/workspace-layout-command-types'
@@ -169,16 +172,12 @@ function coldRestoredRuntime(host: RestoreHost = LOCAL_HOST): {
     [host.hostId, makeColdRestoredSession(host)]
   ])
   // Live windows own tab publications; main must not rebuild them from persistence.
-  const liveWindow = {
-    isDestroyed: () => false,
-    webContents: { isDestroyed: () => false, send: () => {} }
-  }
   setRuntimeDesktopSurface({
     showNotification: () => false,
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the runtime reads only liveness and send off its authoritative window on these paths.
-    findWindowById: () => liveWindow as never,
-    onIpc: () => {},
-    removeIpcListener: () => {}
+    hasWindow: () => true,
+    hasLiveRenderer: () => true,
+    sendToWindow: () => true,
+    requestRenderer: () => Promise.reject(new Error('unexpected renderer request'))
   })
   const runtime = new OrcaRuntimeService(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the list, fence, exit and close paths read only repos and the workspace session; the rest of Store is unreached.
@@ -266,12 +265,12 @@ describe('a restored terminal published before its PTY registers', () => {
       `tab::${LEFT}:pending-handle`,
       `tab::${RIGHT}:pending-handle`
     ])
-    vi.advanceTimersByTime(COALESCED_PUSH_MS)
+    await vi.advanceTimersByTimeAsync(COALESCED_PUSH_MS)
     const published: RuntimeMobileSessionTabsResult[] = []
     const unsubscribe = runtime.onMobileSessionTabsChanged((event) => published.push(event))
 
     registerLeaf(runtime, host, 'left')
-    vi.advanceTimersByTime(COALESCED_PUSH_MS)
+    await vi.advanceTimersByTimeAsync(COALESCED_PUSH_MS)
 
     // No later renderer/graph event can rescue a missing registration push.
     expect(surfaces(published.at(-1))).toEqual([
@@ -280,15 +279,17 @@ describe('a restored terminal published before its PTY registers', () => {
     ])
     const pushes = published.length
     expect(
-      (await runtime.syncWindowGraph(1, {
-        tabs: RENDERER_TABS,
-        leaves: [],
-        mobileSessionTabs: [],
-        unchangedMobileSessionWorktrees: [WORKTREE_ID]
-      })).mobileSessionResyncWorktrees
+      (
+        await runtime.syncWindowGraph(1, {
+          tabs: RENDERER_TABS,
+          leaves: [],
+          mobileSessionTabs: [],
+          unchangedMobileSessionWorktrees: [WORKTREE_ID]
+        })
+      ).mobileSessionResyncWorktrees
     ).toBeUndefined()
     publishRendererFrame(runtime, makeRendererFrame(host))
-    vi.advanceTimersByTime(COALESCED_PUSH_MS)
+    await vi.advanceTimersByTimeAsync(COALESCED_PUSH_MS)
     expect(published).toHaveLength(pushes)
     expect(await listedSurfaces(runtime)).toEqual([
       `tab::${LEFT}:ready`,
@@ -296,23 +297,23 @@ describe('a restored terminal published before its PTY registers', () => {
     ])
 
     registerLeaf(runtime, host, 'right')
-    vi.advanceTimersByTime(COALESCED_PUSH_MS)
+    await vi.advanceTimersByTimeAsync(COALESCED_PUSH_MS)
 
     expect(surfaces(published.at(-1))).toEqual([`tab::${LEFT}:ready`, `tab::${RIGHT}:ready`])
     unsubscribe()
   })
 
-  it('pushes a restore of several panes once, not once per registering pane', () => {
+  it('pushes a restore of several panes once, not once per registering pane', async () => {
     vi.useFakeTimers()
     const { runtime } = coldRestoredRuntime()
     publishRendererFrame(runtime, makeRendererFrame(LOCAL_HOST))
-    vi.advanceTimersByTime(COALESCED_PUSH_MS)
+    await vi.advanceTimersByTimeAsync(COALESCED_PUSH_MS)
     const published: RuntimeMobileSessionTabsResult[] = []
     const unsubscribe = runtime.onMobileSessionTabsChanged((event) => published.push(event))
 
     registerLeaf(runtime, LOCAL_HOST, 'left')
     registerLeaf(runtime, LOCAL_HOST, 'right')
-    vi.advanceTimersByTime(COALESCED_PUSH_MS)
+    await vi.advanceTimersByTimeAsync(COALESCED_PUSH_MS)
 
     expect(published.map(surfaces)).toEqual([[`tab::${LEFT}:ready`, `tab::${RIGHT}:ready`]])
     unsubscribe()
@@ -553,33 +554,24 @@ const PHONE_LEAF = '33333333-3333-4333-8333-333333333333'
 
 async function runtimeWithUnpublishedPhoneCreate(): Promise<OrcaRuntimeService> {
   const { runtime } = coldRestoredRuntime()
-  const handlers = new Map<string, (event: unknown, reply: unknown) => void>()
-  const webContents = {
-    isDestroyed: () => false,
-    setBackgroundThrottling: () => {},
-    capturePage: async () => null,
-    send: (channel: string, payload: { requestId: string }) => {
-      if (channel !== 'terminal:requestTabCreate') {
-        return
-      }
+  setRuntimeDesktopSurface({
+    showNotification: () => false,
+    hasWindow: () => true,
+    hasLiveRenderer: () => true,
+    sendToWindow: () => true,
+    requestRenderer: async <T extends RendererReply>(
+      _windowId: number,
+      request: { channel: string }
+    ): Promise<T> => {
+      expect(request.channel).toBe('terminal:requestTabCreate')
       registerBound(runtime, LOCAL_EXECUTION_HOST_ID, 'pty-phone', null, {
         tabId: 'tab-phone',
         leafId: PHONE_LEAF,
         incarnationId: 'incarnation-phone'
       })
-      handlers.get('terminal:tabCreateReply')?.(
-        { sender: webContents },
-        { requestId: payload.requestId, tabId: 'tab-phone', title: 'Terminal' }
-      )
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this fixture answers only the asserted tab-create channel with its requested reply fields.
+      return { requestId: 'phone-create', tabId: 'tab-phone', title: 'Terminal' } as unknown as T
     }
-  }
-  setRuntimeDesktopSurface({
-    showNotification: () => false,
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the create path reads only liveness and these webContents members off its authoritative window.
-    findWindowById: () => ({ isDestroyed: () => false, webContents }) as never,
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the tab-create reply channel is registered on this path.
-    onIpc: (channel, listener) => handlers.set(channel, listener as never),
-    removeIpcListener: (channel) => handlers.delete(channel)
   })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the create path focuses only when activating, which this create does not.
   runtime.setNotifier({ focusTerminal: vi.fn() } as never)

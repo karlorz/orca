@@ -242,19 +242,25 @@ describe('command aliases', () => {
 })
 
 describe('supportsBrowserPageFlag', () => {
+  function commandSpec(path: string[]): CommandSpec {
+    const spec = findCommandSpec(COMMAND_SPECS, path)
+    if (!spec) {
+      throw new Error(`Missing command: ${path.join(' ')}`)
+    }
+    return spec
+  }
+
   it('does not expose browser page targeting on orchestration commands', () => {
-    expect(supportsBrowserPageFlag(findCommandSpec(COMMAND_SPECS, ['orchestration', 'send']))).toBe(
-      false
-    )
+    expect(supportsBrowserPageFlag(commandSpec(['orchestration', 'send']))).toBe(false)
   })
 
   it('does not expose browser page targeting on local agent discovery', () => {
-    expect(supportsBrowserPageFlag(findCommandSpec(COMMAND_SPECS, ['agent-context']))).toBe(false)
+    expect(supportsBrowserPageFlag(commandSpec(['agent-context']))).toBe(false)
   })
 
   it('does not expose browser page targeting on host-local account commands', () => {
-    expect(supportsBrowserPageFlag(findCommandSpec(COMMAND_SPECS, ['account', 'add']))).toBe(false)
-    expect(supportsBrowserPageFlag(findCommandSpec(COMMAND_SPECS, ['account', 'list']))).toBe(false)
+    expect(supportsBrowserPageFlag(commandSpec(['account', 'add']))).toBe(false)
+    expect(supportsBrowserPageFlag(commandSpec(['account', 'list']))).toBe(false)
   })
 })
 

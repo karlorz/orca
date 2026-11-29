@@ -1,3 +1,4 @@
+import { prefetchGrokHookResult } from '../../../shared/agent-hook-listener/grok-result-discovery'
 import {
   relayHookRootAcquisition,
   type RelayHookAdmissionOptions
@@ -91,6 +92,11 @@ export function ingestRelayHookSpoolRecord(
         )
       )
     : undefined
+  if (source === 'grok') {
+    return Promise.resolve(pending)
+      .then(() => prefetchGrokHookResult(source, body, undefined, state))
+      .then(apply)
+  }
   return pending ? pending.then(apply) : apply()
 }
 

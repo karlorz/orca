@@ -4,36 +4,39 @@ import type { OrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile
 import type { RelayHostHelloAckMessage } from './control-channel/relay-control-protocol'
 import type * as RelayHttpClientModule from './director/relay-http-client'
 
+type FakeControl = {
+  options: {
+    onConnectionOpen(message: {
+      connId: string
+      connTicket: string
+      kind: 'invite' | 'resume'
+      relayDeviceId: string
+      attachDeadlineMs: number
+    }): void
+    onDrain(message: { type: 'drain'; graceMs: number; recovery: 'resolve-director' }): void
+    onClose(code: number): void
+    previousGeneration?: number
+    controlResumeSecret?: string
+  }
+  connect: ReturnType<typeof vi.fn>
+  closeNow: ReturnType<typeof vi.fn>
+  refreshAuthorization: ReturnType<typeof vi.fn>
+  confirmResume: ReturnType<typeof vi.fn>
+  installCredential: ReturnType<typeof vi.fn>
+  pendingRequestCount: number
+}
+type FakeTransport = {
+  start: ReturnType<typeof vi.fn>
+  stop: ReturnType<typeof vi.fn>
+  setGeneration: ReturnType<typeof vi.fn>
+  setDataOrigin: ReturnType<typeof vi.fn>
+  metadataFor: ReturnType<typeof vi.fn>
+  openConnection: ReturnType<typeof vi.fn>
+}
+
 const fakes = vi.hoisted(() => ({
-  controls: [] as {
-    options: {
-      onConnectionOpen(message: {
-        connId: string
-        connTicket: string
-        kind: 'invite' | 'resume'
-        relayDeviceId: string
-        attachDeadlineMs: number
-      }): void
-      onDrain(message: { type: 'drain'; graceMs: number; recovery: 'resolve-director' }): void
-      onClose(code: number): void
-      previousGeneration?: number
-      controlResumeSecret?: string
-    }
-    connect: ReturnType<typeof vi.fn>
-    closeNow: ReturnType<typeof vi.fn>
-    refreshAuthorization: ReturnType<typeof vi.fn>
-    confirmResume: ReturnType<typeof vi.fn>
-    installCredential: ReturnType<typeof vi.fn>
-    pendingRequestCount: number
-  }[],
-  transports: [] as {
-    start: ReturnType<typeof vi.fn>
-    stop: ReturnType<typeof vi.fn>
-    setGeneration: ReturnType<typeof vi.fn>
-    setDataOrigin: ReturnType<typeof vi.fn>
-    metadataFor: ReturnType<typeof vi.fn>
-    openConnection: ReturnType<typeof vi.fn>
-  }[],
+  controls: new Array<FakeControl>(),
+  transports: new Array<FakeTransport>(),
   controlConnect: vi.fn(),
   exchange: vi.fn(),
   assign: vi.fn()

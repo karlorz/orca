@@ -1,3 +1,4 @@
+import { prefetchGrokHookResult } from '../../../shared/agent-hook-listener/grok-result-discovery'
 import { checkHookOwnerPresence } from '../../../shared/agent-hook-listener/presence/agent-hook-owner-presence'
 import type { HookRootEvidenceReader } from '../../../shared/agent-hook-listener/presence/hook-process-root-evidence'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -101,6 +102,12 @@ export async function handleRelayHookRequest(
         })
       )
     )
+    if (!options.isCurrent()) {
+      res.writeHead(204)
+      res.end()
+      return
+    }
+    await prefetchGrokHookResult(source, hookBody, undefined, options.state)
     if (!options.isCurrent()) {
       res.writeHead(204)
       res.end()

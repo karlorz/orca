@@ -1,16 +1,21 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page, TestInfo } from '@playwright/test'
-import { test, expect } from './helpers/orca-app'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { expect } from '@stablyai/playwright-test'
 import {
   execInTerminal,
   sendToTerminal,
-  waitForActivePanePtyId,
   waitForActiveTerminalManager,
   waitForPaneCount,
   waitForTerminalOutput
-} from './helpers/terminal'
-import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+} from './terminal/layout/terminal-pane-operations'
+import { waitForActivePanePtyId } from './terminal/input/terminal'
+import {
+  ensureTerminalVisible,
+  waitForActiveWorktree,
+  waitForSessionReady
+} from './desktop/renderer-probes/store'
 
 const FIXTURE_PATH = path.join(
   process.cwd(),

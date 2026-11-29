@@ -124,4 +124,3 @@ the same path. Preserve partial edits and inspect the stop receipt. A fence,
 `stop_unknown`, or `worker-abandon` does not prove the editor stopped. Resolve
 that state through the owning execution host before starting a replacement with
 the verified exact workspace selector. Never stop unrelated workspace terminals.
-

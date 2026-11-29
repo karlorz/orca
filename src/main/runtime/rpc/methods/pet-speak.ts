@@ -1,3 +1,4 @@
+import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
 import { defineStreamingMethod, defineMethod } from '../core'
 import type { ReplayablePetSpeakEvent } from '../../pet-speak-replay'
@@ -5,53 +6,69 @@ import { PET_SPEAK_CANCEL_REASONS } from '../../pet-speak-observability'
 
 let petSpeakSubscriptionSeq = 0
 
-const PetSpeechStatusSchema = z.object({
-  installUuid: z.string().min(1, 'Missing installUuid'),
-  modelName: z.string().min(1, 'Missing modelName'),
-  enabled: z.boolean(),
-  availability: z.enum(['available', 'disabled', 'unavailable']),
-  activeEngine: z.string().optional(),
-  supportedLanguages: z.array(z.string()).optional(),
-  currentLanguage: z.string().optional(),
-  selectedVoice: z.string().optional(),
-  rate: z.number().optional(),
-  lastOutcome: z.string().optional(),
-  updatedAt: z.number().optional()
-})
+const PetSpeechStatusSchema = lazyZodSchema(() =>
+  z.object({
+    installUuid: z.string().min(1, 'Missing installUuid'),
+    modelName: z.string().min(1, 'Missing modelName'),
+    enabled: z.boolean(),
+    availability: z.enum(['available', 'disabled', 'unavailable']),
+    activeEngine: z.string().optional(),
+    supportedLanguages: z.array(z.string()).optional(),
+    currentLanguage: z.string().optional(),
+    selectedVoice: z.string().optional(),
+    rate: z.number().optional(),
+    lastOutcome: z.string().optional(),
+    updatedAt: z.number().optional()
+  })
+)
 
-const PetSpeakSubscribeParams = z.object({
-  last_seen_seq: z.number().int().min(0, 'last_seen_seq must be a non-negative integer').optional(),
-  epoch: z.string().optional(),
-  status: PetSpeechStatusSchema.optional()
-})
+const PetSpeakSubscribeParams = lazyZodSchema(() =>
+  z.object({
+    last_seen_seq: z
+      .number()
+      .int()
+      .min(0, 'last_seen_seq must be a non-negative integer')
+      .optional(),
+    epoch: z.string().optional(),
+    status: PetSpeechStatusSchema.optional()
+  })
+)
 
 const PetSpeakStatusParams = PetSpeechStatusSchema
 
-const PetSpeakUnsubscribeParams = z.object({
-  subscriptionId: z
-    .unknown()
-    .transform((value) => (typeof value === 'string' && value.length > 0 ? value : ''))
-    .pipe(z.string().min(1, 'Missing subscriptionId'))
-})
+const PetSpeakUnsubscribeParams = lazyZodSchema(() =>
+  z.object({
+    subscriptionId: z
+      .unknown()
+      .transform((value) => (typeof value === 'string' && value.length > 0 ? value : ''))
+      .pipe(z.string().min(1, 'Missing subscriptionId'))
+  })
+)
 
-const PetSpeakEventId = z
-  .string()
-  .min(1, 'Missing event_id')
-  .refine((id) => Array.from(id).length <= 128, 'event_id exceeds 128 Unicode characters')
+const PetSpeakEventId = lazyZodSchema(() =>
+  z
+    .string()
+    .min(1, 'Missing event_id')
+    .refine((id) => Array.from(id).length <= 128, 'event_id exceeds 128 Unicode characters')
+)
 
-const PetSpeakTimestamps = z.record(z.string(), z.number().finite()).optional()
+const PetSpeakTimestamps = lazyZodSchema(() => z.record(z.string(), z.number().finite()).optional())
 
-const PetSpeakAcceptedParams = z.object({
-  event_id: PetSpeakEventId,
-  timestamps: PetSpeakTimestamps
-})
+const PetSpeakAcceptedParams = lazyZodSchema(() =>
+  z.object({
+    event_id: PetSpeakEventId,
+    timestamps: PetSpeakTimestamps
+  })
+)
 
-const PetSpeakCompleteParams = z.object({
-  event_id: PetSpeakEventId,
-  outcome: z.enum(['spoken', 'voice-unavailable', 'playback-error', 'cancelled']),
-  reason: z.enum(PET_SPEAK_CANCEL_REASONS).optional(),
-  timestamps: PetSpeakTimestamps
-})
+const PetSpeakCompleteParams = lazyZodSchema(() =>
+  z.object({
+    event_id: PetSpeakEventId,
+    outcome: z.enum(['spoken', 'voice-unavailable', 'playback-error', 'cancelled']),
+    reason: z.enum(PET_SPEAK_CANCEL_REASONS).optional(),
+    timestamps: PetSpeakTimestamps
+  })
+)
 
 export const PET_SPEAK_METHODS = [
   defineStreamingMethod({

@@ -806,7 +806,7 @@
 9 src/main/notebook/python-environments.ts
 4 src/main/observability/bundle.ts
 4 src/main/observability/index.ts
-4 src/main/observability/local-file-sink.ts
+6 src/main/observability/local-file-sink.ts # why: reviewed factory references expose crash-only sync flush/exit close; normal directory preparation and writes are async
 2 src/main/omp/omp-transcript-import.ts
 2 src/main/opencode-usage/store.ts # scanOpenCodeUsageDatabasesViaWorker moved here from the deleted opencode-usage-provider.ts; net-neutral, matches claude-usage/store.ts
 1 src/main/opencode/acp/opencode-acp-connection.ts
@@ -1133,7 +1133,7 @@
 1 src/main/runtime/integrations/git/runtime-git-command-target.ts
 3 src/main/runtime/integrations/git/runtime-git-generation-commands.ts
 1 src/main/runtime/integrations/linear/runtime-linear-connection-commands.ts
-2 src/main/runtime/mobile-cloud-relay/authentication/relay-auth-context.ts
+1 src/main/runtime/mobile-cloud-relay/authentication/relay-auth-context.ts
 1 src/main/runtime/mobile-cloud-relay/desktop-relay-service.ts
 2 src/main/runtime/mobile-cloud-relay/pairing/relay-revoke-outbox.ts
 4 src/main/runtime/mobile-cloud-relay/region-selection/relay-region-preference.ts
@@ -1201,6 +1201,7 @@
 2 src/main/runtime/orchestration/workers/lifecycle/context-only-dispatch-release.ts
 1 src/main/runtime/orchestration/workers/turn-stops/worker-presence-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
 1 src/main/runtime/orchestration/workers/turn-stops/worker-turn-stop-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
+1 src/main/runtime/pet-voice-logger.ts # why: reviewed async sink factory exposes only explicit crash/exit flushing; normal voice logging queues async writes
 2 src/main/runtime/push/push-unregister-outbox.ts
 1 src/main/runtime/repositories/folder-workspace-deletion.ts
 2 src/main/runtime/repositories/runtime-nested-repo-import.ts

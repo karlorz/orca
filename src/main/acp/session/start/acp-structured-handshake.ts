@@ -1,3 +1,4 @@
+import type { AcpHandshakeInput } from './acp-structured-handshake-contract'
 import { withStructuredHistoryInvocation } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-history-invocation'
 import { retryAcpRequest } from '../../protocol/acp-request-retry'
 import { observeAcpForkSupport } from '../../capabilities/acp-fork-support'
@@ -10,7 +11,6 @@ import { withAcpStartupDiagnostic } from './acp-startup-diagnostic'
 // chat never saw are added once.
 
 import type { AgentSessionProviderHandleLink } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { StructuredAgentSessionProviderOpenResult } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
 import {
   ACP_REOPEN_FAILED,
@@ -25,37 +25,11 @@ import { ACP_HANDLE_TRANSPORT, acpAgentName } from '../acp-structured-agent-defi
 import { probeAcpChildStops } from '../../turns/acp-structured-child-stop'
 import type { AcpStructuredConnection } from '../../process/acp-structured-connection'
 import type { AcpStructuredLane } from '../../journal/acp-structured-lane'
-import type { AcpStructuredLaunch } from '../../launch/acp-structured-launch-resolution'
-import type { AcpStructuredOptions } from '../../options/acp-structured-options'
-import type { AcpStructuredPrompts } from '../../requests/acp-structured-prompts'
 import { acpSessionStartMeta } from '../../launch/acp-session-meta'
 import { withAcpSessionOpen } from '../../launch/acp-instructions'
-import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
 import { AcpStructuredTurns } from '../../turns/acp-structured-turns'
-import type { AcpStructuredTurnsDeps } from '../../turns/acp-turn-dispatch-contract'
 import { acpNoModelSelected } from '../../turns/acp-model-command'
-import { assertAcpStartingSession, type AcpStructuredChild } from '../children/acp-structured-child'
-
-type AcpHandshakeInput = {
-  acquire: StructuredAgentSessionAcquireInput
-  signal: AbortSignal
-  deps: AcpStructuredSessionAdapterDeps
-  generation: string
-  launch: AcpStructuredLaunch
-  connection: AcpStructuredConnection
-  options: AcpStructuredOptions
-  prompts: AcpStructuredPrompts
-  child: AcpStructuredChild
-  abandoned: () => boolean
-  lanes: {
-    create: (providerSessionId: string, attaching?: boolean) => AcpStructuredLane
-    clear: () => void
-    /** The attach window is over: what the agent replayed in it, when it was kept. */
-    finishLoad: () => AcpLoadHistoryFrame[] | null
-  }
-  onSettled: AcpStructuredTurnsDeps['settle']
-  onSessionLost: AcpStructuredTurnsDeps['sessionLost']
-}
+import { assertAcpStartingSession } from '../children/acp-structured-child'
 
 export async function initializeAcpStructuredSession(
   input: AcpHandshakeInput

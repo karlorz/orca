@@ -81,7 +81,10 @@ export async function findNewestInstallableRelease(
   isCandidate: (version: string) => boolean = () => true,
   repo = DEFAULT_MOBILE_UPDATE_REPO
 ): Promise<InstallableRelease | null> {
-  const refsReply = await fetchImpl(`${mobileUpdateRepoApi(repo)}/git/matching-refs/tags/${tagPrefix}`, { signal })
+  const refsReply = await fetchImpl(
+    `${mobileUpdateRepoApi(repo)}/git/matching-refs/tags/${tagPrefix}`,
+    { signal }
+  )
   if (!refsReply.ok) {
     throw new Error(`tag refs HTTP ${refsReply.status}`)
   }
@@ -126,7 +129,11 @@ export function createGithubReleaseUpdateSource(
         await resolveRepo()
       )
       return release
-        ? { kind: 'available', version: mobileAndroidTrainVersion(release.version) ?? release.version, url: release.pageUrl }
+        ? {
+            kind: 'available',
+            version: mobileAndroidTrainVersion(release.version) ?? release.version,
+            url: release.pageUrl
+          }
         : { kind: 'current' }
     }
   }

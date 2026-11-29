@@ -1,3 +1,4 @@
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
@@ -23,27 +24,39 @@ export function VoiceSpeechModelSection({
   onToggleUseMacSpeech,
   onOpenModelDrawer
 }: VoiceSpeechModelSectionProps): React.JSX.Element {
+  const t = useMobileTranslation()
+
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
 
   return (
     <>
-      <Text style={[styles.groupHeading, styles.inputGroupGap]}>MAC SPEECH</Text>
+      <Text style={[styles.groupHeading, styles.inputGroupGap]}>
+        {t('fork.VoiceSpeechModelSection.0df641664e', 'MAC SPEECH')}
+      </Text>
       <View style={[styles.section, styles.sectionTopGap]}>
         <View style={[styles.row, (!enabled || !macSpeechAvailable) && styles.disabled]}>
           <View style={styles.rowContent}>
             <View style={styles.inlineLabelRow}>
-              <Text style={styles.rowLabel}>Use Mac speech</Text>
-              {!macSpeechAvailable && <Text style={styles.macOnlyBadge}>Mac only</Text>}
+              <Text style={styles.rowLabel}>
+                {t('fork.VoiceSpeechModelSection.a29b435225', 'Use Mac speech')}
+              </Text>
+              {!macSpeechAvailable && (
+                <Text style={styles.macOnlyBadge}>
+                  {t('fork.VoiceSpeechModelSection.2c24367c31', 'Mac only')}
+                </Text>
+              )}
             </View>
             <Text style={styles.rowSublabel}>
-              Use built-in Apple Speech. Language follows System Dictation. Speech Model is locked
-              while this is on.
+              {t(
+                'fork.VoiceSpeechModelSection.4faf33e186',
+                'Use built-in Apple Speech. Language follows System Dictation. Speech Model is locked while this is on.'
+              )}
             </Text>
           </View>
           <Switch
             testID="voice-use-mac-speech"
-            accessibilityLabel="Use Mac speech"
+            accessibilityLabel={t('fork.VoiceSpeechModelSection.a29b435225', 'Use Mac speech')}
             value={useMacSpeech}
             onValueChange={onToggleUseMacSpeech}
             disabled={!enabled || !macSpeechAvailable}
@@ -53,7 +66,9 @@ export function VoiceSpeechModelSection({
         </View>
       </View>
 
-      <Text style={[styles.groupHeading, styles.inputGroupGap]}>SPEECH MODEL</Text>
+      <Text style={[styles.groupHeading, styles.inputGroupGap]}>
+        {t('fork.VoiceSpeechModelSection.159f438712', 'SPEECH MODEL')}
+      </Text>
       <View style={[styles.section, styles.sectionTopGap]}>
         <Pressable
           style={({ pressed }) => [
@@ -66,7 +81,9 @@ export function VoiceSpeechModelSection({
           onPress={onOpenModelDrawer}
         >
           <View style={styles.rowContent}>
-            <Text style={styles.rowLabel}>Speech Model</Text>
+            <Text style={styles.rowLabel}>
+              {t('fork.VoiceSpeechModelSection.4e13fb7963', 'Speech Model')}
+            </Text>
             <Text style={styles.rowSublabel} numberOfLines={1}>
               {selectedModelLabel}
             </Text>

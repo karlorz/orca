@@ -38,3 +38,22 @@ export function agentHookResultRetryMatchesTurn(original: RetryRow, current: Ret
     (current.payload.mainAgent?.state ?? current.payload.state) === 'done'
   )
 }
+
+export function agentHookResultRetryAdmitted(
+  original: RetryRow,
+  current: RetryRow | undefined,
+  requireExactOriginal: boolean,
+  resultPending: boolean
+): current is RetryRow {
+  return (
+    !!current &&
+    (!requireExactOriginal || agentHookResultRetryMatchesTurn(original, current)) &&
+    current.payload.agentType === original.payload.agentType &&
+    current.payload.prompt === original.payload.prompt &&
+    !(
+      current.payload.lastAssistantMessage &&
+      current.payload.lastAssistantMessageIsToolOutput !== true &&
+      !resultPending
+    )
+  )
+}

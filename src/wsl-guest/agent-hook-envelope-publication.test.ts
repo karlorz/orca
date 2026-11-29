@@ -1,12 +1,13 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { RelayDispatcher, type RelayClientSinkOptions } from './transport/publication/dispatcher'
+import { RelayDispatcher } from './transport/publication/dispatcher'
+import type { RelayClientSinkOptions } from './transport/writer/dispatcher-writer-sink'
 import { publishAgentHookEnvelope } from './agent-hooks/publication/agent-hook-envelope-publication'
 import {
   AGENT_HOOK_NOTIFICATION_METHOD,
   createShedSubagentsField
 } from '../shared/agent-hook-listener/transport/agent-hook-relay'
 import type { AgentHookRelayEnvelope } from '../shared/agent-hook-listener/transport/agent-hook-relay'
-import type { AgentSubagentSnapshot } from '../shared/agent-status/contracts/agent-status-types'
+import type { AgentSubagentSnapshot } from '../shared/agent-status/contracts/agent-status-subagent-snapshot'
 
 type BoundedClient = {
   frames: Buffer[]

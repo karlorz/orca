@@ -13,19 +13,14 @@ import {
 import type { SplitTerminalPaneDetail } from '@/constants/terminal'
 import { singlePaneLayoutSnapshot } from '@/store/terminals/layout/terminal-single-pane-layout'
 import { verifyTerminalRevealIdentity } from '@/lib/workspace/tabs/terminal-reveal-identity'
-import { insertUnifiedTabAfterAnchor } from '@/lib/workspace/tabs/unified-tab-anchor-insertion'
+import { insertTerminalTabAfterAnchor } from '@/lib/workspace/tabs/unified-tab-anchor-insertion'
 import { tryMakePaneKey } from '../agent-status/agent-status-routing'
 import { registerLaunchRecipe } from './launch-recipe-registration'
 import { wasAgentLaunchPaneClosedByUser } from '@/lib/agent-session/launch/pane/agent-launch-pane-closes'
 import { revealWorkspaceSurface } from '@/lib/workspace/activation/workspace-surface-reveal'
 import { useAppStore } from '../../../store/index'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
-import {
-  activateExistingLeafInLayout,
-  addSplitLeafToLayout,
-  focusTerminalInitiatedTab,
-  resolveTerminalPresentation
-} from './terminal-command-state'
+import * as terminalCommandState from './terminal-command-state'
 
 export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(
@@ -62,7 +57,7 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
       }) => {
         try {
           const store = useAppStore.getState()
-          const terminalPresentation = resolveTerminalPresentation({
+          const terminalPresentation = terminalCommandState.resolveTerminalPresentation({
             presentation,
             activate,
             focus
@@ -169,14 +164,7 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
                       }
                 ))
           if (afterTabId) {
-            const unifiedTabs = useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? []
-            const createdUnified = unifiedTabs.find((item) => item.entityId === tab.id)?.id
-            const anchorUnified = unifiedTabs.find(
-              (item) => item.id === afterTabId || item.entityId === afterTabId
-            )?.id
-            if (createdUnified && anchorUnified) {
-              insertUnifiedTabAfterAnchor(worktreeId, createdUnified, anchorUnified)
-            }
+            insertTerminalTabAfterAnchor(worktreeId, tab.id, afterTabId)
           }
           // Different reused IDs break the PTY’s baked-in paneKey attribution; warn in dev.
           if (tabId !== undefined && tab.id !== tabId) {
@@ -198,7 +186,7 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
                 scrollToBottomIfOutputSinceLastView: true
               })
             } else {
-              focusTerminalInitiatedTab(tab.id, leafId, worktreeId)
+              terminalCommandState.focusTerminalInitiatedTab(tab.id, leafId, worktreeId)
             }
           }
           if (agentLaunchViewer) {
@@ -245,7 +233,7 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
               store.updateTabPtyId(tab.id, ptyId)
               store.setTabLayout(
                 tab.id,
-                addSplitLeafToLayout(
+                terminalCommandState.addSplitLeafToLayout(
                   existingLayout,
                   splitFromLeafId,
                   leafId,
@@ -262,7 +250,7 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
               const paneTitle = ORCA_LAYOUT_OWNER_IS_MAIN ? undefined : title
               // Why: CLI/runtime PTYs emit hook events before the tab mounts, so the leaf must exist in layout for paneKey validation.
               const existingLayout = reusedTab
-                ? activateExistingLeafInLayout(
+                ? terminalCommandState.activateExistingLeafInLayout(
                     store.terminalLayoutsByTabId?.[tab.id],
                     leafId,
                     ptyId,

@@ -1,6 +1,6 @@
 import { useNativeChatPaneLifetimeEffect } from '../../pane/ownership/native-chat-pane-lifetime'
 import { useNativeChatSelectedHistory } from './use-native-chat-selected-history'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { NativeChatLiveSession } from '../../session/terminal/read/native-chat-live-session-contract'
 
 /** Scroll intent holds the source's history, including while this mounted view is hidden. */
@@ -39,6 +39,10 @@ export function useNativeChatHistoryRetention({
     },
     [sourceKey]
   )
+  const historyOwner = useMemo(
+    () => ({ retainHistory, trimHistory, sourceKey }),
+    [retainHistory, trimHistory, sourceKey]
+  )
   const release = useRef<(() => void) | null>(null)
   useNativeChatPaneLifetimeEffect(
     useCallback(
@@ -47,10 +51,10 @@ export function useNativeChatHistoryRetention({
         release.current = null
         if (held) {
           held()
-          trimHistory?.()
+          historyOwner.trimHistory?.()
         }
       },
-      [retainHistory, trimHistory, sourceKey]
+      [historyOwner]
     )
   )
   const leaveEnd = useCallback(() => {

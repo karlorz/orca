@@ -58,10 +58,11 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
         connectionSignal: context?.signal,
         caller: LOCAL_CLI_RPC_CALLER,
         callerScope,
-        pairingOffers: callerScope.kind === 'owner' ? this.ownerPairingOffers() : undefined
-,
+        pairingOffers: callerScope.kind === 'owner' ? this.ownerPairingOffers() : undefined,
         ...(ownerPairing && callerScope.kind === 'owner' ? { pairing: ownerPairing } : {}),
-        ...(this.mobilePairingOffers && callerScope.kind === 'owner' ? { mobilePairingOffers: this.mobilePairingOffers } : {})
+        ...(this.mobilePairingOffers && callerScope.kind === 'owner'
+          ? { mobilePairingOffers: this.mobilePairingOffers }
+          : {})
       })
     } finally {
       this.releaseLongPoll(longPoll)

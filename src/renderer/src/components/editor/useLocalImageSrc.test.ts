@@ -4,21 +4,19 @@ import { act, createElement, Fragment, useEffect, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  acquireLocalImageSrcLease,
   getLocalImageCacheKey,
-  getLocalImageSrcCacheKey,
-  invalidateLocalImageSrcCacheForTests,
   loadLocalImageSrc,
-  releaseLocalImageSrcByKey,
-  resetLocalImageSrcStateForTests,
   useLocalImageSrc
 } from './document-images/useLocalImageSrc'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import {
   blobUrlCache,
   cacheLocalImageBlob,
-  getLocalImageCacheKeyVersion,
-  pinLocalImageCache
+  invalidateLocalImageCache,
+  resetLocalImageCacheState
 } from './document-images/local-image-src-cache'
+import { pinLocalImageCacheKey as pinLocalImageCache } from './document-images/local-image-cache-pinning'
 
 type PreviewResult = {
   content: string
@@ -48,14 +46,6 @@ function setReadFile(readFile: ReturnType<typeof vi.fn>): void {
   globalThis.window.api = {
     fs: { readFile }
   } as unknown as Window['api']
-}
-
-function releaseByPath(rawSrc: string, filePath: string): void {
-  const key = getLocalImageSrcCacheKey(rawSrc, filePath)
-  if (!key) {
-    throw new Error(`${rawSrc} has no local image cache key`)
-  }
-  releaseLocalImageSrcByKey(key)
 }
 
 async function flushPromises(): Promise<void> {
@@ -92,13 +82,13 @@ function HookList({ count }: { count: number }): React.JSX.Element {
 }
 
 beforeEach(() => {
-  resetLocalImageSrcStateForTests()
+  resetLocalImageCacheState()
   vi.spyOn(URL, 'createObjectURL').mockReset()
   vi.spyOn(URL, 'revokeObjectURL').mockReset()
 })
 
 afterEach(() => {
-  resetLocalImageSrcStateForTests()
+  resetLocalImageCacheState()
   vi.restoreAllMocks()
 })
 
@@ -242,7 +232,7 @@ describe('loadLocalImageSrc', () => {
     setReadFile(readFile)
 
     const staleLoad = loadLocalImageSrc('diagram.png', '/repo/docs/readme.md')
-    invalidateLocalImageSrcCacheForTests()
+    invalidateLocalImageCache()
     firstRead.resolve(binaryPreview())
 
     await expect(staleLoad).resolves.toBeNull()
@@ -264,7 +254,7 @@ describe('loadLocalImageSrc', () => {
     setReadFile(readFile)
 
     const staleLoad = loadLocalImageSrc('diagram.png', '/repo/docs/readme.md')
-    invalidateLocalImageSrcCacheForTests()
+    invalidateLocalImageCache()
     const newerLoad = loadLocalImageSrc('diagram.png', '/repo/docs/readme.md')
 
     secondRead.resolve(binaryPreview('AQ=='))
@@ -276,56 +266,6 @@ describe('loadLocalImageSrc', () => {
     )
     expect(readFile).toHaveBeenCalledTimes(2)
     expect(URL.revokeObjectURL).not.toHaveBeenCalledWith('blob:newer')
-  })
-
-  it('does not retain a read that resolves after its preview lease is released', async () => {
-    const read = deferred<PreviewResult>()
-    const readFile = vi.fn().mockReturnValue(read.promise)
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:released')
-    setReadFile(readFile)
-
-    const pending = loadLocalImageSrc('diagram.png', '/repo/docs/readme.md')
-    releaseByPath('diagram.png', '/repo/docs/readme.md')
-    read.resolve(binaryPreview())
-
-    await expect(pending).resolves.toBeNull()
-    expect(blobUrlCache.size).toBe(0)
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:released')
-  })
-
-  it('starts a fresh read when a released lease becomes visible again', async () => {
-    const firstRead = deferred<PreviewResult>()
-    const secondRead = deferred<PreviewResult>()
-    const readFile = vi
-      .fn()
-      .mockReturnValueOnce(firstRead.promise)
-      .mockReturnValueOnce(secondRead.promise)
-    vi.spyOn(URL, 'createObjectURL')
-      .mockReturnValueOnce('blob:fresh')
-      .mockReturnValueOnce('blob:stale')
-    setReadFile(readFile)
-
-    const stale = loadLocalImageSrc('diagram.png', '/repo/docs/readme.md')
-    releaseByPath('diagram.png', '/repo/docs/readme.md')
-    const fresh = loadLocalImageSrc('diagram.png', '/repo/docs/readme.md')
-    expect(readFile).toHaveBeenCalledTimes(2)
-
-    secondRead.resolve(binaryPreview('AQ=='))
-    await expect(fresh).resolves.toBe('blob:fresh')
-    firstRead.resolve(binaryPreview())
-    await expect(stale).resolves.toBeNull()
-    expect(blobUrlCache.size).toBe(1)
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:stale')
-  })
-
-  it('cleans version metadata for released unique paths', () => {
-    for (let index = 0; index < 500; index += 1) {
-      const path = `/repo/docs/image-${index}.png`
-      releaseByPath(path, '/repo/docs/readme.md')
-      expect(getLocalImageCacheKeyVersion(getLocalImageCacheKey(path, undefined, undefined))).toBe(
-        0
-      )
-    }
   })
 
   it('fails closed when pinned previews already consume the entry or byte budget', () => {
@@ -485,12 +425,7 @@ describe('useLocalImageSrc runtime owner', () => {
     runtimeContext: RuntimeFileOperationArgs
   }): null {
     useEffect(() => {
-      const key = getLocalImageSrcCacheKey(imageSrc, documentPath, null, runtimeContext)
-      return () => {
-        if (key) {
-          releaseLocalImageSrcByKey(key)
-        }
-      }
+      return acquireLocalImageSrcLease(imageSrc, documentPath, null, runtimeContext)
     }, [runtimeContext])
     return null
   }

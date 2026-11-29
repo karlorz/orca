@@ -8,11 +8,11 @@ import {
   invalidateEnvironmentStoreObservation
 } from './runtime-environment-store-observation'
 import { RuntimeEnvironmentReconciliationRecordSchema } from '../host-catalog/runtime-environment-reconciliation-record'
+import { OrcadSshDeploymentLinkSchema } from '../host-catalog/runtime-environment-schemas'
 import { readEnvironmentStoreRecords } from './runtime-environment-store-records'
 import {
   getPreferredLoopbackRuntimePort,
   KnownRuntimeEnvironmentSchema,
-  RuntimeSshTunnelLinkSchema,
   RuntimeAccessEndpointSchema,
   RuntimeSshAccessLinkSchema,
   RuntimeSshAccessOperationSchema,
@@ -47,7 +47,7 @@ const SidecarEntrySchema = lazyZodSchema(() =>
     pendingSshAccessOperation: RuntimeSshAccessOperationSchema.optional(),
     // The managed SSH deployment's tunnel, without a `kind` so older builds read it unchanged.
     // WSL deployments live in wsl-host-deployment-store instead.
-    orcadDeployment: RuntimeSshTunnelLinkSchema.optional(),
+    orcadDeployment: OrcadSshDeploymentLinkSchema.omit({ kind: true }).optional(),
     // A rollback to a snapshot older than this would discard the migrated catalog.
     orcadMigratedAt: z.string().datetime().optional(),
     // Keeps the overlaid pairing revision monotonic after the access that raised it is removed.

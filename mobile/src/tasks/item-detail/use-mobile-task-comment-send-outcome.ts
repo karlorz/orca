@@ -53,24 +53,26 @@ export function useMobileTaskCommentSendOutcome(model: {
     threadRef.current = detailPayload
   }, [detailPayload])
 
-  useEffect(() => {
-    const unconfirmed = outcome?.unconfirmed
-    if (!unconfirmed || openItem !== outcome.item || !detailPayload) {
-      return
-    }
-    // Matching text alone could be someone else's identical comment; without proof of authorship the draft stays.
-    const landed = detailPayload.comments.some(
+  const unconfirmed = outcome?.unconfirmed
+  // Matching text alone could be someone else's identical comment; require authorship and time evidence.
+  const landed = Boolean(
+    unconfirmed &&
+    openItem === outcome?.item &&
+    detailPayload?.comments.some(
       (comment) =>
         comment.viewerDidAuthor === true &&
         !unconfirmed.send.priorIds.has(String(comment.id)) &&
         Date.parse(comment.createdAt ?? '') >= unconfirmed.send.startedAt - SEND_CLOCK_SKEW_MS &&
         sameCommentText(comment.body, unconfirmed.postedBody)
     )
-    if (landed) {
-      unconfirmed.clearDraft()
-      setOutcome(null)
+  )
+  const cleared = useRef<CommentSendOutcome | null>(null)
+  useEffect(() => {
+    if (landed && outcome && cleared.current !== outcome) {
+      cleared.current = outcome
+      outcome.unconfirmed?.clearDraft()
     }
-  }, [detailPayload, openItem, outcome])
+  }, [landed, outcome])
 
   const beginCommentSend = useCallback((item: ActionableTaskItem): CommentSend => {
     setOutcome(null)
@@ -103,7 +105,9 @@ export function useMobileTaskCommentSendOutcome(model: {
 
   return {
     commentSendNotice:
-      outcome && outcome.item === openItem ? { slot: outcome.slot, text: outcome.notice } : null,
+      outcome && outcome.item === openItem && !landed
+        ? { slot: outcome.slot, text: outcome.notice }
+        : null,
     beginCommentSend,
     holdUnconfirmedCommentSend,
     noteCommentNotSent

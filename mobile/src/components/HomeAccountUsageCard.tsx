@@ -1,6 +1,7 @@
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
-import { View, Text, Pressable, StyleSheet } from 'react-native'
+import { View, Text, Pressable } from 'react-native'
 import { spacing, radii } from '../theme/mobile-theme'
 import { UsageProviderIcon } from './UsageProviderIcon'
 import {
@@ -34,6 +35,8 @@ export function HomeAccountUsageCard({
   now: number
   onPress: () => void
 }) {
+  const t = useMobileTranslation()
+
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
   const claudeActiveId = snapshot.claude.activeAccountId
@@ -67,18 +70,20 @@ export function HomeAccountUsageCard({
             </View>
             <View style={styles.info}>
               <Text style={styles.email} numberOfLines={1}>
-                {descriptor.managed ? (active?.email ?? 'System default') : descriptor.label}
+                {descriptor.managed
+                  ? (active?.email ?? t('fork.HomeAccountUsageCard.b0459211f9', 'System default'))
+                  : descriptor.label}
               </Text>
               {descriptor.managed ? (
                 <View style={styles.bars}>
                   <UsageBar
-                    label="5h"
+                    label={t('fork.HomeAccountUsageCard.3c4e417f8d', '5h')}
                     usedPercent={sessionBar.usedPercent}
                     unavailable={sessionBar.unavailable}
                     loading={sessionBar.loading}
                   />
                   <UsageBar
-                    label="7d"
+                    label={t('fork.HomeAccountUsageCard.a7c742643c', '7d')}
                     usedPercent={weeklyBar.usedPercent}
                     unavailable={weeklyBar.unavailable}
                     loading={weeklyBar.loading}

@@ -8,6 +8,7 @@ export const DEFAULT_MAX_QUEUED_CHARS = 1024 * 1024
 
 export type BoundedLogFileWriterOptions = {
   readonly filePath: string
+  readonly prepare?: () => Promise<void>
   readonly maxBytes: number
   /** Includes the active file; one disables rotation. */
   readonly maxFiles: number
@@ -48,6 +49,7 @@ export function createBoundedLogFileWriter(
   let inFlight: { start: number; done: Promise<void> } | null = null
   let timer: NodeJS.Timeout | null = null
   let closed = false
+  let preparation: Promise<void> | undefined
 
   function nextIndex(): number {
     return headIndex + queue.length
@@ -133,6 +135,17 @@ export function createBoundedLogFileWriter(
     let written = true
     try {
       const text = render(items)
+      if (opts.prepare) {
+        const preparing = (preparation ??= opts.prepare())
+        try {
+          await preparing
+        } catch (error) {
+          if (preparation === preparing) {
+            preparation = undefined
+          }
+          throw error
+        }
+      }
       const size = await fileSize()
       // Avoid empty rotated files on new installations.
       if (maxFiles > 1 && size > 0 && size + Buffer.byteLength(text, 'utf8') > maxBytes) {

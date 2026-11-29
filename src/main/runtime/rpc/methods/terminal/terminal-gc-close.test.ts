@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { ptyIncarnationById } from '../../../../ipc/pty/provider/ownership-state'
 import { stopAndWaitPtyFromRuntimeController } from '../../../../ipc/pty/runtime/kill'
 import type { PtyRuntimeControllerDeps } from '../../../../ipc/pty/runtime/controller-deps'
@@ -273,7 +273,12 @@ function realCloseHost(state: {
 }
 
 describe('terminal.close GC idle fence', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW_MS)
+  })
   afterEach(() => {
+    vi.useRealTimers()
     ptyIncarnationById.delete('pty-1')
   })
 

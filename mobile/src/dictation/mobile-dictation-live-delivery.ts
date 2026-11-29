@@ -19,24 +19,37 @@ export function createMobileDictationLiveDelivery(target: {
   let chain = Promise.resolve()
   let final: Promise<'unused' | 'inserted' | 'failed' | 'cancelled'> | undefined
   const apply = (text: string): boolean => {
-    if (failed || cancelled) return false
+    if (failed || cancelled) {
+      return false
+    }
     if (target.replaceChat) {
       const inserted = target.replaceChat(text)
       failed = !inserted
       applied ||= inserted
-      if (inserted) spoken = text
+      if (inserted) {
+        spoken = text
+      }
       return inserted
     }
     const sendTerminal = target.sendTerminal
-    if (!sendTerminal) return false
+    if (!sendTerminal) {
+      return false
+    }
     applied ||= text.length > 0
     chain = chain.then(async () => {
-      if (failed || cancelled) return
+      if (failed || cancelled) {
+        return
+      }
       const delta = computeMobileLivePtyPayload({ previousSpoken: spoken, nextSpoken: text })
-      if (!delta.payload) return
+      if (!delta.payload) {
+        return
+      }
       try {
-        if (await sendTerminal(delta.payload)) spoken = delta.spoken
-        else failed = true
+        if (await sendTerminal(delta.payload)) {
+          spoken = delta.spoken
+        } else {
+          failed = true
+        }
       } catch {
         failed = true
       }
@@ -45,15 +58,22 @@ export function createMobileDictationLiveDelivery(target: {
   }
   return {
     snapshot(snapshot: MobileDictationLiveSnapshot): boolean {
-      if (cancelled || final || snapshot.live !== true || !Number.isInteger(snapshot.revision))
+      if (cancelled || final || snapshot.live !== true || !Number.isInteger(snapshot.revision)) {
         return false
+      }
       if (snapshot.dictationId && snapshot.dictationId !== dictationId) {
-        if (retiredIds.has(snapshot.dictationId)) return false
-        if (dictationId) retiredIds.add(dictationId)
+        if (retiredIds.has(snapshot.dictationId)) {
+          return false
+        }
+        if (dictationId) {
+          retiredIds.add(dictationId)
+        }
         dictationId = snapshot.dictationId
         revision = 0
       }
-      if (snapshot.revision === undefined || snapshot.revision <= revision) return false
+      if (snapshot.revision === undefined || snapshot.revision <= revision) {
+        return false
+      }
       revision = snapshot.revision
       return apply(resolveMobileLiveSpoken({ ...snapshot, previousSpoken: spoken }))
     },
@@ -62,12 +82,20 @@ export function createMobileDictationLiveDelivery(target: {
     },
     finish(text: string): Promise<'unused' | 'inserted' | 'failed' | 'cancelled'> {
       final ??= (async () => {
-        if (cancelled) return 'cancelled'
-        if (failed) return 'failed'
-        if (!applied) return 'unused'
+        if (cancelled) {
+          return 'cancelled'
+        }
+        if (failed) {
+          return 'failed'
+        }
+        if (!applied) {
+          return 'unused'
+        }
         apply(text)
         await chain
-        if (cancelled) return 'cancelled'
+        if (cancelled) {
+          return 'cancelled'
+        }
         // A rewrite with no safe terminal prefix cannot be applied without risking other input.
         return failed || spoken !== text ? 'failed' : 'inserted'
       })()

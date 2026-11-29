@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/orca-profiles/constants'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import { brandEphemeralSetupTerminalWorktreeId } from '../../../../shared/workspace-setup/ephemeral-setup-terminal-worktree-id'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import {

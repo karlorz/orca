@@ -2,7 +2,10 @@ import type { ParsedFileLinkLocation } from '../../../../src/shared/file-links/f
 import type { RuntimeNativeChatFileContext } from '../../../../src/shared/native-chat/file-access/native-chat-file-context'
 import type { RuntimeTerminalPathResolution } from '../../../../src/shared/terminal/runtime-terminal-file-path'
 import { filesystemPathToFileUri } from '../../../../src/shared/file-links/file-uri-path'
-import { createMobileFilePreviewHref, lastNonEmptyPathSegment } from '../preview/mobile-file-preview-route'
+import {
+  createMobileFilePreviewHref,
+  lastNonEmptyPathSegment
+} from '../preview/mobile-file-preview-route'
 import { classifyMobileArtifact } from '../preview/mobile-artifact-kind'
 import { fileTapOpenRun } from './mobile-file-tap-operations'
 import { terminalArtifactPathResolve as fileTapPathResolve } from '../preview/mobile-file-preview-operations'

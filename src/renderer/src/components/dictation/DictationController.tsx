@@ -28,14 +28,13 @@ import {
   type DictationFailureKind,
   showMicrophoneDisconnectedToast,
   showMicrophoneFallbackToast,
-  showNoSpeechDetectedToast,
-  showSpeechErrorToast
+  showNoSpeechDetectedToast
 } from './dictation-toasts'
 import { useHoldDictationGesture } from './use-hold-dictation-gesture'
 import { publishDictationMeter } from './dictation-meter-store'
 import { useDictationSilenceStop } from './use-dictation-silence-stop'
 import { stopAfterSilenceSeconds } from '../../../../shared/speech/dictation/dictation-silence-stop'
-import { useDictationSpeechEvents } from './use-dictation-speech-events'
+import { useDictationSessionSpeechEvents } from './use-dictation-session-speech-events'
 import { useDictationSpeechModelSetup } from './use-dictation-speech-model-setup'
 import { shouldHoldForCleanup, useDictationCleanup } from './use-dictation-cleanup'
 import { NO_DICTATION_LIVE_TEXT } from '@/store/slices/dictation/dictation'
@@ -410,52 +409,18 @@ export function DictationController() {
     () => void stopDictation()
   )
 
-  useDictationSpeechEvents({
-    currentSessionId: () => sessionRef.current.sessionId,
-    onLiveText: (text) => {
-      const live = liveSessionRef.current
-      if (live?.sessionId === sessionRef.current.sessionId) {
-        if (text.tentative) {
-          live.tentative = text.tentative
-        }
-        if (keptRef.current?.deliver.partial(text.tentative)) {
-          setLiveText(NO_DICTATION_LIVE_TEXT)
-          return
-        }
-      }
-      setLiveText(text)
-    },
-    onFinal: (text) => {
-      dispatch({ type: 'final-text' })
-      if (liveSessionRef.current) {
-        liveSessionRef.current.tentative = ''
-      }
-      deliverRef.current?.(text)
-    },
-    onStopped: (sessionId) => {
-      stoppedSessions.record(sessionId)
-      if (
-        liveSessionRef.current?.sessionId === sessionId &&
-        sessionRef.current.sessionId === sessionId &&
-        (sessionRef.current.phase === 'listening' || sessionRef.current.phase === 'starting')
-      ) {
-        void stopDictation()
-      }
-    },
-    onError: (sessionId, error) => {
-      liveSessionRef.current = null
-      const { run } = dispatch({ type: 'abandon' })
-      stopCapture()
-      discardBufferedAudio()
-      void (async () => {
-        await window.api.speech.stopDictation(sessionId).catch(() => undefined)
-        await stoppedSessions.wait(sessionId)
-        if (sessionRef.current.run !== run) {
-          return
-        }
-        showFailure('transcribe', () => showSpeechErrorToast(error))
-      })()
-    }
+  useDictationSessionSpeechEvents({
+    sessionRef,
+    liveSessionRef,
+    keptRef,
+    deliverRef,
+    stoppedSessions,
+    setLiveText,
+    dispatch,
+    stopDictation,
+    stopCapture,
+    discardBufferedAudio,
+    showFailure
   })
 
   return (

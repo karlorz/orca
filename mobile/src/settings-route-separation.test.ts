@@ -21,10 +21,15 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'android', Version: 34 }
 }))
 
+vi.mock('expo-localization', () => ({
+  getLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }],
+  useLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }]
+}))
+
 vi.mock('expo-router', () => ({
   useRouter: () => ({
     push: (route: string) => pushedRoutes.push(route),
-    back: () => backCalled.push(Date.now())
+    back: () => backCalled.push(1)
   }),
   useFocusEffect: vi.fn()
 }))
@@ -54,8 +59,9 @@ vi.mock('lucide-react-native', () => {
   }
 })
 
-vi.mock('../src/settings/settings-app-update-section', () => ({
-  SettingsAppUpdateSection: () => null
+vi.mock('../src/app-update/app-update-runtime', () => ({
+  installedAppVersion: '0.0.72',
+  useAppUpdateState: () => ({ available: false })
 }))
 
 vi.mock('./host-credentials/host-credential-cleanup', () => ({
@@ -65,6 +71,7 @@ vi.mock('./host-credentials/host-credential-cleanup', () => ({
 
 vi.mock('./host-catalog/host-store', () => ({
   loadHosts: vi.fn(async () => []),
+  peekHosts: vi.fn(() => []),
   retryPendingHostCredentialCleanup: vi.fn(async () => ({
     remainingIds: [],
     storageUnreadable: false
@@ -92,7 +99,7 @@ vi.mock('../src/dictation/mobile-dictation-setup', () => ({
   isModelInFlight: vi.fn(() => false)
 }))
 
-vi.mock('../src/components/BottomDrawer', () => ({
+vi.mock('../src/components/bottom-drawer/BottomDrawer', () => ({
   BottomDrawer: ({ children }: { children?: unknown }) => children
 }))
 

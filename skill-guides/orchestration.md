@@ -97,7 +97,6 @@ The injected preamble is authoritative. A dispatched worker must:
 A direct user instruction after completion starts new user-owned work and takes
 precedence over the idle rule. Do not reuse the settled lifecycle IDs.
 
-
 ## Recipe
 
 `ORCA` stands for the executable you used to run `skills get`; type it in its

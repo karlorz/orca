@@ -46,7 +46,9 @@ export function runInstallDevCli(options = {}) {
 
   try {
     if (lstatSync(commandPath).isSymbolicLink() && !existsSync(commandPath)) {
-      error(`[orca-dev] ${commandPath} points to a removed checkout. Point it at this checkout with:\n  sudo ln -sf ${source} ${commandPath}`)
+      error(
+        `[orca-dev] ${commandPath} points to a removed checkout. Point it at this checkout with:\n  sudo ln -sf ${source} ${commandPath}`
+      )
       return { outcome: 'dangling-symlink' }
     }
   } catch {

@@ -71,7 +71,11 @@ export function bindDeferredColdRestoreAndSnapshot(session: ConnectPanePtySessio
     }
     const captured = startup.sleepingRecordEntry
     // Keep the finished handle for another explicit Resume workspace action.
-    if (captured && (isPassiveCompletedHibernationEvidence(captured.record) || captured.record.restoreOnTabOpenOnly === true)) {
+    if (
+      captured &&
+      (isPassiveCompletedHibernationEvidence(captured.record) ||
+        captured.record.restoreOnTabOpenOnly === true)
+    ) {
       return
     }
     if (captured && state.sleepingAgentSessionsByPaneKey[captured.paneKey] !== captured.record) {

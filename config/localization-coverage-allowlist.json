@@ -1,82 +1,5 @@
 [
   {
-    "filePath": "src/renderer/src/components/settings/appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "Idioma",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "Langue",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "언어",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "言語",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "語言",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "语言",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/terminal-advanced-platform-search.ts",
-    "kind": "object-property:keywords",
-    "text": "ghostty",
-    "dynamic": false,
-    "count": 2
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/terminal-advanced-platform-search.ts",
-    "kind": "object-property:keywords",
-    "text": "Ghostty",
-    "dynamic": false,
-    "count": 2
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/terminal-pane-appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "ghostty",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/terminal-pane-appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "Ghostty",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/sidebar/worktree-card-meta-row.tsx",
-    "kind": "jsx-attribute:label",
-    "text": "sidebar",
-    "dynamic": false,
-    "count": 1
-  },
-  {
     "filePath": "src/renderer/src/components/onboarding/OnboardingLanguageSwitcher.tsx",
     "kind": "jsx-text",
     "text": "Switch language",
@@ -94,48 +17,6 @@
     "filePath": "src/renderer/src/component-fixtures/component-fixture-explorer.tsx",
     "kind": "jsx-text",
     "text": "fixtures · files named *.fixture.tsx under src/renderer/src",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/ChatFontFamilySetting.tsx",
-    "kind": "jsx-text",
-    "text": "fontFamily",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/chat-appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "chat",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/chat-appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "font",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/chat-appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "family",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/chat-appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "typeface",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "src/renderer/src/components/settings/chat-appearance-search.ts",
-    "kind": "object-property:keywords",
-    "text": "typography",
     "dynamic": false,
     "count": 1
   },
@@ -578,5 +459,29 @@
   {
     "filePath": "src/shared/bots/bot-item-ask-advice.ts",
     "reason": "Agent mail for item asks."
+  },
+  {
+    "filePath": "src/renderer/src/components/ui/ShortcutKeyCombo.tsx",
+    "kind": "object-property:tooltip",
+    "text": "gap-0.5",
+    "dynamic": false,
+    "count": 1,
+    "reason": "CVA variant stores Tailwind classes, not tooltip copy."
+  },
+  {
+    "filePath": "src/renderer/src/components/ui/ShortcutKeyCombo.tsx",
+    "kind": "object-property:tooltip",
+    "text": "min-w-0 border-background/30 bg-background/10 px-1 py-0 text-3xs text-background shadow-none",
+    "dynamic": false,
+    "count": 1,
+    "reason": "CVA variant stores Tailwind classes, not tooltip copy."
+  },
+  {
+    "filePath": "src/renderer/src/components/ui/ShortcutKeyCombo.tsx",
+    "kind": "object-property:tooltip",
+    "text": "mx-0 text-3xs text-background/70",
+    "dynamic": false,
+    "count": 1,
+    "reason": "CVA variant stores Tailwind classes, not tooltip copy."
   }
 ]

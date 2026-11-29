@@ -1,3 +1,4 @@
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ListGroup, ListRow, SectionHeader } from '../components/list/ListGroup'
@@ -21,6 +22,8 @@ import { troubleshootScreenStylesSheet } from './troubleshoot-screen-styles'
  * next update check.
  */
 export function UpdateRepoOverrideRow() {
+  const t = useMobileTranslation()
+
   const styles = useThemedStyles(troubleshootScreenStylesSheet)
   const buildRepo = buildTimeMobileUpdateRepo()
   const [override, setOverride] = useState<string | null>(null)
@@ -50,7 +53,9 @@ export function UpdateRepoOverrideRow() {
   const effective = override ?? buildRepo
   return (
     <View>
-      <SectionHeader title="Update source (development)" />
+      <SectionHeader
+        title={t('fork.update.repo.override.row.fd81cbfa39', 'Update source (development)')}
+      />
       <ListGroup style={styles.group}>
         {MOBILE_UPDATE_REPO_ALLOW_LIST.map((repo) => (
           <ListRow
@@ -74,7 +79,9 @@ export function UpdateRepoOverrideRow() {
         onPress={() => choose(null)}
         disabled={override === null}
       >
-        <Text style={styles.diagnosticButtonLabel}>Reset to default</Text>
+        <Text style={styles.diagnosticButtonLabel}>
+          {t('fork.update.repo.override.row.bc5b45ae7b', 'Reset to default')}
+        </Text>
       </Pressable>
     </View>
   )

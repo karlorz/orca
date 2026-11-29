@@ -6,9 +6,7 @@ import {
   generateKeyPair,
   publicKeyToBase64
 } from '../../../shared/remote-runtime/e2ee/node/e2ee-crypto'
-import {
-  encodePairingOffer
-} from '../../../shared/remote-runtime/pairing/pairing'
+import { encodePairingOffer } from '../../../shared/remote-runtime/pairing/pairing'
 import type { PairingOffer } from '../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { addEnvironmentFromPairingCode } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
 import {

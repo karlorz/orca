@@ -51,7 +51,11 @@ export function CloneStep({
   const canBrowseRemoteDestination = isRemoteClone
   const useLocalFilesystemBrowser = !isRemoteClone && shouldUseInAppLocalFolderPicker()
   const canBrowseInAppDestination = canBrowseRemoteDestination || useLocalFilesystemBrowser
-  const canClone = !!cloneUrl.trim() && !!cloneDestination.trim() && (!cloneFolder || !!cloneFolder.name.trim()) && !isCloning
+  const canClone =
+    !!cloneUrl.trim() &&
+    !!cloneDestination.trim() &&
+    (!cloneFolder || !!cloneFolder.name.trim()) &&
+    !isCloning
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault()
@@ -146,18 +150,12 @@ export function CloneStep({
               disabled={isCloning || (disableDestinationPicker && !canBrowseInAppDestination)}
               title={
                 canBrowseInAppDestination
-                  ? t(
-                      'auto.components.sidebar.AddRepoSteps.a93ef169b5',
-                      'Browse host filesystem'
-                    )
+                  ? t('auto.components.sidebar.AddRepoSteps.a93ef169b5', 'Browse host filesystem')
                   : t('auto.components.sidebar.AddRepoSteps.569326d9cc', 'Choose folder')
               }
               aria-label={
                 canBrowseInAppDestination
-                  ? t(
-                      'auto.components.sidebar.AddRepoSteps.a93ef169b5',
-                      'Browse host filesystem'
-                    )
+                  ? t('auto.components.sidebar.AddRepoSteps.a93ef169b5', 'Browse host filesystem')
                   : t('auto.components.sidebar.AddRepoSteps.569326d9cc', 'Choose folder')
               }
             >

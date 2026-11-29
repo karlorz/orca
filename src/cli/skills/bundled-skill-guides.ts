@@ -4752,7 +4752,6 @@ const ORCHESTRATION_MARKDOWN = [
   "A direct user instruction after completion starts new user-owned work and takes",
   "precedence over the idle rule. Do not reuse the settled lifecycle IDs.",
   "",
-  "",
   "## Recipe",
   "",
   "`ORCA` stands for the executable you used to run `skills get`; type it in its",
@@ -5244,7 +5243,6 @@ const ORCHESTRATION_PLACEMENT_AND_REMOTE_REFERENCE_MARKDOWN = [
   "is the intended parent first; use an exact repo for independent creation when",
   "the coordinator belongs to another project.",
   "",
-  "",
 ].join('\n')
 
 // oxfmt-ignore
@@ -5375,7 +5373,6 @@ const ORCHESTRATION_RECOVERY_AND_CLEANUP_REFERENCE_MARKDOWN = [
   "`stop_unknown`, or `worker-abandon` does not prove the editor stopped. Resolve",
   "that state through the owning execution host before starting a replacement with",
   "the verified exact workspace selector. Never stop unrelated workspace terminals.",
-  "",
   "",
 ].join('\n')
 

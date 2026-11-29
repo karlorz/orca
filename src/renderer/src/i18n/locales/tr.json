@@ -784,6 +784,7 @@
     "chat": {
       "permissionsAgentsLink": "Ayarlar → Ajanlar",
       "permissionsTitle": "Yeni sohbetlerin izinleri",
+      "permissionsAgentList": "Yeni sohbetlerin izinleri, ajana göre",
       "permissionsDescription": "Yalnızca yeni sohbetler için geçerlidir. Ajana özel varsayılanlar Ayarlar → Ajanlar bölümündedir.",
       "description": "Sohbetlerin görünümünü ve davranışını seçin.",
       "names": {
@@ -7529,7 +7530,6 @@
           "3d4acbe693": "Git URL'si",
           "5b2ea674b1": "Git URL'sini girin ve nereye klonlanacağını seçin.",
           "c05f88a31f": "URL'den klonla",
-          "fe8e629fe3": "Bir dizine gidin ve seçmek için Seç'e tıklayın.",
           "df8b0e6c22": "Proje SSH sunucusunda eklendi",
           "3e64e8a70d": "Bağlantı başarısız oldu",
           "32a7256d85": "Klonla",
@@ -13937,8 +13937,6 @@
           "rcDescription": "Kararlı sürümden önce yayımlanan sürüm adayları.",
           "hourlyLabel": "Saatlik",
           "hourlyDescription": "main dalından her saat derlenir.",
-          "dailyLabel": "Günlük",
-          "dailyDescription": "main dalından günde bir kez derlenir.",
           "adhocLabel": "Tek seferlik",
           "adhocDescription": "Değişiklikleri birleştirilmeden önce denemek için bir daldan üretilen tek seferlik sürümler.",
           "devChannelPlatforms": "macOS ve Windows",

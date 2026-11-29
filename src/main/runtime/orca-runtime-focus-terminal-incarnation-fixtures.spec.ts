@@ -1,15 +1,27 @@
-import './orca-runtime-test-lifecycle.spec'
 import type { TerminalPaneLayoutNode } from '../../shared/workspace-layout/terminal-tab-types'
-import type { RuntimeStore } from './construction/runtime-store-contract'
-import { vi } from 'vitest'
-import { createMobileCreateTestNotifier } from './orca-runtime-test-scenario-builders.spec'
-import { OrcaRuntimeService } from './orca-runtime-test-mocks.spec'
+import { afterEach, vi } from 'vitest'
+import { setRuntimeDesktopSurface } from './construction/runtime-desktop-surface'
+import { bindPaneFirst } from './terminal/layout/bind-first-pane.test-fixture'
+
+afterEach(() => setRuntimeDesktopSurface(null))
+
+function installLiveSurface(): void {
+  setRuntimeDesktopSurface({
+    showNotification: () => false,
+    hasWindow: () => true,
+    hasLiveRenderer: () => true,
+    sendToWindow: () => true,
+    requestRenderer: () => Promise.reject(new Error('unexpected renderer request'))
+  })
+}
+import { OrcaRuntimeService } from './orca-runtime'
 import {
+  createMobileCreateTestNotifier,
   HEADLESS_LEAF_ID,
   TEST_WORKTREE_ID,
   makeRuntimeStoreWithWorkspaceSession,
   makeWorkspaceSessionWithHeadlessTerminal
-} from './orca-runtime-test-fixtures.spec'
+} from './terminal/focus/session-owner-runtime.test-fixture'
 
 // Why: the focus-path regressions share these graph fixtures; keeping them here holds the test
 // file under the max-lines limit without dropping a case.
@@ -114,12 +126,12 @@ export function makeOwnerRuntime(): {
 } {
   const session = makeWorkspaceSessionWithHeadlessTerminal()
   const { runtimeStore } = makeRuntimeStoreWithWorkspaceSession(session)
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The shared fixture implements RuntimeStore; its legacy Mock return type loses callable signatures.
-  const runtime = new OrcaRuntimeService(runtimeStore as RuntimeStore)
+  const runtime = new OrcaRuntimeService(runtimeStore)
+  installLiveSurface()
   runtime.attachWindow(1)
   runtime.syncWindowGraph(1, { tabs: [], leaves: [] })
 
-  const focusTerminal = vi.fn()
+  const focusTerminal = vi.fn(() => true)
   const revealTerminalSession = vi.fn().mockResolvedValue({
     tabId: TAB_ID,
     identity: { worktreeId: WORKTREE_ID, tabId: TAB_ID, leafId: HEADLESS_LEAF_ID, ptyId: PTY_ID },
@@ -129,6 +141,13 @@ export function makeOwnerRuntime(): {
   const notifier = createMobileCreateTestNotifier(vi.fn())
   runtime.setNotifier({ ...notifier, focusTerminal, revealTerminalSession })
 
+  bindPaneFirst(runtime, {
+    ptyId: PTY_ID,
+    worktreeId: WORKTREE_ID,
+    tabId: TAB_ID,
+    leafId: HEADLESS_LEAF_ID,
+    incarnationId: INCARNATION_ID
+  })
   runtime.registerPty(PTY_ID, WORKTREE_ID, null, {
     tabId: TAB_ID,
     leafId: HEADLESS_LEAF_ID,
@@ -162,10 +181,17 @@ export function makeRetainedHandleRuntime(): {
 } {
   const session = makeWorkspaceSessionWithHeadlessTerminal()
   const { runtimeStore } = makeRuntimeStoreWithWorkspaceSession(session)
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The shared fixture implements RuntimeStore; its legacy Mock return type loses callable signatures.
-  const runtime = new OrcaRuntimeService(runtimeStore as RuntimeStore)
+  const runtime = new OrcaRuntimeService(runtimeStore)
+  installLiveSurface()
   runtime.attachWindow(1)
 
+  bindPaneFirst(runtime, {
+    ptyId: RENDERER_PTY_ID,
+    worktreeId: WORKTREE_ID,
+    tabId: RENDERER_TAB_ID,
+    leafId: RENDERER_LEAF_ID,
+    incarnationId: RENDERER_INCARNATION_ID
+  })
   runtime.registerPty(RENDERER_PTY_ID, WORKTREE_ID, null, {
     tabId: RENDERER_TAB_ID,
     leafId: RENDERER_LEAF_ID,
@@ -206,7 +232,7 @@ export function makeRetainedHandleRuntime(): {
 
   let onDeferredMutation: (() => void) | null = null
   const activations: string[] = []
-  const focusTerminal = vi.fn()
+  const focusTerminal = vi.fn(() => true)
   const createTerminal = vi.fn()
   const revealTerminalSession = vi.fn(
     async (
@@ -296,12 +322,19 @@ export function makeAdoptedOwnerRuntime(options: { split?: boolean } = {}): {
 } {
   const session = makeWorkspaceSessionWithHeadlessTerminal()
   const { runtimeStore } = makeRuntimeStoreWithWorkspaceSession(session)
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The shared fixture implements RuntimeStore; its legacy Mock return type loses callable signatures.
-  const runtime = new OrcaRuntimeService(runtimeStore as RuntimeStore)
+  const runtime = new OrcaRuntimeService(runtimeStore)
+  installLiveSurface()
   runtime.attachWindow(1)
 
   // The PTY is live first; the renderer then adopts it under its own tab, exactly as an
   // adopted existing tab arrives over the CLI.
+  bindPaneFirst(runtime, {
+    ptyId: PTY_ID,
+    worktreeId: WORKTREE_ID,
+    tabId: ADOPTED_TAB_ID,
+    leafId: ADOPTED_LEAF_ID,
+    incarnationId: INCARNATION_ID
+  })
   runtime.registerPty(PTY_ID, WORKTREE_ID, null, {
     tabId: ADOPTED_TAB_ID,
     leafId: ADOPTED_LEAF_ID,
@@ -353,7 +386,7 @@ export function makeAdoptedOwnerRuntime(options: { split?: boolean } = {}): {
 
   let onDeferredMutation: (() => void) | null = null
   const activations: string[] = []
-  const focusTerminal = vi.fn()
+  const focusTerminal = vi.fn(() => true)
   const createTerminal = vi.fn()
   const revealTerminalSession = vi.fn(
     async (

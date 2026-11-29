@@ -1,6 +1,6 @@
 import './dispatch/testing/unused-default-rpc-methods.test-fixture'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { _resetTracerForTests, setActiveSink, type TracerSink } from '../../observability/tracer'
+import { setActiveSink, type TracerSink } from '../../observability/tracer'
 import type { OrcaRuntimeService } from '../orca-runtime'
 import { RpcDispatcher } from './dispatcher'
 import type { RpcRequest } from './core'
@@ -59,7 +59,7 @@ describe('runtime close attribution', () => {
   })
 
   afterEach(() => {
-    _resetTracerForTests()
+    setActiveSink(null)
   })
 
   it.each([

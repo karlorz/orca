@@ -266,7 +266,7 @@ export async function activateBackendRuntime(
   // Stop RPC before cleanup can tear down writers and runtime state.
   registerCleanup(() => rpc.stop())
   await timed('rpc', () => rpc.start())
-  warnIfSiblingProfileRuntimeLive({ thisUserDataPath: runtimeUserDataPath })
+  await warnIfSiblingProfileRuntimeLive({ thisUserDataPath: runtimeUserDataPath })
   worktreeRemovalLifetime.resume(() => runtime.finishInterruptedWorktreeRemovals())
   startOrcadSchedulers(runtime, profileStore, usageClients, registerCleanup)
   connector.connect()

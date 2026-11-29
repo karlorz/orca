@@ -119,7 +119,11 @@ export function resolveAgentLaunchCommand(args: {
   if (!extraTokens.ok) {
     return { ok: false, error: `CLI arguments are invalid: ${extraTokens.error}` }
   }
-  const trailingWithExtra = insertBeforeTerminator(args.agent, trailingTokens.tokens, extraTokens.tokens)
+  const trailingWithExtra = insertBeforeTerminator(
+    args.agent,
+    trailingTokens.tokens,
+    extraTokens.tokens
+  )
   const sourceModels =
     args.sessionOptions && !args.sessionOptions.model && args.agentArgs
       ? analyzeAgentChoiceArgs(args.agent, args.agentArgs).occurrences.filter(

@@ -41,6 +41,7 @@ export abstract class AgentHookServerPaneSleep extends AgentHookServerAuthorityF
     resumed?: Pick<LaunchResumeIdentityEvent, 'agentType' | 'providerSession'>
   ): void {
     const resolved = this.resolvePaneKeyAlias(paneKey)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the server cache holds enriched accepted rows behind the listener's base shape.
     const row = this.state.lastStatusByPaneKey.get(resolved) as
       | EnrichedAgentHookEventPayload
       | undefined

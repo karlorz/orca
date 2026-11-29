@@ -32,7 +32,8 @@ describe('local owner runtime pairing offers', () => {
       pairingUrl: SENTINEL,
       endpoint: 'ws://192.168.1.24:6768',
       deviceId: 'device-1',
-      webClientUrl: null
+      webClientUrl: null,
+      offerExpiresAt: null
     })
 
     const response = await server['handleMessage'](

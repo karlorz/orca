@@ -3,8 +3,7 @@ import { isWindowsSignatureCheckUnavailableFailure } from '../../../shared/updat
 import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 import { getRetainedLinuxPackageManualInstallStatus } from '../linux-package/linux-package-downloaded-status'
 import type { UpdateCheckOptions, UpdateStatus } from '../../../shared/updater/update-status-types'
-import type { UpdateCheckVariant } from './updater-types'
-import { UpdaterStatus } from './updater-status'
+import { UpdaterCheckVariant } from './updater-check-variant'
 import type { UpdaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import {
   AUTO_UPDATE_CHECK_INTERVAL_MS,
@@ -13,36 +12,7 @@ import {
   UPDATE_CHECK_STALL_TIMEOUT_MS
 } from './updater-state'
 
-export abstract class UpdaterCheckState extends UpdaterStatus {
-  protected getOptionsForUpdateCheckVariant(variant: UpdateCheckVariant): UpdateCheckOptions {
-    switch (variant) {
-      case 'perf':
-        return { includePrerelease: true, includePerfPrerelease: true }
-      case 'prerelease':
-        return { includePrerelease: true }
-      case 'default':
-        return { includePrerelease: false }
-    }
-  }
-
-  protected getUpdateCheckVariant(options?: UpdateCheckOptions): UpdateCheckVariant {
-    const teamChannel = this.getTeamUpdatePolicy?.()?.updateChannel
-    if (teamChannel) {
-      return teamChannel === 'rc' ? 'prerelease' : 'default'
-    }
-    if (options?.includePerfPrerelease) {
-      return 'perf'
-    }
-    if (options?.includePrerelease) {
-      return 'prerelease'
-    }
-    // Persisted RC preference applies to routine checks; dev channels still require explicit tags.
-    if (this.getReleaseChannelOverride?.() === 'rc') {
-      return 'prerelease'
-    }
-    return 'default'
-  }
-
+export abstract class UpdaterCheckState extends UpdaterCheckVariant {
   protected launchPendingUserInitiatedCheckAfterInFlight(options: UpdateCheckOptions): void {
     this.pendingUserInitiatedCheckAfterInFlight = null
     setTimeout(() => {

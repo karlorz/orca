@@ -11,7 +11,7 @@ const {
 const {
   createTerminalHostSmokeDiagnostics,
   readTerminalHostEndpointState
-} = require('./terminal-host-smoke-diagnostics.cjs')
+} = require('../../terminal-host-smoke-diagnostics.cjs')
 const {
   daemonProtocolVersion
 } = require('../../../../src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.json')
@@ -159,7 +159,13 @@ async function stopDaemon(daemon, isExited) {
   }
 }
 
-async function runTerminalHostRoundTrip({ command, entry, deadline, scratchPrefix = '/tmp/oth-' }) {
+async function runTerminalHostRoundTrip({
+  command,
+  entry,
+  deadline,
+  scratchPrefix = '/tmp/oth-',
+  shell = '/bin/sh'
+}) {
   // A short path: the socket must fit sun_path.
   const scratch = mkdtempSync(scratchPrefix)
   const socketPath = join(scratch, 'd.sock')
@@ -178,12 +184,8 @@ async function runTerminalHostRoundTrip({ command, entry, deadline, scratchPrefi
     rmSync(scratch, { recursive: true, force: true })
     throw new Error('could not prepare the bootstrap probe (details withheld)')
   }
-  const diagnostics = createTerminalHostSmokeDiagnostics(
-    logFilePath,
-    '/bin/sh',
-    bootstrapPath
-  )
-  const env = { ...process.env, SHELL: '/bin/sh', ORCA_USER_DATA_PATH: join(scratch, 'user-data') }
+  const diagnostics = createTerminalHostSmokeDiagnostics(logFilePath, shell, bootstrapPath)
+  const env = { ...process.env, SHELL: shell, ORCA_USER_DATA_PATH: join(scratch, 'user-data') }
   delete env.ELECTRON_RUN_AS_NODE
   diagnostics.stage('spawn-requested')
   const daemon = spawn(

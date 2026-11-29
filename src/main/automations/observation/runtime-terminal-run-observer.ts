@@ -1,3 +1,8 @@
+import {
+  waitForAgentStart,
+  sleep,
+  isTuiIdleSatisfiedNow
+} from './automation-agent-start-observation'
 import { createAutomationOutputSnapshotBuffer } from '../launch/automation-launch'
 import type {
   AutomationRunCompletionObservation,
@@ -23,9 +28,6 @@ import { readProvenTerminalExit } from '../../runtime/terminal/wait/terminal-wai
 const TERMINAL_SNAPSHOT_LIMIT = 2_000
 
 const AGENT_EVIDENCE_POLL_INTERVAL_MS = 1_000
-const AGENT_START_POLL_INTERVAL_MS = 250
-/** Stay below the runtime's 2s fallback to avoid starting a foreground-process poll. */
-const AGENT_START_PROBE_TIMEOUT_MS = 250
 /** Allow prompt submission delays and SSH startup before declaring the agent unstarted. */
 const AGENT_START_DEADLINE_MS = 2 * 60 * 1000
 /** How long the agent's own `done` must stand before it settles a run whose screen never reads
@@ -133,60 +135,6 @@ function isTerminalWaitTimeout(error: unknown): boolean {
 
 function isGraphUnavailable(error: unknown): boolean {
   return error instanceof Error && error.message === 'runtime_unavailable'
-}
-
-async function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    if (signal.aborted) {
-      reject(new Error('request_aborted'))
-      return
-    }
-    const onAbort = (): void => {
-      clearTimeout(timer)
-      reject(new Error('request_aborted'))
-    }
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort)
-      resolve()
-    }, ms)
-    signal.addEventListener('abort', onAbort, { once: true })
-  })
-}
-
-/** Reuse runtime idle detection across sticky status, pane titles and ready shell prompts. */
-async function isTuiIdleSatisfiedNow(
-  runtime: AutomationRunTerminalHost,
-  handle: string,
-  signal: AbortSignal
-): Promise<boolean> {
-  try {
-    const wait = await runtime.waitForTerminal(handle, {
-      condition: 'tui-idle',
-      timeoutMs: AGENT_START_PROBE_TIMEOUT_MS,
-      signal
-    })
-    return wait.satisfied
-  } catch (error) {
-    if (isTerminalWaitTimeout(error)) {
-      return false
-    }
-    throw error
-  }
-}
-
-async function waitForAgentStart(
-  runtime: AutomationRunTerminalHost,
-  handle: string,
-  signal: AbortSignal,
-  deadlineAt: number
-): Promise<boolean> {
-  while (Date.now() < deadlineAt) {
-    await sleep(AGENT_START_POLL_INTERVAL_MS, signal)
-    if (!(await isTuiIdleSatisfiedNow(runtime, handle, signal))) {
-      return true
-    }
-  }
-  return false
 }
 
 export const AGENT_HOOKS_REVIEW_BLOCKED_ERROR = AUTOMATION_RUN_FAILURE_COPY.hooksReviewBlocked

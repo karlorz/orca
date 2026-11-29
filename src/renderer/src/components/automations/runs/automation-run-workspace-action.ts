@@ -16,6 +16,12 @@ import { buildAutomationRunOpenLayout } from './automation-run-pane-layout'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import type { ActivateAndRevealResult } from '@/lib/workspace/activation/worktree-activation-outcome'
 import type { AutomationsPageActionContext } from '../automations-page-action-context'
+import { launchSleepingAgentSession } from '@/lib/agent-session/resume/sleeping-agent-session-launch'
+import { agentResumeOriginNamesAnotherExecutionHost } from '@/lib/agent-session/resume/sleeping-record-execution-host-scope'
+import {
+  findAutomationRunResumeTarget,
+  findAutomationRunSleepingRecord
+} from './automation-run-resume-target'
 
 let cancelPendingReveal: (() => void) | undefined
 
@@ -172,6 +178,33 @@ export function createAutomationRunWorkspaceAction({
     if (!reveal()) {
       toast.error(workspaceUnavailableMessage())
       return
+    }
+    // A missing paired mirror is unverifiable; only a qualified local run may launch here.
+    if (runWorktree.hostId === 'local' && !ownerEnvironmentId && paneRef && !run.terminalPtyId) {
+      const record = findAutomationRunSleepingRecord(run, appStore)
+      if (
+        record?.worktreeId === run.workspaceId &&
+        !agentResumeOriginNamesAnotherExecutionHost(record.connectionId, runWorktree.hostId)
+      ) {
+        const existing = findAutomationRunResumeTarget(record, appStore)
+        if (existing) {
+          const layout = appStore.terminalLayoutsByTabId[existing.tabId]
+          if (existing.leafId && layout) {
+            appStore.setTabLayout(existing.tabId, { ...layout, activeLeafId: existing.leafId })
+          }
+          appStore.setActiveTab(existing.tabId)
+          appStore.setActiveTabType('terminal', run.workspaceId)
+          return
+        }
+        if (
+          launchSleepingAgentSession(record, {
+            onSessionLaunched: (tabId) =>
+              appStore.setTabCustomTitle(tabId, run.title, { recordInteraction: false })
+          })
+        ) {
+          return
+        }
+      }
     }
     toast.message(runViewState.statusLabel)
   }

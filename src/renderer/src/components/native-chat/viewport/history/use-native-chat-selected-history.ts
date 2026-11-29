@@ -74,6 +74,7 @@ export function useNativeChatSelectedHistory({
         release.current = null
         owesTrim.current = false
       },
+      // oxlint-disable-next-line react-hooks/exhaustive-deps -- A replaced history source must release its lease even though cleanup reads refs only.
       [retainHistory, sourceKey]
     )
   )

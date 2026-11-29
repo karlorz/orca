@@ -80,8 +80,8 @@ export function registerWslDriveUncConversionHandlers(
               event.sender.send('app:restart-committed')
             }
             // Quit, not exit: the window and the store flush the slept panes on the way out.
-            setTimeout(() => {
-              relaunchApp('wsl-drive-conversion')
+            setTimeout(async () => {
+              await relaunchApp('wsl-drive-conversion')
               quitProcess()
             }, 150)
           },

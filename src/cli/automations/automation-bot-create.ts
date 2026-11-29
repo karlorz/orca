@@ -202,7 +202,6 @@ export async function getBotTargetFlags(
   once?: AutomationOnce
 ): Promise<{ bot: Bot; target: AutomationBotTarget } | null> {
   const selector = getOptionalStringFlag(flags, 'bot')
-  const agentEdit = getBotAgentSetupEdit(flags)
   if (!selector) {
     // Only a bot's automations start on events.
     if (flags.has('runs-in') || flags.has('results-to') || flags.has('on') || once) {
@@ -211,14 +210,15 @@ export async function getBotTargetFlags(
         '--runs-in, --results-to, --on and --once need --bot'
       )
     }
-    if (agentEdit) {
+    if (flags.has('agent') || flags.has('effort')) {
       throw new RuntimeClientError(
         'invalid_argument',
-        '--agent, --model and --effort need --bot; a project automation takes --provider.'
+        '--agent and --effort need --bot; a project automation takes --provider and --reasoning-effort.'
       )
     }
     return null
   }
+  const agentEdit = getBotAgentSetupEdit(flags)
   // Either starts runs, so both would run on a schedule nobody asked for beside the events.
   if (on?.length && (flags.has('trigger') || flags.has('schedule'))) {
     throw new RuntimeClientError(

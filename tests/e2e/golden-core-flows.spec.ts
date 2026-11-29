@@ -1,23 +1,28 @@
 import {
-  openSidebarProjectDialog,
+  openSidebarProjectMenu,
   openSidebarWorkspaceComposer
-} from './helpers/sidebar-project-dialog'
-import { chooseFolderInAppBrowserIfShown } from './helpers/in-app-folder-browser'
+} from './workspaces/sidebar/sidebar-project-dialog'
+import { chooseFolderInAppBrowserIfShown } from './desktop/electron-fixtures/in-app-folder-browser'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
-import { test, expect } from './helpers/orca-app'
-import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { expect } from '@stablyai/playwright-test'
+import {
+  ensureTerminalVisible,
+  waitForActiveWorktree,
+  waitForSessionReady
+} from './desktop/renderer-probes/store'
 import {
   countVisibleTerminalPanes,
   splitActiveTerminalPane,
   waitForActiveTerminalManager,
-  waitForPaneCount,
-  waitForPaneIdentitySnapshot
-} from './helpers/terminal'
+  waitForPaneCount
+} from './terminal/layout/terminal-pane-operations'
+import { waitForPaneIdentitySnapshot } from './terminal/input/terminal'
 
 const tempRoots: string[] = []
 const SORTABLE_TAB = '[data-testid="sortable-tab"]'
@@ -214,10 +219,8 @@ async function addProjectFromSidebar(
   repoPath: string
 ): Promise<void> {
   await chooseFolderInNativeDialog(electronApp, repoPath)
-  await openSidebarProjectDialog(page)
-  const addDialog = page.getByRole('dialog', { name: /Add a project/i })
-  await expect(addDialog).toBeVisible()
-  await addDialog.getByRole('button', { name: /Browse folder/i }).click()
+  await openSidebarProjectMenu(page)
+  await page.getByRole('menuitem', { name: /Browse folder/i }).click()
   await chooseFolderInAppBrowserIfShown(page, repoPath)
 
   const confirmDialog = page.getByRole('dialog', { name: /^Add Project$/i })

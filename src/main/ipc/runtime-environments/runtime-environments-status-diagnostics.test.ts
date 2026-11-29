@@ -53,9 +53,8 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('../../../shared/remote-runtime-client', () => ({
-  sendRemoteRuntimeRequest: sendRemoteRuntimeRequestMock,
-  subscribeRemoteRuntimeRequest: subscribeRemoteRuntimeRequestMock
+vi.mock('../../../shared/remote-runtime/requests/remote-runtime-request-socket', () => ({
+  sendRemoteRuntimeRequestOnSocket: sendRemoteRuntimeRequestMock
 }))
 
 vi.mock('./connections/runtime-environment-request-connections', async () => {
@@ -85,6 +84,8 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   let activeRuntimeEnvironmentId: string | null
   let store: {
     getSettings: () => { activeRuntimeEnvironmentId: string | null }
+    getPairedPortForwards: () => never[]
+    getWorkspaceSessionHostIds: () => never[]
     updateSettings: ReturnType<typeof vi.fn>
   }
 
@@ -92,6 +93,8 @@ describe('registerRuntimeEnvironmentHandlers', () => {
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-runtime-env-ipc-'))
     activeRuntimeEnvironmentId = null
     store = {
+      getPairedPortForwards: () => [],
+      getWorkspaceSessionHostIds: () => [],
       getSettings: () => ({ activeRuntimeEnvironmentId }),
       updateSettings: vi.fn((updates: { activeRuntimeEnvironmentId: string | null }) => {
         activeRuntimeEnvironmentId = updates.activeRuntimeEnvironmentId
@@ -123,7 +126,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('checks a saved remote runtime and records the runtime id on success', async () => {
-    registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never)
     sendRemoteRuntimeRequestMock.mockResolvedValue({
       id: 'rpc-1',
       ok: true,
@@ -158,8 +161,11 @@ describe('registerRuntimeEnvironmentHandlers', () => {
       undefined,
       15_000,
       undefined,
+      undefined,
       expect.any(AbortSignal),
-      ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES
+      ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES,
+      undefined,
+      undefined
     )
     expect(reconnectRemoteRuntimeSharedControlConnectionMock).toHaveBeenCalledWith(
       added.environment.id
@@ -179,7 +185,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('observes diagnostics without ensuring, refreshing, or marking the environment used', async () => {
-    registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never)
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
       state: 'reconnecting',
       pendingRequestCount: 0,
@@ -220,7 +226,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('strips diagnostics from successful capability-less status results', async () => {
-    registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never)
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
       state: 'reconnecting',
       pendingRequestCount: 0,
@@ -250,7 +256,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('attaches shared-control diagnostics to saved remote runtime status', async () => {
-    registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never)
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
       state: 'reconnecting',
       pendingRequestCount: 1,
@@ -290,7 +296,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('attaches shared-control diagnostics to failed saved remote runtime status', async () => {
-    registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never)
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
       state: 'reconnecting',
       pendingRequestCount: 0,
@@ -330,7 +336,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   it.each(['runtimeEnvironments:getStatus', 'runtimeEnvironments:connect'])(
     'preserves failure diagnostics and guidance on %s',
     async (channel) => {
-      registerRuntimeEnvironmentHandlers(store as never)
+      await registerRuntimeEnvironmentHandlers(store as never)
       getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
         state: 'reconnecting',
         pendingRequestCount: 0,

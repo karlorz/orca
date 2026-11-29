@@ -176,7 +176,7 @@ export function MobilePairingConnectionOptions({
             data-testid="relay-signed-in-panel"
           >
             <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.settings.MobilePairingConnectionOptions.relaySignedIn',
                 'Signed in to Orca Relay.'
               )}
@@ -189,15 +189,11 @@ export function MobilePairingConnectionOptions({
               disabled={openingPassword}
               onClick={async () => {
                 setOpeningPassword(true)
-                try {
-                  await openPasswordPage?.()
-                } finally {
-                  setOpeningPassword(false)
-                }
+                await finishOpeningPassword(openPasswordPage, () => setOpeningPassword(false))
               }}
             >
               {openingPassword ? <Loader2 className="animate-spin" /> : null}
-              {translate(
+              {t(
                 'auto.components.settings.MobilePairingConnectionOptions.changeRelayPassword',
                 'Change relay password'
               )}
@@ -241,4 +237,15 @@ export function MobilePairingConnectionOptions({
       </div>
     </div>
   )
+}
+
+async function finishOpeningPassword(
+  open: (() => Promise<unknown>) | undefined,
+  finish: () => void
+): Promise<void> {
+  try {
+    await open?.()
+  } finally {
+    finish()
+  }
 }

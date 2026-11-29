@@ -162,9 +162,7 @@ export class StructuredAgentSessionHost {
   // Keep inference so publishStatus stays required in the attach-context spread.
   private lifetimeContext = () =>
     ({
-      deps: this.deps,
-      runtimeState: this.runtimeState,
-      sessions: this.sessions,
+      ...this.collaborators(),
       now: () => this.now(),
       publishStatus: this.clientDelivery.publishStatus,
       generationEnded: this.clientDelivery.publishGenerationEnded,
@@ -174,10 +172,7 @@ export class StructuredAgentSessionHost {
 
   private attachContext = (): HostTypes.StructuredAgentSessionAttachContext => ({
     ...this.lifetimeContext(),
-    subscribers: this.clientDelivery.subscribers,
-    tasks: this.tasks,
     reconcileLeases: (sessionId) => this.runtimeState.reconcileLeases(sessionId),
-    serialize: (sessionId, task) => this.serialize(sessionId, task),
     openProviderChild: this.eventRecovery.openProviderChild,
     openConversation: this.conversationDelivery.open
   })
@@ -248,13 +243,8 @@ export class StructuredAgentSessionHost {
 
   private mutationContext = () =>
     mutationWiring.createStructuredAgentSessionHostMutationContext({
-      deps: this.deps,
-      sessions: this.sessions,
-      lifetime: this.lifetime,
-      clientDelivery: this.clientDelivery,
-      conversationDelivery: this.conversationDelivery,
+      ...this.collaborators(),
       queued: this.queued,
-      runtimeState: this.runtimeState,
       attachContext: () => this.attachContext(),
       trackProviderOperation: (operation) => this.tasks.trackAttach(operation),
       serialize: (sessionId, task) => this.serialize(sessionId, task),

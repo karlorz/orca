@@ -2,12 +2,16 @@ import { net } from 'electron'
 import { parse } from 'yaml'
 import { WINDOWS_ARM64_UPDATE_CHANNEL } from '../../../shared/updater/release-channel'
 import { isWindowsArm64 } from '../../windows-arm64'
+import { STABLYAI_RELEASE_FEED, type ReleaseFeedConfig } from '../../updater-release-feeds'
 
-const RELEASES_DOWNLOAD_BASE = 'https://github.com/stablyai/orca/releases/download'
 export const FETCH_TIMEOUT_MS = 5000
 
 export function getReleaseDownloadUrl(tag: string): string {
-  return `${RELEASES_DOWNLOAD_BASE}/${encodeURIComponent(tag)}`
+  return getReleaseDownloadUrlForFeed(STABLYAI_RELEASE_FEED, tag)
+}
+
+export function getReleaseDownloadUrlForFeed(feed: ReleaseFeedConfig, tag: string): string {
+  return `${feed.releaseDownloadBase}/${encodeURIComponent(tag)}`
 }
 
 function getPlatformManifestName(): string {
@@ -24,39 +28,41 @@ function getPlatformManifestName(): string {
   return 'latest.yml'
 }
 
-function getReleaseManifestUrl(tag: string): string {
-  return `${getReleaseDownloadUrl(tag)}/${getPlatformManifestName()}`
+function getReleaseManifestUrl(tag: string, feed: ReleaseFeedConfig): string {
+  return `${getReleaseDownloadUrlForFeed(feed, tag)}/${getPlatformManifestName()}`
 }
 
-function getReleaseAssetUrl(tag: string, assetName: string): string {
-  return `${getReleaseDownloadUrl(tag)}/${encodeURIComponent(assetName)}`
+function getReleaseAssetUrl(tag: string, assetName: string, feed: ReleaseFeedConfig): string {
+  return `${getReleaseDownloadUrlForFeed(feed, tag)}/${encodeURIComponent(assetName)}`
 }
 
-type ManifestAssetEntry = {
-  url?: unknown
-  path?: unknown
+function isManifestObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function getManifestAssetNames(manifestText: string): string[] {
-  const parsed = parse(manifestText) as {
-    files?: ManifestAssetEntry[]
-    path?: unknown
-  } | null
-
+function readManifest(manifestText: string): { names: string[]; manifestVersion: string | null } {
+  const parsed: unknown = parse(manifestText)
+  const manifest = isManifestObject(parsed) ? parsed : {}
   const names = new Set<string>()
-  for (const file of Array.isArray(parsed?.files) ? parsed.files : []) {
+  for (const file of Array.isArray(manifest.files) ? manifest.files : []) {
+    if (!isManifestObject(file)) {
+      continue
+    }
     const value = typeof file.url === 'string' ? file.url : file.path
     if (typeof value === 'string' && value.trim()) {
       names.add(value.trim())
     }
   }
-  if (typeof parsed?.path === 'string' && parsed.path.trim()) {
-    names.add(parsed.path.trim())
+  if (typeof manifest.path === 'string' && manifest.path.trim()) {
+    names.add(manifest.path.trim())
   }
-  return [...names]
+  return {
+    names: [...names],
+    manifestVersion: typeof manifest.version === 'string' ? manifest.version.trim() || null : null
+  }
 }
 
-type ReleaseReadiness = 'ready' | 'not-ready' | 'unavailable'
+export type ReleaseReadiness = 'ready' | 'not-ready' | 'unavailable'
 
 type ReleaseHeadResponse = { statusCode: number; redirectUrl?: string }
 
@@ -104,14 +110,18 @@ export function requestReleaseHead(
   })
 }
 
-async function getReleaseAssetReadiness(tag: string, assetName: string): Promise<ReleaseReadiness> {
+async function getReleaseAssetReadiness(
+  tag: string,
+  assetName: string,
+  feed: ReleaseFeedConfig
+): Promise<ReleaseReadiness> {
   const isRelativeAsset = !/^https?:\/\//i.test(assetName)
   const isGitHubReleaseAsset =
     process.platform === 'win32' &&
     (isRelativeAsset ||
-      /^https:\/\/github\.com\/stablyai\/orca\/releases\/download\//i.test(assetName))
+      /^https:\/\/github\.com\/(?:stablyai|karlorz)\/orca\/releases\/download\//i.test(assetName))
   const assetUrl = isRelativeAsset
-    ? getReleaseAssetUrl(tag, assetName.split('/').findLast(Boolean) ?? assetName)
+    ? getReleaseAssetUrl(tag, assetName.split('/').findLast(Boolean) ?? assetName, feed)
     : assetName
   // Why: net.fetch HEAD leaves its response without an error listener, so a proxy 407 would crash main.
   const response = await requestReleaseHead(assetUrl, isGitHubReleaseAsset ? 'manual' : 'follow')
@@ -125,36 +135,50 @@ async function getReleaseAssetReadiness(tag: string, assetName: string): Promise
   return response.statusCode === 404 ? 'not-ready' : ready ? 'ready' : 'unavailable'
 }
 
+export type ManifestReadinessResult = {
+  readiness: ReleaseReadiness
+  manifestVersion?: string | null
+}
+
 export async function getPlatformManifestReadiness(tag: string): Promise<ReleaseReadiness> {
+  return (await readPlatformManifestReadiness(tag)).readiness
+}
+
+export async function readPlatformManifestReadiness(
+  tag: string,
+  feed: ReleaseFeedConfig = STABLYAI_RELEASE_FEED
+): Promise<ManifestReadinessResult> {
   try {
-    // Feed entries may precede manifests or installer assets; do not offer downloads that would 404.
-    const manifestUrl = getReleaseManifestUrl(tag)
+    // A release is usable only when its platform manifest and every referenced installer exist.
+    const manifestUrl = getReleaseManifestUrl(tag, feed)
     const res = await net.fetch(manifestUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
     if (res.status === 404) {
-      return 'not-ready'
+      return { readiness: 'not-ready' }
     }
     if (!res.ok) {
-      return 'unavailable'
+      return { readiness: 'unavailable' }
     }
     const manifestText = await res.text()
-    let assetNames: string[]
+    let manifest: ReturnType<typeof readManifest>
     try {
-      assetNames = getManifestAssetNames(manifestText)
+      manifest = readManifest(manifestText)
     } catch {
-      return 'not-ready'
+      return { readiness: 'not-ready' }
     }
-    if (assetNames.length === 0) {
-      return 'not-ready'
+    const { names, manifestVersion } = manifest
+    if (names.length === 0) {
+      return { readiness: 'not-ready', manifestVersion }
     }
     const assetResults = await Promise.all(
-      assetNames.map((assetName) => getReleaseAssetReadiness(tag, assetName))
+      names.map((assetName) => getReleaseAssetReadiness(tag, assetName, feed))
     )
-    return assetResults.includes('not-ready')
+    const readiness = assetResults.includes('not-ready')
       ? 'not-ready'
       : assetResults.includes('unavailable')
         ? 'unavailable'
         : 'ready'
+    return { readiness, manifestVersion }
   } catch {
-    return 'unavailable'
+    return { readiness: 'unavailable' }
   }
 }

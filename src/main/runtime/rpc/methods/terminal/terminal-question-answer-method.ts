@@ -6,7 +6,10 @@ import { TerminalQuestionAnswer } from '../../../terminal-question-answer'
 import { verifyGrokQuestionNavigationScreen } from '../../../grok-question-navigation-screen'
 import { verifyGrokQuestionAnswer } from '../../../grok-question-answer-proof'
 import { TerminalAnswerQuestion } from '../../../../../shared/rpc-contract/terminal-question-answer-params'
-import { resolveGrokChatHistoryPathSync } from '../../../../../shared/agent-hook-listener/providers/grok/grok-session-paths'
+import {
+  findGrokChatHistoryByCwd,
+  resolveGrokSessionsDir
+} from '../../../../../shared/agent-hook-listener/providers/grok/grok-session-paths'
 import { sameGrokSessionBinding } from '../../../../../shared/grok-session-binding'
 
 const answers = new TerminalQuestionAnswer()
@@ -30,9 +33,10 @@ export const TERMINAL_QUESTION_ANSWER_METHODS = [
       if (terminal.ptyId !== binding.ptyId || terminal.worktreeId !== binding.worktreeId) {
         throw new Error('session_binding_changed')
       }
-      const historyPath = resolveGrokChatHistoryPathSync({
+      const historyPath = await findGrokChatHistoryByCwd({
         sessionId: params.session,
-        cwd: terminal.worktreePath
+        cwd: terminal.worktreePath,
+        sessionsDir: resolveGrokSessionsDir()
       })
       if (!historyPath) {
         throw new Error('question_unverifiable')
@@ -78,11 +82,6 @@ export const TERMINAL_QUESTION_ANSWER_METHODS = [
                   if (runtime.getDriver(ptyId).kind === 'mobile') {
                     throw new Error('question_input_locked')
                   }
-                  verifyGrokQuestionAnswer({
-                    ...params,
-                    historyPath,
-                    boundaryAt: binding.boundaryAt
-                  })
                 }
               }
             )

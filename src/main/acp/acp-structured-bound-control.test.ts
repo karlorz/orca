@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  closeProviderTimelineRigs,
-  SESSION
-} from '../native-chat/agent-session-timeline/provider-timeline-assembler-test-support'
-import { openAcpAdapterRig, PROVIDER_SESSION } from './acp-structured-adapter.test-support'
+  closeAcpAdapterRigs,
+  SESSION,
+  openAcpAdapterRig,
+  PROVIDER_SESSION
+} from './acp-structured-adapter.test-support'
 
-afterEach(closeProviderTimelineRigs)
+afterEach(closeAcpAdapterRigs)
 const body = {
   kind: 'message',
   role: 'user',

@@ -15,23 +15,7 @@ import {
   authenticateMobileWsSession,
   createEncryptedWsResponseReader,
   sendEncryptedWsRequest
-} from './runtime-rpc-mobile-ws-test-harness'
-
-vi.mock('../git/worktree', () => {
-  const worktrees = [
-    {
-      path: '/tmp/worktree-a',
-      head: 'abc',
-      branch: 'feature/foo',
-      isBare: false,
-      isMainWorktree: false
-    }
-  ]
-  return {
-    listWorktrees: vi.fn().mockResolvedValue(worktrees),
-    listWorktreesStrict: vi.fn().mockResolvedValue(worktrees)
-  }
-})
+} from './rpc/server/testing/mobile-websocket.test-fixture'
 
 describe('OrcaRuntimeRpcServer', () => {
   it('cleans up pre-auth E2EE WebSocket state when the socket closes', async () => {

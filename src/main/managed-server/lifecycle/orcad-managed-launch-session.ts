@@ -86,7 +86,12 @@ export async function restartManagedOrcadEnvironment(
       if (census.liveSessions !== 0) {
         return { outcome: 'terminals-running', liveSessions: census.liveSessions }
       }
-      const slot = managedOrcadSlot(context, deployment.remotePort, undefined, listenExtrasFromDeployment(deployment))
+      const slot = managedOrcadSlot(
+        context,
+        deployment.remotePort,
+        undefined,
+        listenExtrasFromDeployment(deployment)
+      )
       const stopped = await stopIdleOrcadForRestart(slot, counts)
       if (stopped.state === 'terminals-running') {
         return { outcome: 'terminals-running', liveSessions: stopped.liveSessions }

@@ -1,3 +1,4 @@
+import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { useMobileColors } from '../src/theme/use-mobile-color-scheme'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -17,6 +18,8 @@ import {
 } from '../src/storage/preferences'
 
 export default function AccountUsageSettingsScreen() {
+  const t = useMobileTranslation()
+
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
   const router = useRouter()
@@ -75,11 +78,13 @@ export default function AccountUsageSettingsScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t('fork.account.usage.settings.76900f1bfd', 'Back')}
         >
           <ChevronLeft size={22} color={colors.textSecondary} />
         </Pressable>
-        <Text style={styles.heading}>Account usage</Text>
+        <Text style={styles.heading}>
+          {t('fork.account.usage.settings.013f9b429e', 'Account usage')}
+        </Text>
       </View>
 
       <ScrollView
@@ -87,7 +92,10 @@ export default function AccountUsageSettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.intro}>
-          Choose which providers appear in the Account usage cards and the per-host accounts screen.
+          {t(
+            'fork.account.usage.settings.a7d0de2049',
+            'Choose which providers appear in the Account usage cards and the per-host accounts screen.'
+          )}
         </Text>
 
         <View style={styles.section}>
@@ -97,7 +105,11 @@ export default function AccountUsageSettingsScreen() {
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>{descriptor.label}</Text>
                 <Switch
-                  accessibilityLabel={`Show ${descriptor.label} usage`}
+                  accessibilityLabel={t(
+                    'fork.account.usage.showProvider',
+                    'Show {{provider}} usage',
+                    { provider: descriptor.label }
+                  )}
                   value={
                     visible
                       ? visible.has(descriptor.id)

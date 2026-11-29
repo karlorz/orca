@@ -95,7 +95,7 @@ describe('AutomationEditorSettingsSidebar agent picker', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select agent, Codex' }))
 
     expect(screen.queryByRole('menuitem', { name: 'Blank Terminal' })).toBeNull()
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Claude', exact: true }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Claude$/ }))
     expect(onDraftChange).toHaveBeenCalledTimes(1)
     const updater = onDraftChange.mock.calls[0][0]
     expect(updater(DRAFT).agentId).toBe('claude')
@@ -104,7 +104,7 @@ describe('AutomationEditorSettingsSidebar agent picker', () => {
     const onDraftChange = vi.fn()
     renderSidebar(onDraftChange)
     await userEvent.click(screen.getByRole('button', { name: 'Select agent, Codex' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Claude', exact: true }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Claude$/ }))
     const updater = onDraftChange.mock.calls[0][0]
     expect(
       updater({

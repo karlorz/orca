@@ -22,9 +22,9 @@ function makeRun(): AutomationRun {
     precheckResult: null,
     usage: null,
     error: null,
-    startedAt: Date.now() - 100,
-    dispatchedAt: Date.now() - 50,
-    createdAt: Date.now() - 200
+    startedAt: Date.parse('2026-11-30T00:00:00Z') - 100,
+    dispatchedAt: Date.parse('2026-11-30T00:00:00Z') - 50,
+    createdAt: Date.parse('2026-11-30T00:00:00Z') - 200
   }
 }
 function makeRow(overrides: Partial<AgentStatusIpcPayload> = {}): AgentStatusIpcPayload {
@@ -36,9 +36,13 @@ function makeRow(overrides: Partial<AgentStatusIpcPayload> = {}): AgentStatusIpc
     state: 'done',
     agentType: 'grok',
     prompt: 'Review',
-    receivedAt: Date.now(),
-    stateStartedAt: Date.now(),
-    mainAgent: { state: 'done', outcome: 'failure', stateStartedAt: Date.now() },
+    receivedAt: Date.parse('2026-11-30T00:00:00Z'),
+    stateStartedAt: Date.parse('2026-11-30T00:00:00Z'),
+    mainAgent: {
+      state: 'done',
+      outcome: 'failure',
+      stateStartedAt: Date.parse('2026-11-30T00:00:00Z')
+    },
     ...overrides
   }
 }
@@ -54,13 +58,16 @@ describe('owning host automation verdict', () => {
   it.each([
     { restoredUnconfirmed: true },
     { providerSessionOnly: true },
-    { sessionBoundary: true, mainAgent: { state: 'done', stateStartedAt: Date.now() } },
+    {
+      sessionBoundary: true,
+      mainAgent: { state: 'done', stateStartedAt: Date.parse('2026-11-30T00:00:00Z') }
+    },
     { terminalHandle: 'other-handle' },
     { worktreeId: 'other-workspace' },
     { paneKey: 'other-pane', terminalHandle: undefined },
     { evidenceObservedAt: 1 },
     { mainAgent: { state: 'done', outcome: 'failure', stateStartedAt: 1 } },
-    { mainAgent: { state: 'working', stateStartedAt: Date.now() } }
+    { mainAgent: { state: 'working', stateStartedAt: Date.parse('2026-11-30T00:00:00Z') } }
   ] satisfies Partial<AgentStatusIpcPayload>[])(
     'does not spend unrelated or stale evidence: %j',
     (overrides) => {

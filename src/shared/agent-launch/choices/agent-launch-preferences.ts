@@ -27,8 +27,10 @@ export function toAgentLaunchPreferences(
       ? sessionOptions.effort.trim()
       : undefined
   const mode = readLaunchPermissionChoice(sessionOptions)
-  const agentProfile = typeof sessionOptions.agentProfile === 'string' ? sessionOptions.agentProfile.trim() : undefined
-  const extraArgs = typeof sessionOptions.extraArgs === 'string' ? sessionOptions.extraArgs.trim() : undefined
+  const agentProfile =
+    typeof sessionOptions.agentProfile === 'string' ? sessionOptions.agentProfile.trim() : undefined
+  const extraArgs =
+    typeof sessionOptions.extraArgs === 'string' ? sessionOptions.extraArgs.trim() : undefined
   const preferences: AgentLaunchPreferences = {
     ...(agentProfile ? { agentProfile } : {}),
     ...(extraArgs ? { extraArgs } : {}),

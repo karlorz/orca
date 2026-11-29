@@ -1,6 +1,7 @@
 import { createAutomationRunResultCapture } from './automation-run-result-capture'
-import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
 import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
+import type { AutomationServiceOptions } from './automation-service-options'
+import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
 import type { Store } from '../persistence/loading-store/store'
 import {
   isFinalAutomationRunStatus,
@@ -19,10 +20,7 @@ import type * as Launch from './launch/automation-launch'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { createCoalescingKeyedRunner } from '../../shared/concurrency/coalescing-keyed-runner'
 import { clearAutomationDispatchTokens } from './ownership/dispatch-tokens'
-import {
-  AutomationRunCompletionWatcher,
-  type AutomationRunTerminalObserver
-} from './observation/run-completion-watcher'
+import { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
 import { createAutomationRunWriter, type AutomationRunWriter } from './run-history/run-writer'
 import { reportAutomationScheduleDrift } from './dispatch/schedule-drift-report'
 import {
@@ -77,24 +75,7 @@ export class AutomationService {
   externalProbePriority: (<T>(run: () => T) => T) | null = null
   readonly wakeGate = new AutomationWakeGate()
 
-  constructor(
-    store: Store,
-    opts: {
-      tickMs?: number
-      claudeUsage?: AutomationUsageClient
-      codexUsage?: AutomationUsageClient
-      allowRemoteHostScheduling?: boolean
-      terminalLauncher?: Launch.AutomationTerminalLauncher
-      botDispatcher?: Launch.AutomationBotLauncher
-      onRunRefused?: (automation: Automation, error: string) => void
-      chatDispatcher?: Launch.AutomationLauncher
-      agentResultSource?: Parameters<typeof createAutomationRunResultCapture>[0]
-      terminalObserver?: AutomationRunTerminalObserver
-      isHostQuitting?: () => boolean
-      onAutomationsChanged?: PublishAutomationsChanged
-      runTerminalRetention?: (service: AutomationService) => RunTerminalRetention
-    } = {}
-  ) {
+  constructor(store: Store, opts: AutomationServiceOptions = {}) {
     this.store = store
     this.tickMs = opts.tickMs ?? DEFAULT_TICK_MS
     this.claudeUsage = opts.claudeUsage ?? null

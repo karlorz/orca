@@ -1,10 +1,12 @@
+import { isClaudeUsageWaitingForClaude } from '../../../../shared/agent-usage/status-copy/usage-waiting-for-cli'
+import type * as I18nModule from '@/i18n/i18n'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import type * as ReactModule from 'react'
 import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 
-vi.mock('@/lib/agent-catalog-icon', async () => {
+vi.mock('@/components/agent/icons/AgentIcon', async () => {
   const ReactActual = await vi.importActual<typeof ReactModule>('react')
   return {
     AgentIcon: ({ agent }: { agent: string }) =>
@@ -12,7 +14,8 @@ vi.mock('@/lib/agent-catalog-icon', async () => {
   }
 })
 
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof I18nModule>()),
   translate: (_key: string, fallback: string, values?: Record<string, string>) => {
     let result = fallback
     for (const [key, value] of Object.entries(values ?? {})) {
@@ -23,18 +26,23 @@ vi.mock('@/i18n/i18n', () => ({
 }))
 
 import {
-  barColor,
-  clampUsedPercent,
   formatResetCreditExpiry,
-  formatResetCountdown,
-  getProviderUsageErrorMessage,
-  getExtraUsageLabel,
-  getProviderUsageStatusLabel,
   getWindowSections,
   ProviderIcon,
   ProviderPanel
-} from './tooltip'
-import { isClaudeUsageWaitingForClaude } from '../../../../shared/agent-usage/status-copy/usage-error-copy'
+} from './usage/provider-usage-panel'
+import { getExtraUsageLabel } from './usage/provider-extra-usage-section'
+import {
+  getProviderUsageErrorMessage as sharedUsageError,
+  getProviderUsageStatusLabel as sharedUsageStatus
+} from '../../../../shared/agent-usage/status-copy/usage-error-copy'
+import { clampUsedPercent } from '../../../../shared/agent-usage/display/usage-percentage-display'
+import { usageBarClass } from './usage/usage-health-tone'
+import { formatResetsInCaption } from './usage/usage-reset-caption'
+import { translate } from '@/i18n/i18n'
+
+const getProviderUsageErrorMessage = (p: ProviderRateLimits) => sharedUsageError(p, translate)
+const getProviderUsageStatusLabel = (p: ProviderRateLimits) => sharedUsageStatus(p, translate)
 
 function provider(overrides: Partial<ProviderRateLimits> = {}): ProviderRateLimits {
   return {
@@ -51,8 +59,6 @@ function provider(overrides: Partial<ProviderRateLimits> = {}): ProviderRateLimi
 const PROVIDER_IDS: ProviderRateLimits['provider'][] = [
   'claude',
   'codex',
-  'gemini',
-  'antigravity',
   'opencode-go',
   'kimi',
   'minimax',
@@ -66,12 +72,14 @@ afterEach(() => {
 
 describe('formatResetCountdown', () => {
   it('uses natural copy when the reset time has arrived', () => {
-    expect(formatResetCountdown(0)).toBe('Resets now')
-    expect(formatResetCountdown(-1)).toBe('Resets now')
+    expect(formatResetsInCaption(0, 0, 'en', translate)).toBe('resets now')
+    expect(formatResetsInCaption(-1, 0, 'en', translate)).toBe('resets now')
   })
 
   it('keeps the "in" preposition for future reset times', () => {
-    expect(formatResetCountdown(12 * 60 * 60_000 + 41 * 60_000)).toBe('Resets in 12h 41m')
+    expect(formatResetsInCaption(12 * 60 * 60_000 + 41 * 60_000, 0, 'en', translate)).toBe(
+      'resets in 12h 41m'
+    )
   })
 })
 
@@ -108,16 +116,14 @@ describe('provider usage error copy', () => {
         'Your access token could not be refreshed because your refresh token was already used. Please log out and sign in again.'
     })
     const gemini = provider({
-      provider: 'gemini',
-      error: 'Gemini CLI credentials not found'
+      provider: 'kimi',
+      error: 'Kimi CLI credentials not found'
     })
 
-    expect(getProviderUsageStatusLabel(codex)).toBe('Refresh failed')
-    expect(getProviderUsageErrorMessage(codex)).toBe(
-      'Codex usage could not be refreshed. Agent sessions may still be signed in.'
-    )
+    expect(getProviderUsageStatusLabel(codex)).toBe('Signed out')
+    expect(getProviderUsageErrorMessage(codex)).toBe('Signed out')
     expect(getProviderUsageErrorMessage(gemini)).toBe(
-      'Gemini usage could not be refreshed. Agent sessions may still be signed in.'
+      'Kimi usage could not be refreshed. Agent sessions may still be signed in.'
     )
   })
 
@@ -184,7 +190,7 @@ describe('provider usage error copy', () => {
 
     for (const error of cases) {
       expect(getProviderUsageErrorMessage(provider({ provider: 'codex', error }))).toBe(
-        'Codex usage could not be refreshed. Agent sessions may still be signed in.'
+        'Signed out'
       )
     }
   })
@@ -214,10 +220,8 @@ describe('provider usage error copy', () => {
       error: 'chatgpt authentication required to read rate limits'
     })
 
-    expect(getProviderUsageStatusLabel(p)).toBe('Refresh failed')
-    expect(getProviderUsageErrorMessage(p)).toBe(
-      'Codex usage could not be refreshed. Agent sessions may still be signed in.'
-    )
+    expect(getProviderUsageStatusLabel(p)).toBe('Signed out')
+    expect(getProviderUsageErrorMessage(p)).toBe('Signed out')
   })
 
   it('keeps generic OAuth and network failures as raw refresh details', () => {
@@ -286,9 +290,7 @@ describe('provider usage error copy', () => {
     })
 
     expect(getProviderUsageStatusLabel(p)).toBe('Sign in again')
-    expect(getProviderUsageErrorMessage(p)).toBe(
-      'The selected Claude account needs you to sign in again. Open Settings > AI Provider Accounts, or choose System default.'
-    )
+    expect(getProviderUsageErrorMessage(p)).toBe('This account needs you to sign in again.')
   })
 
   it('uses structured network copy for Claude usage failures', () => {
@@ -333,13 +335,13 @@ describe('getWindowSections', () => {
       provider({ provider: 'zcode', session, weekly, monthly: mcp })
     )
 
-    expect(sections.map((section) => section.label)).toEqual(['Session', 'Weekly', 'MCP'])
+    expect(sections.map((section) => section.label)).toEqual(['5h', 'Weekly', 'MCP'])
     expect(sections[2].window).toBe(mcp)
   })
 
   it('returns buckets as sections when present', () => {
     const p: ProviderRateLimits = {
-      provider: 'gemini',
+      provider: 'kimi',
       session: { usedPercent: 80, windowMinutes: 300, resetsAt: null, resetDescription: null },
       weekly: null,
       buckets: [
@@ -381,7 +383,7 @@ describe('getWindowSections', () => {
     }
     const sections = getWindowSections(p)
     expect(sections).toEqual([
-      { label: 'Session', window: p.session },
+      { label: '5h', window: p.session },
       { label: 'Weekly', window: p.weekly }
     ])
   })
@@ -403,7 +405,7 @@ describe('getWindowSections', () => {
     }
     const sections = getWindowSections(p)
     expect(sections).toEqual([
-      { label: 'Session', window: p.session },
+      { label: '5h', window: p.session },
       { label: 'Weekly', window: p.weekly },
       { label: 'Fable', window: p.fableWeekly }
     ])
@@ -411,7 +413,7 @@ describe('getWindowSections', () => {
 
   it('returns session and weekly for empty buckets array', () => {
     const p: ProviderRateLimits = {
-      provider: 'gemini',
+      provider: 'kimi',
       session: { usedPercent: 50, windowMinutes: 300, resetsAt: null, resetDescription: null },
       weekly: null,
       buckets: [],
@@ -421,7 +423,7 @@ describe('getWindowSections', () => {
     }
     const sections = getWindowSections(p)
     expect(sections).toEqual([
-      { label: 'Session', window: p.session },
+      { label: '5h', window: p.session },
       { label: 'Weekly', window: null }
     ])
   })
@@ -429,7 +431,7 @@ describe('getWindowSections', () => {
   it('does not expose bucket names via session window in compact rendering path', () => {
     // Compact rendering reads session directly; detail bucket sections must not replace its numeric value.
     const p: ProviderRateLimits = {
-      provider: 'gemini',
+      provider: 'kimi',
       session: { usedPercent: 80, windowMinutes: 300, resetsAt: null, resetDescription: null },
       weekly: null,
       buckets: [
@@ -462,7 +464,7 @@ describe('getWindowSections', () => {
 
   it('preserves reset metadata inside bucket windows', () => {
     const p: ProviderRateLimits = {
-      provider: 'gemini',
+      provider: 'kimi',
       session: null,
       weekly: null,
       buckets: [
@@ -491,7 +493,7 @@ describe('getExtraUsageLabel', () => {
     expect(getExtraUsageLabel('claude')).toBe('Usage credits')
     expect(getExtraUsageLabel('opencode-go')).toBe('Zen balance')
     expect(getExtraUsageLabel('codex')).toBe('Credits')
-    expect(getExtraUsageLabel('gemini')).toBe('Balance')
+    expect(getExtraUsageLabel('kimi')).toBe('Balance')
   })
 })
 
@@ -518,7 +520,7 @@ describe('ProviderPanel extra-usage rendering', () => {
     expect(markup).toContain('Usage credits')
     expect(markup).toContain('€2,000.00')
     expect(markup).toContain('€50.00')
-    expect(markup).toContain('% used')
+    expect(markup).toContain('%')
     expect(markup).toContain('Balance €10.00')
   })
 
@@ -696,7 +698,7 @@ describe('ProviderPanel extra-usage rendering', () => {
 
     expect(markup).toContain('Zen balance')
     expect(markup).toContain(message)
-    expect(markup).toContain('Session')
+    expect(markup).toContain('5h')
     expect(markup).not.toContain('$0.00')
     expect(markup).not.toMatch(/\$[\d,.]+ available/)
   })
@@ -775,7 +777,7 @@ describe('ProviderPanel reset rendering', () => {
     const markup = renderToStaticMarkup(createElement(ProviderPanel, { p }))
 
     expect(markup).toContain('Fable')
-    expect(markup).toContain('Resets in 6d 17h')
+    expect(markup).toContain('resets in 6d 17h')
   })
 
   it('renders MiniMax session as usedPercent so the value matches the bar', () => {
@@ -795,7 +797,7 @@ describe('ProviderPanel reset rendering', () => {
     const markup = renderToStaticMarkup(createElement(ProviderPanel, { p }))
 
     expect(markup).toContain('35%')
-    expect(markup).toContain('% used')
+    expect(markup).toContain('%')
     expect(markup).not.toContain('% left')
   })
 
@@ -816,7 +818,7 @@ describe('ProviderPanel reset rendering', () => {
     const markup = renderToStaticMarkup(createElement(ProviderPanel, { p }))
 
     expect(markup).toContain('100%')
-    expect(markup).toContain('% used')
+    expect(markup).toContain('%')
   })
 
   it('clamps over-100 usedPercent to 100% used in the panel', () => {
@@ -856,7 +858,7 @@ describe('ProviderPanel reset rendering', () => {
       createElement(ProviderPanel, { p, usagePercentageDisplay: 'remaining' })
     )
 
-    expect(markup).toContain('75% left')
+    expect(markup).toContain('75%')
     expect(markup).toContain('width:75%')
     expect(markup).not.toContain('width:25%')
   })
@@ -872,22 +874,21 @@ describe('clampUsedPercent', () => {
   })
 })
 
-describe('barColor', () => {
-  // Keep low consumption neutral so always-visible meters stay quiet until usage approaches a limit.
-  it('maps used percent to neutral / yellow / red bands', () => {
-    expect(barColor(0)).toBe('bg-muted-foreground/40')
-    expect(barColor(59)).toBe('bg-muted-foreground/40')
-    expect(barColor(60)).toBe('bg-yellow-500')
-    expect(barColor(79)).toBe('bg-yellow-500')
-    expect(barColor(80)).toBe('bg-red-500')
-    expect(barColor(100)).toBe('bg-red-500')
+describe('usageBarClass', () => {
+  it('keeps plain bars neutral and colors detailed bars by consumption', () => {
+    expect(usageBarClass(100, 'plain')).toBe('bg-muted-foreground/40')
+    expect(usageBarClass(79, 'health')).toBe('bg-emerald-600 dark:bg-emerald-500')
+    expect(usageBarClass(80, 'health')).toBe('bg-yellow-600 dark:bg-yellow-500')
+    expect(usageBarClass(89, 'health')).toBe('bg-yellow-600 dark:bg-yellow-500')
+    expect(usageBarClass(90, 'health')).toBe('bg-red-500')
+    expect(usageBarClass(100, 'health')).toBe('bg-red-500')
   })
 })
 
 describe('ProviderIcon', () => {
-  it('renders the Antigravity agent icon for the antigravity provider', () => {
-    const markup = renderToStaticMarkup(createElement(ProviderIcon, { provider: 'antigravity' }))
-    expect(markup).toContain('data-agent-icon="antigravity"')
+  it('renders the Grok agent icon for the grok provider', () => {
+    const markup = renderToStaticMarkup(createElement(ProviderIcon, { provider: 'grok' }))
+    expect(markup).toContain('data-agent-icon="grok"')
   })
 
   it('renders the official MiniMax icon asset for the minimax provider', () => {

@@ -1,4 +1,7 @@
-import type { RuntimeOwnerEnvironment, RuntimeOwnerStatus } from '../../../../../shared/runtime-environment-owner'
+import type {
+  RuntimeOwnerEnvironment,
+  RuntimeOwnerStatus
+} from '../../../../../shared/runtime-environment-owner'
 import { getPairedWebClientEnvironmentId } from '../../../app-shell/platform/paired-web-client-host'
 
 export type SingleRuntimeLegacyOwnerState = {

@@ -160,7 +160,7 @@ export class StructuredAgentSessionControlTargets {
       const head = record
         ? agentSessionProviderHandleChainHead(record.providerHandleChain)
         : undefined
-      if (
+      current =
         record &&
         session &&
         child &&
@@ -178,25 +178,22 @@ export class StructuredAgentSessionControlTargets {
         head?.handle.transport === 'acp' &&
         head.handle.agent === 'grok' &&
         head.handle.nativeId === binding.nativeSessionId
-      ) {
-        current = {
-          supported: true,
-          capability: AGENT_SESSION_BOUND_CONTROL_CAPABILITY,
-          target: {
-            ...target,
-            executionHostId: record.location.executionHostId,
-            runtimeId: this.runtimeId,
-            nativeSessionId: binding.nativeSessionId,
-            runtimeFence: record.lease.runtimeFence,
-            turnId: binding.turnId,
-            acquisitionGeneration: binding.acquisitionGeneration
-          },
-          canFollowUp: binding.canFollowUp && !binding.promptPending,
-          canStop: binding.turnId !== null
-        }
-      } else {
-        current = { supported: false, reason: 'unsupported' }
-      }
+          ? {
+              supported: true,
+              capability: AGENT_SESSION_BOUND_CONTROL_CAPABILITY,
+              target: {
+                ...target,
+                executionHostId: record.location.executionHostId,
+                runtimeId: this.runtimeId,
+                nativeSessionId: binding.nativeSessionId,
+                runtimeFence: record.lease.runtimeFence,
+                turnId: binding.turnId,
+                acquisitionGeneration: binding.acquisitionGeneration
+              },
+              canFollowUp: binding.canFollowUp && !binding.promptPending,
+              canStop: binding.turnId !== null
+            }
+          : { supported: false, reason: 'unsupported' }
     }
     const { token: _token, revision: _revision, ...identity } = target
     if (current.supported) {

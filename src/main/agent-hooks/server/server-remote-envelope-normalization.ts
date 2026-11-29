@@ -160,3 +160,10 @@ export function normalizeRemoteEnvelopeFields(envelope: {
     providerSession: normalizeAgentProviderSession(envelope.providerSession) ?? undefined
   }
 }
+
+export function normalizeRemoteConnectionId(connectionId: unknown): string | null | undefined {
+  if (connectionId === null) {
+    return null
+  }
+  return typeof connectionId === 'string' ? connectionId.trim() || undefined : undefined
+}

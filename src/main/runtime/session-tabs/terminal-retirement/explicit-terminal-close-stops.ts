@@ -1,6 +1,5 @@
 import {
-  gcCloseAfterAwaitVerdict,
-  gcCloseRefuseError,
+  finishGuardedPtyStop,
   type TerminalGcCloseStopOptions
 } from '../../rpc/methods/terminal/terminal-gc-close-stop-fence'
 import { matchesTerminalSurfaceCapture } from '../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-close'
@@ -9,7 +8,7 @@ import type { RuntimeTerminalClose } from '../../../../shared/terminal/runtime/r
 import type { RuntimePtyTabCloseAuthority } from '../../terminal/records/runtime-terminal-state-records'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { ResolvedWorktree } from '../../workspaces/catalog/runtime-worktree-path-identity'
-import { NO_STOP } from './explicit-terminal-close-pty-stops'
+import { NO_STOP, type OwedPtyIncarnations } from './explicit-terminal-close-pty-stops'
 import { OrcaRuntimeWithOwnedTerminalClose } from '../explicit-terminal-close-owned'
 
 export {
@@ -70,30 +69,19 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
         throw new Error('terminal_handle_stale')
       }
     }
-    const finishStop = async (
-      ids: readonly string[],
-      addressed: string,
-      owed?: import('./explicit-terminal-close-pty-stops').OwedPtyIncarnations
-    ) => {
-      const live = this.ptysById.get(addressed)
-      const verdict = gcCloseAfterAwaitVerdict({
-        expectedIncarnationId: options?.expectedIncarnationId ?? owed?.get(addressed) ?? undefined,
-        liveIncarnationId: live?.incarnationId,
-        lastOutputAt: live?.lastOutputAt,
-        nowMs: Date.now(),
-        gcIdleTermMin: options?.gcIdleTermMin,
-        isCoord: options?.gcCoordHandle === handle
-      })
-      if (!verdict.ok) throw gcCloseRefuseError(verdict.why, options?.gcIdleTermMin)
-      const stop = await this.stopExplicitlyClosedTabPtys(ids, addressed, owed)
-      if (
-        options?.expectedIncarnationId &&
-        this.ptysById.get(addressed)?.incarnationId !== options.expectedIncarnationId
-      ) {
-        throw new Error('terminal_handle_stale')
-      }
-      return stop
-    }
+    const finishStop = (ids: readonly string[], addressed: string, owed?: OwedPtyIncarnations) =>
+      finishGuardedPtyStop(
+        {
+          ptysById: this.ptysById,
+          stopExplicitlyClosedTabPtys: (ptyIds, ptyId, incarnations) =>
+            this.stopExplicitlyClosedTabPtys(ptyIds, ptyId, incarnations)
+        },
+        handle,
+        ids,
+        addressed,
+        owed,
+        options
+      )
     const mainClose = await this.closeMainOwnedTerminal(handle, false, options)
     if (mainClose) {
       return mainClose

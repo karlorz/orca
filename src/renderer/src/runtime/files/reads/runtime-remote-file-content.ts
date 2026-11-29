@@ -92,8 +92,12 @@ export async function readRemoteWorkspaceFileContent(args: {
     return await readRemoteFileContent(remote, options)
   } catch (error) {
     const pathSelector = pathWorktreeSelectorForContainedFile(args.filePath, args.relativePath)
-    if (args.worktreeSelector || !pathSelector || pathSelector === idSelector ||
-      !hasRuntimeRpcErrorCode(error, 'selector_not_found')) {
+    if (
+      args.worktreeSelector ||
+      !pathSelector ||
+      pathSelector === idSelector ||
+      !hasRuntimeRpcErrorCode(error, 'selector_not_found')
+    ) {
       throw error
     }
     return await readRemoteFileContent({ ...remote, worktree: pathSelector }, options)

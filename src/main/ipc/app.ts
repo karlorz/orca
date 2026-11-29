@@ -225,10 +225,10 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     await runBeforeRelaunchCleanup(options.onBeforeRelaunch)
     await announceRuntimeRelaunch()
     await runBeforeRelaunchCleanup(options.onBeforeRelaunchExit)
-    setTimeout(() => {
+    setTimeout(async () => {
       // app.exit skips before-quit; remove the Windows tray to avoid a stale icon.
       destroySystemTray()
-      relaunchApp('renderer-request')
+      await relaunchApp('renderer-request')
       app.exit(0)
     }, 150)
   })
@@ -239,8 +239,8 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     // Normal quit flushes daemon checkpoints and telemetry.
     await runBeforeRelaunchCleanup(options.onBeforeRelaunch)
     await announceRuntimeRelaunch()
-    setTimeout(() => {
-      relaunchApp('admin-restart')
+    setTimeout(async () => {
+      await relaunchApp('admin-restart')
       quitProcess()
     }, 150)
   })
@@ -251,8 +251,8 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     const relaunchOptions = prepareWindowsAdministratorRestart()
     await runBeforeRelaunchCleanup(options.onBeforeRelaunch)
     await announceRuntimeRelaunch()
-    setTimeout(() => {
-      relaunchApp('windows-administrator', undefined, relaunchOptions)
+    setTimeout(async () => {
+      await relaunchApp('windows-administrator', undefined, relaunchOptions)
       quitProcess()
     }, 150)
   })

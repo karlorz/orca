@@ -124,3 +124,21 @@ it('ignores an unrelated old exit while its hidden wake is still armed', () => {
   noteHiddenAgentResumePtyEnded(f.session)
   expect(isPaneSpawnDeferred(f.record.paneKey)).toBe(true)
 })
+
+it.each(['working', 'done'] as const)(
+  'holds a quit record (%s) until its wake binds a terminal',
+  async (state) => {
+    const f = fixture()
+    f.record.origin = 'quit'
+    f.record.state = state
+    expect(deferHiddenAgentResume(f.session, f.startup)).toBe(true)
+    expect(isPaneSpawnDeferred(f.record.paneKey)).toBe(true)
+    expect(f.wake).not.toHaveBeenCalled()
+    const wake = f.session.hibernatedWakeTarget?.wake?.()
+    expect(f.wake).toHaveBeenCalledTimes(1)
+    f.setPty('resumed')
+    f.pending.resolve('resumed')
+    await wake
+    expect(isPaneSpawnDeferred(f.record.paneKey)).toBe(false)
+  }
+)

@@ -137,9 +137,7 @@ export function NativeChatPaneHeader({
                   <ShortcutKeyCombo
                     keys={shortcut.keys}
                     doubleTap={shortcut.doubleTap}
-                    className="gap-0.5"
-                    keyCapClassName="min-w-0 border-background/30 bg-background/10 px-1 py-0 text-3xs text-background shadow-none"
-                    separatorClassName="mx-0 text-3xs text-background/70"
+                    variant="tooltip"
                   />
                 </Fragment>
               ))}

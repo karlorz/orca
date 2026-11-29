@@ -13,7 +13,7 @@ import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import { pairedRuntimeConnectionFromOffer } from '../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { parsePairingCode } from '../../shared/remote-runtime/pairing/pairing'
-import { sendRemoteRuntimeRequest } from '../../shared/remote-runtime-client'
+import { sendRemoteRuntimeRequestOnSocket } from '../../shared/remote-runtime/requests/remote-runtime-request-socket'
 import { buildWslExecArgs } from '../../shared/shell/wsl/wsl-login-shell-command'
 import type { RuntimeTerminalClose } from '../../shared/terminal/runtime/runtime-terminal-contracts'
 import {
@@ -25,12 +25,16 @@ import { execCommand } from '../ssh/remote-exec/remote-exec-command'
 import { readConfirmedRunningWslDistros } from './discovery/wsl-background-distro-gate'
 import { readWindowsProcessTableFresh } from '../windows/windows-process-table'
 import { resolveWslInteropSpawnCwd } from './execution/wsl-interop-spawn-directory'
-import { createWslDistroHolder, type WslDistroHolder } from './discovery/wsl-distro-holder'
+import { createWslDistroHolder } from './discovery/wsl-distro-holder'
+import type { WslDistroHolder } from './discovery/wsl-distro-holder-types'
 import { proveWslStructuredChat } from './orcad/__tests__/wsl-orcad-structured-chat-contract'
 import { WSL_DISTRO_HOLDER_MARKER } from './discovery/wsl-distro-holder-command'
 import { resolveWslExecutablePath } from './execution/wsl-executable-path'
 import { wslDistroHolderKey } from './discovery/wsl-distro-holder-record'
-import { WslOrcadConnectionManager, type WslOrcadConnection } from './orcad/wsl-orcad-connection'
+import { WslOrcadConnectionManager } from './orcad/wsl-orcad-connection'
+import type { WslOrcadConnection } from './orcad/wsl-orcad-connection-types'
+import { WslOrcadBridgeActivity, wslHostBridgeEvents } from './orcad/wsl-orcad-bridge-activity'
+import { listenWslOrcadStdioBridge } from './orcad/wsl-orcad-stdio-bridge'
 import type { WslOrcadConnectionStatus } from './orcad/wsl-orcad-connection-status'
 import { defaultWslOrcadEnvironmentId, deployAndLaunchWslOrcad } from './orcad/wsl-orcad-deploy'
 import { createWslOrcadHostTransport } from './orcad/wsl-orcad-host-transport'
@@ -71,6 +75,7 @@ const receipt: Receipt = { phase: PHASE }
 const interopChecks: Receipt[] = []
 receipt.wslInterop = interopChecks
 const statuses = new Map<string, WslOrcadConnectionStatus[]>()
+const bridgeActivity = new WslOrcadBridgeActivity()
 let visibleWork = true
 let holder: WslDistroHolder
 let manager: WslOrcadConnectionManager
@@ -192,11 +197,12 @@ function pairedConnection(connection: WslOrcadConnection) {
 }
 
 async function rpc<T>(connection: WslOrcadConnection, method: string, params?: unknown) {
-  const response = await sendRemoteRuntimeRequest<T>(
+  const response = await sendRemoteRuntimeRequestOnSocket<T>(
     pairedConnection(connection),
     method,
     params,
     30_000,
+    undefined,
     undefined,
     undefined,
     ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES
@@ -248,6 +254,11 @@ function createLaneManager(): void {
   })
   manager = new WslOrcadConnectionManager({
     holder,
+    listen: (transport, options) =>
+      listenWslOrcadStdioBridge(transport, {
+        ...options,
+        events: wslHostBridgeEvents(bridgeActivity, options)
+      }),
     deployAndLaunch: (distro, options) =>
       deployAndLaunchWslOrcad(distro, {
         ...options,
@@ -632,6 +643,7 @@ describe.runIf(RUN && process.platform === 'win32')('WSL orcad on real WSL2 dist
     async () => {
       supervisor = createWslOrcadLivenessSupervisor({
         manager,
+        bridgeActivity,
         holder,
         hasUserVisibleWork: () => visibleWork
       })

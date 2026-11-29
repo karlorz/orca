@@ -259,19 +259,19 @@ describe('PetSpeakRootBridge Enabled Lifecycle Gate', () => {
     // Flip switch to On
     await act(async () => {
       updatePrefs({ enabled: true })
-      await new Promise((r) => setTimeout(r, 20))
     })
 
-    expect(subscribeToPetSpeak).toHaveBeenCalled()
-    expect(acquireVoiceSessionMock).toHaveBeenCalled()
+    await vi.waitFor(() => {
+      expect(subscribeToPetSpeak).toHaveBeenCalled()
+      expect(acquireVoiceSessionMock).toHaveBeenCalled()
+    })
 
     // Flip switch back to Off
     await act(async () => {
       updatePrefs({ enabled: false })
-      await new Promise((r) => setTimeout(r, 20))
     })
 
-    expect(releaseVoiceSessionMock).toHaveBeenCalled()
+    await vi.waitFor(() => expect(releaseVoiceSessionMock).toHaveBeenCalled())
 
     root.unmount()
   })

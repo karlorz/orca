@@ -16,7 +16,6 @@ import { rejectedAcpDispatch } from '../turns/acp-dispatch-rejection'
 import type { AcpStructuredSession } from './acp-structured-session-contract'
 
 import { applyAcpMessageOptions, mailModelCommand } from '../turns/acp-message-execution-options'
-import { AgentSessionOptionRejectedError } from '../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
 import * as stop from '../turns/acp-structured-stop'
 import { acpDispatchPrompt } from '../turns/acp-prompt-content'
 import {
@@ -29,7 +28,7 @@ import {
   acpRunningPermission,
   applyAcpLivePermissionMode
 } from '../options/acp-live-permission-mode'
-import { acpControlsSettled, writeAcpSessionOption } from '../options/acp-session-option-write'
+import { acpControlsSettled, setAcpSessionOption } from '../options/acp-session-option-write'
 import { acpOptionWriteBound, withAcpModelFallback } from '../turns/acp-model-command'
 import {
   acpChildStopCapabilities,
@@ -253,17 +252,7 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
 
   async setOption(input: SetOptionInput) {
     const session = this.live(input.sessionId)
-    const write = session.options.write(input.key, input.value)
-    if (!write) {
-      throw new AgentSessionOptionRejectedError(
-        `${session.spec.agent} offers no session option named ${input.key}`
-      )
-    }
-    session.options.notePick(input.key)
-    // Bound option writes so they cannot hold the session queue indefinitely.
-    const bound = { ...this.writeBound(session, input.signal), key: input.key, value: input.value }
-    await writeAcpSessionOption(session.connection, session.options, write, bound)
-    return session.options.reported()
+    return setAcpSessionOption(session, input, this.writeBound(session, input.signal))
   }
 
   private writeBound = (session: AcpStructuredSession, signal?: AbortSignal) =>
@@ -360,11 +349,7 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   }
 
   private live(sessionId: string): AcpStructuredSession {
-    const session = this.children.sessions.get(sessionId)
-    if (!session || !childState.isAcpReadySession(session) || session.journalClosed !== null) {
-      throw new Error(`no live ${this.deps.spec.agent} child owns ${sessionId}`)
-    }
-    return session
+    return childState.requireLiveAcpSession(this.children.sessions, sessionId, this.deps.spec.agent)
   }
 
   private readonly now = (): number => (this.deps.now ?? Date.now)()

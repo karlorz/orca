@@ -1,3 +1,4 @@
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
 import {
   AgentSessionControlReceiptSchema,
@@ -16,10 +17,12 @@ import type { StructuredAgentSessionMutationContext } from './operations/structu
 import type { StructuredAgentSessionCaller } from './host/structured-agent-session-host-types'
 import type { StructuredAgentSessionSendSettlement } from './delivery/structured-agent-session-send-settlement'
 
-const StoredReceipt = z.strictObject({
-  receipt: AgentSessionControlReceiptSchema,
-  cancelled: z.boolean().optional()
-})
+const StoredReceipt = lazyZodSchema(() =>
+  z.strictObject({
+    receipt: AgentSessionControlReceiptSchema,
+    cancelled: z.boolean().optional()
+  })
+)
 
 export function recordedBoundControlReceipt(outcome: AgentSessionOperationOutcome) {
   if (outcome.status !== 'succeeded') {

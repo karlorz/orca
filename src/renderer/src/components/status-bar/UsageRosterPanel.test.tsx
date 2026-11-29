@@ -1,3 +1,4 @@
+import type * as I18nModule from '@/i18n/i18n'
 // @vitest-environment happy-dom
 
 import { act } from 'react'
@@ -11,10 +12,11 @@ const mocks = vi.hoisted(() => ({
   useResetCountdownClock: vi.fn(() => 1_000_000_000)
 }))
 
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof I18nModule>()),
   translate: (_key: string, fallback: string) => fallback
 }))
-vi.mock('@/lib/agent-catalog-icon', () => ({
+vi.mock('@/components/agent/icons/AgentIcon', () => ({
   AgentIcon: ({ agent }: { agent: string }) => <span data-agent-icon={agent} />
 }))
 vi.mock('@/components/status-bar/usage/useResetCountdownClock', () => ({
@@ -153,38 +155,6 @@ describe('UsageRow', () => {
     expect(markup).toContain('25%')
     expect(markup).toContain('wk')
     expect(markup).toContain('10%')
-  })
-
-  it('keeps full Antigravity pool names in the click panel', () => {
-    const markup = renderToStaticMarkup(
-      <UsageRow
-        p={{
-          provider: 'antigravity',
-          session: null,
-          weekly: null,
-          buckets: [
-            {
-              name: 'Gemini Models · Weekly Limit Remaining',
-              group: 'Gemini Models',
-              windowName: 'Weekly Limit Remaining',
-              usedPercent: 4,
-              windowMinutes: 10_080,
-              resetsAt: null,
-              resetDescription: null
-            }
-          ],
-          updatedAt: 0,
-          status: 'ok',
-          error: null
-        }}
-        display="used"
-        state={{ kind: 'usage', statusLabel: null }}
-        showSignInAction={false}
-        now={mocks.now}
-      />
-    )
-
-    expect(markup).toContain('Gemini Models · Weekly Limit Remaining')
   })
 
   it('renders the tightest window inline in compact mode', () => {

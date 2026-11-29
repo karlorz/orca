@@ -22,11 +22,6 @@ import { MobileRelayBackgroundGrace } from '../relay/mobile-relay-background-gra
 import * as relayDiagnosticLog from '../../diagnostics/connection/mobile-relay-diagnostic-log'
 import { MobileEndpointCredentialRotator } from './mobile-endpoint-credential-rotator'
 
-import {
-  getHostConnectionRetainRuntime,
-  subscribeHostConnectionRetainRuntime
-} from '../../pet-speak/host-connection-retain'
-
 export class MobileEndpointSupervisor {
   private bundle: MobileRelayCredentialBundle | null = null
   private stopped = false
@@ -47,7 +42,6 @@ export class MobileEndpointSupervisor {
   private readonly directGrace: MobileRelayDirectGraceTimer
   private readonly backgroundGrace: MobileRelayBackgroundGrace
   private readonly sessionEstablisher: MobileRelaySessionEstablisher
-  private readonly unsubscribeRetain: () => void
   private readonly credentialRotator: MobileEndpointCredentialRotator
 
   constructor(
@@ -156,10 +150,7 @@ export class MobileEndpointSupervisor {
       this.directProbe,
       this.directGrace
     )
-    this.backgroundGrace.setRetainHostConnection(getHostConnectionRetainRuntime())
-    this.unsubscribeRetain = subscribeHostConnectionRetainRuntime((retain) => {
-      this.backgroundGrace.setRetainHostConnection(retain)
-    })
+    this.backgroundGrace.watchHostConnectionRetainRuntime()
   }
 
   async start(): Promise<void> {
@@ -182,23 +173,26 @@ export class MobileEndpointSupervisor {
         this.directProbe.schedule()
       } else if (!this.backgroundGrace.isForeground()) {
         if (this.backgroundGrace.isRetainingHostConnection()) {
-          recoveryPresentation.onActiveFailure(
+          recoveryPresentation.reportActiveRelayFailure(
             this.logical,
             this.relayReconnect,
             state,
-            this.bundle
+            this.bundle,
+            this.logRelay
           )
-          const relayFailure = this.relayReconnect.handleStateFailure(this.logical, state)
-          relayDiagnosticLog.logRelayDialFailure(this.logRelay, relayFailure, 'active-session')
         } else {
           this.backgroundGrace.handleStateFailure()
         }
       } else {
         // Why: the direct client enters reconnecting after its first failed
         // dial and may never publish disconnected while its retry loop lives.
-        recoveryPresentation.onActiveFailure(this.logical, this.relayReconnect, state, this.bundle)
-        const relayFailure = this.relayReconnect.handleStateFailure(this.logical, state)
-        relayDiagnosticLog.logRelayDialFailure(this.logRelay, relayFailure, 'active-session')
+        recoveryPresentation.reportActiveRelayFailure(
+          this.logical,
+          this.relayReconnect,
+          state,
+          this.bundle,
+          this.logRelay
+        )
         // Redials keep direct in connecting, which unforced recovery waits out; one timer per outage races them.
         if (this.logical.getActivePath() !== 'relay') {
           this.directGrace.arm()
@@ -234,16 +228,10 @@ export class MobileEndpointSupervisor {
     this.directProbe.stop()
     this.unsubscribeState?.()
     this.unsubscribeState = null
-    this.unsubscribeRetain()
     this.backgroundGrace.stop()
   }
 
-  private isActive(): boolean {
-    return (
-      !this.stopped &&
-      (this.backgroundGrace.isForeground() || this.backgroundGrace.isRetainingHostConnection())
-    )
-  }
+  private isActive = (): boolean => !this.stopped && this.backgroundGrace.isActive()
 
   // forceReplacement bypasses live-direct guards; ownsRecovery books cooldown and retires stale sessions on failure.
   // Lease rotation leaves retry ownership to its timer.

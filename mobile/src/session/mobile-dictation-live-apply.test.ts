@@ -123,25 +123,18 @@ describe('mobile-dictation-live-apply', () => {
   describe('enqueueMobilePtySend', () => {
     it('serializes overlapping PTY send tasks per key', async () => {
       const log: string[] = []
-      const task1 = () =>
-        new Promise<void>((resolve) => {
-          setTimeout(() => {
-            log.push('first')
-            resolve()
-          }, 30)
-        })
-      const task2 = () =>
-        new Promise<void>((resolve) => {
-          setTimeout(() => {
-            log.push('second')
-            resolve()
-          }, 10)
-        })
-
-      enqueueMobilePtySend('handle-1', task1)
-      enqueueMobilePtySend('handle-1', task2)
-
-      await new Promise((resolve) => setTimeout(resolve, 80))
+      const completion = Promise.withResolvers<void>()
+      const first = enqueueMobilePtySend('handle-1', async () => {
+        await completion.promise
+        log.push('first')
+      })
+      const second = enqueueMobilePtySend('handle-1', async () => {
+        log.push('second')
+      })
+      await Promise.resolve()
+      expect(log).toEqual([])
+      completion.resolve()
+      await Promise.all([first, second])
       expect(log).toEqual(['first', 'second'])
     })
   })

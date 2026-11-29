@@ -10,42 +10,43 @@ const evidenceWorkflow = parse(
 )
 
 describe('PR workflow parallelism', () => {
-  it('routes the fork to available runners while retaining upstream runners', () => {
-    for (const [expression, hosted, upstream] of [
-      [workflow.jobs.code_paths['runs-on'], 'ubuntu-24.04', 'blacksmith-2vcpu-ubuntu-2404'],
-      [workflow.jobs.preflight['runs-on'], 'ubuntu-24.04', 'blacksmith-8vcpu-ubuntu-2404'],
-      [workflow.jobs.test.with.runner, 'ubuntu-24.04', 'blacksmith-8vcpu-ubuntu-2404'],
-      [
-        workflow.jobs.dependency_isolation['runs-on'],
-        'ubuntu-24.04',
-        'blacksmith-4vcpu-ubuntu-2404'
-      ],
-      [workflow.jobs.verify['runs-on'], 'ubuntu-22.04', 'blacksmith-2vcpu-ubuntu-2204']
-    ]) {
-      for (const repository of ['karlorz/orca', 'stablyai/orca']) {
-        expect(runInNewContext(expression.slice(3, -2), { github: { repository } })).toBe(
-          repository === 'karlorz/orca' ? hosted : upstream
-        )
+  it('uses available hosted runners without weakening the required result', () => {
+    for (const job of Object.values(workflow.jobs)) {
+      if (job['runs-on']) {
+        expect(job['runs-on']).toMatch(/^(ubuntu-slim|ubuntu-24.04(?:-arm)?|windows-2022)$/)
       }
     }
+    expect(workflow.jobs.test.with.runner).toBe('ubuntu-24.04-arm')
     expect(workflow.jobs.verify['continue-on-error']).toBeUndefined()
     expect(workflow.jobs.verify.steps.every((step) => !step['continue-on-error'])).toBe(true)
   })
 
+  it('requires the conditional real WSL result in the aggregate', () => {
+    expect(workflow.jobs.verify.needs).toContain('windows_wsl')
+    const gate = workflow.jobs.verify.steps.find(
+      (step) => step.name === 'Require successful checks'
+    )
+    expect(gate.env.WINDOWS_WSL).toBe('${{ needs.windows_wsl.result }}')
+    expect(gate.env.WINDOWS_WSL_SHOULD_RUN).toBe(
+      '${{ needs.code_paths.outputs.wsl_source_changed }}'
+    )
+    expect(gate.run).toContain('check_job windows_wsl "$WINDOWS_WSL" "$WINDOWS_WSL_SHOULD_RUN"')
+  })
+
   it('enforces import boundaries in the required static-analysis checks', () => {
     const guard = workflow.jobs.preflight.steps.find((step) =>
-      step.run?.includes('bun config/scripts/check-import-boundaries.mjs')
+      step.run?.includes(
+        'bun config/scripts/static-analysis/process-boundaries/check-import-boundaries.mjs'
+      )
     )
     expect(guard?.if).toBe('!cancelled()')
     expect(guard?.env.PREFLIGHT_PHASE_SELECTED).toBe(
       "${{ needs.code_paths.outputs.static_analysis == 'true' }}"
     )
     expect(guard?.background).toBe(true)
-    const typecheckIndex = workflow.jobs.preflight.steps.findIndex(
-      (step) => step.wait === 'typecheck'
-    )
+    const guardIndex = workflow.jobs.preflight.steps.indexOf(guard)
     const waitIndex = workflow.jobs.preflight.steps.findIndex((step) => step.wait === guard.id)
-    expect(waitIndex).toBeGreaterThan(typecheckIndex)
+    expect(waitIndex).toBeGreaterThan(guardIndex)
     expect(guard?.['continue-on-error']).toBeUndefined()
   })
 
@@ -53,7 +54,7 @@ describe('PR workflow parallelism', () => {
     // Keep advisory continue-on-error work off unit-tests.yml’s critical path: caller needs:test otherwise waits ~36s beyond last shard.
     const evidence = workflow.jobs.unit_selection_evidence
     expect(evidence.uses).toBe('./.github/workflows/unit-selection-evidence.yml')
-    expect(evidence.needs).toEqual(['test'])
+    expect(evidence.needs).toEqual(['unit_plan', 'test'])
     for (const [result, cancelled, expected] of [
       ['success', false, true],
       ['failure', false, true],
@@ -88,7 +89,10 @@ describe('PR workflow parallelism', () => {
       exec: {
         exec: async (command, args, options) => {
           expect(command).toBe('/bundled/node24')
-          expect(args).toEqual(['config/scripts/ci-unit-selection-review.mjs', 'unit-evidence'])
+          expect(args).toEqual([
+            'config/scripts/ci/unit-selection/ci-unit-selection-review.mjs',
+            'unit-evidence'
+          ])
           expect(options.env).toEqual({ GITHUB_STEP_SUMMARY: '/tmp/summary' })
           throw failure
         }
@@ -99,14 +103,9 @@ describe('PR workflow parallelism', () => {
   })
 })
 
-it('keeps the costly layout-owner experiment manual and limits it to one active suite', () => {
-  const experiment = parse(readFileSync('.github/workflows/layout-owner-e2e.yml', 'utf8'))
-  expect(Object.keys(experiment.on)).toEqual(['workflow_dispatch'])
-  expect(experiment.concurrency).toEqual({
-    group: 'layout-owner-e2e',
-    'cancel-in-progress': false
-  })
+it('keeps the retired layout-owner experiment out of PR jobs', () => {
   for (const job of Object.values(workflow.jobs)) {
     expect(job.with?.layout_owner).toBeUndefined()
+    expect(job.uses).not.toBe('./.github/workflows/layout-owner-e2e.yml')
   }
 })

@@ -1,3 +1,4 @@
+import { chmod, mkdir } from 'node:fs/promises'
 // Trace writes are queued and appended off the event loop; a stalled disk drops spans instead of freezing the process.
 
 import { chmodSync, existsSync, mkdirSync, statSync } from 'node:fs'
@@ -57,19 +58,39 @@ function droppedRecordMarker(fields: Record<string, unknown>): string {
 }
 
 export function createLocalFileSink(opts: LocalFileSinkOptions): LocalFileSink {
+  const traceDirectory = dirname(opts.filePath)
+  mkdirSync(traceDirectory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
+  chmodPathIfPresent(traceDirectory, PRIVATE_DIRECTORY_MODE)
+  tightenTraceFamilyPermissions(opts.filePath, opts.maxFiles ?? DEFAULT_MAX_FILES)
+  return createPreparedLocalFileSink(opts)
+}
+
+/** Normal runtime logging prepares its private directory off the event loop. */
+export function createAsyncLocalFileSink(opts: LocalFileSinkOptions): LocalFileSink {
+  return createPreparedLocalFileSink(opts, async () => {
+    const directory = dirname(opts.filePath)
+    await mkdir(directory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
+    await chmod(directory, PRIVATE_DIRECTORY_MODE).catch(() => undefined)
+    for (let i = 0; i < (opts.maxFiles ?? DEFAULT_MAX_FILES); i++) {
+      await chmod(i === 0 ? opts.filePath : `${opts.filePath}.${i}`, PRIVATE_FILE_MODE).catch(
+        () => undefined
+      )
+    }
+  })
+}
+
+function createPreparedLocalFileSink(
+  opts: LocalFileSinkOptions,
+  prepare?: () => Promise<void>
+): LocalFileSink {
   const filePath = opts.filePath
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES
   const maxFiles = opts.maxFiles ?? DEFAULT_MAX_FILES
   const maxQueuedChars = opts.maxQueuedChars ?? DEFAULT_MAX_QUEUED_CHARS
 
-  // Traces contain paths and crash context; restrict access regardless of umask.
-  const traceDirectory = dirname(filePath)
-  mkdirSync(traceDirectory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
-  chmodPathIfPresent(traceDirectory, PRIVATE_DIRECTORY_MODE)
-  tightenTraceFamilyPermissions(filePath, maxFiles)
-
   const writer = createBoundedLogFileWriter({
     filePath,
+    prepare,
     maxBytes,
     maxFiles,
     batchWindowMs: opts.batchWindowMs ?? DEFAULT_BATCH_WINDOW_MS,

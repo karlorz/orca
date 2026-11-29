@@ -123,8 +123,9 @@ export function MobileDictationHostProvider({ children }: { children: ReactNode 
         return
       }
       const liveResult = await current.liveDelivery?.finish(text)
-      if (ownerRef.current !== current || liveResult === 'inserted' || liveResult === 'cancelled')
+      if (ownerRef.current !== current || liveResult === 'inserted' || liveResult === 'cancelled') {
         return
+      }
       if (liveResult === 'failed') {
         triggerError()
         void clipboard.writeText(text).then(

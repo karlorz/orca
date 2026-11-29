@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
-import { TUI_AGENT_DISPLAY_NAMES } from '../../../src/shared/tui-agent-display-names'
+import { TUI_AGENT_DISPLAY_NAMES } from '../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import {
   GOLDEN_STUB_AGENTS,
   goldenStubMenuItemMatches,
   goldenStubMenuItemName
-} from './golden-stub-agent'
+} from '../../golden-journeys/golden-stub-agent'
 
 it('clicks Claude by label plus optional shortcut so Claude Agent Teams is not selected', () => {
   expect(GOLDEN_STUB_AGENTS.map((agent) => [agent.id, agent.menuItemName])).toEqual([

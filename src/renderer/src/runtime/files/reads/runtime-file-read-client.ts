@@ -88,9 +88,15 @@ async function readRuntimeFileContentAsStored({
   }
 
   return readRemoteWorkspaceFileContent({
-    target, filePath, worktreeId, relativePath: address.relativePath,
-    ...(address.worktreeSelector.startsWith('path:') ? { worktreeSelector: address.worktreeSelector } : {}),
-    expectedEnvironmentPairingRevision, pageOversizedBinary
+    target,
+    filePath,
+    worktreeId,
+    relativePath: address.relativePath,
+    ...(address.worktreeSelector.startsWith('path:')
+      ? { worktreeSelector: address.worktreeSelector }
+      : {}),
+    expectedEnvironmentPairingRevision,
+    pageOversizedBinary
   })
 }
 

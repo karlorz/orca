@@ -2,14 +2,17 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
 import { defersToMainPaneStart } from './main-pane-start-request'
 
-const harness = vi.hoisted(() => ({
-  state: { terminalPaneStartsByPaneKey: {} as Record<string, { status: string }> },
-  send: vi.fn(
-    (_state: unknown, _workspace: string, _command: unknown, _handlers: { apply: () => void }) =>
-      true
-  ),
-  record: vi.fn()
-}))
+const harness = vi.hoisted(() => {
+  const terminalPaneStartsByPaneKey: Record<string, { status: string }> = {}
+  return {
+    state: { terminalPaneStartsByPaneKey },
+    send: vi.fn(
+      (_state: unknown, _workspace: string, _command: unknown, _handlers: { apply: () => void }) =>
+        true
+    ),
+    record: vi.fn()
+  }
+})
 vi.mock('@/store/index', () => ({ useAppStore: { getState: () => harness.state } }))
 vi.mock('@/runtime/workspace-layout/commands/layout-apply-send', () => ({
   sendLayoutApply: harness.send,

@@ -12,11 +12,11 @@ import {
   agentSessionMessagePayload
 } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { USER_MESSAGE_SOURCE } from '../../../shared/agent-session/journal/agent-session-message-source'
-import {
-  type AgentSessionCancelResult,
-  type AgentSessionMutationEnvelope,
-  type AgentSessionMutationResult,
-  type AgentSessionSendResult
+import type {
+  AgentSessionCancelResult,
+  AgentSessionMutationEnvelope,
+  AgentSessionMutationResult,
+  AgentSessionSendResult
 } from '../../../shared/agent-session/agent-session-wire'
 import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import {

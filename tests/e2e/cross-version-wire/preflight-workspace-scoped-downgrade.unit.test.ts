@@ -26,7 +26,7 @@ import {
   materializeReleaseCheckout,
   resolveBaselineReleaseRef,
   releaseModuleExport
-} from './release-checkout'
+} from './release-checkouts/release-checkout'
 
 const SUITE_TIMEOUT_MS = 180_000
 const WORKTREE = 'repo-1::\\\\wsl.localhost\\Ubuntu\\home\\me\\repo'
@@ -74,7 +74,7 @@ vi.mock('@/runtime/runtime-rpc-client', async (importOriginal) => {
 globalThis.window = { api: {} }
 
 const { createTestStore } =
-  await import('../../../src/renderer/src/store/slices/store-test-helpers')
+  await import('../../../src/renderer/src/store/testing/app-store-test-fixture')
 
 function hostBuild(
   capabilities: readonly string[],

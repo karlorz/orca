@@ -27,7 +27,7 @@ it.each([
       ...target
     })
     expect(startup?.launchCommand).toMatch(
-      new RegExp(suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')
+      new RegExp(`${suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
     )
   }
 )

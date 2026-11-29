@@ -1,3 +1,4 @@
+import { withPairedClaudeNonAgentWork } from './server-claude-paired-status'
 import { shouldClearAssistantMessageRetry } from '../../../shared/agent-hook-listener/grok-result-retry'
 import { isLateGrokSessionStart } from '../../../shared/agent-hook-listener/grok-session-start-order'
 import { AgentHookServerStatusRowMutation } from './server-status-row-mutation'
@@ -21,7 +22,6 @@ import type { AgentStatusObservationOrigin } from '../../../shared/agent-status/
 import { setClaudeMainAgentTurnState } from '../../../shared/agent-hook-listener/providers/claude/lifecycle/claude-roster-state'
 import {
   attachClaudePermissionToolUseId,
-  pairedClaudeNonAgentWork,
   shouldKeepClaudePermissionVisible,
   withHeldChildWaitMainAgent
 } from './server-claude-status-rules'
@@ -267,17 +267,7 @@ export abstract class AgentHookServerStatusUpdate extends AgentHookServerStatusR
     if (!identity.inheritedFromActivePane) {
       this.maybeTrackAgentPromptSent(effectivePayload, previous)
     }
-    // Preserve terminal joins only within one host; settlement lists vouch only for this transition.
-    const {
-      claudeRunningNonAgentTask: _unpaired,
-      claudeSettledRequests: _settled,
-      ...unpairedPayload
-    } = effectivePayload
-    const runningNonAgentTask = pairedClaudeNonAgentWork(previous, effectivePayload)
-    const pairedPayload =
-      runningNonAgentTask === undefined
-        ? unpairedPayload
-        : { ...unpairedPayload, claudeRunningNonAgentTask: runningNonAgentTask }
+    const pairedPayload = withPairedClaudeNonAgentWork(previous, effectivePayload)
     const enriched = deriveCliWriterTopology(
       {
         ...this.attachStatusTiming(pairedPayload, now, observedAt),

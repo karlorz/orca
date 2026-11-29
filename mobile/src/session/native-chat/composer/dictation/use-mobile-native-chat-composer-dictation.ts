@@ -47,10 +47,14 @@ export function useMobileNativeChatComposerDictation({
         scope: draftScopeKey,
         anchor,
         live: (text) => {
-          if (!destination.active) return false
+          if (!destination.active) {
+            return false
+          }
           let accepted = false
           const inserted = write((draft) => {
-            if (lastLiveText !== null && draft !== lastLiveText) return draft
+            if (lastLiveText !== null && draft !== lastLiveText) {
+              return draft
+            }
             const next = insertDictationText(draft, text, liveAnchor)
             liveAnchor = { start: next.caret - text.length, end: next.caret, text: next.text }
             lastLiveText = next.text

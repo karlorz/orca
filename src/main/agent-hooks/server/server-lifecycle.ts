@@ -1,3 +1,4 @@
+import { prefetchGrokHookResult } from '../../../shared/agent-hook-listener/grok-result-discovery'
 import {
   AgentHookStartup,
   listenForAgentHooks
@@ -156,6 +157,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
           return
         }
         await this.checkHookOwner(source, aliasedBody)
+        await prefetchGrokHookResult(source, aliasedBody, undefined, this.state)
         // Why: rollout reads stay off the main thread; a slow open on Windows froze the window (#43539).
         const prefetch =
           source === 'codex'

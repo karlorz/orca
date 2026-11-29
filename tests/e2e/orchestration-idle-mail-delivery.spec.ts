@@ -1,6 +1,7 @@
 // #12536: push mail to an already-idle unsupervised agent without waiting for a busy→idle edge.
 // Real PTY stdin ledgers prove pointer/Enter delivery; runtime units cover microtask, respawn and waiter-reservation races.
-import { test, expect } from './helpers/orca-app'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { expect } from '@stablyai/playwright-test'
 import type { ElectronApplication, Page, TestInfo } from '@stablyai/playwright-test'
 import { randomUUID } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
@@ -9,32 +10,32 @@ import {
   waitForActiveWorktree,
   ensureTerminalVisible,
   getActiveTabId
-} from './helpers/store'
+} from './desktop/renderer-probes/store'
 import {
   execInTerminal,
-  waitForActivePaneHookDescriptor,
-  waitForActivePanePtyId,
-  waitForActiveTerminalManager,
-  waitForPaneIdentitySnapshot
-} from './helpers/terminal'
-import { RuntimeClient, type RuntimeRpcSuccess } from '../../src/cli/runtime-client'
-import { RuntimeRpcFailureError } from '../../src/cli/runtime/types'
-import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
+  waitForActiveTerminalManager
+} from './terminal/layout/terminal-pane-operations'
+import { waitForActivePaneHookDescriptor } from './terminal/input/terminal-active-pane'
+import { waitForActivePanePtyId, waitForPaneIdentitySnapshot } from './terminal/input/terminal'
+import { RuntimeClient } from '../../src/cli/runtime/client'
+import type { RuntimeRpcSuccess } from '../../src/shared/remote-runtime/rpc/runtime-rpc-envelope'
+import { RuntimeRpcFailureError } from '../../src/cli/runtime/connection/types'
+import type { RuntimeTerminalListResult } from '../../src/shared/terminal/runtime/runtime-terminal-contracts'
 import {
   CODEX_IDLE_TITLE,
   CODEX_WORKING_TITLE,
   CURSOR_IDLE_TITLE,
   createMailPaneAgent,
   type MailPaneAgent
-} from './helpers/orchestration-mail-pane-agent'
+} from './orchestration/orchestration-mail-pane-agent'
 import {
   insertDirectRunMail,
   mailDisposition,
   readMailbox,
   readMailRow
-} from './helpers/orchestration-mail-store'
-import { waitForPtyShellEcho } from './terminal-pty-readiness'
-import { parkHiddenTabBehindDecoy } from './helpers/terminal-hidden-parking'
+} from './orchestration/orchestration-mail-store'
+import { waitForPtyShellEcho } from './terminal/lifecycle/terminal-pty-readiness'
+import { parkHiddenTabBehindDecoy } from './terminal/lifecycle/terminal-hidden-parking'
 
 const POINTER_COMMAND = 'orca-dev orchestration check'
 

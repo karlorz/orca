@@ -1,17 +1,12 @@
+import type { AutomationCreateParams, AutomationUpdateParams } from './automation-target-params'
 import {
   getAgentProfileFlag,
   getAgentFlagsFlag,
   getReasoningEffortFlag
 } from '../workspaces/automation-model-flags'
-import { getModelFlag } from './automation-handler-flags'
-import type {
-  Automation,
-  AutomationCreateInput,
-  AutomationUpdateInput
-} from '../../shared/automations/automation-definition'
+import type { Automation } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { WorkspaceRunContext } from '../../shared/work-items/task-source-context'
-import type { AutomationDestination } from '../../shared/automations/ownership/automation-owner-precondition'
 import type { CommandHandler } from '../dispatch/dispatch'
 import {
   formatAutomationList,
@@ -41,6 +36,7 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
 import { getExplicitTarget } from './automation-target-flags'
 import {
+  getModelFlag,
   getBaseBranchFlag,
   getEnabledFlag,
   getOptionalPromptFlag,
@@ -77,18 +73,6 @@ import {
 import { callerChat } from './automation-caller-chat'
 import { getOnceFlags } from './automation-once-flag'
 import { watchPrCreateFlags } from './automation-watch-pr'
-
-type AutomationCreateParams = Omit<AutomationCreateInput, 'projectId' | 'timezone'> & {
-  destination?: AutomationDestination
-  repo?: string
-  timezone?: string
-  workspace?: string
-}
-
-type AutomationUpdateParams = AutomationUpdateInput & {
-  repo?: string
-  workspace?: string
-}
 
 async function resolveDefaultTarget(
   flags: Map<string, string | boolean>,
@@ -203,7 +187,6 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     const on = getEventTriggersFlag(flags)
     const once = getOnceFlags(flags)
     const botEdits = getBotTargetEditFlags(flags)
-    const agentEdit = getBotAgentSetupEdit(flags)
     const sourceContext = getSourceContextFlag(flags)
     const id = getRequiredStringFlag(flags, 'id')
     // Built before the owner read so a contradictory flag still fails without a runtime call.
@@ -237,6 +220,10 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       client,
       id
     )
+    const agentEdit =
+      current.bot || flags.has('agent') || flags.has('effort')
+        ? getBotAgentSetupEdit(flags)
+        : undefined
     const precheck = resolvePrecheck(precheckFlags, current.precheck)
     assertAutomationSetupMode(
       setupDecision,

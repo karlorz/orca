@@ -1,4 +1,7 @@
-import { OrcaRuntimeWithGuardedPtyReveal, type FocusTerminalOptions } from '../../orca-runtime-guarded-pty-reveal'
+import {
+  OrcaRuntimeWithGuardedPtyReveal,
+  type FocusTerminalOptions
+} from '../../orca-runtime-guarded-pty-reveal'
 import type { RuntimeTerminalFocus } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type {
   RuntimeTerminalReveal,

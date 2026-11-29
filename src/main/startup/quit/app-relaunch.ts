@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { resolveEnsureManagedHomeAppImage } from '../../linux-home-update-policy'
-import { getLinuxPackageType } from '../../updater/linux-package/linux-update-package-type'
+import { getLinuxPackageTypeAsync } from '../../updater/linux-package/linux-update-package-type'
 import { app } from 'electron'
 import type { CrashReportBreadcrumbData } from '../../../shared/crash-reporting/crash-reporting'
 import { recordDurableCrashBreadcrumb } from '../../crash-reporting/breadcrumbs/durable-crash-breadcrumb'
@@ -19,17 +19,17 @@ export type AppRelaunchReason =
   | 'windows-administrator'
   | 'wsl-drive-conversion'
 
-function getHomeAppImageRelaunchOptions(
+async function getHomeAppImageRelaunchOptions(
   options?: Electron.RelaunchOptions
-): Electron.RelaunchOptions | undefined {
+): Promise<Electron.RelaunchOptions | undefined> {
   if (process.platform !== 'linux' || !app.isPackaged || options?.execPath !== undefined) {
     return options
   }
   const homeDirectory = app.getPath('home')
-  const image = resolveEnsureManagedHomeAppImage({
+  const image = await resolveEnsureManagedHomeAppImage({
     platform: process.platform,
     architecture: process.arch,
-    packageType: getLinuxPackageType(),
+    packageType: await getLinuxPackageTypeAsync(),
     managed: process.env.ORCA_HOME_INSTALL_MANAGED,
     appImagePath: process.env.APPIMAGE,
     homeDirectory,
@@ -49,14 +49,15 @@ function getHomeAppImageRelaunchOptions(
   return { ...options, execPath: image, args: options?.args ?? process.argv.slice(1) }
 }
 
-export function relaunchApp(
+export async function relaunchApp(
   reason: AppRelaunchReason,
   data?: CrashReportBreadcrumbData,
   options?: Electron.RelaunchOptions
-): void {
+): Promise<void> {
   // Persist the cause before relaunch can exit this process.
   recordDurableCrashBreadcrumb('app_relaunch_requested', { ...data, reason })
-  runWithLaunchPath(() => app.relaunch(getHomeAppImageRelaunchOptions(options ?? defaultRelaunchOptions())))
+  const relaunchOptions = await getHomeAppImageRelaunchOptions(options ?? defaultRelaunchOptions())
+  runWithLaunchPath(() => app.relaunch(relaunchOptions))
 }
 
 // The user restarted Orca, so the new window comes forward even when `orca open` started this one.

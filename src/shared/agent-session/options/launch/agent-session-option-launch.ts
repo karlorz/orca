@@ -138,7 +138,7 @@ export function resolveAgentSessionOptionLaunch(
     modelContext
   )
   const terminator = trailingAgentArgs.indexOf('--')
-  const optionArgs = terminator < 0 ? trailingAgentArgs : trailingAgentArgs.slice(0, terminator)
+  const optionArgs = terminator === -1 ? trailingAgentArgs : trailingAgentArgs.slice(0, terminator)
   if (
     agent === 'grok' &&
     values?.agentProfile === 'minimal' &&

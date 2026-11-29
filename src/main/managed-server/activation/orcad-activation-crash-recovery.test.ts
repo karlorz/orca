@@ -1,6 +1,8 @@
+import { RemoteInstallLockBusyError } from '../install/remote-install-lock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ExecCommandModule from '../../ssh/remote-exec/remote-exec-command'
 import type * as RecordFile from '../install/orcad-remote-record-file'
+import type * as Preflight from '../install/orcad-remote-preflight'
 import type * as InstallLock from '../install/remote-install-lock'
 import type * as VersionedInstall from '../install/remote-versioned-install'
 import type * as Crypto from 'node:crypto'
@@ -33,8 +35,9 @@ vi.mock('../install/remote-versioned-install', async (importOriginal) => ({
   readLocalFullVersion: () => '0.2.0+bb01'
 }))
 vi.mock('../install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() }))
-vi.mock('../install/orcad-remote-preflight', () => ({
-  preflightInstalledOrcad: vi.fn()
+vi.mock('../install/orcad-remote-preflight', async (importOriginal) => ({
+  ...(await importOriginal<typeof Preflight>()),
+  preflightInstalledOrcad: vi.fn(async () => ({ liveDaemonProtocols: [] }))
 }))
 vi.mock('../install/orcad-local-build-hash', () => ({
   computeLocalOrcadBuildHash: () => 'abc123def4567890'
@@ -122,9 +125,6 @@ beforeEach(() => {
   vi.mocked(execCommand).mockImplementation(async (_conn, command) => host.exec(command))
   vi.mocked(acquireInstallLock).mockImplementation(async (_conn, dir, _host, options) => {
     if (!host.acquireFence(options)) {
-      const { RemoteInstallLockBusyError } = await vi.importActual<typeof InstallLock>(
-        '../install/remote-install-lock'
-      )
       throw new RemoteInstallLockBusyError(dir, 0)
     }
   })
@@ -373,9 +373,6 @@ describe('recovery refusals keep the fence', () => {
     host.crashAt = null
     const journal = host.journal
     expect(journal).not.toBeNull()
-    const { RemoteInstallLockBusyError } = await vi.importActual<typeof InstallLock>(
-      '../install/remote-install-lock'
-    )
     vi.mocked(acquireInstallLock).mockRejectedValueOnce(new RemoteInstallLockBusyError('/l', 0))
     expect(await recoverInterruptedOrcadActivation({ ...slot })).toMatchObject({
       outcome: 'pending'

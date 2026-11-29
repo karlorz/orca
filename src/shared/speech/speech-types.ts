@@ -71,7 +71,13 @@ export type OpenAiCompatibleSpeechProviderSummary = Omit<
   hasApiKey: boolean
 }
 
-export type SpeechModelStatus = 'not-downloaded' | 'downloading' | 'extracting' | 'ready' | 'error' | 'unavailable'
+export type SpeechModelStatus =
+  | 'not-downloaded'
+  | 'downloading'
+  | 'extracting'
+  | 'ready'
+  | 'error'
+  | 'unavailable'
 
 export type SpeechModelState = {
   id: string

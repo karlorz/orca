@@ -118,7 +118,7 @@ describe('canToggleNativeChat', () => {
     ).toBe(true)
   })
 
-  it.each(['gemini'] as const)('rejects unsupported agent %s detected live', (agent) => {
+  it.each(['herdr'] as const)('rejects unsupported agent %s detected live', (agent) => {
     expect(
       canToggleNativeChat({
         contentType: 'terminal',
@@ -144,7 +144,7 @@ describe('canToggleNativeChat', () => {
       canToggleNativeChat({
         contentType: 'terminal',
         launchAgent: null,
-        detectedAgent: 'gemini',
+        detectedAgent: 'herdr',
         resolvedAgent: 'codex'
       })
     ).toBe(false)
@@ -155,7 +155,7 @@ describe('canToggleNativeChat', () => {
       canToggleNativeChat({
         contentType: 'terminal',
         launchAgent: 'codex',
-        detectedAgent: 'gemini'
+        detectedAgent: 'herdr'
       })
     ).toBe(false)
   })
@@ -164,7 +164,7 @@ describe('canToggleNativeChat', () => {
     expect(
       canToggleNativeChat({
         contentType: 'terminal',
-        launchAgent: 'gemini',
+        launchAgent: 'herdr',
         resolvedAgent: 'claude'
       })
     ).toBe(false)

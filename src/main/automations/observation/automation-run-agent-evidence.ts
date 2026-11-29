@@ -174,7 +174,9 @@ export function judgeRunExit(
   judged: JudgedRun | null
 ): Exclude<IdleRunVerdict, { kind: 'wait' }> {
   const failure = judged?.turn()?.failure
-  if (failure) return { kind: 'failed', error: failure }
+  if (failure) {
+    return { kind: 'failed', error: failure }
+  }
   if (judged?.turn()?.interrupted) {
     return { kind: 'failed', ...automationRunFailure('agentInterrupted') }
   }

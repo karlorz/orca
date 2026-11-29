@@ -2,7 +2,10 @@ import { queueWorkspaceDelete } from '../../workspaces/lifecycle/workspace-lifec
 import { getLocalWorktreeCatalogVersion } from '../../../workspaces/catalog/local-worktree-scan-generation'
 import { getExplicitWorktreeIdSelector } from '../../workspaces/catalog/runtime-worktree-selection'
 import { splitWorktreeId } from '../../../../shared/worktree/id'
-import { WorktreeGcRemove, WorktreeRemove } from '../../../../shared/rpc-contract/workspaces/worktree-params'
+import {
+  WorktreeGcRemove,
+  WorktreeRemove
+} from '../../../../shared/rpc-contract/workspaces/worktree-params'
 import { listLocalProcessCwds } from '../../../../shared/worktree-gc-process-cwd'
 import { defineMethod, type RpcContext } from '../core'
 import { resolvePairedCallerHostId } from './pairing/paired-caller-host-id'
@@ -68,12 +71,26 @@ async function removeWorktreeFromRpc(
         }
       : {})
   }
-  const result = await queueWorkspaceDelete(runtime, params.worktree, resolvedHostId, params, (removal) => {
-    const options = { ...removal, ...gcOptions, waitForBackgroundRemoval: waitsForWorktreeRemoval(context, params) }
-    return params.approvedNestedWorktrees
-      ? runtime.removeManagedWorktreeWithNested(params.worktree, params.approvedNestedWorktrees, options)
-      : runtime.removeManagedWorktree(params.worktree, options)
-  })
+  const result = await queueWorkspaceDelete(
+    runtime,
+    params.worktree,
+    resolvedHostId,
+    params,
+    (removal) => {
+      const options = {
+        ...removal,
+        ...gcOptions,
+        waitForBackgroundRemoval: waitsForWorktreeRemoval(context, params)
+      }
+      return params.approvedNestedWorktrees
+        ? runtime.removeManagedWorktreeWithNested(
+            params.worktree,
+            params.approvedNestedWorktrees,
+            options
+          )
+        : runtime.removeManagedWorktree(params.worktree, options)
+    }
+  )
   return {
     removed: result.removing !== true,
     ...result,

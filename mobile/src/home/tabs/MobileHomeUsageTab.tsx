@@ -1,5 +1,4 @@
 import { useVisibleUsageProviders } from '../../components/use-visible-usage-providers'
-import { getOtherUsageProviders } from '../../accounts/usage/usage-selectors'
 import { ProviderUsageWindows } from '../../accounts/ProviderUsageWindows'
 import { getProviderDisplayName } from '../../../../src/shared/agent-usage/display/usage-provider-windows'
 import { UsageStatusNote } from '../../accounts/usage/UsageStatusNote'
@@ -15,6 +14,7 @@ import Animated, {
 import { formatUsageBarValue, usageBarFill } from '../../accounts/usage/UsageBar'
 import { useUsagePercentageDisplay } from '../../accounts/usage/usage-percentage-display-preference'
 import {
+  getOtherUsageProviders,
   getUsageBarState,
   getWindowResetLabel,
   type ProviderKey

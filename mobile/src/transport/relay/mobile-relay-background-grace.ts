@@ -1,3 +1,7 @@
+import {
+  getHostConnectionRetainRuntime,
+  subscribeHostConnectionRetainRuntime
+} from '../../pet-speak/host-connection-retain'
 import type { RelayReconnectController } from './mobile-relay-reconnect-controller'
 import type { StableLogicalRpcClient } from '../connection/stable-logical-rpc-client'
 import type { ScheduleTimer } from '../../platform/timer-scheduler'
@@ -56,6 +60,7 @@ type DirectProbe = Clearable & { schedule(delayMs?: number): void }
 type DirectGrace = Clearable & { arm(): void }
 
 export class MobileRelayBackgroundGrace {
+  private unsubscribeRetain: (() => void) | null = null
   private foregroundState = true
   private retainedRelaySuspended = false
   private retainHostConnection = false
@@ -70,6 +75,18 @@ export class MobileRelayBackgroundGrace {
     private readonly directGrace: DirectGrace
   ) {
     this.timer = new MobileRelayBackgroundGraceTimer(dependencies, () => this.suspendRelay())
+  }
+
+  watchHostConnectionRetainRuntime(): void {
+    this.unsubscribeRetain?.()
+    this.setRetainHostConnection(getHostConnectionRetainRuntime())
+    this.unsubscribeRetain = subscribeHostConnectionRetainRuntime((retain) =>
+      this.setRetainHostConnection(retain)
+    )
+  }
+
+  isActive(): boolean {
+    return this.foregroundState || this.retainHostConnection
   }
 
   isForeground(): boolean {
@@ -109,6 +126,8 @@ export class MobileRelayBackgroundGrace {
   }
 
   stop(): void {
+    this.unsubscribeRetain?.()
+    this.unsubscribeRetain = null
     this.timer.clear()
     this.directProbe.clear()
     this.relayReconnect.clear()

@@ -85,13 +85,21 @@ export function applyAutomationLaunchSetupPatch<
   if (patch?.copy) {
     setup = { ...patch.copy }
   }
-  if (input.agentProfile !== undefined) setup.agentProfile = input.agentProfile
-  if (input.agentFlags !== undefined)
+  if (input.agentProfile !== undefined) {
+    setup.agentProfile = input.agentProfile
+  }
+  if (input.agentFlags !== undefined) {
     setup.agentFlags = validateAutomationAgentFlags(input.agentFlags) ?? null
-  if (patch?.agentProfile !== undefined) setup.agentProfile = patch.agentProfile
-  if (patch?.agentFlags !== undefined)
+  }
+  if (patch?.agentProfile !== undefined) {
+    setup.agentProfile = patch.agentProfile
+  }
+  if (patch?.agentFlags !== undefined) {
     setup.agentFlags = validateAutomationAgentFlags(patch.agentFlags) ?? null
-  if (agent !== 'grok') setup.agentProfile = null
+  }
+  if (agent !== 'grok') {
+    setup.agentProfile = null
+  }
   if (patch?.surface !== undefined) {
     setup.surface = patch.surface
   }

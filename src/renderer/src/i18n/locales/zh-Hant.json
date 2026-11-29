@@ -756,6 +756,7 @@
     "chat": {
       "permissionsAgentsLink": "設定 → 代理程式",
       "permissionsTitle": "新聊天的權限",
+      "permissionsAgentList": "新聊天的權限（依代理程式）",
       "permissionsDescription": "僅適用於新聊天。各代理程式的預設設定位於「設定 → 代理程式」。",
       "description": "選擇聊天的外觀和行為方式。",
       "names": {
@@ -7404,7 +7405,6 @@
           "3d4acbe693": "Git URL",
           "5b2ea674b1": "輸入 Git URL 並選擇複製位置。",
           "c05f88a31f": "從 URL 複製",
-          "fe8e629fe3": "導覽到目錄並按一下「選擇」以選擇它。",
           "df8b0e6c22": "已在 SSH 主機上新增專案",
           "3e64e8a70d": "連線失敗",
           "32a7256d85": "複製",
@@ -13775,8 +13775,6 @@
           "rcDescription": "穩定版發行前提供的候選版本。",
           "hourlyLabel": "每小時版",
           "hourlyDescription": "每小時從 main 分支封裝一次。",
-          "dailyLabel": "每日版",
-          "dailyDescription": "每天從 main 分支封裝一次。",
           "adhocLabel": "分支版",
           "adhocDescription": "從個別分支封裝，可試用尚未合併的變更。",
           "devChannelPlatforms": "macOS 和 Windows",

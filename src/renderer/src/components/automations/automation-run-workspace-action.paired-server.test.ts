@@ -18,18 +18,20 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError, message: mocks.toastMessage } }))
 vi.mock('@/store', () => ({ useAppStore: { getState: () => mocks.state } }))
-vi.mock('@/lib/worktree-activation', () => ({
+vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorktree: mocks.activateAndRevealWorktree
 }))
 vi.mock('@/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle', () => ({
   activateWebRuntimeSessionTab: mocks.activateWebRuntimeSessionTab
 }))
-vi.mock('@/lib/terminal-tab-owner-activation', () => ({
+vi.mock('@/lib/workspace/tabs/terminal-tab-owner-activation', () => ({
   activateTerminalTabOnOwner: mocks.activateTerminalTabOnOwner
 }))
 
 import { createAutomationRunWorkspaceAction } from './runs/automation-run-workspace-action'
-import type { AutomationsPageActionContext } from './automations-page-action-context'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
+import { resolveAutomationRunTerminalTarget } from './runs/automation-run-open-target'
+import { getAutomationRunViewState } from './runs/automation-run-view-state'
 
 const ENV = 'env-a'
 const WT = 'repo-a::/srv/app'
@@ -37,7 +39,8 @@ const LEAF = '11111111-1111-4111-8111-111111111111'
 const HOST_TAB = 'host-tab-1'
 const MIRRORED_TAB = toWebTerminalSurfaceTabId(HOST_TAB)
 const MIRRORED_PTY = toRemoteRuntimePtyId('term-handle-1', ENV)
-const worktree = { id: WT, repoId: 'repo-a', hostId: `runtime:${ENV}` as const }
+const worktree = makeWorktree({ id: WT, repoId: 'repo-a', hostId: `runtime:${ENV}` })
+let mirrorLoaded = false
 
 const run: AutomationRun = {
   id: 'run-1',
@@ -63,7 +66,8 @@ const run: AutomationRun = {
   createdAt: 1
 }
 
-function storeState(mirrored: boolean): Record<string, unknown> {
+function storeState(mirrored: boolean) {
+  mirrorLoaded = mirrored
   return {
     // Focus is on this computer: owner routing must not depend on it.
     settings: { activeRuntimeEnvironmentId: null },
@@ -74,7 +78,7 @@ function storeState(mirrored: boolean): Record<string, unknown> {
     terminalLayoutsByTabId: mirrored
       ? {
           [MIRRORED_TAB]: {
-            root: { type: 'leaf', leafId: LEAF },
+            root: { type: 'leaf' as const, leafId: LEAF },
             activeLeafId: LEAF,
             expandedLeafId: null,
             ptyIdsByLeafId: { [LEAF]: MIRRORED_PTY }
@@ -93,12 +97,36 @@ function storeState(mirrored: boolean): Record<string, unknown> {
 }
 
 function openRun(target: AutomationRun = run): void {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the action reads only these members.
-  const context = {
-    store: { repoForRow: () => undefined, worktreeForRow: () => worktree },
-    list: { selectedRow: { key: 'row' } }
-  } as unknown as AutomationsPageActionContext
-  createAutomationRunWorkspaceAction(context)(target)
+  createAutomationRunWorkspaceAction({
+    list: {
+      runTargetFor: (targetRun) => {
+        const state = storeState(mirrorLoaded)
+        const terminalTarget = resolveAutomationRunTerminalTarget(
+          targetRun,
+          {
+            hasTerminalTab: (tabId) => !!state.getTab(tabId),
+            terminalLayoutsByTabId: state.terminalLayoutsByTabId,
+            ptyIdsByTabId: state.ptyIdsByTabId
+          },
+          ENV
+        )
+        return {
+          worktree,
+          catalogAuthority: { kind: 'runtime', environmentId: ENV, pairingRevision: 7 },
+          workspaceCatalogHostId: `runtime:${ENV}`,
+          ownerEnvironmentId: ENV,
+          expectedPairingRevision: 7,
+          terminalTarget,
+          viewState: getAutomationRunViewState({
+            run: targetRun,
+            workspaceExists: true,
+            terminalTargetExists: !!terminalTarget,
+            terminalOnPairedServer: true
+          })
+        }
+      }
+    }
+  })(target)
 }
 
 describe('opening a paired-server automation run', () => {
@@ -113,7 +141,7 @@ describe('opening a paired-server automation run', () => {
 
     expect(mocks.toastError).not.toHaveBeenCalled()
     expect(mocks.state.setActiveTab).toHaveBeenCalledWith(MIRRORED_TAB)
-    expect(mocks.activateTerminalTabOnOwner).toHaveBeenCalledWith(WT, MIRRORED_TAB, LEAF)
+    expect(mocks.activateTerminalTabOnOwner).toHaveBeenCalledWith(WT, MIRRORED_TAB, LEAF, ENV, 7)
   })
 
   it('asks the server to open the pane when the mirror has not loaded it yet', async () => {
@@ -122,9 +150,18 @@ describe('opening a paired-server automation run', () => {
     openRun()
     await vi.waitFor(() => expect(mocks.activateWebRuntimeSessionTab).toHaveBeenCalled())
 
-    expect(mocks.activateAndRevealWorktree).toHaveBeenCalledWith(WT)
+    expect(mocks.activateAndRevealWorktree).toHaveBeenCalledWith(
+      WT,
+      expect.objectContaining({ executionHostId: `runtime:${ENV}`, runtimeEnvironmentId: ENV })
+    )
     expect(mocks.activateWebRuntimeSessionTab).toHaveBeenCalledWith(
-      expect.objectContaining({ worktreeId: WT, tabId: HOST_TAB, environmentId: ENV, leafId: LEAF })
+      expect.objectContaining({
+        worktreeId: WT,
+        tabId: HOST_TAB,
+        environmentId: ENV,
+        leafId: LEAF,
+        expectedPairingRevision: 7
+      })
     )
     expect(mocks.toastError).not.toHaveBeenCalled()
   })
@@ -146,9 +183,18 @@ describe('opening a paired-server automation run', () => {
     openRun({ ...run, terminalPtyId: null })
     await vi.waitFor(() => expect(mocks.activateWebRuntimeSessionTab).toHaveBeenCalled())
 
-    expect(mocks.activateAndRevealWorktree).toHaveBeenCalledWith(WT)
+    expect(mocks.activateAndRevealWorktree).toHaveBeenCalledWith(
+      WT,
+      expect.objectContaining({ executionHostId: `runtime:${ENV}`, runtimeEnvironmentId: ENV })
+    )
     expect(mocks.activateWebRuntimeSessionTab).toHaveBeenCalledWith(
-      expect.objectContaining({ worktreeId: WT, tabId: HOST_TAB, environmentId: ENV, leafId: LEAF })
+      expect.objectContaining({
+        worktreeId: WT,
+        tabId: HOST_TAB,
+        environmentId: ENV,
+        leafId: LEAF,
+        expectedPairingRevision: 7
+      })
     )
     expect(mocks.toastMessage).not.toHaveBeenCalled()
   })

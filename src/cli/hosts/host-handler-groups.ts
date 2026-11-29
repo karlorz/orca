@@ -9,6 +9,7 @@ export const HOST_HANDLER_GROUPS: readonly HandlerGroup[] = [
       'host name',
       'host list',
       'host rm',
+      'pairing offer',
       'environment add',
       'environment list',
       'environment show',

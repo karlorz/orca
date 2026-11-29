@@ -1,5 +1,7 @@
+import { RemoteInstallLockBusyError } from '../install/remote-install-lock'
 // Exercise fake-host lifecycle recovery while channel timeout leaves mutation running under the host lock.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type * as Preflight from '../install/orcad-remote-preflight'
 import type * as ExecCommandModule from '../../ssh/remote-exec/remote-exec-command'
 import type * as RecordFile from '../install/orcad-remote-record-file'
 import type * as InstallLock from '../install/remote-install-lock'
@@ -27,8 +29,9 @@ vi.mock('../install/remote-versioned-install', async (importOriginal) => ({
   readLocalFullVersion: () => '0.2.0+bb01'
 }))
 vi.mock('../install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() }))
-vi.mock('../install/orcad-remote-preflight', () => ({
-  preflightInstalledOrcad: vi.fn()
+vi.mock('../install/orcad-remote-preflight', async (importOriginal) => ({
+  ...(await importOriginal<typeof Preflight>()),
+  preflightInstalledOrcad: vi.fn(async () => ({ liveDaemonProtocols: [] }))
 }))
 vi.mock('../install/orcad-local-build-hash', () => ({
   computeLocalOrcadBuildHash: () => 'abc123def4567890'
@@ -52,7 +55,7 @@ import {
   OLD
 } from '../activation/orcad-activation-host-test-harness'
 import { isSnapshotCaptureCommand } from '../activation/testing/orcad-snapshot-capture-command'
-import { unusedOrcadHostTransport } from '../../ssh/unused-host-transport.test-fixture'
+import { unusedOrcadHostTransport } from '../testing/managed-host-transport.test-fixture'
 
 let host = new FakeOrcadHost()
 type StateMutation = 'capture' | 'restore'
@@ -145,9 +148,6 @@ beforeEach(() => {
   vi.mocked(execCommand).mockImplementation(async (_conn, command) => exec(command))
   vi.mocked(acquireInstallLock).mockImplementation(async (_conn, dir, _host, options) => {
     if (!host.acquireFence(options)) {
-      const { RemoteInstallLockBusyError } = await vi.importActual<typeof InstallLock>(
-        '../install/remote-install-lock'
-      )
       throw new RemoteInstallLockBusyError(dir, 0)
     }
   })

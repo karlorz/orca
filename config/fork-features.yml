@@ -10,6 +10,16 @@ fork:
   upstreamBranch: main
   syncWorkflow: .github/workflows/fork-sync-main.yml
 features:
+  - id: upstream-mobile-android-train-prefix
+    title: Accept published android-v mobile trains while keeping fork tags and Android identity
+    kind: release
+    status: landed
+    paths:
+      - config/scripts/fork-upstream-trains.mjs
+      - config/scripts/fork-next-mobile-tag.mjs
+      - config/scripts/fork-upstream-trains.test.mjs
+      - config/scripts/fork-next-mobile-tag.test.mjs
+      - mobile/app.json
   - id: linux-home-appimage-generic-relaunch
     title: Restart the canonical managed home AppImage instead of its cached executable
     kind: product
@@ -550,8 +560,8 @@ features:
     status: landed
     paths:
       - src/main/startup/cloud-startup/main-process-relay-startup.ts
-      - src/main/startup/main-process-relay-install-retry.test.ts
-      - src/main/startup/main-process-runtime-launch.ts
+      - src/main/runtime/mobile-cloud-relay/relay-host-install-retry.test.ts
+      - src/main/startup/runtime-startup/main-process-runtime-launch.ts
       - src/main/startup/main-window/main-window-core-services.ts
       - src/main/startup/quit/main-process-quit.ts
     wiki: projects/orca/work/2026-09-21-desktop-relay-missed-launch-construct

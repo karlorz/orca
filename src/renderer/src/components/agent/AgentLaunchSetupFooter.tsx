@@ -78,9 +78,7 @@ export function AgentLaunchSurfaceButtons({
               <ShortcutKeyCombo
                 keys={formatKeybinding(isPrimary ? 'Enter' : 'Mod+Enter', platform)}
                 renderKey={(key) => (key === 'Enter' ? <CornerDownLeft className="size-3" /> : key)}
-                className="gap-0.5 opacity-60"
-                keyCapClassName="min-w-0 border-0 bg-transparent p-0 text-2xs text-current shadow-none"
-                separatorClassName="text-2xs text-current"
+                variant="button"
               />
             </span>
           </Button>

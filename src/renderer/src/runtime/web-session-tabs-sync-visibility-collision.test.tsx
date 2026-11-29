@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { toWebTerminalSurfaceTabId } from '../../../shared/workspace-layout/terminal-surface-id'
 import type { RuntimeMobileSessionTabsResult } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { resetStaleDocumentVisibilityForTesting } from '@/components/terminal-pane/viewport/visibility/stale-document-visibility'
 import type * as WebRuntimeTerminalCreationModule from './hosted-terminals/creation/web-runtime-terminal-creation'
 
 const mocks = vi.hoisted(() => ({
@@ -42,14 +41,15 @@ import { buildOwnedEditorFileId } from '@/store/slices/editor/file-ids/editor-fi
 import { replaceRuntimeEnvironmentRevisions } from './rpc/environment-revisions/runtime-environment-revision'
 import { toRemoteRuntimePtyId } from '../../../shared/remote-runtime/remote-runtime-pty-id'
 import { subscribeAcceptedWebSessionTerminalHandle } from './web-session-tabs-sync/terminal-handles/web-session-terminal-handle-events'
-import {
-  _getWebSessionTabsReceiptTrackingCountsForTest,
-  _getWebSessionTabsTrackingCountsForTest,
-  resetWebSessionTabsSnapshotFreshnessForTests
-} from './web-session-tabs-sync/tracking/tracking-lifecycle'
+import { resetWebSessionTabsSnapshotFreshnessForTests } from './web-session-tabs-sync/tracking/tracking-lifecycle'
 import { useWebSessionTabsSync } from './web-session-tabs-sync/use-web-session-tabs-sync'
 import { WEB_SESSION_TABS_VISIBILITY_RESUME_STAGGER_MS } from './web-session-tabs-sync/state'
-import { WINDOW_VISIBILITY_SUBSCRIPTION_PARK_DELAY_MS } from './rpc/subscriptions/window-visibility-subscription-parking'
+import { WINDOW_HIDE_PARK_GRACE_MS as WINDOW_VISIBILITY_SUBSCRIPTION_PARK_DELAY_MS } from '@/lib/window-activity/window-park-visibility'
+import {
+  latestSessionTabsSnapshotByWorktree,
+  latestReceivedSessionTabsSnapshotByWorktree,
+  sessionTabsRemovalWatermarkByWorktree
+} from './web-session-tabs-sync/state'
 import {
   connectedRuntimeStatus,
   publicRuntimeEnvironment
@@ -267,7 +267,6 @@ describe('useWebSessionTabsSync visibility collision recovery', () => {
     useAppStore.setState(initialState, true)
     replaceRuntimeEnvironmentRevisions([])
     resetWebSessionTabsSnapshotFreshnessForTests()
-    resetStaleDocumentVisibilityForTesting()
     setDocumentVisibility('visible')
     vi.useRealTimers()
   })
@@ -333,7 +332,7 @@ describe('useWebSessionTabsSync visibility collision recovery', () => {
     expect(state.tabBarOrderByWorktree[WORKTREE]).toEqual([tabId])
     expect(state.activeTabIdByWorktree[WORKTREE]).toBe(tabId)
     expect(state.groupsByWorktree[WORKTREE]?.flatMap((group) => group.tabOrder)).toEqual([tabId])
-    expect(state.agentStatusByPaneKey[paneKey]?.state).toBe('working')
+    expect(state.agentStatusByPaneKey.get(paneKey)?.state).toBe('working')
     hook.unmount()
   })
 
@@ -455,13 +454,13 @@ describe('useWebSessionTabsSync visibility collision recovery', () => {
         .tabsByWorktree[WORKTREE]?.map((tab) => tab.id)
         .sort()
     ).toEqual([toWebTerminalSurfaceTabId('host-tab-a'), tabId])
-    expect(_getWebSessionTabsTrackingCountsForTest().freshness).toBe(2)
+    expect(latestSessionTabsSnapshotByWorktree.size).toBe(2)
 
     newerRecovery.resolve(makeTerminalSnapshot('-b', 2))
     await act(settle)
 
     expect(useAppStore.getState().tabsByWorktree[WORKTREE]?.map((tab) => tab.id)).toEqual([tabId])
-    expect(_getWebSessionTabsTrackingCountsForTest().freshness).toBe(1)
+    expect(latestSessionTabsSnapshotByWorktree.size).toBe(1)
     hook.unmount()
   })
 
@@ -568,7 +567,7 @@ describe('useWebSessionTabsSync visibility collision recovery', () => {
       snapshots: [],
       authoritative: true
     })
-    expect(_getWebSessionTabsTrackingCountsForTest().freshness).toBe(1)
+    expect(latestSessionTabsSnapshotByWorktree.size).toBe(1)
     expect(useAppStore.getState().tabsByWorktree[WORKTREE]?.map((tab) => tab.id)).toEqual([
       toWebTerminalSurfaceTabId('host-tab-a')
     ])
@@ -611,7 +610,7 @@ describe('useWebSessionTabsSync visibility collision recovery', () => {
 
     const tabId = toWebTerminalSurfaceTabId('host-tab-b')
     expect(useAppStore.getState().tabsByWorktree[WORKTREE]?.map((tab) => tab.id)).toEqual([tabId])
-    expect(_getWebSessionTabsTrackingCountsForTest().freshness).toBe(1)
+    expect(latestSessionTabsSnapshotByWorktree.size).toBe(1)
     hook.unmount()
   })
 
@@ -645,7 +644,10 @@ describe('useWebSessionTabsSync visibility collision recovery', () => {
     })
 
     expect(useAppStore.getState().tabsByWorktree[WORKTREE]).toBeUndefined()
-    expect(_getWebSessionTabsReceiptTrackingCountsForTest()).toEqual({
+    expect({
+      receipts: latestReceivedSessionTabsSnapshotByWorktree.size,
+      removalWatermarks: sessionTabsRemovalWatermarkByWorktree.size
+    }).toEqual({
       receipts: 1,
       removalWatermarks: 1
     })
@@ -664,9 +666,12 @@ describe('useWebSessionTabsSync visibility collision recovery', () => {
     expect(useAppStore.getState().tabsByWorktree[WORKTREE]?.map((tab) => tab.id)).toEqual([
       liveTabId
     ])
-    expect(_getWebSessionTabsTrackingCountsForTest().freshness).toBe(1)
+    expect(latestSessionTabsSnapshotByWorktree.size).toBe(1)
     // Retraction boundary must outlive recovery and receipt-slot overwrite to fence delayed pre-close frames.
-    expect(_getWebSessionTabsReceiptTrackingCountsForTest()).toEqual({
+    expect({
+      receipts: latestReceivedSessionTabsSnapshotByWorktree.size,
+      removalWatermarks: sessionTabsRemovalWatermarkByWorktree.size
+    }).toEqual({
       receipts: 1,
       removalWatermarks: 1
     })
@@ -722,11 +727,14 @@ describe('useWebSessionTabsSync visibility collision recovery', () => {
     }
     await act(settle)
     // Repeated frames may grow tracking despite one receipt slot; no retraction means no watermark and one mirrored tab.
-    expect(_getWebSessionTabsReceiptTrackingCountsForTest()).toEqual({
+    expect({
+      receipts: latestReceivedSessionTabsSnapshotByWorktree.size,
+      removalWatermarks: sessionTabsRemovalWatermarkByWorktree.size
+    }).toEqual({
       receipts: 1,
       removalWatermarks: 0
     })
-    expect(_getWebSessionTabsTrackingCountsForTest().freshness).toBe(1)
+    expect(latestSessionTabsSnapshotByWorktree.size).toBe(1)
     expect(useAppStore.getState().tabsByWorktree[WORKTREE]?.length).toBe(1)
     hook.unmount()
   })

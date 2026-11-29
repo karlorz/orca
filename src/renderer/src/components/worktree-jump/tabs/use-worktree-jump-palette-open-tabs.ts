@@ -1,3 +1,4 @@
+import { rankPaletteWorktrees } from './worktree-jump-palette-ranked-worktrees'
 import { orderRecentPaletteWorktrees } from '../../worktree-jump-palette-recent-worktree-order'
 import { useMemo } from 'react'
 import { buildSearchableBrowserPages } from '@/lib/browser/palette/browser-palette-page-entries'
@@ -15,7 +16,6 @@ import type { SearchableWorkspaceTab } from '@/lib/workspace/search/tabs/workspa
 import { createWorkspaceTabPaletteIndex } from '@/lib/workspace/search/tabs/workspace-tab-palette-index'
 
 import { searchWorkspaceTabs } from '@/lib/workspace/search/tabs/workspace-tab-palette-results'
-import { comparePaletteRankedItems } from '@/lib/workspace/search/palette/cmd-j-section-leadership'
 import { getPaletteWorktreeIdentity } from '@/lib/workspace/search/palette-repo-resolution'
 import type { OpenTabPaletteItem, WorktreePaletteItem } from '../worktree-jump-palette-model'
 import type { WorktreeJumpPaletteOpenTabsInput } from './worktree-jump-palette-open-tabs-input'
@@ -264,25 +264,7 @@ export function useWorktreeJumpPaletteOpenTabs({
         context: paletteSearchContext
       })
     }
-    const orderByIdentity = new Map(
-      items.map((item, index) => [getPaletteWorktreeIdentity(item.worktree), index])
-    )
-    return items.sort((left, right) =>
-      comparePaletteRankedItems(
-        {
-          rank: left.match.rank,
-          order: orderByIdentity.get(getPaletteWorktreeIdentity(left.worktree)) ?? 0,
-          identity: left.id,
-          activity: left.match.activity
-        },
-        {
-          rank: right.match.rank,
-          order: orderByIdentity.get(getPaletteWorktreeIdentity(right.worktree)) ?? 0,
-          identity: right.id,
-          activity: right.match.activity
-        }
-      )
-    )
+    return rankPaletteWorktrees(items)
   }, [
     hasQuery,
     hidesPaletteWorkspace,

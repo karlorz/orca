@@ -4,13 +4,9 @@ import { readHookAgentProcess } from '../../agent-status/process/agent-process-p
 import { isInheritedHookStatus } from '../presence/agent-hook-presence-transition'
 import { readHookProcessAdmission } from '../presence/agent-hook-owner-presence'
 import { normalizeAgentStatusPayload } from '../../agent-status/contracts/agent-status-types'
-import type { AgentMainAgentStatus } from '../../agent-status/lifecycle/main-agent-status'
+import type { HookNormalizationOptions } from './hook-normalization-options'
 import type { AgentHookSource } from '../transport/agent-hook-relay'
-import {
-  canAcceptClaudeCompactCompletion,
-  isClaudeCompactCompletionConsumed,
-  markClaudeCompactCompletionConsumed
-} from '../providers/claude/lifecycle/claude-compact-completion'
+import { admitNormalizedClaudeCompactCompletion } from '../providers/claude/lifecycle/claude-compact-completion'
 import { isProcessExitSessionEnd, parseHookEnvelope } from '../hook-envelope'
 import { readFirstString } from '../interactive-tool'
 import type { AgentHookEventPayload } from '../listener-event'
@@ -39,19 +35,7 @@ export function normalizeHookPayload(
   source: AgentHookSource,
   body: unknown,
   expectedEnv: string,
-  options: {
-    deferCompactOwnershipToClient?: boolean
-    previousOpenCodeMainAgent?: AgentMainAgentStatus
-    bindingStatusByPaneKey?: ReadonlyMap<string, AgentHookEventPayload>
-    /** Spool replay restates recorded evidence; it never advances turn identity. */
-    isReplay?: boolean
-    admitOpenCodeTui?: (
-      identity: Pick<
-        AgentHookEventPayload,
-        'paneKey' | 'launchToken' | 'hookEventName' | 'hasExplicitPrompt'
-      >
-    ) => boolean | 'preserve-poster'
-  } = {}
+  options: HookNormalizationOptions = {}
 ): AgentHookEventPayload | null {
   const envelope = parseHookEnvelope(state, source, body, expectedEnv)
   if (!envelope) {
@@ -192,32 +176,21 @@ export function normalizeHookPayload(
   const isCompactCompletion =
     source === 'claude' && eventName === 'PostCompact' && compactTrigger === 'manual'
   if (isCompactCompletion) {
-    // Relay restarts/evictions lose ownership evidence; defer the guard to client ingest, which owns pane retirement and hydrated rows.
-    if (options.deferCompactOwnershipToClient !== true) {
-      if (
-        isClaudeCompactCompletionConsumed(
-          state.claudeConsumedCompactPromptIdByPaneKey,
-          paneKey,
-          providerPromptId
-        ) ||
-        !canAcceptClaudeCompactCompletion(previousStatus, {
+    if (
+      !admitNormalizedClaudeCompactCompletion(
+        state,
+        paneKey,
+        previousStatus,
+        {
           source,
           connectionId: null,
           providerPromptId,
           providerSession: providerSession ?? undefined
-        })
-      ) {
-        return null
-      }
-      markClaudeCompactCompletionConsumed(
-        state.claudeConsumedCompactPromptIdByPaneKey,
-        paneKey,
-        providerPromptId
+        },
+        options.deferCompactOwnershipToClient === true
       )
-    }
-    // Compacts have no prompt; retain the summarized turn's label.
-    if (previousStatus?.payload.prompt && !state.lastPromptByPaneKey.has(paneKey)) {
-      state.lastPromptByPaneKey.set(paneKey, previousStatus.payload.prompt)
+    ) {
+      return null
     }
   }
 

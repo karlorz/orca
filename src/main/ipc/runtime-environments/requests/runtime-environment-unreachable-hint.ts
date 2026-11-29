@@ -35,7 +35,10 @@ function usesSshTunnel(
 }
 
 export function withRuntimeUnreachableHint(
-  environment: Pick<KnownRuntimeEnvironment, 'orcadDeployment' | 'sshAccess' | 'connectionDependency'>,
+  environment: Pick<
+    KnownRuntimeEnvironment,
+    'orcadDeployment' | 'sshAccess' | 'connectionDependency'
+  >,
   message: string,
   endpoint: string | null | undefined
 ): string {

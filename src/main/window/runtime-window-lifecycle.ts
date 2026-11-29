@@ -1,3 +1,7 @@
+import {
+  registerRuntimeAgentListVerdicts,
+  registerRuntimeRendererDocumentLifecycle
+} from './renderer-relays/runtime-renderer-document-lifecycle'
 import { app } from 'electron'
 import { safelyRevealWindow } from './activation/focus-existing-window'
 import { isBackgroundLaunch } from './activation/foreground-activation-policy'
@@ -17,15 +21,12 @@ import { runWorktreeChangeInvalidators } from '../ipc/worktrees/listing/worktree
 import { requestAgentLaunchTabPublishFromRenderer } from './renderer-relays/agent-launch-tab-publish-relay'
 import { requestAgentPaneActivityFromRenderer } from './renderer-relays/agent-pane-activity-relay'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { registerRendererDocumentNavigation } from './security/renderer-document-navigation'
 import { createRuntimeRendererNotificationSender } from './renderer-relays/runtime-renderer-notification-sender'
 import { requestSessionTabCloseFromRenderer } from './renderer-relays/session-tab-close-request-relay'
 import { requestTerminalPaneMoveFromRenderer } from './renderer-relays/terminal-pane-move-request-relay'
 import { revealTerminalPaneInWindow } from './renderer-relays/terminal-pane-reveal-relay'
 import { requestTerminalTabCloseFromRenderer } from './renderer-relays/terminal-tab-close-request-relay'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../shared/sidebar-list/feed/sidebar-inputs-switch'
-import type { AgentListVerdictUpdate } from '../../shared/agent-status/presentation/agent-list-status'
-import { addFanoutListener } from '../runtime/events/event-listener-fanout'
 
 let runtimeNotifierTokenCounter = 0
 let activeRuntimeNotifierToken: number | null = null
@@ -289,38 +290,9 @@ export function registerRuntimeWindowLifecycle(
     },
     { consumesTerminalSideEffects: false }
   )
-  // Only this window's live document speaks for the Agents list; a gone one leaves no verdicts behind.
-  const releaseAgentListVerdicts = addFanoutListener(
-    ipcMain,
-    'agentStatus:listVerdicts',
-    (event: Electron.IpcMainEvent, update: AgentListVerdictUpdate | null) => {
-      if (event.sender === mainWebContents && event.senderFrame === mainWebContents.mainFrame) {
-        runtime.applyAgentListUpdate(update)
-      }
-    }
-  )
+  const releaseAgentListVerdicts = registerRuntimeAgentListVerdicts(mainWindow, runtime)
   const releaseSleepingMailAvailability = registerSleepingMailAvailability(mainWindow, runtime)
-  registerRendererDocumentNavigation(mainWebContents, () => {
-    rendererNotifications.onMainFrameReloadStarted()
-    runtime.withholdAgentList()
-    const fence = runtime.markRendererReloading(mainWindow.id)
-    return () => {
-      if (fence && runtime.markRendererReloadCancelled(mainWindow.id, fence)) {
-        rendererNotifications.onMainFrameReloadCancelled()
-      }
-      // The surviving document only re-sends on change.
-      runtime.restoreAgentList()
-    }
-  })
-  mainWebContents.on('did-finish-load', () => {
-    rendererNotifications.onMainFrameLoadFinished()
-    // Sleeping-mail changes sent while the page loaded were dropped.
-    runtime.resendSleepingMailWorktrees()
-  })
-  mainWebContents.on('render-process-gone', () => {
-    rendererNotifications.onRendererProcessGone()
-    runtime.setAgentListPublication(null)
-  })
+  registerRuntimeRendererDocumentLifecycle(mainWindow, runtime, rendererNotifications)
   mainWindow.on('closed', () => {
     detachClientNotices()
     releaseAgentListVerdicts()

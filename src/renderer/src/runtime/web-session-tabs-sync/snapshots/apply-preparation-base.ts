@@ -164,7 +164,13 @@ export function prepareWebSessionTabsSnapshotBase(
   const isWorktreeRemovalFrame = isWebSessionTabsWorktreeRemovalFrame(snapshot)
   const retainedTerminalTabs = reconcilesNonAgentTabs
     ? currentTerminalTabs.filter((tab) => {
-        if (isTerminalRowRetiredByHost(tab, state.terminalLayoutsByTabId[tab.id], hostRetiredTerminals)) {
+        if (
+          isTerminalRowRetiredByHost(
+            tab,
+            state.terminalLayoutsByTabId[tab.id],
+            hostRetiredTerminals
+          )
+        ) {
           return false
         }
         // Unpublished absence cannot cull; listed surfaces on the same frame still rebuild.

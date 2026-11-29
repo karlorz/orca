@@ -5,11 +5,11 @@ import {
   type RecentWorkspaceTabRow
 } from './workspace/search/palette/recent-workspace-tab-rows'
 import type { TabPaneInputSources } from '../../../shared/sidebar-list/sorting/smart-attention'
-import {
-  AGENT_STATUS_STALE_AFTER_MS,
-  type AgentStatusEntry,
-  type AgentStatusState
+import type {
+  AgentStatusEntry,
+  AgentStatusState
 } from '../../../shared/agent-status/contracts/agent-status-types'
+import { AGENT_STATUS_STALE_AFTER_MS } from '../../../shared/agent-status/contracts/agent-status-freshness'
 
 const NOW = 1_700_000_000_000
 const LEAF_ID = '11111111-2222-4333-8444-555555555555'

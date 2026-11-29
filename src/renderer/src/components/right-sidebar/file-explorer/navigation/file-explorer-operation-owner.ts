@@ -1,4 +1,7 @@
-import type { WorktreeOperationRouteState } from '@/lib/workspace/ownership/worktree-operation-route'
+import type {
+  WorktreeOperationRouteState,
+  WorktreeOperationRoute
+} from '@/lib/workspace/ownership/worktree-operation-route'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useMemo } from 'react'
@@ -28,7 +31,6 @@ import { getConnectionIdFromState } from '@/lib/workspace/ownership/connection-o
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { FileExplorerOperationOwner } from '../tree/file-explorer-types'
-import type { WorktreeOperationRoute } from '@/lib/workspace/ownership/worktree-operation-route'
 import { captureWorktreeOperationGenerationGuard } from '@/lib/workspace/ownership/worktree-operation-generation'
 
 const ownerUnresolved = (): Error => new Error(getFileExplorerOwnerUnresolvedMessage())
@@ -59,7 +61,10 @@ export type FileExplorerOwnerState = Pick<
   Partial<Pick<AppState, 'activeWorktreeId' | 'activeWorkspaceExecutionHostId'>> &
   Pick<WorktreeOperationRouteState, 'runtimeEnvironments' | 'runtimeStatusByEnvironmentId'>
 
-export function selectFileExplorerOwnerState(state: AppState, statuses: WorktreeOperationRouteState['runtimeStatusByEnvironmentId'] = readRuntimeStatuses()): FileExplorerOwnerState {
+export function selectFileExplorerOwnerState(
+  state: AppState,
+  statuses: WorktreeOperationRouteState['runtimeStatusByEnvironmentId'] = readRuntimeStatuses()
+): FileExplorerOwnerState {
   return {
     settings: state.settings,
     runtimeEnvironments: state.runtimeEnvironments,
@@ -115,7 +120,12 @@ export function useFileListOperationOwner(worktreeId: string | null): FileExplor
   )
   const hostId = useAppStore((s) => getSelectedFolderTwinHostId(s, worktreeId))
   return useMemo(
-    () => getFileExplorerOperationOwnerFromState({ ...state, runtimeStatusByEnvironmentId }, worktreeId, hostId),
+    () =>
+      getFileExplorerOperationOwnerFromState(
+        { ...state, runtimeStatusByEnvironmentId },
+        worktreeId,
+        hostId
+      ),
     [hostId, state, runtimeStatusByEnvironmentId, worktreeId]
   )
 }
@@ -157,7 +167,10 @@ function operationOwnerFromAuthority({ endpoint, at }: HostAuthority): FileExplo
 export function getFileExplorerOperationOwner(
   worktreeId: string | null | undefined
 ): FileExplorerOperationOwner {
-  return getFileExplorerOperationOwnerFromState(selectFileExplorerOwnerState(useAppStore.getState()), worktreeId)
+  return getFileExplorerOperationOwnerFromState(
+    selectFileExplorerOwnerState(useAppStore.getState()),
+    worktreeId
+  )
 }
 
 export function getFileExplorerOperationRoute(

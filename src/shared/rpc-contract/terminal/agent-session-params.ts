@@ -69,7 +69,10 @@ export const LaunchPreferences = lazyZodSchema(() =>
         'Invalid effort preference'
       ).optional(),
       agentProfile: z.literal('minimal').optional(),
-      extraArgs: StrictNonEmptyString(MAX_LAUNCH_PREFERENCE_LENGTH, 'Invalid extra args').optional(),
+      extraArgs: StrictNonEmptyString(
+        MAX_LAUNCH_PREFERENCE_LENGTH,
+        'Invalid extra args'
+      ).optional(),
       mode: StrictNonEmptyString(MAX_LAUNCH_PREFERENCE_LENGTH, 'Invalid mode preference').optional()
     })
     .strict()

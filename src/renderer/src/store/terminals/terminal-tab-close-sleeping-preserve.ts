@@ -17,7 +17,7 @@ function worktreeIdForClosingTerminalTab(
       return id
     }
   }
-  for (const entry of Object.values(state.agentStatusByPaneKey ?? {})) {
+  for (const entry of state.agentStatusByPaneKey.values()) {
     if (entry.paneKey.startsWith(`${tabId}:`) && entry.worktreeId) {
       return entry.worktreeId
     }
@@ -39,7 +39,7 @@ export function captureSleepingSessionsBeforeUserTabClose(
     (leafId) => `${tabId}:${leafId}`
   )
   if (paneKeys.length === 0) {
-    for (const paneKey of Object.keys(state.agentStatusByPaneKey)) {
+    for (const paneKey of state.agentStatusByPaneKey.keys()) {
       if (paneKey.startsWith(`${tabId}:`)) {
         paneKeys.push(paneKey)
       }

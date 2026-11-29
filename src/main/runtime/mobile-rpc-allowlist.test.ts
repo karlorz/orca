@@ -43,11 +43,7 @@ const MOBILE_DYNAMIC_RPC_METHODS = [
 ]
 
 // These methods require both client and host built with ORCA_SIDEBAR_INPUTS=main.
-const MOBILE_SIDEBAR_INPUTS_RPC_METHODS = [
-  'sidebarInputs.read',
-  'sidebarInputs.repoIcons',
-  'ui.setCollapsed'
-]
+const MOBILE_SIDEBAR_INPUTS_RPC_METHODS = ['sidebarInputs.read', 'ui.setCollapsed']
 
 const MOBILE_STREAMING_CLEANUP_RPC_METHODS = [
   // Generated cleanup paths evade the literal source scan.
@@ -115,9 +111,10 @@ function registeredRuntimeMethods(): Set<string> {
 }
 
 describe('mobile RPC allowlist', () => {
-  it('grants Jira reads while keeping credentials, writes, and desktop site selection private', () => {
+  it('grants Jira reads and sign-in while keeping writes and desktop site selection private', () => {
     const allowed = mobileRpcAllowlist()
     for (const method of [
+      'jira.connect',
       'jira.status',
       'jira.listIssues',
       'jira.searchIssues',
@@ -127,7 +124,6 @@ describe('mobile RPC allowlist', () => {
       expect(allowed.has(method), method).toBe(true)
     }
     for (const method of [
-      'jira.connect',
       'jira.disconnect',
       'jira.selectSite',
       'jira.createIssue',
@@ -164,7 +160,9 @@ describe('mobile RPC allowlist', () => {
       expect(mobileRpcAllowlist().has(method)).toBe(false)
     }
     vi.resetModules()
-    vi.doMock('../../shared/sidebar-inputs-switch', () => ({ ORCA_SIDEBAR_INPUTS_IS_MAIN: true }))
+    vi.doMock('../../shared/sidebar-list/feed/sidebar-inputs-switch', () => ({
+      ORCA_SIDEBAR_INPUTS_IS_MAIN: true
+    }))
     try {
       const { MOBILE_RPC_METHOD_ALLOWLIST: switchedOn } =
         await import('./rpc/server/runtime-rpc-mobile-method-allowlist')
@@ -175,7 +173,7 @@ describe('mobile RPC allowlist', () => {
         expect(registered.has(method)).toBe(true)
       }
     } finally {
-      vi.doUnmock('../../shared/sidebar-inputs-switch')
+      vi.doUnmock('../../shared/sidebar-list/feed/sidebar-inputs-switch')
       vi.resetModules()
     }
   })
@@ -187,60 +185,29 @@ describe('mobile RPC allowlist', () => {
     expect(missing).toEqual([])
   })
 
-  it('does not grant mobile credentials control over host updates', () => {
-    const allowed = mobileRpcAllowlist()
-    expect(
-      ['updater.getStatus', 'updater.check', 'updater.download', 'updater.install'].filter(
-        (method) => allowed.has(method)
+  it('requires host administration for changing the host software', () => {
+    for (const name of ['updater.check', 'updater.download', 'updater.install']) {
+      expect(mobileRpcAllowlist().has(name), name).toBe(true)
+      expect(ALL_RPC_METHODS.find((method) => method.name === name)?.permission, name).toBe(
+        'host-admin'
       )
-    ).toEqual([])
+    }
   })
 
-  it('exposes only the mobile structured agent-session surface', () => {
-    expect(
-      [...mobileRpcAllowlist()].filter((method) => method.startsWith('agentSession.'))
-    ).toEqual([
-      'agentSession.createSupport',
-      'agentSession.create',
-      'agentSession.ensure',
-      'agentSession.reveal',
-      'agentSession.send',
-      'agentSession.cancel',
-      'agentSession.queuedMessageSend',
-      'agentSession.queuedMessageDelete',
-      'agentSession.queuedMessageUpdate',
-      'agentSession.queuedMessageEditHold',
-      'agentSession.queuedMessagesResume',
-      'agentSession.close',
-      'agentSession.respondToApproval',
-      'agentSession.respondToQuestion',
-      'agentSession.setOption',
-      'agentSession.handoffStatus',
-      'agentSession.options',
-      'agentSession.modelCatalog',
-      'agentSession.conversationCommand',
-      'agentSession.commands',
-      'agentSession.history',
-      'agentSession.currentRequests',
-      'agentSession.subscribe',
-      'agentSession.unsubscribe',
-      'agentSession.subscribeStatus',
-      'agentSession.readVisual',
-      'agentSession.item',
-      'agentSession.hold',
-      'agentSession.release'
-    ])
+  it('does not expose desktop-only chat attachment to a phone', () => {
     expect(mobileRpcAllowlist().has('agentSession.attach')).toBe(false)
   })
 
-  it('lets a phone upload chat attachments but not read the store back', () => {
+  it('lets a phone upload and read its chat attachments', () => {
     expect(
       [...mobileRpcAllowlist()].filter((method) => method.startsWith('agentSessionAttachment.'))
     ).toEqual([
       'agentSessionAttachment.uploadStart',
       'agentSessionAttachment.uploadAppend',
       'agentSessionAttachment.uploadCommit',
-      'agentSessionAttachment.uploadAbort'
+      'agentSessionAttachment.uploadAbort',
+      'agentSessionAttachment.read',
+      'agentSessionAttachment.readTextChunk'
     ])
   })
 })

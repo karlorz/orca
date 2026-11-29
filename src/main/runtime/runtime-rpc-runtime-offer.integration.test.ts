@@ -1,28 +1,30 @@
+import '../../shared/remote-runtime/host-store/environment-store-worker-test-fixture'
 import './rpc/dispatch/testing/unused-default-rpc-methods.test-fixture'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { encodePairingOffer } from '../../shared/remote-runtime/pairing/pairing'
+import { resolveEnvironmentPairingOffer } from '../../cli/runtime/pairing/environments'
 import { runProcess } from '@orca/process-host'
 import { z } from 'zod'
-import { listWorktrees, listWorktreesStrict } from '../git/worktree'
-import type { Store } from '../persistence'
+import { listWorktreesStrict } from '../git/worktrees/catalog/worktree-listing'
+import { Store } from '../persistence/loading-store/store'
+import { createSqliteTestStore, closeTestStores } from '../persistence/persistence-test-harness'
 import { OrcaRuntimeService } from './orca-runtime'
 import { OrcaRuntimeRpcServer } from './rpc/server/runtime-rpc'
-import { makeStore } from './runtime-rpc-worktree-store-fixtures'
 import {
   authenticateMobileWsSession,
   createEncryptedWsResponseReader,
   sendEncryptedWsRequest,
   waitForWsClose
-} from './runtime-rpc-mobile-ws-test-harness'
+} from './rpc/server/testing/mobile-websocket.test-fixture'
 import { PAIRING_METHODS } from './rpc/methods/pairing/pairing'
 import { STATUS_METHODS } from './rpc/methods/host-management/status'
 import { TERMINAL_QUERY_METHODS } from './rpc/methods/terminal/terminal-query-methods'
 
-vi.mock('../git/worktree', () => ({
-  listWorktrees: vi.fn(),
+vi.mock('../git/worktrees/catalog/worktree-listing', () => ({
   listWorktreesStrict: vi.fn()
 }))
 
@@ -43,7 +45,9 @@ let cliEntry = ''
 beforeAll(async () => {
   cliDirectory = mkdtempSync(join(tmpdir(), 'orca-cli-'))
   cliEntry = join(cliDirectory, 'cli.cjs')
-  const builder = pathToFileURL(join(process.cwd(), 'config/scripts/orcad-entry-build.mjs')).href
+  const builder = pathToFileURL(
+    join(process.cwd(), 'config/scripts/orcad-distribution/server-bundle/orcad-entry-build.mjs')
+  ).href
   const built = await runProcess({
     program: process.execPath,
     args: [
@@ -74,7 +78,7 @@ async function cli(profile: string, args: string[]): Promise<unknown> {
     timeoutMs: 10_000
   })
   expect(result.timedOut).toBe(false)
-  expect(result.code, result.stderr).toBe(0)
+  expect(result.code, `${result.stderr}\n${result.stdout}`).toBe(0)
   const response: unknown = JSON.parse(result.stdout)
   return response
 }
@@ -91,18 +95,15 @@ describe('CLI runtime pairing against a headless server', () => {
         mkdirSync(path)
       }
       const worktreeId = `repo-1::${workspacePath}`
-      const repo = {
-        ...makeStore().getRepos()[0],
+      const store = createSqliteTestStore(Store, { dataFile: join(hostProfile, 'orca-data.json') })
+      store.addRepo({
         id: 'repo-1',
         path: workspacePath,
+        displayName: 'Pairing workspace',
+        badgeColor: 'blue',
+        addedAt: 1,
         kind
-      }
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The existing store fixture supplies the repository and settings reads used by terminal listing.
-      const store = {
-        ...makeStore(),
-        getRepos: () => [repo],
-        getRepo: () => repo
-      } as unknown as Store
+      })
       const worktrees = [
         {
           path: workspacePath,
@@ -112,7 +113,6 @@ describe('CLI runtime pairing against a headless server', () => {
           isMainWorktree: true
         }
       ]
-      vi.mocked(listWorktrees).mockResolvedValue(worktrees)
       vi.mocked(listWorktreesStrict).mockResolvedValue(worktrees)
       const runtime = new OrcaRuntimeService(store)
       const server = new OrcaRuntimeRpcServer({
@@ -168,7 +168,8 @@ describe('CLI runtime pairing against a headless server', () => {
         expect(pairedList._meta.runtimeId).toBe(localList._meta.runtimeId)
         expect(pairedList._meta.runtimeId).toBe(runtime.getRuntimeId())
 
-        const session = await authenticateMobileWsSession(rotated.result.pairingUrl)
+        const pairedOffer = await resolveEnvironmentPairingOffer(clientProfile, 'headless')
+        const session = await authenticateMobileWsSession(encodePairingOffer(pairedOffer))
         const reader = createEncryptedWsResponseReader(session)
         const mintSpy = vi.spyOn(server, 'createPairingOffer')
         try {
@@ -191,6 +192,7 @@ describe('CLI runtime pairing against a headless server', () => {
         }
       } finally {
         await server.stop()
+        await closeTestStores()
         rmSync(directory, { recursive: true, force: true })
       }
     }

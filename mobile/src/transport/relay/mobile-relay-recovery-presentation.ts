@@ -1,3 +1,5 @@
+import type { RelayRecoveryLog } from '../../diagnostics/connection/mobile-relay-recovery-log'
+import { logRelayDialFailure } from '../../diagnostics/connection/mobile-relay-diagnostic-log'
 import type { MobileRelayCredentialBundle } from '../../host-credentials/mobile-relay-credential-bundle'
 import type { RelayReconnectController } from './mobile-relay-reconnect-controller'
 import type { StableLogicalRpcClient } from '../connection/stable-logical-rpc-client'
@@ -26,4 +28,15 @@ export function clearIfCredentialBlocked(
   if (controller.blocksUntilFreshCredential()) {
     logical.setRecoveryPath(null)
   }
+}
+
+export function reportActiveRelayFailure(
+  logical: StableLogicalRpcClient,
+  controller: RelayReconnectController,
+  state: ConnectionState,
+  bundle: MobileRelayCredentialBundle | null,
+  log: RelayRecoveryLog
+): void {
+  onActiveFailure(logical, controller, state, bundle)
+  logRelayDialFailure(log, controller.handleStateFailure(logical, state), 'active-session')
 }

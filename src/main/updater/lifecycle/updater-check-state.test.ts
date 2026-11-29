@@ -3,7 +3,7 @@ import type { UpdateStatus } from '../../../shared/updater/update-status-types'
 import { UpdaterCheckState } from './updater-check-state'
 import { UPDATE_CHECK_SILENT_SETTLE_DELAY_MS } from './updater-state'
 
-const retained = vi.hoisted(() => ({ status: null as UpdateStatus | null }))
+const retained = vi.hoisted((): { status: UpdateStatus | null } => ({ status: null }))
 vi.mock('../linux-package/linux-package-downloaded-status', () => ({
   getRetainedLinuxPackageManualInstallStatus: () => retained.status
 }))
@@ -18,7 +18,9 @@ class CheckOwner extends UpdaterCheckState {
   readonly completed = vi.fn()
   readonly scheduled = vi.fn()
   protected override sendToMainWindow(channel: string, status: UpdateStatus): void {
-    if (channel === 'updater:status') this.statuses.push(status)
+    if (channel === 'updater:status') {
+      this.statuses.push(status)
+    }
   }
   protected consumeMissingManifestPrereleaseFallbackResult() {
     return null

@@ -62,7 +62,8 @@ export function AutomationForkLaunchFields({
           value={draft.agentFlags ?? ''}
           spellCheck={false}
           autoComplete="off"
-          className="h-9 font-mono text-xs"
+          variant="code"
+          className="h-9"
           onChange={(event) =>
             onDraftChange((current) => ({ ...current, agentFlags: event.target.value }))
           }

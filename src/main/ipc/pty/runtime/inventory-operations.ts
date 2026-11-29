@@ -1,8 +1,16 @@
-import { ptyIncarnationById, restorePtyIncarnation, setAdoptedPtyOwnership } from '../provider/ownership-state'
-import { resolvePtyExecutionHost } from '../provider/registry'
+import {
+  getPtyIdsForHost,
+  ptyIncarnationById,
+  restorePtyIncarnation,
+  setAdoptedPtyOwnership
+} from '../provider/ownership-state'
+import {
+  resolvePtyExecutionHost,
+  getProvider,
+  localProvider,
+  registeredPtyProviders
+} from '../provider/registry'
 import { isPtyIncarnationId } from '../../../../shared/terminal/pty/lifecycle/pty-incarnation'
-import { getPtyIdsForHost } from '../provider/ownership-state'
-import { getProvider, localProvider, registeredPtyProviders } from '../provider/registry'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -21,7 +29,9 @@ import { mayUnaskedDaemonRunSessions } from '../../../daemon/providers/routing/d
 
 type InventoryDeps = Pick<PtyRuntimeControllerDeps, 'runtime'>
 
-async function listLocalProcesses(opts?: Parameters<IPtyProvider['listProcesses']>[0]): Promise<PtyProcessInfo[]> {
+async function listLocalProcesses(
+  opts?: Parameters<IPtyProvider['listProcesses']>[0]
+): Promise<PtyProcessInfo[]> {
   const provider = localProvider
   const processes = await provider.listProcesses(opts)
   if (provider === localProvider) {

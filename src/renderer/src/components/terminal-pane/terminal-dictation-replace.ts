@@ -47,7 +47,9 @@ export function createTerminalDictationReplacer(args: {
     .find((candidate) => candidate.id === args.paneId)
   const transport = args.getPaneTransports().get(args.paneId)
   const ptyId = transport?.getPtyId() ?? null
-  if (!pane || !transport) return null
+  if (!pane || !transport) {
+    return null
+  }
   const isSessionCurrent = (): boolean =>
     isTerminalPanePasteTargetCurrent({
       manager: args.getManager(),
@@ -113,7 +115,9 @@ export function handleDictationReplaceTextEvent(args: {
   const liveSegment = detail.liveSegment
   const text = typeof detail.text === 'string' ? detail.text : ''
   return enqueueDictationReplace(`${tabId}:${pane.id}`, async () => {
-    if (!isCurrent()) return false
+    if (!isCurrent()) {
+      return false
+    }
     const livePane = pane
     const terminalBuffer = (
       livePane.terminal as { buffer?: { active?: TerminalBufferForDictationCap } } | undefined
@@ -129,7 +133,9 @@ export function handleDictationReplaceTextEvent(args: {
         '\x7f'.repeat(backspaces),
         'driving'
       )
-      if (!accepted || !isCurrent()) return false
+      if (!accepted || !isCurrent()) {
+        return false
+      }
     }
     if (!text) {
       return true

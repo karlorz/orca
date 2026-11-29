@@ -1,3 +1,4 @@
+import type { RuntimeStore } from '../../../../../construction/runtime-store-contract'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, vi } from 'vitest'
@@ -38,9 +39,9 @@ export function deferred<T>(): {
 }
 
 /** A runtime with one coordinator and a worker terminal `term_worker`, its pane and process stubbed. */
-export function createWorkerReleaseFixture() {
+export function createWorkerReleaseFixture(store?: RuntimeStore) {
   const db = new OrchestrationDb(':memory:')
-  const runtime = new OrcaRuntimeService()
+  const runtime = new OrcaRuntimeService(store)
   runtime.setOrchestrationDb(db)
   vi.spyOn(runtime, 'getTerminalPaneKey').mockImplementation((handle) =>
     handle === 'term_coord' ? coordinatorPaneKey : handle === 'term_worker' ? workerPaneKey : null

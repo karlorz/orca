@@ -68,7 +68,7 @@ function isProfileSummary(value: unknown): value is OrcaProfileSummary {
   )
 }
 
-function normalizeProfileIndex(raw: unknown): OrcaProfileIndex | null {
+export function normalizeProfileIndex(raw: unknown): OrcaProfileIndex | null {
   if (!isObject(raw) || !Array.isArray(raw.profiles)) {
     return null
   }

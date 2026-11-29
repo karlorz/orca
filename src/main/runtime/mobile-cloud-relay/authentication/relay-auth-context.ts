@@ -1,5 +1,5 @@
 import type { OrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/profile-cloud-auth-config'
-import { ensureActiveOrcaProfile } from '../../../orca-profiles/profile-index-store'
+import { readActiveOrcaProfile } from '../../../orca-profiles/active-profile-reader'
 import {
   forceRefreshOrcaCloudSession,
   readFreshOrcaCloudSession
@@ -18,11 +18,13 @@ export async function readRelayAuthContext(
   userDataPath: string,
   options?: ReadRelayAuthContextOptions
 ): Promise<RelayAuthContext | null> {
-  const active = ensureActiveOrcaProfile(userDataPath)
-  if (!active.profile.cloud) {
+  const active = await readActiveOrcaProfile(userDataPath)
+  if (!active?.profile.cloud) {
     return null
   }
-  const config = options?.authOrigin ? relayAuthConfigAt(authConfig, options.authOrigin) : authConfig
+  const config = options?.authOrigin
+    ? relayAuthConfigAt(authConfig, options.authOrigin)
+    : authConfig
   let session
   if (options?.forceRefresh) {
     const stored = readOrcaCloudSession(active.profile.id, userDataPath)
@@ -37,8 +39,8 @@ export async function readRelayAuthContext(
     return null
   }
   // Refresh/org selection can change linkage; derive identity from post-refresh profile state.
-  const refreshed = ensureActiveOrcaProfile(userDataPath)
-  const cloud = refreshed.profile.cloud
+  const refreshed = await readActiveOrcaProfile(userDataPath)
+  const cloud = refreshed?.profile.cloud
   if (!cloud || refreshed.profile.id !== active.profile.id) {
     return null
   }

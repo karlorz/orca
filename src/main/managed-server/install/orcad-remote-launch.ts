@@ -4,7 +4,10 @@ import {
   ORCAD_LAUNCHER_FILENAME,
   ORCAD_SERVER_ENTRY_FILENAME
 } from '../../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
-import { quotePosixShell, quotePosixShellUnlessPlain } from '../../../shared/shell/launch/shell-argument-quoting'
+import {
+  quotePosixShell,
+  quotePosixShellUnlessPlain
+} from '../../../shared/shell/launch/shell-argument-quoting'
 import {
   isWindowsRemoteHost,
   joinRemotePath,

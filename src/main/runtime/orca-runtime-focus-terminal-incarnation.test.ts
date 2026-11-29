@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HEADLESS_LEAF_ID } from './orca-runtime-test-fixtures.spec'
+import { HEADLESS_LEAF_ID } from './terminal/focus/session-owner-runtime.test-fixture'
 import {
   ADOPTED_LEAF_ID,
   ADOPTED_PANE_KEY,

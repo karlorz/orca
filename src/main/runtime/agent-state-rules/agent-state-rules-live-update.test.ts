@@ -168,8 +168,8 @@ describe('agent state rules live updates', () => {
     expect(active.files.map((file) => file.id)).toEqual(
       BUNDLED_AGENT_STATE_RULE_FILES.map((file) => file.id)
     )
-    expect(active.files.find((file) => file.id === 'gemini')).toBe(
-      BUNDLED_AGENT_STATE_RULE_FILES.find((file) => file.id === 'gemini')
+    expect(active.files.find((file) => file.id === 'codex')).toBe(
+      BUNDLED_AGENT_STATE_RULE_FILES.find((file) => file.id === 'codex')
     )
     h.updater.stop()
   })

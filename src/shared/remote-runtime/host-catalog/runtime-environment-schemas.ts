@@ -44,11 +44,13 @@ export const RuntimeSshTunnelLinkSchema = lazyZodSchema(() =>
 export type RuntimeSshTunnelLink = z.infer<typeof RuntimeSshTunnelLinkSchema>
 
 /** Optional listen settings belong to managed SSH deployments only. */
-export const OrcadSshListenExtrasSchema = lazyZodSchema(() => z.object({
-  bindHost: z.string().min(1).optional(),
-  pairingAddress: z.string().min(1).optional(),
-  mobilePairing: z.boolean().optional()
-}))
+export const OrcadSshListenExtrasSchema = lazyZodSchema(() =>
+  z.object({
+    bindHost: z.string().min(1).optional(),
+    pairingAddress: z.string().min(1).optional(),
+    mobilePairing: z.boolean().optional()
+  })
+)
 export type OrcadSshListenExtras = z.infer<typeof OrcadSshListenExtrasSchema>
 
 /** A server Orca deployed and owns over SSH; unlike sshAccess, it grants lifecycle ownership. */

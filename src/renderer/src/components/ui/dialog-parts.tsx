@@ -120,11 +120,9 @@ function DialogDisclosure({
     >
       <CollapsibleTrigger
         aria-controls={contentId}
-        className={cn(
-          'flex w-fit items-center gap-1 rounded-sm text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
-          status && 'h-5 max-w-full min-w-0 gap-1.5 leading-5',
-          status === 'warning' && 'text-status-warning-text hover:text-status-warning-text'
-        )}
+        variant={
+          status === 'warning' ? 'dialog-warning' : status ? 'dialog-status' : 'dialog-disclosure'
+        }
       >
         {status ? null : chevronIcon}
         {label}

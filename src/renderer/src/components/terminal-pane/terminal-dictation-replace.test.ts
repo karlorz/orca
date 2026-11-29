@@ -10,7 +10,7 @@ vi.mock('./input/paste/terminal-programmatic-text-paste', () => ({
   handleTerminalProgrammaticTextPaste: vi.fn(async ({ detail }: { detail: { text?: string } }) => {
     // Why: production paste is async (plan, chunked writes, PTY backpressure).
     // A sync mock hid later backspaces overtaking an insert still in flight.
-    await new Promise((resolve) => setTimeout(resolve, 25))
+    await Promise.resolve()
     writes.push(`insert:${detail.text ?? ''}`)
     return true
   })
@@ -19,7 +19,7 @@ vi.mock('./input/paste/terminal-programmatic-text-paste', () => ({
 vi.mock('./input/paste/terminal-pty-paste-writer', () => ({
   writeTerminalPastePtyInput: vi.fn(async (_transport: unknown, data: string) => {
     writes.push(`backspace:${data.length}`)
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await Promise.resolve()
     return true
   })
 }))
@@ -67,6 +67,7 @@ describe('handleDictationReplaceTextEvent', () => {
   })
   it('serializes overlapping live-insert replaces so a long wrapped line cannot be wiped by a later short partial', async () => {
     writes.length = 0
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: mocked paste writers use only these transport identity and input methods.
     const transport = {
       getPtyId: () => 'pty-1',
       isConnected: () => true,
@@ -81,6 +82,7 @@ describe('handleDictationReplaceTextEvent', () => {
     const args = {
       tabId: 'tab-1',
       getManager: () =>
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: dictation reads only these pane lookup methods; pane terminals supply the inspected buffer fields.
         ({
           getPanes: () => [pane],
           getActivePane: () => pane
@@ -88,16 +90,16 @@ describe('handleDictationReplaceTextEvent', () => {
       getPaneTransports: () => new Map([[1, transport]])
     }
 
-    handleDictationReplaceTextEvent({
+    const first = handleDictationReplaceTextEvent({
       ...args,
       detail: { tabId: 'tab-1', paneId: 1, backspaces: 3, text: '一二三四五六七八九十' }
     })
-    handleDictationReplaceTextEvent({
+    const second = handleDictationReplaceTextEvent({
       ...args,
       detail: { tabId: 'tab-1', paneId: 1, backspaces: 10, text: '短' }
     })
 
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await Promise.all([first, second])
 
     expect(writes).toEqual([
       'backspace:3',
@@ -109,6 +111,7 @@ describe('handleDictationReplaceTextEvent', () => {
 
   it('caps backspaces against mock buffer on active pane so prefix is preserved on keepLength-0 wrap', async () => {
     writes.length = 0
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: mocked paste writers use only these transport identity and input methods.
     const transport = {
       getPtyId: () => 'pty-1',
       isConnected: () => true,
@@ -144,6 +147,7 @@ describe('handleDictationReplaceTextEvent', () => {
     const args = {
       tabId: 'tab-1',
       getManager: () =>
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: dictation reads only these pane lookup methods; pane terminals supply the inspected buffer fields.
         ({
           getPanes: () => [pane],
           getActivePane: () => pane
@@ -152,7 +156,7 @@ describe('handleDictationReplaceTextEvent', () => {
     }
 
     // Detail requested 4 backspaces for liveSegment '前綴尾巴' (4 graphemes), but only 2 ('尾巴') are on current unwrapped line
-    handleDictationReplaceTextEvent({
+    await handleDictationReplaceTextEvent({
       ...args,
       detail: {
         tabId: 'tab-1',
@@ -162,8 +166,6 @@ describe('handleDictationReplaceTextEvent', () => {
         text: '新詞'
       }
     })
-
-    await new Promise((resolve) => setTimeout(resolve, 100))
 
     // Backspaces must be capped at 2, not wiping prefix on row 0
     expect(writes).toEqual(['backspace:2', 'insert:新詞'])

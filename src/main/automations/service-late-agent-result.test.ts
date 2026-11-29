@@ -62,9 +62,13 @@ describe('durable late automation result', () => {
         workspaceId: 'wt-1',
         timezone: 'UTC',
         rrule: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0',
-        dtstart: Date.now()
+        dtstart: Date.parse('2026-11-30T00:00:00Z')
       })
-      const run = store.createAutomationRun(automation, Date.now(), 'manual')
+      const run = store.createAutomationRun(
+        automation,
+        Date.parse('2026-11-30T00:00:00Z'),
+        'manual'
+      )
       let releaseDiscovery: () => void = () => {}
       const discovery = new Promise<void>((resolve) => {
         releaseDiscovery = resolve
@@ -152,14 +156,13 @@ describe('durable late automation result', () => {
           outputSnapshot: {
             format: 'plain_text',
             content: 'Intermediate output',
-            capturedAt: Date.now(),
+            capturedAt: Date.parse('2026-11-30T00:00:00Z'),
             truncated: false
           }
         })
         const usage = read().usage
         await post({ hookEventName: 'SessionEnd', sessionId, promptId: 'p-1', cwd })
         await post({ hookEventName: 'Stop', reason: 'shutdown', sessionId, promptId: 'p-1', cwd })
-        await new Promise((resolve) => setTimeout(resolve, 300))
         publish.mockClear()
         writeFileSync(
           join(sessionDir, 'chat_history.jsonl'),

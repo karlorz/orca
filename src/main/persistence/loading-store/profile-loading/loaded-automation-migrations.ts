@@ -18,12 +18,15 @@ export function migrateLoadedAutomations<T extends PersistedState>(
   const flags = migrateLegacyAutomationAgentFlags(loaded.automations)
   let launchChanged = flags.changed
   const automations = flags.automations.map((automation) => {
-    if (!Object.hasOwn(automation, 'model') && !Object.hasOwn(automation, 'reasoningEffort'))
+    if (!Object.hasOwn(automation, 'model') && !Object.hasOwn(automation, 'reasoningEffort')) {
       return automation
+    }
     launchChanged = true
     return automationCanonicalDefinition(automation)
   })
-  if (launchChanged) runtime.loadNeedsSave = true
+  if (launchChanged) {
+    runtime.loadNeedsSave = true
+  }
   const contexts = backfillLegacyAutomationContexts({ ...loaded, ...projects, automations })
   if (contexts.changed) {
     runtime.loadNeedsSave = true

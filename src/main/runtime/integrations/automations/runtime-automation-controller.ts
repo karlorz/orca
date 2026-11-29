@@ -1,3 +1,4 @@
+import { assertRuntimeAutomationOwner } from './runtime-automation-owner-fence'
 import { hostQualifiedRepoSelector } from '../../workspaces/catalog/runtime-repo-selector'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { AutomationService } from '../../../automations/automation-service'
@@ -324,12 +325,6 @@ export class RuntimeAutomationController {
     expectedOwner: AutomationOwnerPrecondition | undefined,
     operation: AutomationOwnerFenceOperation
   ): void {
-    if (!this.store?.assertAutomationOwnerFence) {
-      if (expectedOwner) {
-        throw new Error('runtime_unavailable')
-      }
-      return
-    }
-    this.store.assertAutomationOwnerFence({ id, expectedOwner, operation })
+    assertRuntimeAutomationOwner(this.store, id, expectedOwner, operation)
   }
 }

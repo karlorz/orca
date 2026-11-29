@@ -1,6 +1,12 @@
 import type * as React from 'react'
 import type { AgentSessionRewindResult, AgentSessionRewindSupport } from './agent-session-rewind'
-import { AGENT_SESSION_REWIND_REASONS } from './agent-session-rewind-reasons'
+import {
+  agentSessionRewindReasonNotice,
+  rewindFailureReason,
+  blockedNotice,
+  returnTargetToComposer
+} from './agent-session-rewind-request-guards'
+export { agentSessionRewindReasonNotice } from './agent-session-rewind-request-guards'
 import type { AgentSessionRewindReason } from './agent-session-rewind-reasons'
 import {
   agentSessionRewindContextFloor,
@@ -24,12 +30,6 @@ export type AgentSessionRewindNotice =
   | 'returned-unknown'
   | 'timeout'
   | 'pending'
-
-export function agentSessionRewindReasonNotice(
-  reason: string | undefined
-): AgentSessionRewindNotice {
-  return AGENT_SESSION_REWIND_REASONS.find((value) => value === reason) ?? 'refused'
-}
 
 export type AgentSessionRewindSendOutcome =
   | { kind: 'done'; value: AgentSessionRewindResult }
@@ -65,49 +65,6 @@ export type AgentSessionRewindSurface = {
   disabledReason: string | null
   eligibleItemIds: ReadonlySet<string>
   request: (itemId: string, confirm: () => Promise<boolean>) => Promise<void>
-}
-
-/** Which rewind check refused; `outcome-unknown` whenever nothing proves the rewind did not run. */
-function rewindFailureReason(failure: AgentSessionWriteFailure): string | undefined {
-  if (failure.kind === 'unconfirmed') {
-    return 'outcome-unknown'
-  }
-  if (failure.kind === 'failed') {
-    return undefined
-  }
-  if (failure.code === 'agent_session_operation_unknown') {
-    return 'outcome-unknown'
-  }
-  if (failure.code === 'structured_agent_session_unsupported') {
-    return 'unsupported'
-  }
-  return failure.details && 'rewindReason' in failure.details
-    ? failure.details.rewindReason
-    : undefined
-}
-
-function blockedNotice(input: AgentSessionRewindInput): AgentSessionRewindNotice | null {
-  if (input.hostBlockedReason) {
-    return agentSessionRewindReasonNotice(input.hostBlockedReason)
-  }
-  if (input.support?.supported === false && !nativeChatRewindOffered(input.support)) {
-    return agentSessionRewindReasonNotice(input.support.reason)
-  }
-  const { state } = input
-  if (!input.support || !state.epoch || state.fence === null || state.status !== 'ready') {
-    return 'unavailable'
-  }
-  return input.blocked ? 'busy' : null
-}
-
-/** Whether the message went back; read from the state the user confirmed against. */
-function returnTargetToComposer(input: AgentSessionRewindInput, itemId: string): boolean {
-  const target = input.state.items.find((item) => item.itemId === itemId)
-  if (!input.returnToComposer || target?.body.kind !== 'message') {
-    return false
-  }
-  input.returnToComposer(itemId, target.body.blocks)
-  return true
 }
 
 /** Where a rewind's in-flight guards live; a client that releases hidden views keeps them outside the view. */
@@ -192,122 +149,125 @@ export function createAgentSessionRewindHook(
         }
       }, AGENT_SESSION_REWIND_RESET_TIMEOUT_MS)
       return () => clearTimeout(timer)
-    }, [awaiting, awaitingReset])
+    }, [awaiting, awaitingReset, setAwaiting])
     const pending = sending === input.sessionId || awaitingReset
     const disabledReason = pending ? say('pending') : blockedReason(input)
     const blockedRef = useGuardRef('blocked', false)
     useLayoutEffect(() => {
       blockedRef.current = pending
-    }, [pending])
+    }, [pending, blockedRef])
 
-    const request = useCallback(async (itemId: string, confirm: () => Promise<boolean>) => {
-      const captured = latest.current
-      if (
-        inFlight.current === captured.sessionId ||
-        blockedRef.current ||
-        blockedReason(captured) ||
-        !agentSessionRewindTargetIds(
-          captured.state,
-          agentSessionRewindContextFloor(captured.state, captured.contextFloor)
-        ).has(itemId)
-      ) {
-        return
-      }
-      const isCurrent = captured.capturePresentation()
-      const expectedEpoch = captured.state.epoch!
-      inFlight.current = captured.sessionId
-      let keepBlocked = false
-      try {
-        const confirmed = await confirm()
-        const current = latest.current
+    const request = useCallback(
+      async (itemId: string, confirm: () => Promise<boolean>) => {
+        const captured = latest.current
         if (
-          !confirmed ||
-          !active.current ||
-          !isCurrent() ||
-          current.sessionId !== captured.sessionId
+          inFlight.current === captured.sessionId ||
+          blockedRef.current ||
+          blockedReason(captured) ||
+          !agentSessionRewindTargetIds(
+            captured.state,
+            agentSessionRewindContextFloor(captured.state, captured.contextFloor)
+          ).has(itemId)
         ) {
           return
         }
-        if (
-          current.state.epoch !== expectedEpoch ||
-          current.state.cursor?.sequence !== captured.state.cursor?.sequence
-        ) {
-          current.notify.error(say('stale-epoch'))
-          return
-        }
-        const blocked = blockedReason(current)
-        if (blocked) {
-          current.notify.error(blocked)
-          return
-        }
-        blockedRef.current = true
-        setSending(captured.sessionId)
-        const outcome = await current.send({ itemId, expectedEpoch })
-        const reason =
-          outcome.kind === 'not-done' ? rewindFailureReason(outcome.failure) : undefined
-        // Captured content belongs to the conversation even after its view closes.
-        const returned =
-          (outcome.kind === 'done' || reason === 'outcome-unknown') &&
-          returnTargetToComposer(captured, itemId)
-        const reset = latest.current.state.epoch !== expectedEpoch
-        // Awaiting the reset is the conversation's, set even if this view was released meanwhile, so its successor
-        // still refuses sends into the conversation being replaced.
-        if (outcome.kind === 'done' && latest.current.sessionId === captured.sessionId) {
-          const caughtUp =
-            reset ||
-            (outcome.value.sequence !== undefined &&
-              (latest.current.state.cursor?.sequence ?? 0) >= outcome.value.sequence)
-          keepBlocked = !caughtUp
-          setAwaiting(
-            caughtUp
-              ? null
-              : {
-                  sessionId: captured.sessionId,
-                  epoch: expectedEpoch,
-                  isCurrent,
-                  ...(outcome.value.sequence !== undefined
-                    ? { sequence: outcome.value.sequence }
-                    : {})
-                }
+        const isCurrent = captured.capturePresentation()
+        const expectedEpoch = captured.state.epoch!
+        inFlight.current = captured.sessionId
+        let keepBlocked = false
+        try {
+          const confirmed = await confirm()
+          const current = latest.current
+          if (
+            !confirmed ||
+            !active.current ||
+            !isCurrent() ||
+            current.sessionId !== captured.sessionId
+          ) {
+            return
+          }
+          if (
+            current.state.epoch !== expectedEpoch ||
+            current.state.cursor?.sequence !== captured.state.cursor?.sequence
+          ) {
+            current.notify.error(say('stale-epoch'))
+            return
+          }
+          const blocked = blockedReason(current)
+          if (blocked) {
+            current.notify.error(blocked)
+            return
+          }
+          blockedRef.current = true
+          setSending(captured.sessionId)
+          const outcome = await current.send({ itemId, expectedEpoch })
+          const reason =
+            outcome.kind === 'not-done' ? rewindFailureReason(outcome.failure) : undefined
+          // Captured content belongs to the conversation even after its view closes.
+          const returned =
+            (outcome.kind === 'done' || reason === 'outcome-unknown') &&
+            returnTargetToComposer(captured, itemId)
+          const reset = latest.current.state.epoch !== expectedEpoch
+          // Awaiting the reset is the conversation's, set even if this view was released meanwhile, so its successor
+          // still refuses sends into the conversation being replaced.
+          if (outcome.kind === 'done' && latest.current.sessionId === captured.sessionId) {
+            const caughtUp =
+              reset ||
+              (outcome.value.sequence !== undefined &&
+                (latest.current.state.cursor?.sequence ?? 0) >= outcome.value.sequence)
+            keepBlocked = !caughtUp
+            setAwaiting(
+              caughtUp
+                ? null
+                : {
+                    sessionId: captured.sessionId,
+                    epoch: expectedEpoch,
+                    isCurrent,
+                    ...(outcome.value.sequence !== undefined
+                      ? { sequence: outcome.value.sequence }
+                      : {})
+                  }
+            )
+          }
+          if (!active.current || !isCurrent() || latest.current.sessionId !== captured.sessionId) {
+            return
+          }
+          if (returned) {
+            latest.current.onMessageReturned?.()
+          }
+          if (outcome.kind === 'done') {
+            return
+          }
+          if (outcome.kind === 'dropped') {
+            return
+          }
+          if (reset) {
+            return
+          }
+          latest.current.notify.error(
+            reason === 'outcome-unknown' && captured.returnToComposer
+              ? say('returned-unknown')
+              : say(agentSessionRewindReasonNotice(reason))
           )
+        } finally {
+          if (inFlight.current === captured.sessionId) {
+            inFlight.current = null
+          }
+          if (latest.current.sessionId === captured.sessionId) {
+            blockedRef.current = keepBlocked
+          }
+          setSending((current) => (current === captured.sessionId ? null : current))
         }
-        if (!active.current || !isCurrent() || latest.current.sessionId !== captured.sessionId) {
-          return
-        }
-        if (returned) {
-          latest.current.onMessageReturned?.()
-        }
-        if (outcome.kind === 'done') {
-          return
-        }
-        if (outcome.kind === 'dropped') {
-          return
-        }
-        if (reset) {
-          return
-        }
-        latest.current.notify.error(
-          reason === 'outcome-unknown' && captured.returnToComposer
-            ? say('returned-unknown')
-            : say(agentSessionRewindReasonNotice(reason))
-        )
-      } finally {
-        if (inFlight.current === captured.sessionId) {
-          inFlight.current = null
-        }
-        if (latest.current.sessionId === captured.sessionId) {
-          blockedRef.current = keepBlocked
-        }
-        setSending((current) => (current === captured.sessionId ? null : current))
-      }
-    }, [])
+      },
+      [blockedRef, inFlight, setAwaiting, setSending]
+    )
     /** Refuse sends during confirmed rewind and explain why. */
     const admitsSend = useCallback((): boolean => {
       if (blockedRef.current) {
         latest.current.notify.message(say('pending'))
       }
       return !blockedRef.current
-    }, [])
+    }, [blockedRef])
     const offered = nativeChatRewindOffered(input.support)
     // Targets and the floor read no reply text, so they hold while a reply streams.
     const items = rowsBesideStreamedText(input.state.items)

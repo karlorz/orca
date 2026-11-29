@@ -123,8 +123,8 @@ function scheduleProfileRelaunch(reason: ProfileRelaunchReason, sender: WebConte
   if (!sender.isDestroyed()) {
     sender.send('app:restart-committed')
   }
-  setTimeout(() => {
-    relaunchApp(reason)
+  setTimeout(async () => {
+    await relaunchApp(reason)
     // Normal quit preserves renderer scrollback, PTY teardown, stats flush and final daemon checkpoints.
     quitProcess()
   }, 150)

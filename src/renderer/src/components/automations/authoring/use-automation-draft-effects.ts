@@ -130,31 +130,33 @@ export function useAutomationDraftEffects({
 
   const applyTemplateToDraft = useCallback(
     (template: AutomationTemplate): void => {
-      setDraft((current) => normalizeAutomationDraftLaunchOptions({
-        ...current,
-        name: template.name,
-        prompt: template.prompt,
-        preset: template.preset,
-        time: template.time ?? current.time,
-        dayOfWeek: template.dayOfWeek ?? current.dayOfWeek,
-        customSchedule: '',
-        // A bot runs with its own agent.
-        agentId: current.bot ? current.agentId : (template.agentId ?? current.agentId),
-        ...(!current.bot && template.agentId && template.agentId !== current.agentId
-          ? {
-              launchPreferences: undefined,
-              agentArgs: undefined,
-              launchSetupPatch:
-                hasModernAutomationLaunchSetup(current) || current.launchSetupPatch?.copy
-                  ? { copy: { surface: current.surface } }
-                  : { arguments: { kind: 'legacy-extras' as const, value: '' } },
-              launchArgumentsInput: undefined,
-              extraAgentArgs: ''
-            }
-          : {}),
-        missedRunGraceMinutes: template.missedRunGraceMinutes ?? current.missedRunGraceMinutes,
-        scheduleWarning: null
-      }))
+      setDraft((current) =>
+        normalizeAutomationDraftLaunchOptions({
+          ...current,
+          name: template.name,
+          prompt: template.prompt,
+          preset: template.preset,
+          time: template.time ?? current.time,
+          dayOfWeek: template.dayOfWeek ?? current.dayOfWeek,
+          customSchedule: '',
+          // A bot runs with its own agent.
+          agentId: current.bot ? current.agentId : (template.agentId ?? current.agentId),
+          ...(!current.bot && template.agentId && template.agentId !== current.agentId
+            ? {
+                launchPreferences: undefined,
+                agentArgs: undefined,
+                launchSetupPatch:
+                  hasModernAutomationLaunchSetup(current) || current.launchSetupPatch?.copy
+                    ? { copy: { surface: current.surface } }
+                    : { arguments: { kind: 'legacy-extras' as const, value: '' } },
+                launchArgumentsInput: undefined,
+                extraAgentArgs: ''
+              }
+            : {}),
+          missedRunGraceMinutes: template.missedRunGraceMinutes ?? current.missedRunGraceMinutes,
+          scheduleWarning: null
+        })
+      )
     },
     [setDraft]
   )

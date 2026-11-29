@@ -1,3 +1,6 @@
+import { AgentSessionOptionRejectedError } from '../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
+import type { AcpStructuredSession } from '../session/acp-structured-session-contract'
+import type { StructuredAgentSessionSetOptionInput } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { abortSignalReason } from '../../../shared/concurrency/abort-signal-reason'
 import type { AcpStructuredConnection } from '../process/acp-structured-connection'
 import type { AcpOptionWrite, AcpStructuredOptions } from './acp-structured-options'
@@ -135,4 +138,24 @@ export async function acpControlsSettled(
   } finally {
     signal.removeEventListener('abort', onAbort)
   }
+}
+
+export async function setAcpSessionOption(
+  session: AcpStructuredSession,
+  input: StructuredAgentSessionSetOptionInput,
+  bound: AcpOptionWriteBound
+) {
+  const write = session.options.write(input.key, input.value)
+  if (!write) {
+    throw new AgentSessionOptionRejectedError(
+      `${session.spec.agent} offers no session option named ${input.key}`
+    )
+  }
+  session.options.notePick(input.key)
+  await writeAcpSessionOption(session.connection, session.options, write, {
+    ...bound,
+    key: input.key,
+    value: input.value
+  })
+  return session.options.reported()
 }

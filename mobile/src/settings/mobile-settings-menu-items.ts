@@ -70,8 +70,18 @@ export function mobileSettingsMenuGroups({
         icon: Globe,
         onPress: () => push('/browser-settings')
       },
-      { id: 'plugins', label: 'Plugins', icon: Sparkles, onPress: () => push('/plugins-settings') },
-      { id: 'accountUsage', label: 'Account usage', icon: Gauge, onPress: () => push('/account-usage-settings') }
+      {
+        id: 'plugins',
+        label: t('fork.mobile.settings.menu.items.9514b7ff48', 'Plugins'),
+        icon: Sparkles,
+        onPress: () => push('/plugins-settings')
+      },
+      {
+        id: 'accountUsage',
+        label: t('fork.mobile.settings.menu.items.013f9b429e', 'Account usage'),
+        icon: Gauge,
+        onPress: () => push('/account-usage-settings')
+      }
     ],
     [
       {

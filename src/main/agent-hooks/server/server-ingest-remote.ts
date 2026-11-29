@@ -1,4 +1,4 @@
-import { boundedAutomationAssistantResult } from '../../../shared/automation-assistant-result'
+import { remoteAutomationAssistantResult } from './server-remote-automation-result'
 import { normalizeHostTurnRevision } from '../../../shared/agent-hook-listener/transport/agent-hook-interrupt-reconciliation'
 import { readAgentProcessPresence } from '../../../shared/agent-status/process/agent-process-presence'
 import { trackEmptyPaneKeyHook } from './server-transport-rules'
@@ -23,10 +23,8 @@ import {
   olderPeerAgentStatusLegacyMode
 } from '../../../shared/agent-status/transport/agent-status-legacy-adapter'
 import { isValidPiProviderSessionOnly } from './server-status-identity'
-import {
-  normalizeRemoteEnvelopeFields,
-  type RemoteAgentStatusEnvelope
-} from './server-remote-envelope-normalization'
+import * as remoteEnvelope from './server-remote-envelope-normalization'
+import type { RemoteAgentStatusEnvelope } from './server-remote-envelope-normalization'
 import { AgentHookServerIngestStructuredChildren } from './server-ingest-structured-children'
 
 export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestStructuredChildren {
@@ -48,11 +46,8 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
     ) {
       return
     }
-    if (connectionId !== null && typeof connectionId !== 'string') {
-      return
-    }
-    const trimmedConnectionId = connectionId?.trim() ?? null
-    if (trimmedConnectionId !== null && trimmedConnectionId.length === 0) {
+    const trimmedConnectionId = remoteEnvelope.normalizeRemoteConnectionId(connectionId)
+    if (trimmedConnectionId === undefined) {
       return
     }
     if (!envelope || typeof envelope.paneKey !== 'string') {
@@ -117,7 +112,7 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
       teammateName,
       toolAgentType,
       providerSession
-    } = normalizeRemoteEnvelopeFields(envelope)
+    } = remoteEnvelope.normalizeRemoteEnvelopeFields(envelope)
     if (envelope.statusUnavailable === true && envelope.payload === null) {
       const previous = this.state.lastStatusByPaneKey.get(paneKey)
       if (
@@ -269,13 +264,12 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
       promptInteractionKey,
       hookEventName,
       providerPromptId,
-      automationAssistantResult:
-        envelope.isReplay !== true &&
-        effectiveSource === 'grok' &&
-        providerPromptId &&
-        (normalizedPayload.mainAgent?.state ?? normalizedPayload.state) === 'done'
-          ? boundedAutomationAssistantResult(envelope.automationAssistantResult)
-          : undefined,
+      automationAssistantResult: remoteAutomationAssistantResult(
+        envelope,
+        effectiveSource,
+        providerPromptId,
+        normalizedPayload
+      ),
       grokPromptBoundary,
       opensTurn,
       compactTrigger,

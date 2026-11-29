@@ -3,7 +3,9 @@ import type { ConnectPanePtySession } from '../connect-pane-pty-session'
 import type { SleepingAgentSessionRecord } from '../../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { installHibernatedPaneWake, wakeHibernatedPaneIfArmed } from './hibernated-pane-wake'
 
-const state = vi.hoisted(() => ({ suppressedPtyExitIds: {} as Record<string, boolean> }))
+const state = vi.hoisted((): { suppressedPtyExitIds: Record<string, boolean> } => ({
+  suppressedPtyExitIds: {}
+}))
 vi.mock('@/store', () => ({ useAppStore: { getState: () => state } }))
 beforeEach(() => {
   state.suppressedPtyExitIds = {}
@@ -52,6 +54,7 @@ function fixture() {
     setPty: (value: string | null) => {
       ptyId = value
     },
+    currentRecord: () => current,
     setRecord: (value: SleepingAgentSessionRecord) => {
       current = value
     }
@@ -133,13 +136,45 @@ it.each(['disposed', 'transport', 'pty', 'conversation'] as const)(
     const f = fixture()
     f.arm()
     wakeHibernatedPaneIfArmed(f.session, undefined, f.record.paneKey)
-    if (change === 'disposed') f.session.disposed = true
-    if (change === 'transport') f.transports.delete(1)
-    if (change === 'pty') f.setPty('replacement')
-    if (change === 'conversation')
+    if (change === 'disposed') {
+      f.session.disposed = true
+    }
+    if (change === 'transport') {
+      f.transports.delete(1)
+    }
+    if (change === 'pty') {
+      f.setPty('replacement')
+    }
+    if (change === 'conversation') {
       f.setRecord({ ...f.record, providerSession: { key: 'session_id', id: 'replacement' } })
+    }
     f.pending.resolve(null)
     await vi.waitFor(() => expect(f.session.hibernatedWakeInFlightClaimKey).toBeNull())
     expect(f.session.hibernatedWakeTarget).toBeNull()
   }
 )
+
+it('keeps completed worktree sleep passive through repeated reveals until an explicit wake', async () => {
+  const f = fixture()
+  f.arm()
+  expect(f.session.consumeHibernatedAgentWake()).toBeNull()
+  expect(f.session.consumeHibernatedAgentWake()).toBeNull()
+  expect(f.session.hibernatedWakeTarget?.record).toBe(f.record)
+  expect(f.wake).not.toHaveBeenCalled()
+  expect(wakeHibernatedPaneIfArmed(f.session, new Set(), f.record.paneKey)).toBeTruthy()
+  expect(f.wake).toHaveBeenCalledTimes(1)
+  f.pending.resolve('resumed')
+  await f.pending.promise
+  expect(f.currentRecord()).toBe(f.record)
+})
+
+it('never revives an old automatic wake after another terminal replaced its target', () => {
+  const f = fixture()
+  f.arm()
+  f.setPty('replacement')
+  expect(f.session.consumeHibernatedAgentWake()).toBeNull()
+  expect(f.session.hibernatedWakeTarget).toBeNull()
+  f.setPty(null)
+  expect(f.session.consumeHibernatedAgentWake()).toBeNull()
+  expect(f.wake).not.toHaveBeenCalled()
+})

@@ -1,5 +1,8 @@
 // Restart only proven-stopped slots; unverifiable serving state never proves terminal exit.
-import { getOrcadSshDeployment, type KnownRuntimeEnvironment } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
+import {
+  getOrcadSshDeployment,
+  type KnownRuntimeEnvironment
+} from '../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import { orcadBoundPort } from './orcad-managed-bound-port'
 import { listenExtrasFromDeployment, managedOrcadSlot } from './orcad-managed-runtime-context'

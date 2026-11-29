@@ -10,7 +10,7 @@ import { ORCA_SERVE_SUPERVISED_ENV } from '../../../shared/remote-runtime/serve-
 
 /** Resolve after transport readiness publishes the desktop-compatible serve payload. */
 export async function startOrcad(options: OrcadOptions = {}): Promise<OrcadHandle> {
-  installOrcadHostAdapters()
+  await installOrcadHostAdapters()
   // Inherited terminal identity must not fence orcad’s CLI children to the launching desktop.
   stampRuntimeSourceEnv(process.env, null)
   const userDataPath = resolveUserDataPath()

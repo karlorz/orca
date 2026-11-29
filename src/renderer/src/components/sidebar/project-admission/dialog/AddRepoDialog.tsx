@@ -1,3 +1,4 @@
+import { changeAddRepoField } from './add-repo-field-change'
 import { useAddRepoLocalFilesystemBrowse } from '../../add-repo-local-filesystem-browser'
 import React, { useCallback, useState } from 'react'
 import { useAppStore } from '@/store/index'
@@ -377,14 +378,8 @@ export default React.memo(function AddRepoDialog({ hosted }: AddRepoDialogProps)
         onStopNestedScan={handleStopNestedScan}
         onServerPathChange={setServerPath}
         onAddServerPath={(kind) => void handleAddServerPath(kind)}
-        onSelectTarget={(id) => {
-          setSelectedTargetId(id)
-          setRemoteError(null)
-        }}
-        onRemotePathChange={(value) => {
-          setRemotePath(value)
-          setRemoteError(null)
-        }}
+        onSelectTarget={changeAddRepoField(setSelectedTargetId, setRemoteError)}
+        onRemotePathChange={changeAddRepoField(setRemotePath, setRemoteError)}
         onAddRemoteRepo={handleAddRemoteRepo}
         onConnectTarget={handleConnectTarget}
         onCloneUrlChange={changeCloneUrl}
@@ -396,10 +391,7 @@ export default React.memo(function AddRepoDialog({ hosted }: AddRepoDialogProps)
         onNestedSelectedPathsChange={setNestedSelectedPaths}
         onImportNestedRepos={(mode) => void handleImportNestedRepos(mode)}
         onOpenNestedRootFolder={() => void handleOpenNestedRootFolder()}
-        onCreateNameChange={(value) => {
-          setCreateName(value)
-          setCreateError(null)
-        }}
+        onCreateNameChange={changeAddRepoField(setCreateName, setCreateError)}
         onCreateParentChange={(value) => {
           markCreateParentTouched(value)
           setCreateParent(value)

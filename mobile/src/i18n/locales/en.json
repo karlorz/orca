@@ -8747,5 +8747,139 @@
     "headerMissing": "Fill in {{header}} to add this server.",
     "servers": "Servers",
     "unreadable": "Saved sign-in or key can’t be opened. Sign in again."
+  },
+  "fork": {
+    "account": {
+      "usage": {
+        "settings": {
+          "76900f1bfd": "Back",
+          "013f9b429e": "Account usage",
+          "a7d0de2049": "Choose which providers appear in the Account usage cards and the per-host accounts screen."
+        },
+        "showProvider": "Show {{provider}} usage"
+      }
+    },
+    "pet": {
+      "speech": {
+        "settings": {
+          "e24af4209e": "Pet Speech",
+          "b1cb5d6ea4": "MODULE",
+          "70f5782e80": "Enable Pet Speech",
+          "c0751ab27b": "Speak desktop pet messages on this device using local Android TTS voices.",
+          "7193214541": "Live captions",
+          "6213f8e54f": "Show spoken pet text when you may not hear the speaker. Off by default. Tap × on the pill to turn off.",
+          "2eeb64d394": "Pet Speech is currently disabled. Enable to configure local voices, speed, and test speech.",
+          "enabled": {
+            "controls": {
+              "94ee059335": "TEST",
+              "aa46c3735f": "Device default",
+              "f8df677a84": "Install Google speech engine",
+              "2b3e0a5c6f": "Open text-to-speech settings",
+              "7c45e0f84e": "Engine and voice data are installed by the system, not Orca. Airplane mode blocks Google Play. After installing, pick the engine and language in system text-to-speech settings.",
+              "955305c254": "Hide Live captions preview",
+              "11aa9eae73": "Test Live captions",
+              "0d8055b4a9": "Test Voice speaks and shows captions (spoken line over original English). Test Live captions is a silent preview — drag, then release to save the position across upgrades.",
+              "a60a84bd93": "LANGUAGE POLICY",
+              "cda4cd98e8": "Follow pet language",
+              "527137f09d": "Language is determined by desktop pet content. Voice and speed are configured locally below.",
+              "6129de1e75": "SPEED",
+              "5947ab9cb4": "VOICES BY LANGUAGE",
+              "797e61357f": "System recommended voice for this locale",
+              "1744b96470": "Network",
+              "a1794783aa": "Offline"
+            }
+          }
+        },
+        "persist": {
+          "settings": {
+            "panel": {
+              "f2539f6819": "PERSIST",
+              "d475a6a709": "Keep after reboot",
+              "e8d30326d9": "After reboot, tap Resume Pet voice. The service never silent-starts from boot.",
+              "1e59a81424": "Keep host connection",
+              "78a03bcd11": "Off by default. Uses more battery than persist-only. Keeps the desktop voice link while locked.",
+              "35f86541c3": "Keep when no host",
+              "3fa7a9dc9e": "Off by default. Off reconnects then releases. On keeps an idle hold with no host.",
+              "efe7978efc": "Show service status row",
+              "e0d761ea91": "Headuck-style “Pet voice service on” row. Hide without dropping the lock-screen player.",
+              "f06d41d997": "Overlay while speaking",
+              "93d76229c6": "Ask for draw-over-apps only when this turns on. Deny still speaks via the notification.",
+              "de43512f0a": "PERSIST CHECKLIST",
+              "3d0c9b37d9": "Notifications:",
+              "dd515d1975": "granted",
+              "c0cea2dd28": "needed",
+              "a85cb38ecf": "Ignore battery:",
+              "8a798890fe": "yes",
+              "57f0e5744c": "open settings",
+              "09fd8dc818": "Show Pet voice on lock screen",
+              "1b6234e63b": "Open Motorola Device Guard"
+            }
+          }
+        }
+      },
+      "speak": {
+        "caption": {
+          "hud": {
+            "6a62456c55": "Turn off live captions"
+          }
+        }
+      }
+    },
+    "plugins": {
+      "settings": {
+        "9514b7ff48": "Plugins",
+        "e24af4209e": "Pet Speech",
+        "51e84fc708": "Device-local voice output for Grok Desktop Pet"
+      }
+    },
+    "HomeAccountUsageCard": {
+      "b0459211f9": "System default",
+      "3c4e417f8d": "5h",
+      "a7c742643c": "7d"
+    },
+    "VoiceSpeechModelSection": {
+      "0df641664e": "MAC SPEECH",
+      "a29b435225": "Use Mac speech",
+      "2c24367c31": "Mac only",
+      "4faf33e186": "Use built-in Apple Speech. Language follows System Dictation. Speech Model is locked while this is on.",
+      "159f438712": "SPEECH MODEL",
+      "4e13fb7963": "Speech Model"
+    },
+    "update": {
+      "repo": {
+        "override": {
+          "row": {
+            "fd81cbfa39": "Update source (development)",
+            "bc5b45ae7b": "Reset to default"
+          }
+        }
+      }
+    },
+    "MobileHomeAccountUsageCards": {
+      "013f9b429e": "Account usage"
+    },
+    "mobile": {
+      "settings": {
+        "menu": {
+          "items": {
+            "9514b7ff48": "Plugins",
+            "013f9b429e": "Account usage"
+          }
+        }
+      }
+    },
+    "voice": {
+      "settings": {
+        "screen": {
+          "a29b435225": "Use Mac speech"
+        }
+      }
+    },
+    "petSpeech": {
+      "testVoiceLanguage": "Test Voice ({{language}})",
+      "selectedVoice": "Selected voice: {{voice}}",
+      "deviceDefault": "Device default",
+      "outcome": "Outcome: {{outcome}}"
+    }
   }
 }

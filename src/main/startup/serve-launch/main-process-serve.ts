@@ -30,7 +30,7 @@ export async function printServeReady(options: ServeOptions): Promise<void> {
     output
   )
   notifyServeSupervisorReady(runtime.getRuntimeId())
-  warnIfSiblingProfileRuntimeLive({ thisUserDataPath: app.getPath('userData') })
+  await warnIfSiblingProfileRuntimeLive({ thisUserDataPath: app.getPath('userData') })
   // Why: a serve that got this far proves this environment can launch it after all.
   clearServeAbortPark(app.getPath('userData'))
 }

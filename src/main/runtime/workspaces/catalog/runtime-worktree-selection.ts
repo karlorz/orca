@@ -1,4 +1,7 @@
-import type { GcExaminedWorktree, GcProcessCwdScan } from '../../../../shared/worktree-gc-removal-acceptance'
+import type {
+  GcExaminedWorktree,
+  GcProcessCwdScan
+} from '../../../../shared/worktree-gc-removal-acceptance'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import {
   getRepoExecutionHostId,

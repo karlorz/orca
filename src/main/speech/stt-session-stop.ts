@@ -40,8 +40,8 @@ export function stopSttDictation(
   session.stopPromise = session.apple
     ? stopAppleSession(state, session, options.discard === true)
     : session.cloud
-    ? stopCloudSession(state, session, options.discard === true)
-    : stopLocalSession(state, session, options.discard === true)
+      ? stopCloudSession(state, session, options.discard === true)
+      : stopLocalSession(state, session, options.discard === true)
   return session.stopPromise
 }
 

@@ -58,6 +58,7 @@ function makeRepo(path: string): Repo {
 describe('useAddRepoLocalFolderFlow', () => {
   const addRepoPath = vi.fn()
   const closeModal = vi.fn()
+  const openModal = vi.fn()
   const fetchWorktrees = vi.fn()
   const scanNestedRepos = vi.fn()
   const setActiveNestedScanId = vi.fn()
@@ -94,6 +95,7 @@ describe('useAddRepoLocalFolderFlow', () => {
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,
@@ -140,6 +142,7 @@ describe('useAddRepoLocalFolderFlow', () => {
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,
@@ -178,6 +181,7 @@ describe('useAddRepoLocalFolderFlow', () => {
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,
@@ -216,6 +220,7 @@ describe('useAddRepoLocalFolderFlow', () => {
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,
@@ -252,6 +257,7 @@ describe('useAddRepoLocalFolderFlow', () => {
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,
