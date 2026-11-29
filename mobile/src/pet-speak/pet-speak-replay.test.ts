@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { loadPetSpeakWatermark, savePetSpeakWatermark } from './pet-speak-watermark'
 import { subscribeToPetSpeak } from './pet-speak-subscription'
 import { resetPetSpeakCrossHostForTests } from './pet-speak-cross-host'
-import type { RpcClient } from '../transport/rpc-client'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 
 vi.mock('expo-notifications', () => ({
   AndroidImportance: { HIGH: 'high' },

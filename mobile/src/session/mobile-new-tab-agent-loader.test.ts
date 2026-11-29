@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { RpcClient } from '../transport/rpc-client'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { FLOATING_WORKSPACE_WORKTREE_ID } from './floating-workspace'
 import { WORKSPACE_ON_OTHER_RUNTIME } from '../../../src/shared/preflight-other-runtime-refusal-capability'
 import {
@@ -468,7 +468,7 @@ describe('mobile new-tab agent loading', () => {
       loadOptions({
         client,
         worktreeId: FLOATING_WORKSPACE_WORKTREE_ID,
-        refresh: true
+        refresh: {}
       })
     ).resolves.toEqual([{ agent: 'claude', label: 'Claude' }])
     expect(client.sendRequest.mock.calls.map(([method]) => method)).toEqual([

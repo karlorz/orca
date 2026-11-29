@@ -1,4 +1,4 @@
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createOrcaQueryClient } from '../query/orca-query-client'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
@@ -42,7 +42,7 @@ vi.mock('../transport/connection/client-context-connection-metrics', () => ({
 }))
 vi.mock('../components/nav-bar/NavBar', () => ({
   NavBar: ({ leading, trailing }: { leading?: unknown; trailing?: unknown }) =>
-    createElement('View', null, leading, trailing)
+    createElement('View', null, leading as ReactNode, trailing as ReactNode)
 }))
 vi.mock('../components/nav-bar/NavBarButton', () => ({
   NavBarButton: ({

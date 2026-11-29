@@ -15,7 +15,7 @@ const sources = MOUNTED_OPERATION_MODULES.map((module) => module.source)
 
 describe('the adapter directory', () => {
   it('registers every file in the adapter directory', () => {
-    const present = readdirSync(directory, { recursive: true })
+    const present = readdirSync(directory, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && file !== REGISTER)
       .map((file) => file.replaceAll('\\', '/'))
     expect(present.sort()).toEqual([...sources].sort())

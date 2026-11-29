@@ -4,8 +4,9 @@ import {
   performHookAction
 } from '../test-support/rpc-recording/react-mounting/hook-mount'
 import { mountFixture } from '../test-support/rpc-recording/react-mounting/recorder-fixture-shape'
-import type { RpcResponse } from '../transport/types'
-import type { MarkdownDocState, MobileSessionTab } from './mobile-session-route-types'
+import type { RpcResponse } from '../transport/rpc/rpc-wire-types'
+import type { MobileSessionTab } from './tabs/mobile-session-tabs'
+import type { MarkdownDocState } from '../files/session-documents/session-document-state'
 import { useMobileSessionDocumentReaders } from '../files/session-documents/use-mobile-session-document-readers'
 import { useMobileSessionCloseActions } from './tabs/use-mobile-session-close-actions'
 
@@ -61,7 +62,6 @@ function mountDocuments(readReply: () => Promise<RpcResponse>) {
         setSessionTabs: () => {},
         setFileDocs: () => {},
         setMarkdownDocs: setDocs,
-        reconcileBufferedDraftsRef: { current: () => {} },
         closedTabTombstonesRef: { current: new Map() },
         activeSessionTabIdRef: { current: null },
         selectedSessionTabIdRef: { current: null },
@@ -80,7 +80,7 @@ function mountDocuments(readReply: () => Promise<RpcResponse>) {
         unsubscribeTerminal: () => {},
         subscribeToTerminal: () => true,
         scheduleDelayedAction: () => {},
-        fetchTerminals: async () => {},
+        fetchTerminals: async () => true,
         showToast: () => {},
         switchSessionTab: () => {},
         switchSessionTabRef: { current: null }

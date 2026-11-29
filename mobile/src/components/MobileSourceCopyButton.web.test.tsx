@@ -5,10 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Alert } from 'react-native'
 import type * as ReactNative from 'react-native'
 import { RpcClientProvider } from '../transport/connection/client-context.web'
-import {
-  createFakeBridgePortPair,
-  type BridgePortPair
-} from '../mobile-web-shell/bridge/test-support/bridge-port-pair-test-harness'
+import { createFakeBridgePortPair } from '../mobile-web-shell/bridge/test-support/bridge-port-pair-test-harness'
+import type { BridgePortPair } from '../mobile-web-shell/bridge/test-support/bridge-port-pair-contract'
 import { MobileSourceCopyButton } from './code-presentation/MobileSourceCopyButton'
 import { getMobilePalette } from '../theme/mobile-theme'
 

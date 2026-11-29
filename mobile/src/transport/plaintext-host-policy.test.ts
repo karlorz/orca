@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { translate } from '../i18n/mobile-i18n'
 import { resolveHostEndpointEdit } from './hosts/host-endpoint-edit'
 import {
   isLocalPlaintextHost,
@@ -52,41 +53,49 @@ describe('isLocalPlaintextHost', () => {
 
 describe('Edit host plaintext rule', () => {
   it('accepts a new ws:// LAN address', () => {
-    expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', '192.168.1.20')).toEqual({
+    expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', '192.168.1.20', translate)).toEqual({
       kind: 'changed',
       endpoint: 'ws://192.168.1.20:6768'
     })
   })
 
   it('rejects a new ws:// public address', () => {
-    expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', 'ws://desk.example.com:6768')).toEqual(
-      { kind: 'invalid', error: PLAINTEXT_HOST_ERROR }
-    )
+    expect(
+      resolveHostEndpointEdit('ws://192.168.1.10:6768', 'ws://desk.example.com:6768', translate)
+    ).toEqual({ kind: 'invalid', error: PLAINTEXT_HOST_ERROR })
   })
 
   it('still allows a public host over wss://', () => {
-    expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', 'wss://desk.example.com')).toEqual({
+    expect(
+      resolveHostEndpointEdit('ws://192.168.1.10:6768', 'wss://desk.example.com', translate)
+    ).toEqual({
       kind: 'changed',
       endpoint: 'wss://desk.example.com:443'
     })
   })
 
   it('leaves an untouched stored public ws:// endpoint alone', () => {
-    expect(resolveHostEndpointEdit('ws://203.0.113.5:6768', '203.0.113.5:6768')).toEqual({
-      kind: 'unchanged',
-      endpoint: 'ws://203.0.113.5:6768'
-    })
+    expect(resolveHostEndpointEdit('ws://203.0.113.5:6768', '203.0.113.5:6768', translate)).toEqual(
+      {
+        kind: 'unchanged',
+        endpoint: 'ws://203.0.113.5:6768'
+      }
+    )
   })
 
   it('accepts a new ws:// Tailscale IP', () => {
-    expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', '100.101.102.103')).toEqual({
-      kind: 'changed',
-      endpoint: 'ws://100.101.102.103:6768'
-    })
+    expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', '100.101.102.103', translate)).toEqual(
+      {
+        kind: 'changed',
+        endpoint: 'ws://100.101.102.103:6768'
+      }
+    )
   })
 
   it('accepts a new ws:// MagicDNS name', () => {
-    expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', 'desk.tail1234.ts.net:7777')).toEqual({
+    expect(
+      resolveHostEndpointEdit('ws://192.168.1.10:6768', 'desk.tail1234.ts.net:7777', translate)
+    ).toEqual({
       kind: 'changed',
       endpoint: 'ws://desk.tail1234.ts.net:7777'
     })
@@ -95,7 +104,7 @@ describe('Edit host plaintext rule', () => {
   it.each([['desk'], ['ws://desk:6768']])(
     'rejects the bare hostname %p, pointing at wss:// or the full name',
     (input) => {
-      expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', input)).toEqual({
+      expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', input, translate)).toEqual({
         kind: 'invalid',
         error: PLAINTEXT_BARE_HOST_ERROR
       })
@@ -106,7 +115,7 @@ describe('Edit host plaintext rule', () => {
   it.each([['8.8.8.8'], ['ws://203.0.113.5:6768'], ['desk.example.com']])(
     'still rejects the public address %p',
     (input) => {
-      expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', input)).toEqual({
+      expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', input, translate)).toEqual({
         kind: 'invalid',
         error: PLAINTEXT_HOST_ERROR
       })
@@ -114,7 +123,9 @@ describe('Edit host plaintext rule', () => {
   )
 
   it('allows a bare hostname over wss://', () => {
-    expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', 'wss://desk')).toMatchObject({
+    expect(
+      resolveHostEndpointEdit('ws://192.168.1.10:6768', 'wss://desk', translate)
+    ).toMatchObject({
       kind: 'changed'
     })
   })

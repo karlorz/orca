@@ -39,7 +39,16 @@ function terminalDouble() {
   const terminal = {
     cols: 80,
     rows: 24,
-    options: { theme: {}, minimumContrastRatio: 3, fontSize: 13 },
+    options: {
+      theme: {},
+      minimumContrastRatio: 3,
+      fontSize: 13,
+      fontFamily: 'monospace',
+      fontWeight: 'normal',
+      fontWeightBold: 'bold',
+      lineHeight: 1,
+      scrollback: 1000
+    },
     buffer: {
       active: {
         baseY: 0,
@@ -53,7 +62,7 @@ function terminalDouble() {
     get element() {
       return opened
     },
-    unicode: { activeVersion: '6' },
+    unicode: { activeVersion: '6', register() {}, versions: ['6'] },
     loaded,
     write(_data: string, callback?: () => void) {
       callback?.()
