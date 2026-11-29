@@ -3,12 +3,11 @@ import type {
   CloseContinuityOptions
 } from './orca-runtime-terminal-close-continuity-contract'
 export type { CloseContinuityHarness } from './orca-runtime-terminal-close-continuity-contract'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { setRuntimeDesktopSurface } from '../construction/runtime-desktop-surface'
 import { bindPaneFirst } from '../terminal/layout/bind-first-pane.test-fixture'
 afterEach(() => setRuntimeDesktopSurface(null))
 import { withDurableRuntimeStore } from '../construction/test-context/runtime-durable-store-fixture'
-import { vi } from 'vitest'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import type { WorkspaceSessionState } from '../../../shared/workspace-session/workspace-session-state-types'
 import type { RuntimeTerminalListResult } from '../../../shared/terminal/runtime/runtime-terminal-contracts'

@@ -1,4 +1,3 @@
-import { RemoteInstallLockBusyError } from '../install/remote-install-lock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ExecCommandModule from '../../ssh/remote-exec/remote-exec-command'
 import type * as RecordFile from '../install/orcad-remote-record-file'
@@ -44,7 +43,7 @@ vi.mock('../install/orcad-local-build-hash', () => ({
 }))
 
 import { execCommand } from '../../ssh/remote-exec/remote-exec-command'
-import { acquireInstallLock } from '../install/remote-install-lock'
+import { RemoteInstallLockBusyError, acquireInstallLock } from '../install/remote-install-lock'
 import { writeAtomicOrcadRemoteRecord } from '../install/orcad-remote-record-file'
 import { deployOrcad } from '../install/orcad-remote-deploy'
 import { rollbackOrcad } from '../install/orcad-remote-rollback'

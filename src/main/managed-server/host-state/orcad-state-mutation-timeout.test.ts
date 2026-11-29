@@ -1,4 +1,3 @@
-import { RemoteInstallLockBusyError } from '../install/remote-install-lock'
 // Exercise fake-host lifecycle recovery while channel timeout leaves mutation running under the host lock.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Preflight from '../install/orcad-remote-preflight'
@@ -42,7 +41,7 @@ import {
   SSH_EXEC_TIMEOUT_CODE,
   isUnconfirmedSshCommandTermination
 } from '../../ssh/remote-exec/remote-exec-command'
-import { acquireInstallLock } from '../install/remote-install-lock'
+import { RemoteInstallLockBusyError, acquireInstallLock } from '../install/remote-install-lock'
 import { writeAtomicOrcadRemoteRecord } from '../install/orcad-remote-record-file'
 import { deployOrcad } from '../install/orcad-remote-deploy'
 import { rollbackOrcad } from '../install/orcad-remote-rollback'

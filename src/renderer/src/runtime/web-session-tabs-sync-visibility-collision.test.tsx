@@ -43,12 +43,12 @@ import { toRemoteRuntimePtyId } from '../../../shared/remote-runtime/remote-runt
 import { subscribeAcceptedWebSessionTerminalHandle } from './web-session-tabs-sync/terminal-handles/web-session-terminal-handle-events'
 import { resetWebSessionTabsSnapshotFreshnessForTests } from './web-session-tabs-sync/tracking/tracking-lifecycle'
 import { useWebSessionTabsSync } from './web-session-tabs-sync/use-web-session-tabs-sync'
-import { WEB_SESSION_TABS_VISIBILITY_RESUME_STAGGER_MS } from './web-session-tabs-sync/state'
 import { WINDOW_HIDE_PARK_GRACE_MS as WINDOW_VISIBILITY_SUBSCRIPTION_PARK_DELAY_MS } from '@/lib/window-activity/window-park-visibility'
 import {
   latestSessionTabsSnapshotByWorktree,
   latestReceivedSessionTabsSnapshotByWorktree,
-  sessionTabsRemovalWatermarkByWorktree
+  sessionTabsRemovalWatermarkByWorktree,
+  WEB_SESSION_TABS_VISIBILITY_RESUME_STAGGER_MS
 } from './web-session-tabs-sync/state'
 import {
   connectedRuntimeStatus,

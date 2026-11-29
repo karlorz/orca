@@ -253,8 +253,6 @@ export function pagedTextFileResult(bytes: Uint8Array): RuntimeFilePreviewResult
   return { content: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes), isBinary: false }
 }
 
-export { readRemoteWorkspaceFileContent } from './runtime-remote-file-content'
-
 export function previewableBinaryMimeType(relativePath: string): string | undefined {
   return IMAGE_AND_PDF_PREVIEW_MIME_TYPES[filePreviewExtension(relativePath)]
 }

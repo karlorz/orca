@@ -2,7 +2,6 @@ import {
   registerRuntimeAgentListVerdicts,
   registerRuntimeRendererDocumentLifecycle
 } from './renderer-relays/runtime-renderer-document-lifecycle'
-import { app } from 'electron'
 import { safelyRevealWindow } from './activation/focus-existing-window'
 import { isBackgroundLaunch } from './activation/foreground-activation-policy'
 import {
@@ -11,7 +10,7 @@ import {
 } from './renderer-relays/sleeping-mail-window-relay'
 import { randomUUID } from 'node:crypto'
 
-import { ipcMain, type BrowserWindow } from 'electron'
+import { app, ipcMain, type BrowserWindow } from 'electron'
 
 import type { CreateWorktreeResult } from '../../shared/worktree/create-types'
 import type { WorktreeStartupLaunch } from '../../shared/worktree/creation/launch-types'
