@@ -190,7 +190,7 @@ test.describe('terminal right-click mouse tracking ownership', () => {
   }, testInfo) => {
     const { ptyId } = await startMouseAwareTuiFixture(orcaPage, testInfo)
 
-    // First open context menu via Option override to set a pane title
+    // Use the platform override to set a title while the TUI owns terminal-content clicks.
     await orcaPage.evaluate(() => {
       const state = window.__store?.getState()
       const worktreeId = state?.activeWorktreeId
@@ -209,7 +209,8 @@ test.describe('terminal right-click mouse tracking ownership', () => {
           clientX: rect.left + rect.width / 2,
           clientY: rect.top + rect.height / 2,
           button: 2,
-          altKey: true
+          altKey: navigator.userAgent.includes('Mac'),
+          shiftKey: !navigator.userAgent.includes('Mac')
         })
       )
     })

@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { test } from './desktop/electron-fixtures/orca-app'
 import { expect } from '@stablyai/playwright-test'
+import { getGoldenStubAgentLaunchEnv } from './golden-journeys/golden-stub-agent'
 import {
   ensureTerminalVisible,
   waitForActiveWorktree,
@@ -15,6 +16,8 @@ import {
   seedZcodeProviderSession,
   toggleTerminalTabToChatView
 } from './agents/session-fixtures/native-chat-transcript-fixture'
+
+test.use({ launchEnv: getGoldenStubAgentLaunchEnv() })
 
 test('ZCode native chat reads ordered visible history and follows new messages', async ({
   orcaPage,
@@ -58,8 +61,12 @@ test('ZCode native chat reads ordered visible history and follows new messages',
     const descriptor = await waitForActivePaneHookDescriptor(orcaPage)
     const [tabId] = descriptor.paneKey.split(':')
     await enableNativeChatSetting(orcaPage)
-    // Why: a SessionStart resume hook types `zcode --resume` into the PTY. CI has
-    // no zcode binary, so that process exits and native chat leaves the pane.
+    // Keep the resumed process alive while the real reader watches the seeded ZCode database.
+    await orcaPage.evaluate(() =>
+      window.__store!.getState().updateSettings({
+        agentCmdOverrides: { zcode: 'golden-stub-agent' }
+      })
+    )
     await seedZcodeProviderSession(orcaPage, {
       paneKey: descriptor.paneKey,
       worktreeId: descriptor.worktreeId,
