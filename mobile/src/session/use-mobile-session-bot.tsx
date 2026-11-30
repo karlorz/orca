@@ -73,6 +73,7 @@ export function useMobileSessionBot(
     [refreshRouteBot]
   )
   // The panel reads the bot's requests as it opens, so the push's request needs no route read.
+  // oxlint-disable-next-line react-doctor/no-derived-state-effect -- Consume a push once; the panel stays open after acknowledgement clears the request.
   useLayoutEffect(() => {
     if (access && itemsOnPhone) {
       access.reviewed()
