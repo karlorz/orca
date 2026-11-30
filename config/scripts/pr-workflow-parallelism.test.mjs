@@ -28,7 +28,7 @@ describe('PR workflow parallelism', () => {
     )
     expect(gate.env.WINDOWS_WSL).toBe('${{ needs.windows_wsl.result }}')
     expect(gate.env.WINDOWS_WSL_SHOULD_RUN).toBe(
-      '${{ needs.code_paths.outputs.wsl_source_changed }}'
+      "${{ needs.code_paths.outputs.wsl_source_changed || 'false' }}"
     )
     expect(gate.run).toContain('check_job windows_wsl "$WINDOWS_WSL" "$WINDOWS_WSL_SHOULD_RUN"')
   })
