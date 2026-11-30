@@ -808,3 +808,14 @@ features:
       - src/renderer/src/runtime/web-session-tabs-sync/cross-runtime-mirror-suppression.ts
       - src/renderer/src/runtime/web-session-tabs-sync/tab-projection/terminal-surfaces.ts
       - src/renderer/src/store/slices/editor/file-ids/editor-file-ids.ts
+
+  - id: grok-session-free-command-catalog
+    title: List a resting Grok chat's commands and skills from Grok's own folder catalog and keep each skill's file
+    kind: product
+    status: landed
+    paths:
+      - src/main/acp/acp-dialects/grok-command-catalog.ts
+      - src/main/acp/acp-dialects/grok-dialect.ts
+      - src/main/acp/discovery/acp-at-rest-commands.ts
+      - src/main/acp/discovery/acp-session-discovery.ts
+      - src/main/acp/discovery/acp-grok-session-free-commands.test.ts

@@ -19,6 +19,7 @@ import type { PublishSharedToolProcessSessionEnv } from '../../runtime/agent-ses
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AcpModelDiscovery } from '../discovery/acp-model-discovery-policy'
 import type {
+  AvailableCommand,
   Implementation,
   InitializeResponse,
   McpServer
@@ -113,6 +114,11 @@ export type AcpLaunchSpec = {
    *  turns made outside it; absent, the replay is only dropped. */
   historyCatchUp?: AcpHistoryTurnIdentity
   modelDiscovery: AcpModelDiscovery
+  /** Lists a folder's commands and skills without starting a session, so a resting chat's `/` menu matches what the agent will load. */
+  sessionFreeCommands?: (
+    connection: { requestSessionFreeExtension(method: string, params: unknown): Promise<unknown> },
+    cwd: string
+  ) => Promise<readonly AvailableCommand[]>
   /** Loads Orca's visuals skill and linked projects' skills; absent loads none. */
   skillRoots?: AcpSkillRootsLoader
   /** The agent's own MCP servers, for an agent whose ACP mode connects only the client's; absent,

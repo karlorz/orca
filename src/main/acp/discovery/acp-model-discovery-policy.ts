@@ -59,8 +59,13 @@ export function acpListingNeedsChatFolder(discovery: AcpModelDiscovery): boolean
 
 /** Whether a resting chat's `/` menu can read the agent's commands from a throwaway session in
  *  its folder. */
-export function acpListsCommandsAtRest(discovery: AcpModelDiscovery): boolean {
+export function acpListsCommandsAtRest(spec: {
+  modelDiscovery: AcpModelDiscovery
+  sessionFreeCommands?: unknown
+}): boolean {
+  const discovery = spec.modelDiscovery
   return (
+    spec.sessionFreeCommands !== undefined ||
     acpListingNeedsChatFolder(discovery) ||
     (discovery.kind === 'session' && discovery.listsCommandsInChatFolder === true)
   )
