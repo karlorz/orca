@@ -25,7 +25,7 @@ const FIXTURE_DIRS = [
 const EXTRA_DIR = process.env.SERIALIZE_TRANSCRIPT_DIR
 const OLD_ADDON_PATH =
   process.env.ORCA_OLD_SERIALIZE_ADDON ??
-  join(__dirname, '__fixtures__/serialize-addon-0.15.0-beta.301.cjs')
+  join(__dirname, '__fixtures__/serialize-addon-0.15.0-beta.301.cjs.txt')
 const SEEDS = Math.max(1, Number(process.env.SERIALIZE_TRANSCRIPT_SEEDS) || 2)
 
 type Transcript = { name: string; data: string; cols: number; rows: number }

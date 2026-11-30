@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AutomationRun } from '../../shared/automations-types'
 import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { readAutomationRunAgentCompletion } from './automation-run-agent-verdict'
 import { createRuntimeAutomationRunTerminalObserver } from './observation/runtime-terminal-run-observer'
 
-const NOW = Date.now()
+const NOW = Date.parse('2026-11-30T00:00:00Z')
+
+beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(NOW)
+})
+afterEach(() => vi.restoreAllMocks())
 
 function makeRun(): AutomationRun {
   return {
