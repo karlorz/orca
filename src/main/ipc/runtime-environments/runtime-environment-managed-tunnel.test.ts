@@ -34,7 +34,7 @@ vi.mock('../../../shared/remote-runtime/host-store/runtime-environment-store', (
     return { ...environment, read: mocks.reads[id] }
   }
 }))
-vi.mock('../../wsl/wsl-host-service-instance', () => ({
+vi.mock('../../wsl/host-lifecycle/wsl-host-service-instance', () => ({
   getWslHostService: () =>
     mocks.hasWslService ? { ensureForRuntimeCall: mocks.ensureForRuntimeCall } : null
 }))
@@ -198,7 +198,7 @@ describe('resolving a runtime for a call, by host kind', () => {
       ...wsl,
       read: 2
     })
-    expect(mocks.ensureForRuntimeCall).toHaveBeenCalledWith('wsl:ubuntu')
+    expect(mocks.ensureForRuntimeCall).toHaveBeenCalledWith('wsl:ubuntu', undefined, false, false)
     expect(mocks.ensureTunnel).not.toHaveBeenCalled()
     expect(mocks.verify).not.toHaveBeenCalled()
     expect(mocks.restoreUpdate).not.toHaveBeenCalled()
@@ -214,7 +214,7 @@ describe('resolving a runtime for a call, by host kind', () => {
   })
 
   it('refuses a WSL host with the gate closed', async () => {
-    vi.stubEnv(WSL_HOSTS_INTERNAL_GATE_ENV, '')
+    vi.stubEnv(WSL_HOSTS_INTERNAL_GATE_ENV, '0')
     await expect(resolveManagedRuntimeEnvironment('/u', 'wsl:ubuntu')).rejects.toThrow(
       WSL_HOSTS_GATED_OFF_MESSAGE
     )
