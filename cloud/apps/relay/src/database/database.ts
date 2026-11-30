@@ -1463,6 +1463,8 @@ async function applySchema(database: RelayDatabase): Promise<void> {
   for (const [table, column, definition] of [
     ['relay_control_capabilities', 'idle_regional_rehome', 'BIGINT NOT NULL DEFAULT 0'],
     ['relay_region_rehome_attempts', 'source_generation', 'BIGINT NOT NULL DEFAULT 0'],
+    ['relay_region_rehome_attempts', 'abort_reason', 'TEXT'],
+    ['relay_cell_admission', 'roll_isolated_at', 'BIGINT'],
     ['relay_cell_connection_limits', 'reported_hard_cap', 'BIGINT']
   ]) {
     const columns = await database.query('SELECT name FROM pragma_table_info(?)', [table])
