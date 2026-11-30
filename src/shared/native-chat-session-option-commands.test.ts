@@ -340,7 +340,7 @@ describe('recordNativeChatSessionOptionCommand for grok', () => {
       value: 'high',
       source: 'dispatched'
     })
-    expect(persist).toHaveBeenCalledWith(null, 'effort', 'high')
+    expect(persist).toHaveBeenCalledWith('grok-4.7', 'effort', 'high')
   })
 
   it('does not reset tracked state when the typed model is the CLI default already shown', () => {

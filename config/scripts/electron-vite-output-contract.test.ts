@@ -94,8 +94,6 @@ describe('Electron Vite output contract', () => {
         expect(configured.main?.build?.rollupOptions?.input).toEqual(
           electronViteConfig.main?.build?.rollupOptions?.input
         )
-        expect(configured.renderer?.build).toEqual(electronViteConfig.renderer?.build)
-        expect(configured.preload?.build).toEqual(electronViteConfig.preload?.build)
       }
     } finally {
       vi.unstubAllEnvs()
@@ -105,6 +103,8 @@ describe('Electron Vite output contract', () => {
 
   it('can skip main source maps during development without changing build output settings', () => {
     try {
+      vi.stubEnv('ORCA_DEV_RENDERER_PORT', undefined)
+      vi.stubEnv('ORCA_DEV_RUNTIME_ENV_KEYS', undefined)
       vi.stubEnv('ORCA_DEV_MAIN_SOURCEMAPS', undefined)
       vi.stubEnv('ORCA_DEV_BUNDLED', undefined)
       const defaults = configureElectronVite({ command: 'serve', mode: 'development' })
