@@ -1294,7 +1294,7 @@ jobs:
       - name: Require successful checks
         env:
           WINDOWS_WSL: ${{ needs.windows_wsl.result }}
-          WINDOWS_WSL_SHOULD_RUN: ${{ needs.code_paths.outputs.wsl_source_changed }}
+          WINDOWS_WSL_SHOULD_RUN: ${{ needs.code_paths.outputs.wsl_source_changed || 'false' }}
           CODE_PATHS: ${{ needs.code_paths.result }}
           SHOULD_RUN: ${{ needs.code_paths.outputs.should_run }}
           PREFLIGHT: ${{ needs.preflight.result }}
