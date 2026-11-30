@@ -56,7 +56,10 @@ jobs:
           package-manager-cache: false
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @orca-cloud/relay test src/database/sqlite-schema-migration.test.ts --maxWorkers=2
+      - run: >-
+          pnpm --filter @orca-cloud/relay test
+          src/database/sqlite-schema-migration.test.ts
+          src/combined-boot-dummy-admin.test.ts src/config.test.ts --maxWorkers=2
       - run: pnpm --filter @orca-cloud/relay typecheck
 
   publish:
