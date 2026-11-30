@@ -1,6 +1,7 @@
 // Replay each serializer build’s snapshots at source dimensions and compare visible state.
 import { Terminal } from '@xterm/headless'
-import { createRequire } from 'node:module'
+import { loadSerializerBuild, type NamedSerializer } from './serialize-build-loader'
+export type { NamedSerializer } from './serialize-build-loader'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { activateOrcaTerminalUnicodeProvider } from '../../../../shared/terminal/appearance/terminal-unicode-provider'
@@ -16,15 +17,6 @@ import {
 } from './serialize-grid-variant-scope'
 
 import { type GridDiff, compareBufferRows } from './serialize-grid-cell-descriptors'
-
-export type NamedSerializer = { name: string; create: () => SerializeAddon }
-
-function loadSerializerBuild(name: string, path: string): NamedSerializer {
-  const loaded: { SerializeAddon: typeof SerializeAddon } = createRequire(
-    new URL('../../serialize-grid-roundtrip.ts', import.meta.url)
-  )(path)
-  return { name, create: () => new loaded.SerializeAddon() }
-}
 
 export function loadOldSerializer(path: string): NamedSerializer {
   return loadSerializerBuild('old', path)
