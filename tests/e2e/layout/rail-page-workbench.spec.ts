@@ -272,8 +272,9 @@ for (const layout of layouts) {
       await expect(search).toBeHidden()
     }
     await toolbar.getByRole('button', { name: 'Filters' }).click()
-    await expect(orcaPage.getByRole('button', { name: 'Closed' })).toBeVisible()
-    await orcaPage.getByRole('button', { name: 'Closed' }).click()
+    await orcaPage.getByRole('menuitem', { name: /^Status / }).hover()
+    await orcaPage.getByRole('menuitemradio', { name: 'Closed', exact: true }).click()
+    await orcaPage.keyboard.press('Escape')
     await orcaPage.keyboard.press('Escape')
     if (layout.width === 560) {
       await toolbar.getByRole('button', { name: 'Search', exact: true }).click()
@@ -373,8 +374,8 @@ test('Tasks retains keyboard view selection, draft filtering and rail history', 
   await expect(prs).toHaveAttribute('aria-checked', 'true')
 
   await filters.click()
-  const open = orcaPage.getByRole('button', { name: 'Open', exact: true })
-  const everyone = orcaPage.getByRole('button', { name: 'Everyone', exact: true })
+  const open = orcaPage.getByRole('menuitem', { name: /^Status / })
+  const everyone = orcaPage.getByRole('menuitem', { name: /^Show / })
   await expect(open).toBeVisible()
   await expect(everyone).toBeVisible()
   const [stateEdge, whoEdge] = await open
@@ -382,8 +383,10 @@ test('Tasks retains keyboard view selection, draft filtering and rail history', 
     .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().left))
   expect(whoEdge).toBeCloseTo(stateEdge)
   await orcaPage.screenshot({ path: info.outputPath('tasks-pr-filters.png') })
-  await orcaPage.getByRole('button', { name: 'Mine', exact: true }).click()
-  await orcaPage.getByRole('button', { name: 'Draft only' }).click()
+  await everyone.hover()
+  await orcaPage.getByRole('menuitemradio', { name: 'Mine', exact: true }).click()
+  await orcaPage.keyboard.press('Escape')
+  await orcaPage.getByRole('menuitemcheckbox', { name: 'Draft only' }).click()
   await orcaPage.keyboard.press('Escape')
   await searchButton.click()
   await expect(toolbar.getByRole('textbox')).toHaveValue(/author:@me/)

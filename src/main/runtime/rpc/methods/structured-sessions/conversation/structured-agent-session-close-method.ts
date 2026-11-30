@@ -35,21 +35,18 @@ export const STRUCTURED_AGENT_SESSION_CLOSE_METHOD = defineMethod({
     }
     const host = requireStructuredCleanupHost(ctx)
     const surface = captureStructuredSessionSurface(host, params.sessionId, ctx.runtime)
-    try {
-      const result = await retireCapturedStructuredSessionSurface(
-        host,
-        params.sessionId,
-        surface,
-        ctx.runtime,
-        keepRunning
-      )
-      if (result.error !== undefined) {
-        throw result.error
-      }
-    } finally {
-      if (!keepRunning) {
-        await host.close(params.sessionId, 'user-close')
-      }
+    const result = await retireCapturedStructuredSessionSurface(
+      host,
+      params.sessionId,
+      surface,
+      ctx.runtime,
+      keepRunning
+    )
+    if (result.error !== undefined) {
+      throw result.error
+    }
+    if (!keepRunning) {
+      await host.close(params.sessionId, 'user-close')
     }
     return { ok: true as const }
   }

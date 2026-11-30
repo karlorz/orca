@@ -17,6 +17,7 @@ import { createRequire } from 'node:module'
 import configureElectronVite, { electronViteConfig } from '../../electron.vite.config'
 import { BOOTSTRAP_FATAL_EXIT_GUARD_KEY } from '../../src/main/startup/process-failure/bootstrap-fatal-exit-guard'
 import { FOREIGN_SQLITE_READER_ENTRY_FILENAME } from '../../src/main/foreign-sqlite-readers/foreign-sqlite-reader-entry-path'
+import { CLI_MAIN_ENTRY_NAMES } from '../build-plugins/cli-main-entry-names'
 import { ORCAD_CHILD_ENTRY_POINTS } from './orcad-distribution/server-bundle/orcad-entry-build.mjs'
 
 type BootstrapProcessMock = EventEmitter & {
@@ -118,7 +119,7 @@ describe('Electron Vite output contract', () => {
       expect(development.main?.build?.rollupOptions).toBe(
         electronViteConfig.main?.build?.rollupOptions
       )
-      expect(development.renderer).toBe(electronViteConfig.renderer)
+      expect(development.renderer).toEqual(electronViteConfig.renderer)
       expect(development.preload).toBe(electronViteConfig.preload)
       for (const mode of ['development', 'production']) {
         expect(configureElectronVite({ command: 'build', mode })).toBe(electronViteConfig)
@@ -183,29 +184,7 @@ describe('Electron Vite output contract', () => {
       (value: string) => value,
       electronBuilderConfig.asarUnpack
     ).createFilter()
-    for (const name of [
-      'daemon/daemon-pid-file-parse',
-      'gitlab/project-ref-parser',
-      'home-appimage-release-policy',
-      'home-appimage-updater',
-      'linux-home-update-policy',
-      'orca-home-appimage-install',
-      'orca-home-appimage-verification',
-      'macos-tree-clone',
-      'orca-profiles/profile-index-store',
-      'persistence/profile-state/profile-state-access',
-      'persistence/profile-state/profile-state-active-location',
-      'persistence/profile-state/profile-state-backup-path',
-      'persistence/profile-state/profile-state-database-recovery',
-      'persistence/profile-state/profile-state-domain-reader',
-      'persistence/profile-state/legacy-json/profile-state-export-path',
-      'persistence/profile-state/profile-state-offline-settings',
-      'persistence/profile-state/legacy-json/profile-state-recovery',
-      'persistence/profile-state/profile-state-recovery-command',
-      'persistence/profile-state/profile-state-storage-classification',
-      'skills/bundled-skill-install/cli-entry',
-      'startup/http1-compatibility-marker'
-    ]) {
+    for (const name of CLI_MAIN_ENTRY_NAMES) {
       expect(input[name]).toBe(nodePath.resolve('src', 'main', `${name}.ts`))
       expect(
         matcher(join(appRoot, 'out', 'main', `${name}.js`), { isDirectory: () => false })

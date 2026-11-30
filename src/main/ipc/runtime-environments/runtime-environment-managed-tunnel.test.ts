@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('../../../shared/runtime-environment-store', () => ({
+vi.mock('../../../../shared/remote-runtime/host-store/runtime-environment-store', () => ({
   resolveEnvironment: (_userData: string, id: string) => {
     const environment = mocks.environments[id]
     if (!environment) {

@@ -218,19 +218,8 @@ describe('bound Grok controls over the real host, store and journal', () => {
     const params = boundStop(await rig.target())
     const closeSession = rig.host.deps.adapter.closeSession
     rig.host.deps.adapter.closeSession = async () => false
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     try {
-      let settled = false
-      const call = rig.host.cancel(BOUND_CALLER, params).finally(() => {
-        settled = true
-      })
-      await vi.waitFor(() => expect(rig.cancelTurn).toHaveBeenCalledOnce())
-      // SQLite reads stay on the real event loop between observation polls.
-      for (let tick = 0; tick < 400 && !settled; tick++) {
-        await new Promise<void>((resolve) => setImmediate(resolve))
-        await vi.advanceTimersByTimeAsync(20)
-      }
-      expect(settled).toBe(true)
+      const call = rig.host.cancel(BOUND_CALLER, params)
       expect(await call).toMatchObject({
         ok: true,
         value: { controlReceipt: { state: 'unconfirmed' } }

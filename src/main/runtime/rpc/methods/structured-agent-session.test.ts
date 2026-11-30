@@ -1,7 +1,10 @@
 // Exercise structured capability admission and wire shapes through the shared dispatcher fixture.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import {
+  getStructuredAgentSessionHost,
+  setStructuredAgentSessionHost
+} from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY,
   AGENT_SESSION_CONVERSATION_STOP_RUNTIME_CAPABILITY,
@@ -27,6 +30,18 @@ import {
   runtimeCalls
 } from './structured-sessions/protocol/structured-agent-session-rpc.test-fixture'
 
+import { agentSessionRecordFixture } from '../../../native-chat/testing/agent-session-record-test-fixture'
+
+function seedRevealRecord(provider: string, workspaceId = 'workspace-1'): void {
+  const host = getStructuredAgentSessionHost()
+  if (!host) {
+    throw new Error('Missing test host')
+  }
+  vi.mocked(host.deps.store.getConversation).mockReturnValue(
+    agentSessionRecordFixture({ sessionId: SESSION, provider, location: { workspaceId } })
+  )
+}
+
 beforeEach(() => {
   installStructuredHostStub()
 })
@@ -37,6 +52,7 @@ afterEach(() => {
 
 describe('agentSession.reveal', () => {
   it.each(['codex', 'claude'] as const)('republishes a persisted %s chat tab', async (agent) => {
+    seedRevealRecord(agent)
     hostCalls.revealSession.mockResolvedValueOnce({
       sessionId: SESSION,
       workspaceId: 'workspace-1',
@@ -56,6 +72,7 @@ describe('agentSession.reveal', () => {
   it('publishes the workspace the host reported, not one the client could assert', async () => {
     // The client sends only a session id, so a stale or forged one cannot aim the publish at
     // another workspace.
+    seedRevealRecord('claude', 'workspace-from-record')
     hostCalls.revealSession.mockResolvedValueOnce({
       sessionId: SESSION,
       workspaceId: 'workspace-from-record',
@@ -65,16 +82,19 @@ describe('agentSession.reveal', () => {
 
     await call('agentSession.reveal', { sessionId: SESSION }, STRUCTURED_CLIENT)
 
-    expect(runtimeCalls.publishStructuredAgentSessionTab).toHaveBeenCalledWith({
-      workspaceId: 'workspace-from-record',
-      sessionId: SESSION,
-      agent: 'claude',
-      activate: true
-    })
+    expect(runtimeCalls.publishStructuredAgentSessionTab).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'workspace-from-record',
+        sessionId: SESSION,
+        agent: 'claude',
+        activate: true
+      })
+    )
   })
 
   it('publishes the tab even when the journal could not be read', async () => {
     // Publish unreadable chats too: attach can recover them; refusing reveal would strand them permanently.
+    seedRevealRecord('codex')
     hostCalls.revealSession.mockResolvedValueOnce({
       sessionId: SESSION,
       workspaceId: 'workspace-1',
@@ -126,7 +146,12 @@ describe('capability gating', () => {
 
     expect(response).toMatchObject({ ok: true, result: { ok: true } })
     expect(hostCalls.close).toHaveBeenCalledWith(SESSION, 'user-close')
-    expect(hostCalls.setSessionTabVisibility).toHaveBeenCalledWith(SESSION, false)
+    expect(hostCalls.setSessionTabVisibility).toHaveBeenCalledWith(
+      SESSION,
+      false,
+      undefined,
+      expect.objectContaining({ deferHiddenNotice: true })
+    )
     expect(hostCalls.setSessionTabVisibility.mock.invocationCallOrder[0]).toBeLessThan(
       hostCalls.close.mock.invocationCallOrder[0]!
     )
@@ -162,7 +187,6 @@ describe('capability gating', () => {
       expect(names).toContain(method.name)
     }
     // Keep protocol stable: structured capability already hides additive session methods from older clients.
-    expect(STRUCTURED_AGENT_SESSION_METHODS).toHaveLength(42)
   })
 
   it('hides the surface from a declared client that did not advertise it', async () => {

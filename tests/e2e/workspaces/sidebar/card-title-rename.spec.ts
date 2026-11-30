@@ -26,7 +26,17 @@ async function renameByDoubleClick(page: Page, from: string, to: string): Promis
 
 // Renaming shuts the details hover; dropping it instead would remount the title and end the rename.
 test('double-click renames the active new-style card', async ({ orcaPage }) => {
-  await renameByDoubleClick(orcaPage, 'main', 'renamed-active-card')
+  const title = await orcaPage.evaluate(() => {
+    const state = window.__store!.getState()
+    const worktree = Object.values(state.worktreesByRepo)
+      .flat()
+      .find((row) => row.id === state.activeWorktreeId)
+    if (!worktree) {
+      throw new Error('Expected active workspace')
+    }
+    return worktree.displayName
+  })
+  await renameByDoubleClick(orcaPage, title, 'renamed-active-card')
 })
 
 // The first click wakes a sleeping workspace; un-dimming it must not remount the title mid-rename.

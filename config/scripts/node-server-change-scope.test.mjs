@@ -8,7 +8,7 @@ import {
   collectNodeServerInputs,
   discoverNodeServerTests
 } from './node-server/qualification/node-server-change-scope.mjs'
-import { nodeServerTestPaths } from './node-server-test-paths.mjs'
+import { nodeServerTestPaths } from './node-server/qualification/node-server-test-paths.mjs'
 import { ORCAD_CHILD_ENTRY_POINTS } from './orcad-distribution/server-bundle/orcad-entry-build.mjs'
 import { NODE_RUNTIME_PIN } from '../../src/shared/node-runtime/node-runtime-pin.ts'
 import { runProcessSync } from '@orca/process-host'

@@ -72,8 +72,8 @@ export async function launchGoldenStubAgentFromNewTab(
   await page.getByRole('button', { name: 'New tab' }).click({ force: true })
   const launchOption =
     typeof menuItemName === 'string'
-      ? page.getByRole('menuitem', { name: goldenStubMenuItemName(menuItemName) })
-      : page.getByRole('menuitem', { name: menuItemName }).first()
+      ? page.getByRole('button', { name: menuItemName, exact: true })
+      : page.getByRole('button', { name: menuItemName }).first()
   await expect(launchOption).toBeVisible({ timeout: 15_000 })
   await launchOption.click({ force: true })
   await focusActiveTerminalInput(page)

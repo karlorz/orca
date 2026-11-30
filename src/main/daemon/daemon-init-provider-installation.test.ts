@@ -1,3 +1,4 @@
+import type * as FsPromises from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -30,6 +31,12 @@ const {
   (await import('./providers/lifecycle/testing/daemon-init-test-harness')).createDaemonInitMocks()
 )
 
+const { readFileMock } = vi.hoisted(() => ({ readFileMock: vi.fn() }))
+vi.mock('node:fs/promises', async (importOriginal) => ({
+  ...(await importOriginal<typeof FsPromises>()),
+  readFile: readFileMock
+}))
+
 vi.mock('fs', () => moduleFactories.fs())
 vi.mock('node:fs', () => moduleFactories.fs())
 vi.mock('child_process', async (importOriginal) =>
@@ -58,6 +65,9 @@ vi.mock('../ipc/pty/provider/listener-lifecycle', () => moduleFactories.ptyListe
 
 describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   beforeEach(() => {
+    readFileMock
+      .mockReset()
+      .mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }))
     installDefaultNetConnectStub()
   })
 
@@ -352,6 +362,7 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   it('keeps legacy daemon pid/token files when the probe fails but the pid-file process is alive', async () => {
     const mod = await importFresh()
     readFileSyncMock.mockReturnValue('{"pid":123}')
+    readFileMock.mockResolvedValue('{"pid":123}')
     parseDaemonPidFileMock.mockReturnValue({
       pid: process.pid,
       startedAtMs: null
@@ -368,9 +379,10 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   it('cleans up legacy daemon pid/token files when the probe fails and the process is gone', async () => {
     const mod = await importFresh()
     readFileSyncMock.mockReturnValue('{"pid":123}')
+    readFileMock.mockResolvedValue('{"pid":123}')
     // Inject ESRCH instead of depending on an unallocated real PID.
     const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => {
-      throw new Error('ESRCH')
+      throw Object.assign(new Error('ESRCH'), { code: 'ESRCH' })
     })
     parseDaemonPidFileMock.mockReturnValue({ pid: 999_999, startedAtMs: null })
 

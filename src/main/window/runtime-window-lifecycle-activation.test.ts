@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
 vi.mock('./activation/focus-existing-window', () => ({
   safelyRevealWindow: (...args: unknown[]) => mockSafelyRevealWindow(...args)
 }))
-vi.mock('./foreground-activation-policy', () => ({
+vi.mock('./activation/foreground-activation-policy', () => ({
   isBackgroundLaunch: () => mockIsBackgroundLaunch
 }))
 vi.mock('../ipc/worktrees/listing/worktree-change-invalidators', () => ({
@@ -64,6 +64,7 @@ describe('runtime window lifecycle existing-session activation policy', () => {
       webContents: { isDestroyed: () => false, send, on: vi.fn() }
     }
     const runtime = {
+      onClientEvent: vi.fn(() => () => {}),
       attachWindow: vi.fn(),
       markGraphReloadFailed: vi.fn(),
       setNotifier: (next: RuntimeNotifier | null) => {

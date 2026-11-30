@@ -140,6 +140,7 @@ export function dispatcher(
 ): RpcDispatcher {
   reset(runtimeCalls)
   Object.assign(runtimeCalls, {
+    markBotThreadSeen: vi.fn(),
     getStructuredAgentSessionCreateSupport: vi.fn(async () => ({ supported: true })),
     structuredAgentSessionLaunchSeedOptions: vi.fn(() => undefined),
     resolveStructuredAgentSessionCreateIntent: vi.fn(async (params) => ({

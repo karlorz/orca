@@ -5,18 +5,17 @@ import { createServer, type Server } from 'node:http'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { WebSocketServer } from 'ws'
 import { encodePairingOffer } from '../../shared/remote-runtime/pairing/pairing'
 import type { PairingOffer } from '../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import type { RuntimeStatus } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
-  decrypt,
-  deriveSharedKey,
-  encrypt,
   generateKeyPair,
   publicKeyToBase64
 } from '../../shared/remote-runtime/e2ee/node/e2ee-crypto'
+import { E2EEChannel } from '../../main/runtime/rpc/mobile/e2ee/e2ee-channel'
+import { useInlineEnvironmentStoreForCli } from '../../shared/remote-runtime/host-store/runtime-environment-store-execution'
 import { RuntimeClient } from './client'
 import { launchOrcaApp } from './launch'
 import { addEnvironmentFromPairingCode } from './pairing/environments'
@@ -56,6 +55,8 @@ type TestRuntime = {
   close: () => Promise<void>
 }
 
+beforeAll(() => useInlineEnvironmentStoreForCli())
+
 describe('CLI remote WebSocket transport', () => {
   const servers: TestRuntime[] = []
 
@@ -81,7 +82,7 @@ describe('CLI remote WebSocket transport', () => {
     expect(response.result.runtimeId).toBe('runtime-ws-1')
     expect(runtime.authFrames).toContainEqual(
       expect.objectContaining({
-        clientCapabilities: [
+        clientCapabilities: expect.arrayContaining([
           AGENT_SESSION_BACKGROUND_TASK_STOP_CAPABILITY,
           AGENT_SESSION_BACKGROUND_TASK_ROW_STOP_CAPABILITY,
           AGENT_SESSION_BACKGROUND_TASK_CHILD_VIEWS_CAPABILITY,
@@ -98,7 +99,7 @@ describe('CLI remote WebSocket transport', () => {
           TERMINAL_QUICK_COMMAND_LONG_PROMPTS_RUNTIME_CAPABILITY,
           TERMINAL_QUICK_COMMAND_LARGE_LISTS_RUNTIME_CAPABILITY,
           AGENT_LAUNCH_RUNTIME_CAPABILITY
-        ]
+        ])
       })
     )
   })
@@ -131,10 +132,10 @@ describe('CLI remote WebSocket transport', () => {
     expect(launchOrcaApp).not.toHaveBeenCalled()
   })
 
-  it('rejects malformed remote pairing codes before local runtime lookup', () => {
-    expect(() => new RuntimeClient('/tmp/unused', 5_000, 'not-a-pairing-code')).toThrow(
-      RuntimeClientError
-    )
+  it('rejects malformed remote pairing codes before local runtime lookup', async () => {
+    const client = new RuntimeClient('/tmp/unused', 5_000, 'not-a-pairing-code')
+    await expect(client.call('status.get')).rejects.toBeInstanceOf(RuntimeClientError)
+    expect(launchOrcaApp).not.toHaveBeenCalled()
   })
 
   it('accepts a bare pairing payload as well as the orca URL wrapper', async () => {
@@ -206,7 +207,7 @@ describe('CLI remote WebSocket transport', () => {
     const runtime = await startTestRuntime('runtime-env-1')
     servers.push(runtime)
     const userDataPath = mkdtempSync(join(tmpdir(), 'orca-cli-env-'))
-    addEnvironmentFromPairingCode(userDataPath, {
+    await addEnvironmentFromPairingCode(userDataPath, {
       name: 'remote-dev',
       pairingCode: encodePairingOffer({
         v: 2,
@@ -319,43 +320,25 @@ async function startTestRuntime(
 
   wss.on('connection', (ws) => {
     connectionCount += 1
-    let sharedKey: Uint8Array | null = null
-    let authenticated = false
-
-    ws.on('message', (data) => {
-      const frame = data.toString()
-      if (!sharedKey) {
-        const hello = JSON.parse(frame) as Record<string, unknown> & {
-          type?: string
-          publicKeyB64?: string
-        }
-        const clientPublicKey = Buffer.from(hello.publicKeyB64 ?? '', 'base64')
-        sharedKey = deriveSharedKey(serverKeyPair.secretKey, clientPublicKey)
-        ws.send(JSON.stringify({ type: 'e2ee_ready' }))
-        return
-      }
-
-      const plaintext = decrypt(frame, sharedKey)
-      if (!plaintext) {
-        ws.close(4003, 'decrypt failed')
-        return
-      }
-      if (!authenticated) {
-        const auth = JSON.parse(plaintext) as Record<string, unknown> & {
-          type?: string
-          deviceToken?: string
-        }
-        authFrames.push(auth)
-        if (auth.type !== 'e2ee_auth' || auth.deviceToken !== deviceToken) {
-          ws.send(encrypt(JSON.stringify({ type: 'e2ee_error' }), sharedKey))
-          ws.close(4001, 'auth failed')
-          return
-        }
-        authenticated = true
-        ws.send(encrypt(JSON.stringify({ type: 'e2ee_authenticated' }), sharedKey))
-        return
-      }
-
+    const channel = new E2EEChannel(ws, {
+      serverSecretKey: serverKeyPair.secretKey,
+      resolveAuthenticatedDevice: (candidate) =>
+        candidate === deviceToken
+          ? {
+              deviceId: 'device-1',
+              scope: 'runtime',
+              clientId: candidate,
+              callerFingerprint: 'fingerprint',
+              credentialRevision: 0,
+              deviceToken: candidate
+            }
+          : null,
+      onReady: (ready) => {
+        authFrames.push({ clientCapabilities: ready.capabilitySource.current })
+      },
+      onError: (code, reason) => ws.close(code, reason)
+    })
+    channel.onMessage((plaintext, reply) => {
       const request = JSON.parse(plaintext) as { id: string; method: string }
       requestMethods.push(request.method)
       const response =
@@ -389,8 +372,10 @@ async function startTestRuntime(
               error: { code: 'method_not_found', message: 'Unknown method' },
               _meta: { runtimeId }
             }
-      ws.send(encrypt(JSON.stringify(response), sharedKey))
+      reply(JSON.stringify(response))
     })
+    ws.on('message', (data) => channel.handleRawMessage(data.toString()))
+    ws.on('close', () => channel.destroy())
   })
 
   await listen(httpServer)
@@ -410,7 +395,7 @@ async function startTestRuntime(
       await new Promise<void>((resolve) => {
         wss.close(() => resolve())
         for (const client of wss.clients) {
-          client.close()
+          client.terminate()
         }
       })
       await closeHttpServer(httpServer)

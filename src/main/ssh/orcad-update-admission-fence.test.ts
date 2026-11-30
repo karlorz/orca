@@ -1,3 +1,4 @@
+import type * as RemotePreflight from '../managed-server/install/orcad-remote-preflight'
 // Final census holds admission closed through stop and reopens it if incumbent keeps serving.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ShellArgumentQuoting from '../../shared/shell/launch/shell-argument-quoting'
@@ -27,7 +28,8 @@ vi.mock('../managed-server/install/remote-versioned-install', async (importOrigi
   readLocalFullVersion: () => '0.2.0+bb01'
 }))
 vi.mock('../managed-server/install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() }))
-vi.mock('../managed-server/install/orcad-remote-preflight', () => ({
+vi.mock('../managed-server/install/orcad-remote-preflight', async (importOriginal) => ({
+  ...(await importOriginal<typeof RemotePreflight>()),
   preflightInstalledOrcad: vi.fn()
 }))
 vi.mock('../managed-server/install/orcad-local-build-hash', () => ({

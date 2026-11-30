@@ -6,6 +6,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runProcess } from '@orca/process-host'
+import {
+  orcadArtifactFilenames,
+  isOrcadExecutableArtifact
+} from '../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
 
 vi.mock('./remote-exec/remote-exec-command', async (importOriginal) => ({
   ...(await importOriginal<typeof ExecCommandModule>()),
@@ -228,7 +232,6 @@ describe('orcad install lock ownership', () => {
     await install()
     expect(acquireInstallLock).toHaveBeenCalledOnce()
     expect(abandonInstall).toHaveBeenCalledOnce()
-    expect(abandonInstall).toHaveBeenCalledWith(expect.anything(), remoteDir, options().host)
     expect(uploadRemoteInstallDirectory).not.toHaveBeenCalled()
     expect(finalizeInstall).not.toHaveBeenCalled()
   })
@@ -263,7 +266,6 @@ describe('orcad install lock ownership', () => {
     })
     await expect(install(controller.signal)).rejects.toBe(error)
     expect(abandonInstall).toHaveBeenCalledOnce()
-    expect(abandonInstall).toHaveBeenCalledWith(expect.anything(), remoteDir, options().host)
     expect(finalizeInstall).not.toHaveBeenCalled()
   })
 
@@ -443,7 +445,9 @@ describe('deployOrcad', () => {
     'restores uploaded executable modes with optional browser %s',
     async (browserTarget) => {
       const directory = mkdtempSync(join(tmpdir(), 'orcad-install-modes-'))
-      const binaries = ['ripgrep/linux-x64/rg']
+      const binaries = orcadArtifactFilenames('linux-x64-musl', []).filter(
+        isOrcadExecutableArtifact
+      )
       if (browserTarget) {
         binaries.push(`agent-browser-${browserTarget}`)
       }

@@ -284,7 +284,12 @@ describe('editor file operation owner', () => {
     beforeEach(() => {
       useAppStore.setState({
         folderWorkspaces: [
-          { id: folderWorkspaceId, projectGroupId: 'group-1', connectionId: null } as never
+          {
+            id: folderWorkspaceId,
+            projectGroupId: 'group-1',
+            connectionId: null,
+            folderPath: '/workspace/folder'
+          } as never
         ],
         projectGroups: [{ id: 'group-1', connectionId: null, executionHostId: null } as never],
         restoredRuntimeHostIdByWorkspaceSessionKey: {}
