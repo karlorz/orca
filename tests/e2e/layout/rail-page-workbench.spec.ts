@@ -272,18 +272,14 @@ for (const layout of layouts) {
       await expect(search).toBeHidden()
     }
     await toolbar.getByRole('button', { name: 'Filters' }).click()
-    await orcaPage.getByRole('menuitem', { name: /^Status / }).hover()
-    await orcaPage.getByRole('menuitemradio', { name: 'Closed', exact: true }).click()
+    await orcaPage.getByRole('menuitem', { name: /^Status / }).press('ArrowRight')
+    await orcaPage.getByRole('menuitemradio', { name: 'Closed', exact: true }).press('Enter')
     await orcaPage.keyboard.press('Escape')
     await orcaPage.keyboard.press('Escape')
-    if (layout.width === 560) {
-      await toolbar.getByRole('button', { name: 'Search', exact: true }).click()
-    }
+    await orcaPage.keyboard.press('ControlOrMeta+f')
     await expect(search).toHaveValue(/is:closed/)
     await root.getByRole('button', { name: 'Remove Status filter' }).click()
-    if (layout.width === 560) {
-      await toolbar.getByRole('button', { name: 'Search', exact: true }).click()
-    }
+    await orcaPage.keyboard.press('ControlOrMeta+f')
     await expect(search).toHaveValue(/is:open/)
     await rail(orcaPage, 'workspaces').click()
     await expect(root).toBeHidden()
@@ -383,8 +379,8 @@ test('Tasks retains keyboard view selection, draft filtering and rail history', 
     .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().left))
   expect(whoEdge).toBeCloseTo(stateEdge)
   await orcaPage.screenshot({ path: info.outputPath('tasks-pr-filters.png') })
-  await everyone.hover()
-  await orcaPage.getByRole('menuitemradio', { name: 'Mine', exact: true }).click()
+  await everyone.press('ArrowRight')
+  await orcaPage.getByRole('menuitemradio', { name: 'Mine', exact: true }).press('Enter')
   await orcaPage.keyboard.press('Escape')
   await orcaPage.getByRole('menuitemcheckbox', { name: 'Draft only' }).click()
   await orcaPage.keyboard.press('Escape')

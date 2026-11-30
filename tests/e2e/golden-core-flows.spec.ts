@@ -23,6 +23,7 @@ import {
   waitForPaneCount
 } from './terminal/layout/terminal-pane-operations'
 import { waitForPaneIdentitySnapshot } from './terminal/input/terminal'
+import { chooseOnboardingAgentSurface } from './desktop/renderer-probes/onboarding-navigation'
 
 const tempRoots: string[] = []
 const SORTABLE_TAB = '[data-testid="sortable-tab"]'
@@ -437,6 +438,7 @@ test.describe('New-user golden core flow', () => {
     orcaPage
   }) => {
     await waitForSessionReady(orcaPage)
+    await chooseOnboardingAgentSurface(orcaPage)
     await expect(orcaPage.getByRole('heading', { name: /Pick your default agent/i })).toBeVisible({
       timeout: 15_000
     })
