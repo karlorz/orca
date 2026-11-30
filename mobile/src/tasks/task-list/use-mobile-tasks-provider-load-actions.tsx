@@ -233,8 +233,9 @@ export function useMobileTasksProviderLoadActions<Model extends ProviderLoadActi
               repo.id,
               isExpectedSshSkip && err instanceof Error ? err.message : err
             )
+            const items: Extract<TaskItem, { provider: 'github' }>[] = []
             return {
-              items: [] as Extract<TaskItem, { provider: 'github' }>[],
+              items,
               repoId: repo.id,
               error: err instanceof Error ? err.message : 'Failed to load GitHub tasks'
             }
