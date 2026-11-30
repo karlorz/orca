@@ -762,7 +762,6 @@ features:
     paths:
       - .github/workflows/pr.yml
       - config/scripts/pr-workflow-parallelism.test.mjs
-      - config/scripts/pr-preflight-gates.test.mjs
 
   - id: agent-operation-ledger-nul-readback
     title: Preserve complete caller and operation keys when Node SQLite reloads replay receipts

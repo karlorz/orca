@@ -904,5 +904,12 @@
     "dynamic": false,
     "count": 1,
     "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
+  },
+  {
+    "filePath": "mobile/src/project-admission/AddProjectFormViews.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "https://github.com/owner/repo",
+    "dynamic": false,
+    "count": 1
   }
 ]

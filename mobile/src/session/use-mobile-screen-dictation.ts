@@ -81,7 +81,7 @@ export function useMobileScreenDictation(
   const navigation = useNavigation()
 
   // A refusal only a newer Orca fixes names this screen's computer, or the server it runs on.
-  const hostUpdateLine = useHostUpdateToast().message
+  const hostUpdateLine = useHostUpdateToast(hostId).message
   // Share dictation error handling for start rejection and live errors so disabled host setup always opens the setup sheet.
   const reportDictationFailure = useCallback(
     (err: unknown) => {
@@ -234,6 +234,7 @@ export function useMobileScreenDictation(
       sessionKey,
       client,
       liveDelivery: destination.captureLiveDelivery(client),
+      hostId,
       target:
         target?.field === 'chat'
           ? target.scope === null
@@ -252,6 +253,7 @@ export function useMobileScreenDictation(
     })
   }, [
     computerName,
+    hostId,
     activeHandle,
     busyElsewhere,
     client,

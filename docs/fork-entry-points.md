@@ -35,7 +35,7 @@ As of 2026-11-30, GitHub publishes these upstream trains. The new fork releases 
 
 | Train          | Published upstream release                                                         | Last published fork release | Planned next fork base     |
 | -------------- | ---------------------------------------------------------------------------------- | --------------------------- | -------------------------- |
-| Desktop        | [`v1.4.282`](https://github.com/stablyai/orca/releases/tag/v1.4.282)               | `v1.4.240-8`                | `v1.4.282-N`               |
+| Desktop        | [`v1.4.283`](https://github.com/stablyai/orca/releases/tag/v1.4.283)               | `v1.4.240-8`                | `v1.4.283-N`               |
 | Mobile Android | [`android-v0.0.72`](https://github.com/stablyai/orca/releases/tag/android-v0.0.72) | `mobile-android-v0.0.58-11` | `mobile-android-v0.0.72-N` |
 
 Upstream now uses `android-v*` for mobile releases. Train selection accepts both that prefix and historical `mobile-android-v*` tags. Fork Android tags keep `mobile-android-v<train>-N`; a published upstream prerelease still counts as a mobile train.
