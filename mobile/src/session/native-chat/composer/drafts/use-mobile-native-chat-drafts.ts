@@ -1,4 +1,5 @@
 import {
+  useLayoutEffect,
   useCallback,
   useEffect,
   useMemo,
@@ -116,7 +117,9 @@ export function useMobileNativeChatDrafts(args: {
   const composerEditGenerationRef = useRef(0)
   const getComposerEditGeneration = useCallback(() => composerEditGenerationRef.current, [])
   const messagesRef = useRef(messages)
-  messagesRef.current = messages
+  useLayoutEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
 
   useEffect(() => {
     void loadMobileNativeChatDrafts(hostId, worktreeId)

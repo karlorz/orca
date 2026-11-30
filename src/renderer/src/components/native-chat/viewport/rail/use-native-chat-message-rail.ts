@@ -83,9 +83,11 @@ export function useNativeChatMessageRail({
 
   // Read fresh per-frame arrays through refs so scroll listeners and idle timers stay subscribed.
   const virtualItemsRef = useRef(virtualItems)
-  virtualItemsRef.current = virtualItems
   const slotsRef = useRef(slots)
-  slotsRef.current = slots
+  useLayoutEffect(() => {
+    virtualItemsRef.current = virtualItems
+    slotsRef.current = slots
+  }, [virtualItems, slots])
   // Keep a clicked tick lit at its settled row offset; clamped jumps cannot place the row at the fold.
   const clickedRef = useRef<{ id: string; offset: number | null } | null>(null)
 

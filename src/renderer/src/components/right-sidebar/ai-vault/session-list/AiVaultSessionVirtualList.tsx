@@ -139,7 +139,6 @@ export function AiVaultSessionVirtualList({
   const t = useTranslate()
   const listScrollRef = useRef<HTMLDivElement>(null)
   const stickyRangeStartIndexRef = useRef(0)
-  const activeStickyHeaderIndexRef = useRef<number | null>(null)
   const [expandedSessionIds, setExpandedSessionIds] = useState<Set<string>>(() => new Set())
   useLayoutEffect(() => {
     listScrollRef.current?.scrollTo({ top: 0 })
@@ -299,7 +298,7 @@ export function AiVaultSessionVirtualList({
   })
 
   const virtualItems = virtualizer.getVirtualItems()
-  activeStickyHeaderIndexRef.current = getActiveStickyHeaderIndexForScroll({
+  const activeStickyHeaderIndex = getActiveStickyHeaderIndexForScroll({
     rangeStartIndex: stickyRangeStartIndexRef.current,
     scrollOffset: virtualizer.scrollOffset ?? 0,
     stickyHeaderIndexes,
@@ -357,7 +356,7 @@ export function AiVaultSessionVirtualList({
                   index={virtualRow.index}
                   start={virtualRow.start}
                   activeStickyHeader={
-                    row?.type === 'group' && virtualRow.index === activeStickyHeaderIndexRef.current
+                    row?.type === 'group' && virtualRow.index === activeStickyHeaderIndex
                   }
                   measureElement={virtualizer.measureElement}
                   groupCollapsed={row?.type === 'group' && collapsedGroups.has(row.group.key)}

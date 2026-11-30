@@ -96,7 +96,9 @@ export function useSettingsInteractionController(model: SettingsInteractionModel
     hasUnsavedCommitPromptChanges || hasUnsavedBranchPromptChanges || hasUnsavedChatPromptChanges
   // The once-registered close guard reads current dirty state through a ref.
   const hasUnsavedSourceControlAiPromptChangesRef = useRef(hasUnsavedSourceControlAiPromptChanges)
-  hasUnsavedSourceControlAiPromptChangesRef.current = hasUnsavedSourceControlAiPromptChanges
+  useLayoutEffect(() => {
+    hasUnsavedSourceControlAiPromptChangesRef.current = hasUnsavedSourceControlAiPromptChanges
+  }, [hasUnsavedSourceControlAiPromptChanges])
 
   const writeSourceControlAiSettingsOrThrow = useCallback(
     (patch: SourceControlAiSettingsPatch): Promise<void> => {

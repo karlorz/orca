@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useLayoutEffect, useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { useMountedRef } from '@/hooks/useMountedRef'
@@ -47,7 +47,9 @@ export function useCreateRepo(
   const mountedRef = useMountedRef()
   const hostToken = options.hostId ?? ''
   const hostTokenRef = useRef(hostToken)
-  hostTokenRef.current = hostToken
+  useLayoutEffect(() => {
+    hostTokenRef.current = hostToken
+  }, [hostToken])
 
   // Invalidate callbacks when Back or close supersedes the create flow.
   const createGenRef = useRef(0)

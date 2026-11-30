@@ -98,7 +98,6 @@ export function createBridgeInboundFrameReader(
       case 'end':
         report({ kind: 'stream-ended', reason: message.reason })
         subscriptions.end(message.id, `the shell ended this stream (${message.reason})`)
-        return
     }
   }
 

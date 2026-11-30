@@ -184,7 +184,7 @@ export function findLandedUnconfirmedSends(
 ): UnconfirmedSend[] {
   // Only unclaimed echoes after the captured tail prove new sends; prepended equal history must not count. Image echoes use the empty-text key.
   const messageIndexById = new Map<string, number>()
-  const userMessagesByText = new Map<string, Array<{ id: string; index: number }>>()
+  const userMessagesByText = new Map<string, { id: string; index: number }[]>()
   for (const [index, message] of messages.entries()) {
     messageIndexById.set(message.id, index)
     if (message.role !== 'user') {

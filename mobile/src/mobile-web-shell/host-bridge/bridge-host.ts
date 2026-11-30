@@ -269,7 +269,6 @@ export function createBridgeHost(options: BridgeHostOptions): BridgeHost {
         serving = false
         back.drop()
         reportRailClaim(false)
-        return
     }
   }
 

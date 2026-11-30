@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useAppStore } from '../../../store/index'
 import { isIntentionalAppRestartInProgress } from '@/app-shell/updates/updater-beforeunload'
 import { preventUnloadAndScheduleShutdownCheckpointReset } from '@/app-shell/shutdown/shutdown-checkpoint-guard'
@@ -87,11 +87,13 @@ export function useTerminalWindowLifecycle(
   }, [proceedToNativeWindowClose, queueEditorCloseRequests, windowCloseAfterDirtyRef])
 
   // Initialize lazily: eager useRef arguments walk every browser page/tab again on every render.
-  const prevBrowserWebviewIdsRef = useRef<Set<string>>(undefined!)
-  prevBrowserWebviewIdsRef.current ??= collectBrowserWebviewIds(
-    useAppStore.getState().browserTabsByWorktree,
-    useAppStore.getState().browserPagesByWorkspace
+  const [initialBrowserWebviewIds] = useState(() =>
+    collectBrowserWebviewIds(
+      useAppStore.getState().browserTabsByWorktree,
+      useAppStore.getState().browserPagesByWorkspace
+    )
   )
+  const prevBrowserWebviewIdsRef = useRef(initialBrowserWebviewIds)
   useEffect(() => {
     let prevBrowserTabs = useAppStore.getState().browserTabsByWorktree
     let prevBrowserPages = useAppStore.getState().browserPagesByWorkspace

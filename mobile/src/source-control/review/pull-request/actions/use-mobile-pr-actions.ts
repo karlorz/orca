@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useState, useCallback, useEffect, useReducer } from 'react'
 import type { ConnectionState } from '../../../../transport/connection/connection-state'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import {
@@ -46,18 +46,18 @@ export function useMobilePrActions(input: PrActionsInput) {
   const { client, connState, worktreeId, prNumber, headSha, prRepo, refetch } = input
   const [, forceRender] = useReducer((n: number) => n + 1, 0)
 
-  const engineRef = useRef<PrActionsEngine | null>(null)
-  if (engineRef.current === null) {
-    engineRef.current = new PrActionsEngine({
-      mutations: input.mutations ?? (client ? realMutations(client, worktreeId) : noopMutations()),
-      prNumber,
-      headSha,
-      prRepo,
-      refetch,
-      onChange: forceRender
-    })
-  }
-  const engine = engineRef.current
+  const [engine] = useState(
+    () =>
+      new PrActionsEngine({
+        mutations:
+          input.mutations ?? (client ? realMutations(client, worktreeId) : noopMutations()),
+        prNumber,
+        headSha,
+        prRepo,
+        refetch,
+        onChange: forceRender
+      })
+  )
 
   useEffect(() => {
     engine.updateConfig({

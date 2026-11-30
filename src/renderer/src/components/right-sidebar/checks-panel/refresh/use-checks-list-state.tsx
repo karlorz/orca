@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import type { GitLabProjectRef } from '../../../../../../shared/gitlab/gitlab-types'
@@ -56,7 +56,9 @@ export function useChecksListState({
   const { detailsHeight, handleResizeStart } = useCheckDetailsResize(
     shouldConstrainCheckList && checks.length > 0
   )
-  detailsContextRef.current = checkDetailsContextKey
+  useLayoutEffect(() => {
+    detailsContextRef.current = checkDetailsContextKey
+  }, [checkDetailsContextKey])
   const sorted = React.useMemo(() => sortChecksBySeverity(checks), [checks])
   const rows = React.useMemo(
     () =>

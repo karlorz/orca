@@ -1,7 +1,7 @@
 import { writeLinearIssue } from '@/lib/work-items/linear/linear-issue-write'
 import { taskProviderErrorMessage } from '@/lib/work-items/task-provider-error-copy'
 import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
-import React, { useCallback, useRef, useState } from 'react'
+import React, { useLayoutEffect, useCallback, useRef, useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -56,8 +56,10 @@ export function LinearIssueTextEditor({
     if (issueChanged && savingField !== null) {
       setSavingField(null)
     }
-    lastIssueIdRef.current = issue.id
   }
+  useLayoutEffect(() => {
+    lastIssueIdRef.current = issue.id
+  }, [issue.id])
   const titleDraft = resolvedDraftState.title
   const descriptionDraft = resolvedDraftState.description
   const submitShortcutLabel = getScreenSubmitShortcutLabel()

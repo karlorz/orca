@@ -79,17 +79,17 @@ export function useAiVaultSessionRefresh(
   // Kept through rescans so a repeat failure doesn't blink; shown only for the scope that failed.
   const error = failure?.scopeKey === scanScopeKey ? aiVaultScanErrorText(failure.cause) : null
   const scopePathsRef = useRef<readonly string[]>(scopePaths)
-  scopePathsRef.current = scopePaths
   const scopeOnlyRef = useRef(scopeOnly)
   const executionHostScopeRef = useRef<ExecutionHostScope>(executionHostScope)
-  executionHostScopeRef.current = executionHostScope
   const sessionLimitRef = useRef(sessionLimit)
   // Keep render pure for React Doctor; layout effect still lands before refresh effects.
   useLayoutEffect(() => {
+    scopePathsRef.current = scopePaths
+    executionHostScopeRef.current = executionHostScope
     sessionLimitRef.current = sessionLimit
     scopeOnlyRef.current = scopeOnly
     associationsRef.current = associations
-  }, [associations, scopeOnly, sessionLimit])
+  }, [associations, executionHostScope, scopeOnly, scopePaths, sessionLimit])
   const currentScanScopeKey = useCallback(
     () =>
       `${aiVaultSessionResultCacheKey(

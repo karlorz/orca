@@ -82,9 +82,7 @@ export function useMobileWebShellSession(args: {
   const appNamesRoute = args.appNamesRoute !== false
   const { client, state: connState } = useHostClient(hostId)
 
-  const runtimeRef = useRef<MobileWebShellRuntime | null>(null)
-  runtimeRef.current ??= args.runtime ?? createMobileWebShellRuntime()
-  const runtime = runtimeRef.current
+  const [runtime] = useState(() => args.runtime ?? createMobileWebShellRuntime())
   const [initialStore] = useState(() => runtime.createStore())
   const storeRef = useRef<GenerationStore | null>(initialStore)
 

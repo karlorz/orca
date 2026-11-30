@@ -227,6 +227,7 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
             }
             onCaptureLost()
           }
+          // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- trackLostCleanupRef removes this listener on stop, restart, and controller cleanup.
           audioTrack.addEventListener('ended', handleTrackEnded)
           trackLostCleanupRef.current = () => {
             audioTrack.removeEventListener('ended', handleTrackEnded)

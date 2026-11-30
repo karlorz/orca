@@ -152,11 +152,7 @@ export function MountedBottomDrawer({
         platform: hostOs()
       })
       setKeyboardInset(inset)
-      if (duration > 0) {
-        keyboardOffset.value = withTiming(inset, { duration })
-      } else {
-        keyboardOffset.value = inset
-      }
+      keyboardOffset.value = duration > 0 ? withTiming(inset, { duration }) : inset
     }
 
     // Seed fill sheets (autoFocus may precede listeners) and page sheets (focus moving under an open IME sends no event); native content sheets own a Modal window, where stale metrics would stick.

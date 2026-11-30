@@ -178,7 +178,7 @@ export function init(
   }
   if (typeof replayData === 'string' && replayData.length > 0) {
     // Do not reset the pen after replay; later live output continues the host TUI’s attributes.
-    enqueueWrite(scope, ESC + '[0m' + replayData)
+    enqueueWrite(scope, `${ESC}[0m${replayData}`)
   }
 
   resetEvictionCounter(scope)

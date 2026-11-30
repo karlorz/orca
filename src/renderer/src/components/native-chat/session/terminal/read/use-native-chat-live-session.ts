@@ -61,26 +61,24 @@ export function useNativeChatLiveSession(
   // Separate live appends from snapshots so pagination cannot lose in-flight content.
   const [appended, setAppended] = useState<NativeChatMessage[]>([])
   // Cache the id index so each frame costs O(incoming), not O(existing).
-  const appendMergerRef = useRef<ReturnType<typeof createNativeChatMerger>>(undefined!)
-  if (appendMergerRef.current == null) {
-    appendMergerRef.current = createNativeChatMerger(NATIVE_CHAT_SOURCE_PRIORITY)
-  }
+  const [appendMerger] = useState(() => createNativeChatMerger(NATIVE_CHAT_SOURCE_PRIORITY))
+  const appendMergerRef = useRef(appendMerger)
 
   const [hookState, hookStateStartedAt, hookHasWorkingSubagents] = useNativeChatHookStatus(paneKey)
 
   const latestEnabled = useRef(enabled)
   // Read, not a dependency: the source key below already changes with the pane.
   const latestPaneKey = useRef(paneKey)
+  const latestSessionId = useRef<string | null>(sessionId)
+  // Owner flips can retain sessionId; transport identity must also fence stale pagination.
+  const latestTransport = useRef(transport)
   // Fence late frames before passive cleanup closes the previous stream.
   useLayoutEffect(() => {
     latestEnabled.current = enabled
     latestPaneKey.current = paneKey
-  }, [enabled, paneKey])
-  const latestSessionId = useRef<string | null>(sessionId)
-  latestSessionId.current = sessionId
-  // Owner flips can retain sessionId; transport identity must also fence stale pagination.
-  const latestTransport = useRef(transport)
-  latestTransport.current = transport
+    latestSessionId.current = sessionId
+    latestTransport.current = transport
+  }, [enabled, paneKey, sessionId, transport])
   const transcriptEpochRef = useRef(0)
   const sourceKey = JSON.stringify([
     paneKey,

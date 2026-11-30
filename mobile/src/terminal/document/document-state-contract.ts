@@ -1,4 +1,4 @@
-import { TerminalKittyKeyboardModeTracker } from '../../../../src/shared/terminal/protocol/input-modes/terminal-kitty-keyboard-mode-tracker'
+import type { TerminalKittyKeyboardModeTracker } from '../../../../src/shared/terminal/protocol/input-modes/terminal-kitty-keyboard-mode-tracker'
 import type { TerminalLaidOutCellBox } from '../viewport/terminal-cell-box'
 import type { TerminalFontStyle } from '../preferences/terminal-font-style'
 

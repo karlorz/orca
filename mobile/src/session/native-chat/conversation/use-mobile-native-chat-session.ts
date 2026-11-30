@@ -1,5 +1,6 @@
+import { MAX_MESSAGES, nextPageWindow } from './mobile-native-chat-page-window'
 import type { MobileSessionItemPresentation } from '../../mobile-session-item-target'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react'
 import { EMPTY_NATIVE_CHAT_TRANSCRIPT } from '../../../../../src/shared/native-chat/transcript/messages/native-chat-transcript-retention'
 import {
   createNativeChatMerger,
@@ -57,18 +58,6 @@ export type MobileNativeChatSession = MobileSessionItemPresentation & {
 }
 
 const INITIAL_LIMIT = 40
-const PAGE = 60
-const MAX_MESSAGES = 2000
-
-function nextPageWindow(
-  limit: number,
-  listLength: number
-): { nextLimit: number; pageLimit: number } | null {
-  // Live output grows the list past the last read, so the next page counts from what is held.
-  const held = Math.max(limit, listLength)
-  const nextLimit = Math.min(held + PAGE, MAX_MESSAGES)
-  return nextLimit > held ? { nextLimit, pageLimit: nextLimit - held } : null
-}
 
 type ReadSessionResult =
   | (Pick<NativeChatTranscriptPage, 'messages'> &
@@ -117,7 +106,9 @@ export function useMobileNativeChatSession(args: {
   const mergerRef = useRef(createNativeChatMerger())
   const limitRef = useRef(INITIAL_LIMIT)
   const sessionIdRef = useRef<string | null>(sessionId)
-  sessionIdRef.current = sessionId
+  useLayoutEffect(() => {
+    sessionIdRef.current = sessionId
+  }, [sessionId])
   // Only the first real snapshot establishes the base; subsequent snapshots are reconnect replays.
   const snapshotSeenRef = useRef(false)
   const settledReady = settled?.status === 'ready'

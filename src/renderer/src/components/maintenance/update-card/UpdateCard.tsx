@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import type { ChangelogData } from '../../../../../shared/updater/update-status-types'
 import type { RetainedUpdateTarget } from '../../../store/slices/ui/retained-update-target'
@@ -40,32 +40,34 @@ export function UpdateCard(): React.JSX.Element | null {
   const [exiting, setExiting] = useState(false)
   const isLocalBuild = status.source === 'local'
   const versionRef = useRef<string | null>(null)
-  if ('version' in status && status.version) {
-    versionRef.current = status.version
-  } else if (
-    status.state === 'checking' ||
-    status.state === 'idle' ||
-    status.state === 'not-available'
-  ) {
-    versionRef.current = null
-  }
+  const cachedVersion =
+    'version' in status && status.version
+      ? status.version
+      : status.state === 'checking' || status.state === 'idle' || status.state === 'not-available'
+        ? null
+        : versionRef.current
+  useLayoutEffect(() => {
+    versionRef.current = cachedVersion
+  }, [cachedVersion])
   const prevVersionRef = useRef<string | null>(null)
-  if (status.state === 'available' && status.version !== prevVersionRef.current) {
-    prevVersionRef.current = status.version
-    hasStartedDownload.current = false
-    setMediaFailed(false)
-    setMediaLoaded(false)
-  }
   const prevStateRef = useRef(status.state)
-  if (status.state !== prevStateRef.current) {
-    prevStateRef.current = status.state
-    if (autoDismissed) {
-      setAutoDismissed(false)
+  useLayoutEffect(() => {
+    if (status.state === 'available' && status.version !== prevVersionRef.current) {
+      prevVersionRef.current = status.version
+      hasStartedDownload.current = false
+      setMediaFailed(false)
+      setMediaLoaded(false)
     }
-    if (exiting) {
-      setExiting(false)
+    if (status.state !== prevStateRef.current) {
+      prevStateRef.current = status.state
+      if (autoDismissed) {
+        setAutoDismissed(false)
+      }
+      if (exiting) {
+        setExiting(false)
+      }
     }
-  }
+  }, [autoDismissed, exiting, status])
 
   const shouldAutoDismissLatest =
     status.state === 'not-available' && 'userInitiated' in status && Boolean(status.userInitiated)
@@ -126,7 +128,6 @@ export function UpdateCard(): React.JSX.Element | null {
     },
     [clearAnimationTimers]
   )
-  const cachedVersion = versionRef.current
   if (
     !isUpdateCardVisible({
       status,

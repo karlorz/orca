@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import {
+  useLayoutEffect,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction
+} from 'react'
 import { toast } from 'sonner'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { AddRepoExistingWorkspaceSource } from '../../../../../../shared/telemetry/schemas/telemetry-property-schemas'
@@ -70,7 +78,9 @@ export function useAddRepoCloneFlow({
   } | null>(null)
   const hostToken = activeRuntimeEnvironmentId?.trim() ?? ''
   const hostTokenRef = useRef(hostToken)
-  hostTokenRef.current = hostToken
+  useLayoutEffect(() => {
+    hostTokenRef.current = hostToken
+  }, [hostToken])
   // Reject stale callbacks after a clone flow is reset or superseded.
   const cloneGenRef = useRef(0)
   // Allow late settings hydration to fill the default once per clone-step entry.

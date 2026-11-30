@@ -146,10 +146,10 @@ export function parseListTree(
     if (!item) {
       break
     }
-    while (stack.length > 1 && item.indent <= stack[stack.length - 1]!.indent) {
+    while (stack.length > 1 && item.indent <= stack.at(-1)!.indent) {
       stack.pop()
     }
-    stack[stack.length - 1]!.children.push(item)
+    stack.at(-1)!.children.push(item)
     stack.push(item)
     const blocks = listItemBlocks(lines, index, item)
     if (blocks) {

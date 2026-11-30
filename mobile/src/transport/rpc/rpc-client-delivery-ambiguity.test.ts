@@ -89,7 +89,7 @@ function connectAuthenticated(endpoint = 'ws://desktop.invalid'): {
   socket: MockWebSocket
 } {
   const client = connect(endpoint, 'token', 'server-key')
-  const socket = mockSockets[mockSockets.length - 1]!
+  const socket = mockSockets.at(-1)!
   socket.open()
   socket.receive(JSON.stringify({ type: 'e2ee_ready' }))
   socket.receive('encrypted:{"type":"e2ee_authenticated"}')

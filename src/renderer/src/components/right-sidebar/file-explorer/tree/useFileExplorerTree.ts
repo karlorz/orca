@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react'
 import type {
   DirCache,
   FileExplorerTreeRefreshOptions,
@@ -54,7 +54,9 @@ export function useFileExplorerTree(
   const [rootError, setRootError] = useState<string | null>(null)
   const [sourceWorkspaceId, setSourceWorkspaceId] = useState<string | null>(null)
   const dirCacheRef = useRef(dirCache)
-  dirCacheRef.current = dirCache
+  useLayoutEffect(() => {
+    dirCacheRef.current = dirCache
+  }, [dirCache])
   // Keep this ref authoritative: render writes may be discarded, and state mirrors lag long enough to admit duplicate reads.
   const loadingDirPathsRef = useRef<ReadonlySet<string>>(EMPTY_FILE_EXPLORER_LOADING_DIRS)
   const updateLoadingDirPaths = useCallback(
@@ -68,8 +70,8 @@ export function useFileExplorerTree(
     },
     []
   )
-  const dirLoadTrackerRef = useRef<ReturnType<typeof createFileExplorerDirLoadTracker>>(undefined!)
-  dirLoadTrackerRef.current ??= createFileExplorerDirLoadTracker()
+  const [dirLoadTracker] = useState(createFileExplorerDirLoadTracker)
+  const dirLoadTrackerRef = useRef(dirLoadTracker)
   // Expansion effects need marks from refreshes newer than their render; state would lag one render.
   const staleDirsRef = useRef(new Set<string>())
   const refreshGenerationRef = useRef(0)
@@ -286,10 +288,6 @@ export function useFileExplorerTree(
     updateLoadingDirPaths
   })
 
-  const isDirStale = useCallback((dirPath: string) => staleDirsRef.current.has(dirPath), [])
-
-  const rootCache = worktreePath ? dirCache[worktreePath] : undefined
-
   const resetAndLoad = useCallback(
     (options?: { wakeWslDistro?: boolean }) => {
       refreshGenerationRef.current++
@@ -320,7 +318,7 @@ export function useFileExplorerTree(
     setDirCache,
     sourceWorkspaceId,
     loadingDirPaths,
-    rootCache,
+    rootCache: worktreePath ? dirCache[worktreePath] : undefined,
     rootError,
     loadDir,
     statPath,
@@ -328,7 +326,7 @@ export function useFileExplorerTree(
     refreshTree,
     refreshDir,
     loadMoreDir,
-    isDirStale,
+    isDirStale: useCallback((dirPath: string) => staleDirsRef.current.has(dirPath), []),
     resetAndLoad
   }
 }

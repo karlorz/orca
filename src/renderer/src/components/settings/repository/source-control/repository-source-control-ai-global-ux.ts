@@ -4,7 +4,7 @@ import type {
   UseRepositorySourceControlAiGlobalUxArgs
 } from './repository-source-control-ai-global-ux-types'
 import { liftActionPermissionArgs } from '../../../../../../shared/source-control/ai/recipes/source-control-action-permission-lift'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import { CUSTOM_AGENT_ID } from '../../../../../../shared/source-control/ai/generation/commit-message-agent-spec'
@@ -53,16 +53,18 @@ export function useRepositorySourceControlAiGlobalUx({
   const persistedRef = useRef(persistedRepoAi)
   const repoIdRef = useRef(repoId)
   const updateRepoRef = useRef(updateRepo)
-  repoIdRef.current = repoId
-  updateRepoRef.current = updateRepo
 
   const [saveError, setSaveError] = useState<string | null>(null)
   const [immediateRepoAi, setImmediateRepoAi] = useState(persistedRepoAi)
   const immediateRepoAiRef = useRef(immediateRepoAi)
-  immediateRepoAiRef.current = immediateRepoAi
   const [baselineRepoAi, setBaselineRepoAi] = useState(persistedRepoAi)
   const setBaselineRepoAiRef = useRef(setBaselineRepoAi)
-  setBaselineRepoAiRef.current = setBaselineRepoAi
+  useLayoutEffect(() => {
+    repoIdRef.current = repoId
+    updateRepoRef.current = updateRepo
+    immediateRepoAiRef.current = immediateRepoAi
+    setBaselineRepoAiRef.current = setBaselineRepoAi
+  }, [immediateRepoAi, repoId, setBaselineRepoAi, updateRepo])
   const [actionTextDrafts, setActionTextDrafts] = useState<
     Partial<Record<SourceControlActionId, ActionRecipeTextDraft>>
   >({})

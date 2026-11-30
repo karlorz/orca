@@ -3,7 +3,7 @@ import {
   buildTaskPageGitHubWorkItemMutationPatch,
   type TaskPageGitHubMutationIntent
 } from '@/components/task-page/github/mutations/task-page-github-work-item-mutation-patches'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { ParsedTaskQuery } from '../../../../../../shared/work-items/task-query'
@@ -76,11 +76,13 @@ export function useTaskPageGitHubWorkItemMutation(args: UseTaskPageGitHubWorkIte
     queryKey: args.queryKey,
     viewerLogin: args.viewerLogin
   })
-  activeQueryRef.current = {
-    query: args.query,
-    queryKey: args.queryKey,
-    viewerLogin: args.viewerLogin
-  }
+  useLayoutEffect(() => {
+    activeQueryRef.current = {
+      query: args.query,
+      queryKey: args.queryKey,
+      viewerLogin: args.viewerLogin
+    }
+  }, [args.query, args.queryKey, args.viewerLogin])
   const [softHiddenItemKeys, setSoftHiddenItemKeys] = useState<ReadonlySet<string>>(
     () => new Set(getTaskPageGitHubSoftHiddenItemKeys())
   )

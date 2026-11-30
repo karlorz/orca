@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
+import { useLayoutEffect, useCallback, useEffect, useRef, type MutableRefObject } from 'react'
 import { translate } from '../../../../i18n/mobile-i18n'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import { isRpcDeliveryUnknown } from '../../../../transport/rpc/rpc-delivery-ambiguity'
@@ -34,7 +34,9 @@ export function useMobileNativeChatStop(args: {
   // Settle a cancelled second Escape so first-write failure cannot wait forever for an unsent write.
   const dropSecondEscapeRef = useRef<(() => void) | null>(null)
   const activeRouteRef = useRef({ client, enabled, streamIdentity })
-  activeRouteRef.current = { client, enabled, streamIdentity }
+  useLayoutEffect(() => {
+    activeRouteRef.current = { client, enabled, streamIdentity }
+  }, [client, enabled, streamIdentity])
   const cancelSecondEscape = useCallback(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current)

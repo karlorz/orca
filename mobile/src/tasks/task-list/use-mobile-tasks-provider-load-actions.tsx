@@ -183,7 +183,7 @@ export function useMobileTasksProviderLoadActions<Model extends ProviderLoadActi
       taskPage = 0,
       isCurrent: () => boolean = () => true
     ): Promise<{
-      items: Array<Extract<TaskItem, { provider: 'github' }>>
+      items: Extract<TaskItem, { provider: 'github' }>[]
       failedCount: number
       errorTypes: ClassifiedError['type'][]
       sourcesByRepoId: Record<string, GitHubRepoSources>
@@ -212,7 +212,7 @@ export function useMobileTasksProviderLoadActions<Model extends ProviderLoadActi
             const decoded = githubWorkItemSearchRead.interpret(reply)
             // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the schema requires `items` and each row's `labels`, and types the other eight (`id`, `type`, `number`, `title`, `state`, `url`, `updatedAt`, `author`). Two gaps keep the cast: the salvaged members type as `T | undefined` where GitHubWorkItem declares them required, and `sources`/`errors`/`issueSourceFellBack` are deliberately `z.unknown()` because the two banner extractors below read them member by member with their own guards.
             const envelope = decoded as {
-              items: Array<Omit<GitHubWorkItem, 'repoId' | 'repoName'>>
+              items: Omit<GitHubWorkItem, 'repoId' | 'repoName'>[]
               sources?: GitHubRepoSources
               errors?: { issues?: { message: string } }
               issueSourceFellBack?: true
@@ -234,7 +234,7 @@ export function useMobileTasksProviderLoadActions<Model extends ProviderLoadActi
               isExpectedSshSkip && err instanceof Error ? err.message : err
             )
             return {
-              items: [] as Array<Extract<TaskItem, { provider: 'github' }>>,
+              items: [] as Extract<TaskItem, { provider: 'github' }>[],
               repoId: repo.id,
               error: err instanceof Error ? err.message : 'Failed to load GitHub tasks'
             }

@@ -162,9 +162,11 @@ export function WorkerDockRoster(props: {
   // rise); scrolling re-reads it from onScroll.
   useLayoutEffect(() => refade(), [refade, props.expanded, listRows, budget, morph.entering])
   // The folding rows keep their order until they are gone.
-  if (holding && !morph.mounted) {
-    setHeld(null)
-  }
+  useLayoutEffect(() => {
+    if (holding && !morph.mounted) {
+      setHeld(null)
+    }
+  }, [holding, morph.mounted, setHeld])
   const close = useLatestHandler((refocus: boolean) => {
     props.onExpandedChange(false)
     if (refocus) {

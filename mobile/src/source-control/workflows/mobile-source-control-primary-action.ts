@@ -283,6 +283,5 @@ async function runMobilePrimaryAction(
       await handlers.runActionSheetGitSequence('publish', [
         { method: 'git.push', params: { publish: true } }
       ])
-      return
   }
 }

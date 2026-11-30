@@ -4,7 +4,7 @@ import {
   type TerminalPaneViewport
 } from './pane-layout/mobile-terminal-pane-layout'
 import type { PendingSessionSelection } from '../../session/tabs/pending-session-selection'
-import { useState, useRef, useCallback } from 'react'
+import { useLayoutEffect, useState, useRef, useCallback } from 'react'
 import type { TerminalFrame } from '../webview/terminal-webview-messages'
 import type { Keyboard } from 'react-native'
 import type { MobileTextInputHandle } from '../../platform/text-input/text-input-handle'
@@ -47,7 +47,9 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
   const terminalCwdRef = useRef<Map<string, string>>(new Map())
   const initialModesSeenRef = useRef<Set<string>>(new Set())
   const deviceTokenRef = useRef<string | null>(clientId)
-  deviceTokenRef.current = clientId
+  useLayoutEffect(() => {
+    deviceTokenRef.current = clientId
+  }, [clientId])
   // Use state so loaded endpoint hints trigger a render.
   const [hostEndpoint, setHostEndpoint] = useState<string | null>(null)
   const [hostName, setHostName] = useState<string | null>(null)
