@@ -281,12 +281,16 @@ jobs:
         if: needs.changes.outputs.qualification != 'false'
         continue-on-error: true
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
           name: orcad-mobile-web-bundle
           path: out/mobile-web
       - name: Retry mobile web artifact download
         if: steps.mobile-web-artifact.outcome == 'failure'
         uses: actions/download-artifact@v8
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
           name: orcad-mobile-web-bundle
           path: out/mobile-web
       # Narrow test-only runs skip the shared producer and never ship orcad; write a valid placeholder page.
@@ -495,6 +499,8 @@ jobs:
           pnpm build:orcad-prebuilds --smoke
       - uses: actions/download-artifact@v8
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
           name: orcad-mobile-web-bundle
           path: out/mobile-web
       - run: pnpm build:orcad
@@ -620,6 +626,8 @@ jobs:
           NODE_SERVER_PREPARATION
       - uses: actions/download-artifact@v8
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
           name: orcad-mobile-web-bundle
           path: out/mobile-web
       - name: Verify native Alpine artifact and persistence
@@ -726,6 +734,8 @@ jobs:
       # The page the qualification lanes tested, not a rebuild.
       - uses: actions/download-artifact@v8
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
           name: orcad-mobile-web-bundle
           path: out/mobile-web
       - name: Build the orcad template
