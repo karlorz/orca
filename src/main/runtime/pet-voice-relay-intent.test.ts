@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PetVoiceLogger, type PetVoiceLogEvent } from './pet-voice-logger'
 import { dispatchPetVoiceSpeakIntent } from './pet-voice-relay-intent'
 
 function readLog(path: string): PetVoiceLogEvent[] {
+  if (!existsSync(path)) {
+    return []
+  }
   const content = readFileSync(path, 'utf8').trim()
   if (!content) {
     return []
@@ -14,7 +17,7 @@ function readLog(path: string): PetVoiceLogEvent[] {
 }
 
 describe('dispatchPetVoiceSpeakIntent', () => {
-  it('logs speak-intent reject when text exceeds PET_SPEAK_MAX_TEXT_GRAPHEMES (reason: length)', () => {
+  it('logs speak-intent reject when text exceeds PET_SPEAK_MAX_TEXT_GRAPHEMES (reason: length)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-intent-test-'))
     const logPath = join(dir, 'pet-voice.ndjson')
     try {
@@ -33,7 +36,7 @@ describe('dispatchPetVoiceSpeakIntent', () => {
         logger
       )
 
-      logger.flush()
+      await logger.flushAsync()
       const lines = readLog(logPath)
       expect(listener).not.toHaveBeenCalled()
 
@@ -54,7 +57,7 @@ describe('dispatchPetVoiceSpeakIntent', () => {
     }
   })
 
-  it('does not log speak-intent reject for empty text rejects', () => {
+  it('does not log speak-intent reject for empty text rejects', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-intent-empty-'))
     const logPath = join(dir, 'pet-voice.ndjson')
     try {
@@ -72,7 +75,7 @@ describe('dispatchPetVoiceSpeakIntent', () => {
         logger
       )
 
-      logger.flush()
+      await logger.flushAsync()
       const lines = readLog(logPath)
       expect(listener).not.toHaveBeenCalled()
 
@@ -85,7 +88,7 @@ describe('dispatchPetVoiceSpeakIntent', () => {
     }
   })
 
-  it('dispatches valid 91-char ask and logs speak-intent', () => {
+  it('dispatches valid 91-char ask and logs speak-intent', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-intent-valid-'))
     const logPath = join(dir, 'pet-voice.ndjson')
     try {
@@ -105,7 +108,7 @@ describe('dispatchPetVoiceSpeakIntent', () => {
         logger
       )
 
-      logger.flush()
+      await logger.flushAsync()
       expect(listener).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'pet.speak',

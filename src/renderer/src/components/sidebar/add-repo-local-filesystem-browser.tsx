@@ -1,6 +1,6 @@
 import { useCallback, useState, type JSX } from 'react'
-import type { AddRepoExistingWorkspaceSource } from '../../../../shared/telemetry-events'
-import { CreateProjectParentBrowser } from './CreateProjectLocationField'
+import type { AddRepoExistingWorkspaceSource } from '../../../../shared/telemetry/schemas/telemetry-property-schemas'
+import { CreateProjectParentBrowser } from './project-admission/create/CreateProjectLocationField'
 import { shouldUseInAppLocalFolderPicker } from './should-use-in-app-local-folder-picker'
 
 export function useAddRepoLocalFilesystemBrowse({

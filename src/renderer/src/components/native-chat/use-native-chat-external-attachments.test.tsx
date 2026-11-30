@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type * as AttachmentUploadModule from './native-chat-attachment-upload'
+import type * as AttachmentOwnerModule from './attachments/uploads/native-chat-attachment-owner'
 import {
   holdBrowserAttachmentFiles,
   takeBrowserAttachmentFile
-} from '@/lib/browser-attachment-files'
+} from '@/lib/files/drop/browser-attachment-files'
 
 const mocks = vi.hoisted(() => ({
   storeState: { tabsByWorktree: { 'worktree-1': [{ id: 'tab-1' }] } },
@@ -26,20 +26,22 @@ vi.mock('@/store', () => ({
   useAppStore: { getState: () => mocks.storeState }
 }))
 
-// Keep real notice exports so mocks cannot hide wording regressions or newly added notices.
-vi.mock('./native-chat-attachment-upload', async (importOriginal) => ({
-  ...(await importOriginal<typeof AttachmentUploadModule>()),
+vi.mock('./attachments/uploads/native-chat-attachment-owner', async (importOriginal) => ({
+  ...(await importOriginal<typeof AttachmentOwnerModule>()),
   resolveNativeChatAttachmentOwner: mocks.resolveNativeChatAttachmentOwner,
-  resolveNativeChatAttachmentOwnerForWorktree: mocks.resolveNativeChatAttachmentOwnerForWorktree,
+  resolveNativeChatAttachmentOwnerForWorktree: mocks.resolveNativeChatAttachmentOwnerForWorktree
+}))
+
+vi.mock('./attachments/uploads/native-chat-session-attachment-upload', () => ({
   prepareNativeChatSessionAttachmentUpload: mocks.prepareNativeChatSessionAttachmentUpload,
   uploadNativeChatSessionAttachmentPaths: mocks.uploadNativeChatSessionAttachmentPaths
 }))
 
-import { useNativeChatExternalAttachments } from './use-native-chat-external-attachments'
-import type { NativeChatPendingAttachmentChips } from './native-chat-session-attachment-drop'
-import type { AgentSessionAttachmentPathUploadResult } from '../../../../shared/agent-session-attachments'
-import { replaceRuntimeEnvironmentRevisions } from '@/runtime/runtime-environment-revision'
-import type { NativeChatStructuredAttachmentSession } from './native-chat-attachment-upload'
+import { useNativeChatExternalAttachments } from './attachments/intake/use-native-chat-external-attachments'
+import type { NativeChatPendingAttachmentChips } from './attachments/intake/native-chat-session-attachment-drop'
+import type { AgentSessionAttachmentPathUploadResult } from '../../../../shared/agent-session/agent-session-attachments'
+import { replaceRuntimeEnvironmentRevisions } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
+import type { NativeChatStructuredAttachmentSession } from './attachments/uploads/native-chat-attachment-owner'
 
 type HookApi = ReturnType<typeof useNativeChatExternalAttachments>
 

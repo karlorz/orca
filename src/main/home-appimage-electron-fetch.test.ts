@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installNetRequestFetchAdapter } from './updater-net-request.fixture'
 import {
-  resetElectronProxyCredentialsForTests,
+  clearElectronProxyCredentialsForSession,
   setElectronProxyCredentialsForSession
 } from './network/electron-proxy-credentials'
 
@@ -30,7 +30,7 @@ describe('Electron home AppImage redirect fetch', () => {
   })
 
   afterEach(() => {
-    resetElectronProxyCredentialsForTests()
+    clearElectronProxyCredentialsForSession(defaultSession)
   })
 
   it("reproduces Electron cancelling an unfollowed manual redirect with 'Redirect was cancelled'", async () => {

@@ -1,16 +1,17 @@
 // Exercise fake-host lifecycle recovery while channel timeout leaves mutation running under the host lock.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type * as Preflight from '../install/orcad-remote-preflight'
 import type * as ExecCommandModule from '../../ssh/remote-exec/remote-exec-command'
 import type * as RecordFile from '../install/orcad-remote-record-file'
 import type * as InstallLock from '../install/remote-install-lock'
 import type * as VersionedInstall from '../install/remote-versioned-install'
-import type * as ShellArgumentQuoting from '../../../shared/shell-argument-quoting'
+import type * as ShellArgumentQuoting from '../../../shared/shell/launch/shell-argument-quoting'
 
 vi.mock('../../ssh/remote-exec/remote-exec-command', async (importOriginal) => ({
   ...(await importOriginal<typeof ExecCommandModule>()),
   execCommand: vi.fn()
 }))
-vi.mock('../../../shared/shell-argument-quoting', async (importOriginal) => ({
+vi.mock('../../../shared/shell/launch/shell-argument-quoting', async (importOriginal) => ({
   ...(await importOriginal<typeof ShellArgumentQuoting>()),
   quotePosixShell: (s: string) => `'${s}'`
 }))
@@ -27,10 +28,11 @@ vi.mock('../install/remote-versioned-install', async (importOriginal) => ({
   readLocalFullVersion: () => '0.2.0+bb01'
 }))
 vi.mock('../install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() }))
-vi.mock('../install/orcad-remote-preflight', () => ({
-  preflightInstalledOrcad: vi.fn()
+vi.mock('../install/orcad-remote-preflight', async (importOriginal) => ({
+  ...(await importOriginal<typeof Preflight>()),
+  preflightInstalledOrcad: vi.fn(async () => ({ liveDaemonProtocols: [] }))
 }))
-vi.mock('../../ssh/orcad-local-build-hash', () => ({
+vi.mock('../install/orcad-local-build-hash', () => ({
   computeLocalOrcadBuildHash: () => 'abc123def4567890'
 }))
 
@@ -39,20 +41,20 @@ import {
   SSH_EXEC_TIMEOUT_CODE,
   isUnconfirmedSshCommandTermination
 } from '../../ssh/remote-exec/remote-exec-command'
-import { acquireInstallLock } from '../install/remote-install-lock'
+import { RemoteInstallLockBusyError, acquireInstallLock } from '../install/remote-install-lock'
 import { writeAtomicOrcadRemoteRecord } from '../install/orcad-remote-record-file'
-import { deployOrcad } from '../../ssh/orcad-remote-deploy'
+import { deployOrcad } from '../install/orcad-remote-deploy'
 import { rollbackOrcad } from '../install/orcad-remote-rollback'
 import { recoverInterruptedOrcadActivation } from '../activation/orcad-activation-recovery'
-import { getRemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import { getRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 import {
   BUILD_HASH,
   FakeOrcadHost,
   NEW,
   OLD
 } from '../activation/orcad-activation-host-test-harness'
-import { isSnapshotCaptureCommand } from '../../ssh/orcad-snapshot-capture-command'
-import { unusedOrcadHostTransport } from '../../ssh/unused-host-transport.test-fixture'
+import { isSnapshotCaptureCommand } from '../activation/testing/orcad-snapshot-capture-command'
+import { unusedOrcadHostTransport } from '../testing/managed-host-transport.test-fixture'
 
 let host = new FakeOrcadHost()
 type StateMutation = 'capture' | 'restore'
@@ -145,9 +147,6 @@ beforeEach(() => {
   vi.mocked(execCommand).mockImplementation(async (_conn, command) => exec(command))
   vi.mocked(acquireInstallLock).mockImplementation(async (_conn, dir, _host, options) => {
     if (!host.acquireFence(options)) {
-      const { RemoteInstallLockBusyError } = await vi.importActual<typeof InstallLock>(
-        '../install/remote-install-lock'
-      )
       throw new RemoteInstallLockBusyError(dir, 0)
     }
   })

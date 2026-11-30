@@ -9,14 +9,15 @@ const mocks = vi.hoisted(() => ({
   browseLocalDirectory: vi.fn()
 }))
 
-vi.mock('@/runtime/runtime-ssh-target-management', () => ({
+vi.mock('@/runtime/hosts/ssh/runtime-ssh-target-management', () => ({
   browseRuntimeSshDirectory: mocks.browseRuntimeSshDirectory
 }))
-vi.mock('@/runtime/runtime-server-directory-browser', () => ({
+vi.mock('@/runtime/files/reads/runtime-server-directory-browser', () => ({
   browseRuntimeServerDirectory: mocks.browseRuntimeServerDirectory
 }))
 
-const { useRemoteFileBrowserListing } = await import('./use-remote-file-browser-listing')
+const { useRemoteFileBrowserListing } =
+  await import('./host-path-browser/use-remote-file-browser-listing')
 
 const listing = { resolvedPath: '/home/me', entries: [], pathFlavor: 'posix' as const }
 

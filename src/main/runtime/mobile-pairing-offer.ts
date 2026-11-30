@@ -1,4 +1,4 @@
-import type { MobilePairingConnectionMode } from '../../shared/mobile-pairing-connection-mode'
+import type { MobilePairingConnectionMode } from '../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import type {
   PairingCreateMobileOfferParams,
   PairingCreateMobileOfferResult
@@ -6,8 +6,8 @@ import type {
 import {
   getDefaultPairingAddress,
   type DefaultRouteInterfaceLookup
-} from './pairing-network-interfaces'
-import type { MobilePairingOffer } from './runtime-rpc/runtime-rpc-pairing-types'
+} from './rpc/server/pairing/network/pairing-network-interfaces'
+import type { MobilePairingOffer } from './rpc/server/runtime-rpc-pairing-types'
 import type { MobilePairingOfferRpcContext } from './rpc/core'
 
 export const LOCAL_ONLY_MISSING_ADDRESS_GUIDANCE =

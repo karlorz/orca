@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { encodePairingOffer, parsePairingCode, PAIRING_OFFER_VERSION } from '../../shared/pairing'
+import { encodePairingOffer, parsePairingCode } from '../../shared/remote-runtime/pairing/pairing'
+import { PAIRING_OFFER_VERSION } from '../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import type { ServeReadiness } from '../server/serve-readiness'
-import { tunneledOrcadPairingCode } from './orcad-tunneled-pairing'
+import { tunneledOrcadPairingCode } from '../managed-server/lifecycle/orcad-tunneled-pairing'
 
 function readiness(endpoint = 'ws://[::1]:6768/runtime?mode=paired#fragment'): ServeReadiness {
   return {

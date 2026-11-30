@@ -1,6 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { getRuntimeMetadataPath, type RuntimeMetadata } from '../../shared/runtime-bootstrap'
+import {
+  getRuntimeMetadataPath,
+  type RuntimeMetadata
+} from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { isProcessRunning } from '../../shared/runtime-pid-liveness'
 import {
   siblingWellKnownUserDataPath,
@@ -27,25 +30,27 @@ function isRuntimeMetadata(value: unknown): value is RuntimeMetadata {
   return typeof runtimeId === 'string' && typeof pid === 'number'
 }
 
-export function readSiblingRuntimeMetadata(userDataPath: string): RuntimeMetadata | null {
+export async function readSiblingRuntimeMetadata(
+  userDataPath: string
+): Promise<RuntimeMetadata | null> {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(getRuntimeMetadataPath(userDataPath), 'utf8'))
+    const parsed: unknown = JSON.parse(await readFile(getRuntimeMetadataPath(userDataPath), 'utf8'))
     return isRuntimeMetadata(parsed) ? parsed : null
   } catch {
     return null
   }
 }
 
-export function warnIfSiblingProfileRuntimeLive(args: {
+export async function warnIfSiblingProfileRuntimeLive(args: {
   thisUserDataPath: string
   wellKnown?: WellKnownOrcaUserDataPaths
   platform?: NodeJS.Platform
   homeDir?: string
   env?: NodeJS.ProcessEnv
-  readMetadata?: (userDataPath: string) => RuntimeMetadata | null
+  readMetadata?: (userDataPath: string) => RuntimeMetadata | null | Promise<RuntimeMetadata | null>
   isPidLive?: (pid: number | null | undefined) => boolean
   warn?: (line: string) => void
-}): void {
+}): Promise<void> {
   const wellKnown =
     args.wellKnown ??
     wellKnownOrcaUserDataPaths(
@@ -58,7 +63,7 @@ export function warnIfSiblingProfileRuntimeLive(args: {
     return
   }
   const readMetadata = args.readMetadata ?? readSiblingRuntimeMetadata
-  const metadata = readMetadata(sibling)
+  const metadata = await readMetadata(sibling)
   if (!metadata) {
     return
   }

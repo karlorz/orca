@@ -1,10 +1,10 @@
 import { join, posix, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { SKILL_INSTALL_PROVIDERS } from '../../shared/skill-install-providers'
-import type { TuiAgent } from '../../shared/tui-agent'
-import { TUI_AGENT_CONFIG } from '../../shared/tui-agent-config'
-import { buildSkillDiscoverySources } from './skill-discovery-sources'
-import { resolveEnvironmentSkillProviderRoots } from './skill-provider-runtime-roots'
+import { SKILL_INSTALL_PROVIDERS } from '../../shared/skills/installation/skill-install-providers'
+import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
+import { TUI_AGENT_CONFIG } from '../../shared/agent-launch/catalog/tui-agent-config'
+import { buildSkillDiscoverySources } from './discovery/skill-discovery-sources'
+import { resolveEnvironmentSkillProviderRoots } from './providers/skill-provider-runtime-roots'
 
 const HOME = '/home/test'
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/layout-owner-switch'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import {
   LEAF_ID,
   PTY_ID,
@@ -11,7 +11,7 @@ import {
   expectDesktopDropsPane,
   type CloseContinuityHarness
 } from './__fixtures__/orca-runtime-terminal-close-continuity-fixtures'
-import { retireTerminalSurfaceFromPersistence } from './mobile-session-terminal-persistence-retirement'
+import { retireTerminalSurfaceFromPersistence } from './terminal/surface/mobile-session-terminal-persistence-retirement'
 
 const emptyLayout = { root: null, activeLeafId: null, expandedLeafId: null }
 

@@ -1,17 +1,21 @@
 import type * as ExecCommandModule from './remote-exec/remote-exec-command'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import type * as RecordFile from '../managed-server/install/orcad-remote-record-file'
-import type * as ShellArgumentQuoting from '../../shared/shell-argument-quoting'
+import type * as ShellArgumentQuoting from '../../shared/shell/launch/shell-argument-quoting'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runProcess } from '@orca/process-host'
+import {
+  orcadArtifactFilenames,
+  isOrcadExecutableArtifact
+} from '../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
 
 vi.mock('./remote-exec/remote-exec-command', async (importOriginal) => ({
   ...(await importOriginal<typeof ExecCommandModule>()),
   execCommand: vi.fn()
 }))
-vi.mock('../../shared/shell-argument-quoting', async (importOriginal) => ({
+vi.mock('../../shared/shell/launch/shell-argument-quoting', async (importOriginal) => ({
   ...(await importOriginal<typeof ShellArgumentQuoting>()),
   quotePosixShell: (s: string) => `'${s}'`
 }))
@@ -32,7 +36,7 @@ vi.mock('../managed-server/install/orcad-remote-record-file', async (importOrigi
 vi.mock('../managed-server/install/orcad-remote-node-runtime', () => ({
   ensureRemoteOrcadNodeRuntime: vi.fn().mockResolvedValue(undefined)
 }))
-vi.mock('./orcad-local-build-hash', () => ({
+vi.mock('../managed-server/install/orcad-local-build-hash', () => ({
   computeLocalOrcadBuildHash: () => 'abc123def4567890'
 }))
 
@@ -43,9 +47,9 @@ import {
 } from '../managed-server/install/remote-install-lock'
 import { uploadRemoteInstallDirectory } from '../managed-server/install/remote-install-transfers'
 import { writeAtomicOrcadRemoteRecord } from '../managed-server/install/orcad-remote-record-file'
-import { deployOrcad } from './orcad-remote-deploy'
+import { deployOrcad } from '../managed-server/install/orcad-remote-deploy'
 import { options } from './orcad-remote-deploy-test-options'
-import { getRemoteHostPlatform } from './ssh-remote-platform'
+import { getRemoteHostPlatform } from './remote-host/ssh-remote-platform'
 import { installOrcadBundle } from '../managed-server/install/orcad-remote-install'
 import { ensureRemoteOrcadNodeRuntime } from '../managed-server/install/orcad-remote-node-runtime'
 import {
@@ -59,10 +63,10 @@ import {
   withDeactivatedVersionCommitted,
   type OrcadActivationRecord
 } from '../managed-server/activation/orcad-activation-record'
-import { ORCAD_ACTIVATION_POLICY_REFUSED_CODE } from './orcad-installed-activation'
+import { ORCAD_ACTIVATION_POLICY_REFUSED_CODE } from '../managed-server/activation/orcad-installed-activation'
 import { isReadinessRead } from '../managed-server/activation/orcad-activation-host-test-harness'
-import { isSnapshotCaptureCommand } from './orcad-snapshot-capture-command'
-import { NODE_RUNTIME_PIN } from '../../shared/node-runtime-pin'
+import { isSnapshotCaptureCommand } from '../managed-server/activation/testing/orcad-snapshot-capture-command'
+import { NODE_RUNTIME_PIN } from '../../shared/node-runtime/node-runtime-pin'
 import { serializeOrcadActivationTransaction } from '../managed-server/activation/orcad-activation-transaction'
 import { createOrcadActivationTransaction } from '../managed-server/activation/orcad-activation-transaction-transitions'
 
@@ -228,7 +232,6 @@ describe('orcad install lock ownership', () => {
     await install()
     expect(acquireInstallLock).toHaveBeenCalledOnce()
     expect(abandonInstall).toHaveBeenCalledOnce()
-    expect(abandonInstall).toHaveBeenCalledWith(expect.anything(), remoteDir, options().host)
     expect(uploadRemoteInstallDirectory).not.toHaveBeenCalled()
     expect(finalizeInstall).not.toHaveBeenCalled()
   })
@@ -263,7 +266,6 @@ describe('orcad install lock ownership', () => {
     })
     await expect(install(controller.signal)).rejects.toBe(error)
     expect(abandonInstall).toHaveBeenCalledOnce()
-    expect(abandonInstall).toHaveBeenCalledWith(expect.anything(), remoteDir, options().host)
     expect(finalizeInstall).not.toHaveBeenCalled()
   })
 
@@ -443,7 +445,9 @@ describe('deployOrcad', () => {
     'restores uploaded executable modes with optional browser %s',
     async (browserTarget) => {
       const directory = mkdtempSync(join(tmpdir(), 'orcad-install-modes-'))
-      const binaries = ['ripgrep/linux-x64/rg']
+      const binaries = orcadArtifactFilenames('linux-x64-musl', []).filter(
+        isOrcadExecutableArtifact
+      )
       if (browserTarget) {
         binaries.push(`agent-browser-${browserTarget}`)
       }

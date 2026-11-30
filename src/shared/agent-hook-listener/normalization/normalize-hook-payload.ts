@@ -1,0 +1,314 @@
+import { readGrokAutomationAssistantResult } from '../../automation-assistant-result'
+import { isLateGrokSessionStart } from '../grok-session-start-order'
+import { readHookAgentProcess } from '../../agent-status/process/agent-process-presence'
+import { isInheritedHookStatus } from '../presence/agent-hook-presence-transition'
+import { readHookProcessAdmission } from '../presence/agent-hook-owner-presence'
+import { normalizeAgentStatusPayload } from '../../agent-status/contracts/agent-status-types'
+import type { HookNormalizationOptions } from './hook-normalization-options'
+import type { AgentHookSource } from '../transport/agent-hook-relay'
+import { admitNormalizedClaudeCompactCompletion } from '../providers/claude/lifecycle/claude-compact-completion'
+import { isProcessExitSessionEnd, parseHookEnvelope } from '../hook-envelope'
+import { readFirstString } from '../interactive-tool'
+import type { AgentHookEventPayload } from '../listener-event'
+import { normalizeClaudePromptId, normalizeGrokPromptId } from '../listener-limits'
+import type { HookListenerState } from '../listener-state'
+import { extractPromptText } from '../prompt-fields'
+import { normalizeProviderEvent } from '../provider-dispatch'
+import { hasExplicitUserPrompt } from '../provider-event-routing'
+import { hasExplicitAmpPrompt } from '../providers/amp/amp-events'
+import {
+  isOpenCodeSharedServerPost,
+  resolveOpenCodeSharedServerEnvelope,
+  suppressOpenCodeSharedServerPost,
+  trackOpenCodePaneLaunchToken
+} from '../opencode-session-registry'
+import { claudeRowHasUnlistedLiveWork } from '../providers/claude/lifecycle/claude-pane-hold-evidence'
+import { readString } from '../tool-input-preview'
+import { readClaudeBatchSettledRequests } from '../claude-settled-permission-requests'
+import { hasSeparateHookSessionAdmission, readPaneSessionContext } from '../pane-provider-session'
+import { routeJcodeHelperHook } from '../providers/jcode/jcode-helper-permission-wait'
+import { orderClaudeHook } from '../providers/claude/lifecycle/claude-prompt-turn-order'
+/** Canonical transport-agnostic normalization entry shared by main and relay listeners. */
+
+export function normalizeHookPayload(
+  state: HookListenerState,
+  source: AgentHookSource,
+  body: unknown,
+  expectedEnv: string,
+  options: HookNormalizationOptions = {}
+): AgentHookEventPayload | null {
+  const envelope = parseHookEnvelope(state, source, body, expectedEnv)
+  if (!envelope) {
+    return null
+  }
+  const {
+    record,
+    eventName,
+    paneKey: stampedPaneKey,
+    hookPayloadRecord,
+    tabId: stampedTabId,
+    worktreeId: stampedWorktreeId,
+    launchToken: stampedLaunchToken
+  } = envelope
+  if (source === 'claude') {
+    state.claudeUnconfirmedRestoredStatusPaneKeys.delete(stampedPaneKey)
+  }
+  const sessions = readPaneSessionContext(state, source, envelope, eventName)
+  const { providerSession, statusAdmissionSession } = sessions
+  // Before prompt and tool caches: a helper's turn must not reset the root turn's caches either.
+  const helper = routeJcodeHelperHook(state, source, envelope, options.bindingStatusByPaneKey)
+  if (helper !== undefined) {
+    return helper
+  }
+  if (source === 'opencode' && record.opencodeTui === 1 && !providerSession) {
+    return null
+  }
+  if (suppressOpenCodeSharedServerPost(state, source, record, providerSession?.id)) {
+    return null
+  }
+  const extractedPrompt = extractPromptText(hookPayloadRecord)
+  // A TUI's physical launch must pass the host fence before borrowing its creator's identity.
+  const tuiAdmission =
+    source === 'opencode' && record.opencodeTui === 1 && isOpenCodeSharedServerPost(source, record)
+      ? options.admitOpenCodeTui?.({
+          paneKey: stampedPaneKey,
+          launchToken: stampedLaunchToken,
+          hookEventName: typeof eventName === 'string' ? eventName : undefined,
+          hasExplicitPrompt: hasExplicitUserPrompt(
+            source,
+            eventName,
+            extractedPrompt,
+            extractedPrompt.text
+          )
+        })
+      : undefined
+  if (tuiAdmission === false) {
+    return null
+  }
+  // Rewrite frozen OpenCode1 server stamps before status/routing/fences use the wrong pane (#21359).
+  const stamped = {
+    paneKey: stampedPaneKey,
+    tabId: stampedTabId,
+    worktreeId: stampedWorktreeId,
+    launchToken: stampedLaunchToken
+  }
+  const { paneKey, tabId, worktreeId, launchToken } =
+    tuiAdmission === 'preserve-poster'
+      ? stamped
+      : resolveOpenCodeSharedServerEnvelope({
+          state,
+          source,
+          stamped,
+          sessionId: providerSession?.id,
+          body: record
+        })
+  // Track only resolved tokens or stale shared-server stamps can poison the live pane cache.
+  if (tuiAdmission !== 'preserve-poster') {
+    trackOpenCodePaneLaunchToken(state, paneKey, launchToken)
+  }
+  const providerPromptId =
+    source === 'claude'
+      ? normalizeClaudePromptId(hookPayloadRecord.prompt_id)
+      : source === 'grok'
+        ? normalizeGrokPromptId(hookPayloadRecord.promptId ?? hookPayloadRecord.prompt_id)
+        : undefined
+  const compactTrigger =
+    source === 'claude' &&
+    (eventName === 'PreCompact' || eventName === 'PostCompact') &&
+    (hookPayloadRecord.trigger === 'manual' || hookPayloadRecord.trigger === 'auto')
+      ? hookPayloadRecord.trigger
+      : undefined
+  // Reject malformed Claude compacts without suppressing other providers' normalizers.
+  if (
+    source === 'claude' &&
+    (eventName === 'PreCompact' || eventName === 'PostCompact') &&
+    compactTrigger === undefined
+  ) {
+    return null
+  }
+  const previousStatus = state.lastStatusByPaneKey.get(paneKey)
+  if (
+    isLateGrokSessionStart(previousStatus, {
+      source,
+      hookEventName: typeof eventName === 'string' ? eventName : undefined,
+      paneKey,
+      tabId,
+      worktreeId,
+      connectionId: null,
+      launchToken,
+      providerSession: providerSession ?? undefined
+    })
+  ) {
+    return null
+  }
+  const agentProcess = readHookAgentProcess(source, record.agentProcess)
+  const admissionStatus =
+    hasSeparateHookSessionAdmission(source) && options.bindingStatusByPaneKey
+      ? options.bindingStatusByPaneKey.get(paneKey)
+      : previousStatus
+  // A relay's provider view lags its committed rows; process evidence reads the committed one.
+  const processAdmission = readHookProcessAdmission(
+    state,
+    options.bindingStatusByPaneKey ?? state.lastStatusByPaneKey,
+    { paneKey, worktreeId, process: agentProcess }
+  )
+  if (
+    processAdmission.refused ||
+    isInheritedHookStatus(
+      {
+        paneKey,
+        worktreeId,
+        connectionId: null,
+        providerSession: providerSession ?? undefined,
+        statusAdmissionSession,
+        agentPresence: agentProcess ? { agent: source, process: agentProcess } : undefined,
+        payload: { agentType: source, state: 'working', prompt: '' }
+      },
+      admissionStatus,
+      processAdmission.verdict
+    )
+  ) {
+    return null
+  }
+  // Why: only a MANUAL completion claims anything, so only it may write compact-scoped state. An
+  // auto compact runs inside a turn that resumes and emits its own Stop; running the ownership
+  // guard for it would burn the pane's consumed-compact slot on an event that maps to nothing.
+  const isCompactCompletion =
+    source === 'claude' && eventName === 'PostCompact' && compactTrigger === 'manual'
+  if (isCompactCompletion) {
+    if (
+      !admitNormalizedClaudeCompactCompletion(
+        state,
+        paneKey,
+        previousStatus,
+        {
+          source,
+          connectionId: null,
+          providerPromptId,
+          providerSession: providerSession ?? undefined
+        },
+        options.deferCompactOwnershipToClient === true
+      )
+    ) {
+      return null
+    }
+  }
+
+  const agentPresence = agentProcess
+    ? { agent: source, process: agentProcess, sessionOwner: true as const }
+    : undefined
+  if (agentPresence && isProcessExitSessionEnd(eventName, hookPayloadRecord)) {
+    const payload =
+      previousStatus?.payload ??
+      normalizeAgentStatusPayload({ state: 'done', prompt: '', agentType: source })
+    if (!payload) {
+      return null
+    }
+    return {
+      paneKey,
+      source,
+      launchToken,
+      tabId,
+      worktreeId,
+      connectionId: null,
+      providerSession: providerSession ?? undefined,
+      hookEventName: 'SessionEnd',
+      agentPresence: { ...agentPresence, ended: true as const },
+      payload
+    }
+  }
+
+  // Only admitted events may advance turn identity.
+  const turnOrder = orderClaudeHook(state, source, paneKey, eventName, hookPayloadRecord, options)
+  if (!turnOrder) {
+    return null
+  }
+  const promptText = extractedPrompt.text
+  const dispatched = normalizeProviderEvent({
+    state,
+    source,
+    eventName: turnOrder.eventName,
+    opensTurn: turnOrder.opensTurn,
+    promptText,
+    paneKey,
+    hookPayload: turnOrder.hookPayload,
+    envelope: record,
+    extractedPrompt,
+    previousOpenCodeMainAgent: options.previousOpenCodeMainAgent,
+    hasProviderSession: providerSession !== null
+  })
+  const { providerSessionOnly } = dispatched
+  // A transcript session_start carries resume identity while idle; receivers discard the placeholder row.
+  const transportPayload =
+    dispatched.payload ??
+    (providerSessionOnly
+      ? normalizeAgentStatusPayload({ state: 'done', prompt: '', agentType: source })
+      : null)
+  const restoredUnconfirmed =
+    source === 'claude' && state.claudeUnconfirmedRestoredStatusPaneKeys.delete(paneKey)
+  if (!transportPayload) {
+    return null
+  }
+  const grokActiveTurn = source === 'grok' ? state.grokActiveTurnByPaneKey.get(paneKey) : undefined
+  const claudeBatchSettledRequests =
+    source === 'claude' && eventName === 'PostToolBatch'
+      ? readClaudeBatchSettledRequests(hookPayloadRecord)
+      : undefined
+
+  return {
+    ...(source === 'grok' && typeof hookPayloadRecord.timestamp === 'string'
+      ? { grokEventAt: Date.parse(hookPayloadRecord.timestamp) }
+      : {}),
+    paneKey,
+    source,
+    agentPresence,
+    launchToken,
+    tabId,
+    worktreeId,
+    // Normalization is transport-agnostic; only ingestRemote knows the mux identity to stamp.
+    connectionId: null,
+    ...(restoredUnconfirmed ? { restoredUnconfirmed: true } : {}),
+    hasExplicitPrompt:
+      source === 'amp'
+        ? hasExplicitAmpPrompt(eventName, promptText, hookPayloadRecord)
+          ? true
+          : undefined
+        : hasExplicitUserPrompt(
+            source,
+            dispatched.eventName,
+            extractedPrompt,
+            dispatched.resolvedPromptText,
+            dispatched.hasTranscriptPromptEvidence
+          ),
+    promptInteractionKey: dispatched.promptInteractionKey,
+    hookEventName: typeof dispatched.eventName === 'string' ? dispatched.eventName : undefined,
+    providerPromptId:
+      source === 'grok' ? (grokActiveTurn?.promptId ?? providerPromptId) : providerPromptId,
+    grokPromptBoundary: grokActiveTurn ? true : undefined,
+    compactTrigger,
+    toolUseId: readFirstString(turnOrder.hookPayload, ['tool_use_id', 'toolUseId']),
+    toolAgentId: readFirstString(hookPayloadRecord, ['agent_id', 'agentId']),
+    teammateName:
+      source === 'claude' && eventName === 'TeammateIdle'
+        ? readString(hookPayloadRecord, 'teammate_name')
+        : undefined,
+    toolAgentType: readString(hookPayloadRecord, 'agent_type'),
+    ...(source === 'claude'
+      ? {
+          claudeRunningNonAgentTask: claudeRowHasUnlistedLiveWork(state, paneKey)
+        }
+      : {}),
+    ...(claudeBatchSettledRequests ? { claudeSettledRequests: claudeBatchSettledRequests } : {}),
+    ...(providerSession ? { providerSession } : {}),
+    ...(statusAdmissionSession ? { statusAdmissionSession } : {}),
+    ...(providerSessionOnly ? { providerSessionOnly: true } : {}),
+    ...dispatched.hostTurnSignals,
+    automationAssistantResult:
+      source === 'grok' && (transportPayload.mainAgent?.state ?? transportPayload.state) === 'done'
+        ? readGrokAutomationAssistantResult(hookPayloadRecord, record, grokActiveTurn)
+        : undefined,
+    ...turnOrder.hostTurnSignals,
+    ...(dispatched.replyCandidate ? { replyCandidate: dispatched.replyCandidate } : {}),
+    payload: transportPayload
+  }
+}

@@ -6,8 +6,9 @@ import React from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AppState } from '../../store'
-import { createEmptyRateLimitState } from '../../../../shared/rate-limit-state-factory'
+import type { AppState } from '../../store/types'
+import type * as I18n from '@/i18n/i18n'
+import { createEmptyRateLimitState } from '../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 
 const storeMocks = vi.hoisted(() => ({
   refreshGrokRateLimits: vi.fn(),
@@ -55,11 +56,12 @@ vi.mock('../ui/tooltip', () => ({
   TooltipTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</>
 }))
 
-vi.mock('@/lib/agent-catalog', () => ({
+vi.mock('@/lib/agent-catalog-icon', () => ({
   AgentIcon: () => null
 }))
 
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof I18n>()),
   translate: (_key: string, fallback: string, values?: Record<string, string>) =>
     values
       ? Object.entries(values).reduce(

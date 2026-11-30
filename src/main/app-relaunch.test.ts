@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { appImageNamespaceKey } from '../shared/appimage-cache-identity'
+import { appImageNamespaceKey } from '../shared/desktop-distribution/appimage/appimage-cache-identity'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { appRelaunchMock, hasSwitchMock, recordDurableCrashBreadcrumbMock, packageTypeMock } =
@@ -19,18 +19,23 @@ vi.mock('electron', () => ({
     commandLine: { hasSwitch: hasSwitchMock }
   }
 }))
-vi.mock('./linux-update-package-type', () => ({ getLinuxPackageType: packageTypeMock }))
+vi.mock('./updater/linux-package/linux-update-package-type', () => ({
+  getLinuxPackageType: packageTypeMock,
+  getLinuxPackageTypeAsync: packageTypeMock
+}))
 vi.mock('./windows/windows-administrator-status', () => ({
   getWindowsAdministratorStatus: vi.fn(async () => true)
 }))
-vi.mock('./daemon/daemon-provider-restart', () => ({ restartDaemon: vi.fn(async () => {}) }))
-vi.mock('./crash-reporting/durable-crash-breadcrumb', () => ({
+vi.mock('./daemon/providers/lifecycle/daemon-provider-restart', () => ({
+  restartDaemon: vi.fn(async () => {})
+}))
+vi.mock('./crash-reporting/breadcrumbs/durable-crash-breadcrumb', () => ({
   recordDurableCrashBreadcrumb: recordDurableCrashBreadcrumbMock
 }))
 
-import { relaunchApp } from './app-relaunch'
+import { relaunchApp } from './startup/quit/app-relaunch'
 import { restartLocalTerminalsAfterElevation } from './windows/windows-administrator-restart'
-import { _resetHydrateShellPathCache, _setLaunchPathForTests } from './startup/hydrate-shell-path'
+import { _resetHydrateShellPathCache } from './startup/shell-environment/hydrate-shell-path'
 
 beforeEach(() => {
   packageTypeMock.mockReset().mockReturnValue('non-root')
@@ -71,37 +76,37 @@ describe('relaunchApp', () => {
       nextArgs = options?.args ?? nativeArgv.slice(1)
     })
 
-    relaunchApp('renderer-request')
+    await relaunchApp('renderer-request')
     expect(nextArgs).toEqual(['--user-data-dir=C:\\Orca profile'])
     await restartLocalTerminalsAfterElevation(new AbortController().signal)
     expect(process.argv).not.toContain(flag)
     expect(nativeArgv).toContain(flag)
-    relaunchApp('profile-switch')
+    await relaunchApp('profile-switch')
     expect(nextArgs).toEqual(['--user-data-dir=C:\\Orca profile'])
 
     const custom = { execPath: 'administrator-launcher.exe', args: ['restart', flag] }
-    relaunchApp('windows-administrator', undefined, custom)
+    await relaunchApp('windows-administrator', undefined, custom)
     expect(appRelaunchMock).toHaveBeenLastCalledWith(custom)
   })
 
   it.each(['win32', 'darwin', 'linux'] as const)(
     'preserves default relaunch arguments for ordinary %s launches',
-    (platform) => {
+    async (platform) => {
       vi.spyOn(process, 'platform', 'get').mockReturnValue(platform)
-      relaunchApp('renderer-request')
+      await relaunchApp('renderer-request')
       expect(appRelaunchMock).toHaveBeenCalledWith(undefined)
     }
   )
-  it('passes the native restart target to Electron after recording the reason', () => {
+  it('passes the native restart target to Electron after recording the reason', async () => {
     const options = { execPath: 'C:\\Orca\\resources\\bin\\orca.exe', args: ['restart'] }
-    relaunchApp('windows-administrator', undefined, options)
+    await relaunchApp('windows-administrator', undefined, options)
     expect(appRelaunchMock).toHaveBeenCalledWith(options)
     expect(recordDurableCrashBreadcrumbMock.mock.invocationCallOrder[0]).toBeLessThan(
       appRelaunchMock.mock.invocationCallOrder[0]
     )
   })
-  it('durably records the reason before scheduling the replacement process', () => {
-    relaunchApp('gpu-fallback', { processReason: 'crashed', exitCode: 5 })
+  it('durably records the reason before scheduling the replacement process', async () => {
+    await relaunchApp('gpu-fallback', { processReason: 'crashed', exitCode: 5 })
 
     expect(recordDurableCrashBreadcrumbMock).toHaveBeenCalledOnce()
     expect(recordDurableCrashBreadcrumbMock).toHaveBeenCalledWith('app_relaunch_requested', {
@@ -115,17 +120,16 @@ describe('relaunchApp', () => {
     )
   })
 
-  it('does not carry Orca PATH seeds into the replacement process', () => {
+  it('does not carry Orca PATH seeds into the replacement process', async () => {
     process.env.PATH = '/seeded/newest-nvm/bin:/usr/bin'
-    _setLaunchPathForTests('/usr/bin')
     let inheritedPath: string | undefined
     appRelaunchMock.mockImplementation(() => {
       inheritedPath = process.env.PATH
     })
 
-    relaunchApp('renderer-request')
+    await relaunchApp('renderer-request')
 
-    expect(inheritedPath).toBe('/usr/bin')
+    expect(inheritedPath).toBe(originalPath)
     expect(process.env.PATH).toBe('/seeded/newest-nvm/bin:/usr/bin')
   })
 })
@@ -156,9 +160,9 @@ function stubCachedLaunch(overrides: Partial<NodeJS.Process> = {}): void {
 describe('managed home AppImage relaunch', () => {
   it.each(['gpu-fallback', 'profile-switch', 'profile-transfer', 'renderer-request'] as const)(
     'restarts the installed image from a cached %s launch without launcher variables',
-    (reason) => {
+    async (reason) => {
       stubCachedLaunch()
-      relaunchApp(reason)
+      await relaunchApp(reason)
       expect(appRelaunchMock).toHaveBeenCalledWith({ execPath: installedImage, args: profileArgs })
       expect(process.env.APPIMAGE_EXTRACT_AND_RUN).toBe('1')
       expect(process.env.ORCA_HOME_INSTALL_MANAGED).toBe('1')
@@ -168,35 +172,34 @@ describe('managed home AppImage relaunch', () => {
     }
   )
 
-  it('preserves explicit profile arguments and the launch PATH', () => {
+  it('preserves explicit profile arguments and the launch PATH', async () => {
     stubCachedLaunch()
     process.env.PATH = '/seeded/node/bin:/usr/bin'
-    _setLaunchPathForTests('/usr/bin')
     let inheritedPath: string | undefined
     appRelaunchMock.mockImplementation(() => {
       inheritedPath = process.env.PATH
     })
     const args = ['--user-data-dir=another profile', '--disable-gpu']
-    relaunchApp('profile-switch', undefined, { args })
+    await relaunchApp('profile-switch', undefined, { args })
     expect(appRelaunchMock).toHaveBeenCalledWith({ execPath: installedImage, args })
-    expect(inheritedPath).toBe('/usr/bin')
+    expect(inheritedPath).toBe(originalPath)
     expect(process.env.PATH).toBe('/seeded/node/bin:/usr/bin')
   })
 
-  it('preserves existing AppImage runtime settings on a managed launcher restart', () => {
+  it('preserves existing AppImage runtime settings on a managed launcher restart', async () => {
     stubCachedLaunch({ execPath: '/tmp/.mount_orca/orca-ide' })
     vi.stubEnv('APPIMAGE', installedImage)
     vi.stubEnv('ORCA_HOME_INSTALL_MANAGED', '1')
     vi.stubEnv('APPIMAGE_EXTRACT_AND_RUN', '0')
-    relaunchApp('renderer-request')
+    await relaunchApp('renderer-request')
     expect(appRelaunchMock).toHaveBeenCalledWith({ execPath: installedImage, args: profileArgs })
     expect(process.env.APPIMAGE_EXTRACT_AND_RUN).toBe('0')
   })
 
-  it('honors an explicit executable without changing runtime settings', () => {
+  it('honors an explicit executable without changing runtime settings', async () => {
     stubCachedLaunch()
     const options = { execPath: '/custom/restart-target', args: ['custom argument'] }
-    relaunchApp('renderer-request', undefined, options)
+    await relaunchApp('renderer-request', undefined, options)
     expect(appRelaunchMock).toHaveBeenCalledWith(options)
     expect(process.env.APPIMAGE_EXTRACT_AND_RUN).toBeUndefined()
     expect(process.env.ORCA_HOME_INSTALL_MANAGED).toBeUndefined()
@@ -213,7 +216,7 @@ describe('managed home AppImage relaunch', () => {
     'conflicting-image',
     'unrelated-executable',
     'custom-root'
-  ])('keeps existing restart behavior for %s', (variant) => {
+  ])('keeps existing restart behavior for %s', async (variant) => {
     stubCachedLaunch()
     if (variant === 'darwin' || variant === 'win32') {
       stubCachedLaunch({ platform: variant })
@@ -238,7 +241,7 @@ describe('managed home AppImage relaunch', () => {
       vi.stubEnv('APPIMAGE', path.join(home, 'custom', 'orca-linux.AppImage'))
     }
     const options = { args: ['--user-data-dir=unchanged profile'] }
-    relaunchApp('profile-switch', undefined, options)
+    await relaunchApp('profile-switch', undefined, options)
     expect(appRelaunchMock).toHaveBeenCalledWith(options)
     expect(process.env.APPIMAGE_EXTRACT_AND_RUN).toBeUndefined()
   })

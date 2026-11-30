@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { registerRuntimeOwnerEnvironments } from '@/lib/runtime-owner-catalog'
-import { toWebTerminalSurfaceTabId } from '../../../shared/terminal-surface-id'
-import type { RuntimeMobileSessionFileTab } from '../../../shared/runtime-types'
-import { applyWebSessionTabsSnapshot } from './web-session-tabs-sync/snapshot-api'
+import { toWebTerminalSurfaceTabId } from '../../../shared/workspace-layout/terminal-surface-id'
+import type { RuntimeMobileSessionFileTab } from '../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
+import { applyWebSessionTabsSnapshot } from './web-session-tabs-sync/snapshots/snapshot-api'
 import type { WebSessionTabsSyncState } from './web-session-tabs-sync/state'
 import {
   LEAF_ID,
@@ -11,7 +11,7 @@ import {
   makeSnapshot,
   makeState,
   resetWebSessionTabsSyncTestState
-} from './web-session-tabs-sync-test-harness'
+} from './web-session-tabs-sync/testing/web-session-tabs-sync.test-fixture'
 
 /**
  * MSI is paired to pvelxc and also publishes this worktree. A client that already mirrors pvelxc

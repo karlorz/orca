@@ -2,17 +2,17 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   CLAUDE_SESSION_OPTION_CATALOG,
   CODEX_SESSION_OPTION_CATALOG
-} from './agent-session-option-catalog-claude-codex'
-import { GROK_SESSION_OPTION_CATALOG } from './agent-session-option-catalog-grok'
+} from './agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex'
+import { GROK_SESSION_OPTION_CATALOG } from './agent-session/options/catalog-providers/agent-session-option-catalog-grok'
 import {
   buildNativeChatSessionOptionCommand,
   parseBuiltSessionOptionCommand,
   recordNativeChatSessionOptionCommand
-} from './native-chat-session-option-commands'
+} from './native-chat/input/session-options/native-chat-session-option-commands'
 import {
   createNativeChatSessionOptionRecord,
   type NativeChatSessionOptionRecord
-} from './native-chat-session-option-state'
+} from './native-chat/input/session-options/native-chat-session-option-state'
 
 function claudeRecord(model?: string): NativeChatSessionOptionRecord {
   const record = createNativeChatSessionOptionRecord('claude')
@@ -336,7 +336,7 @@ describe('recordNativeChatSessionOptionCommand for grok', () => {
         persist
       })
     ).toEqual({ changed: true, opensAgentPicker: false })
-    expect(record.valuesByModel['grok-4.7']?.effort).toEqual({
+    expect(record.valuesWithoutModel?.effort).toEqual({
       value: 'high',
       source: 'dispatched'
     })
@@ -367,10 +367,8 @@ describe('recordNativeChatSessionOptionCommand for grok', () => {
       command: '/model grok-build'
     })
     expect(record.model).toEqual({ value: 'grok-build', source: 'dispatched' })
-    expect(record.valuesByModel['grok-4.7']?.effort).toEqual({
-      value: 'high',
-      source: 'dispatched'
-    })
+    expect(record.valuesByModel['grok-4.7']?.effort).toBeUndefined()
+    expect(record.valuesWithoutModel).toBeUndefined()
   })
 
   it('still tracks a model the discovered list dropped', () => {

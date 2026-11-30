@@ -1,12 +1,17 @@
+import type * as I18nModule from '@/i18n/i18n'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import {
   CURSOR_MODELS_BUCKET_NAME,
   CURSOR_OTHER_MODELS_BUCKET_NAME
-} from '../../../../shared/cursor-usage-buckets'
-import type { ProviderRateLimits, RateLimitWindow } from '../../../../shared/rate-limit-types'
+} from '../../../../shared/agent-usage/rate-limits/cursor-usage-buckets'
+import type {
+  ProviderRateLimits,
+  RateLimitWindow
+} from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof I18nModule>()),
   i18n: { language: 'en' },
   translate: (_key: string, fallback: string, values?: Record<string, string>) => {
     let result = fallback
@@ -17,7 +22,7 @@ vi.mock('@/i18n/i18n', () => ({
   }
 }))
 
-vi.mock('@/lib/agent-catalog-icon', () => ({
+vi.mock('@/components/agent/icons/AgentIcon', () => ({
   AgentIcon: () => null
 }))
 
@@ -50,7 +55,7 @@ function cursorLimits(overrides: Partial<ProviderRateLimits> = {}): ProviderRate
 describe('Cursor status-bar segment', () => {
   it('renders both plan pools instead of filtering them out as unknown buckets', async () => {
     // Cursor’s whole-meter pools must bypass Gemini’s experimental-model allowlist.
-    const { ProviderSegment } = await import('./StatusBar')
+    const { ProviderSegment } = await import('./usage/StatusBarProviderSegment')
     const markup = renderToStaticMarkup(
       <ProviderSegment p={cursorLimits()} compact={false} display="used" mode="verbose" />
     )
@@ -61,7 +66,7 @@ describe('Cursor status-bar segment', () => {
   })
 
   it('falls back to the plan total when no bucket is renderable', async () => {
-    const { ProviderSegment } = await import('./StatusBar')
+    const { ProviderSegment } = await import('./usage/StatusBarProviderSegment')
     const markup = renderToStaticMarkup(
       <ProviderSegment
         p={cursorLimits({ buckets: [{ name: 'Unknown pool', ...windowOf(70) }] })}
@@ -78,15 +83,15 @@ describe('Cursor status-bar segment', () => {
 describe('getWindowSections for Cursor', () => {
   it('keeps the plan total beside the pools', async () => {
     // Cursor’s monthly plan total can be nearer the cap than individual buckets.
-    const { getWindowSections } = await import('./tooltip')
+    const { getWindowSections } = await import('./usage/provider-usage-panel')
     const sections = getWindowSections(cursorLimits())
     expect(sections.find((section) => section.label === 'Plan')?.window?.usedPercent).toBe(92)
     expect(sections.map((section) => section.label)).toContain(CURSOR_MODELS_BUCKET_NAME)
   })
 
   it('leaves other providers unchanged when they report no monthly window', async () => {
-    const { getWindowSections } = await import('./tooltip')
-    const sections = getWindowSections(cursorLimits({ monthly: null, provider: 'gemini' }))
+    const { getWindowSections } = await import('./usage/provider-usage-panel')
+    const sections = getWindowSections(cursorLimits({ monthly: null, provider: 'claude' }))
     expect(sections.some((section) => section.label === 'Plan')).toBe(false)
   })
 })

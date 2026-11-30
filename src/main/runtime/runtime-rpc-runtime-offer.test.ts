@@ -1,11 +1,11 @@
-import './rpc/unused-default-rpc-methods.test-fixture'
+import './rpc/dispatch/testing/unused-default-rpc-methods.test-fixture'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from './orca-runtime'
-import { OrcaRuntimeRpcServer } from './runtime-rpc'
-import { PAIRING_METHODS } from './rpc/methods/pairing'
+import { OrcaRuntimeRpcServer } from './rpc/server/runtime-rpc'
+import { PAIRING_METHODS } from './rpc/methods/pairing/pairing'
 
 const SENTINEL = 'orca://pair#test-sentinel-runtime-offer'
 
@@ -32,7 +32,8 @@ describe('local owner runtime pairing offers', () => {
       pairingUrl: SENTINEL,
       endpoint: 'ws://192.168.1.24:6768',
       deviceId: 'device-1',
-      webClientUrl: null
+      webClientUrl: null,
+      offerExpiresAt: null
     })
 
     const response = await server['handleMessage'](

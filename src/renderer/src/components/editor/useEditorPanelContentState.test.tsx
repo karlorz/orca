@@ -1,11 +1,12 @@
+import type { ProbeProps, OpenFile } from './editor-content-test-fixture'
+import type * as EditorFileOperationOwner from '@/lib/editor/file-operations/editor-file-operation-owner'
 // @vitest-environment happy-dom
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OpenFile } from '@/store/slices/editor'
-import type { GitStatusEntry } from '../../../../shared/git-status-types'
-import type { DiffContent, FileContent } from './editor-panel-content-types'
+import type { GitStatusEntry } from '../../../../shared/git/status/git-status-types'
+import type { DiffContent, FileContent } from './loading/editor-panel-content-types'
 
 const mocks = vi.hoisted(() => ({
   readRuntimeFileContent: vi.fn(),
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   getState: vi.fn()
 }))
 
-vi.mock('@/runtime/runtime-file-routing', () => ({
+vi.mock('@/runtime/files/runtime-file-routing', () => ({
   getRuntimeFileReadScope: vi.fn(
     (
       target: { kind: 'local' } | { kind: 'environment'; environmentId: string },
@@ -25,32 +26,42 @@ vi.mock('@/runtime/runtime-file-routing', () => ({
     ) => connectionId ?? (target.kind === 'environment' ? target.environmentId : null)
   )
 }))
-vi.mock('@/runtime/runtime-file-read-client', () => ({
+vi.mock('@/runtime/files/reads/runtime-file-read-client', () => ({
   readRuntimeFileContent: mocks.readRuntimeFileContent
 }))
-vi.mock('@/runtime/runtime-file-watch-client', () => ({ subscribeRuntimeFileChanges: vi.fn() }))
+vi.mock('@/runtime/files/grants/runtime-terminal-artifact-grant', () => ({
+  renewTerminalArtifactGrant: vi.fn(async () => null)
+}))
+vi.mock('@/runtime/files/watching/runtime-file-watch-client', () => ({
+  subscribeRuntimeFileChanges: vi.fn()
+}))
 
-vi.mock('@/runtime/runtime-git-diff-client', () => ({
+vi.mock('@/runtime/source-control/git/runtime-git-diff-client', () => ({
   getRuntimeGitBranchDiff: mocks.getRuntimeGitBranchDiff,
   getRuntimeGitCommitDiff: vi.fn(),
   getRuntimeGitDiff: mocks.getRuntimeGitDiff
 }))
-vi.mock('@/runtime/runtime-git-client-context', () => ({ getRuntimeGitScope: vi.fn(() => null) }))
+vi.mock('@/runtime/source-control/git/runtime-git-client-context', () => ({
+  getRuntimeGitScope: vi.fn(() => null)
+}))
 
-vi.mock('@/lib/connection-context', () => ({
+vi.mock('@/lib/workspace/ownership/connection-context', () => ({
   getConnectionId: mocks.getConnectionId,
   getConnectionIdForFile: mocks.getConnectionIdForFile,
   isWorktreeConnectionResolved: mocks.isWorktreeConnectionResolved
 }))
 
-vi.mock('@/lib/worktree-host-connection-phase', () => import('./local-host-test-fixture'))
+vi.mock(
+  '@/lib/workspace/ownership/worktree-host-connection-phase',
+  () => import('./file-ownership/local-host-test-fixture')
+)
 
-vi.mock('@/lib/runtime-workspace-file-route', () => ({
+vi.mock('@/lib/files/access/runtime-workspace-file-route', () => ({
   findWorkspaceFileRoute: vi.fn(() => null)
 }))
 
 // Fixture owners: `repo-runtime::` workspaces live on runtime-1, everything else here is local.
-vi.mock('@/lib/file-owner-runtime-target', () => {
+vi.mock('@/lib/files/access/file-owner-runtime-target', () => {
   const ownerTarget = (_s: unknown, worktreeId?: string, owner?: string | null) => {
     const id = owner === undefined && worktreeId?.startsWith('repo-runtime::') ? 'runtime-1' : owner
     return id ? { kind: 'environment', environmentId: id } : { kind: 'local' }
@@ -62,53 +73,49 @@ vi.mock('@/lib/file-owner-runtime-target', () => {
   }
 })
 
+// These loader tests control ownership separately from the operation-owner contract suites.
+vi.mock('@/lib/editor/file-operations/editor-file-operation-owner', async (importOriginal) => {
+  const actual = await importOriginal<typeof EditorFileOperationOwner>()
+  const context = (file: Pick<OpenFile, 'worktreeId' | 'filePath'>) => ({
+    target: { kind: 'local' as const },
+    worktreeId: file.worktreeId,
+    worktreePath: null,
+    connectionId: mocks.getConnectionIdForFile(file.worktreeId, file.filePath)
+  })
+  return {
+    ...actual,
+    getEditorFileReadContext: (_state: unknown, file: OpenFile) => context(file),
+    acquireEditorFileOperation: (_getState: unknown, file: OpenFile) => ({
+      file,
+      context: context(file),
+      provenance: undefined,
+      assertCurrent: () => {
+        const live = mocks
+          .getState()
+          .openFiles.find((candidate: OpenFile) => candidate.id === file.id)
+        if (!live || !actual.isSameEditorFileOperationIdentity(file, live)) {
+          throw new Error('Editor tab changed')
+        }
+      }
+    })
+  }
+})
+
 vi.mock('@/store', () => ({
   useAppStore: Object.assign(
     (select: (state: ReturnType<typeof mocks.getState>) => unknown) => select(mocks.getState()),
-    { getState: mocks.getState }
+    { getState: mocks.getState, subscribe: vi.fn(() => () => {}) }
   )
 }))
 
-import { useEditorPanelContentState } from './useEditorPanelContentState'
-import { createTestStore } from '@/store/slices/store-test-helpers'
-import { getDiskBaselineSignature } from '../../../../shared/disk-baseline-signature'
-import { ORCA_EDITOR_EXTERNAL_FILE_CHANGE_EVENT } from './editor-autosave'
-
-type Deferred<T> = {
-  promise: Promise<T>
-  resolve: (value: T) => void
-  reject: (reason: unknown) => void
-}
-
-function createDeferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void
-  let reject!: (reason: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
-
-function dispatchExternalFileChange(file: OpenFile, worktreePath: string): void {
-  act(() => {
-    window.dispatchEvent(
-      new CustomEvent(ORCA_EDITOR_EXTERNAL_FILE_CHANGE_EVENT, {
-        detail: {
-          worktreeId: file.worktreeId,
-          worktreePath,
-          relativePath: file.relativePath
-        }
-      })
-    )
-  })
-}
-
-type ProbeProps = {
-  activeFile: OpenFile | null
-  openFiles: OpenFile[]
-  gitStatusByWorktree?: Record<string, GitStatusEntry[]>
-}
+import { useEditorPanelContentState } from './loading/useEditorPanelContentState'
+import { createTestStore } from '@/store/testing/app-store-test-fixture'
+import { getDiskBaselineSignature } from '../../../../shared/file-write/disk-baseline-signature'
+import {
+  createDeferred,
+  dispatchExternalFileChange,
+  createOpenFile
+} from './editor-content-test-fixture'
 
 // Why: opening any liveTail tab arms useLocalLogTail's change subscription.
 const onLocalLogTailChanged = vi.fn(() => () => {})
@@ -136,24 +143,12 @@ function HookProbe({
   return null
 }
 
-function createOpenFile(overrides: Partial<OpenFile> = {}): OpenFile {
-  return {
-    id: '/repo/file.ts',
-    filePath: '/repo/file.ts',
-    relativePath: 'file.ts',
-    worktreeId: 'wt-1',
-    language: 'typescript',
-    isDirty: false,
-    mode: 'edit',
-    ...overrides
-  }
-}
-
 describe('useEditorPanelContentState', () => {
   let container: HTMLDivElement | null = null
   let root: Root | null = null
 
   beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     latestFileContents = {}
     latestDiffContents = {}
     onLocalLogTailChanged.mockClear()
@@ -183,6 +178,7 @@ describe('useEditorPanelContentState', () => {
     container?.remove()
     container = null
     root = null
+    vi.unstubAllGlobals()
   })
 
   it('loads folder workspace files through the path-specific SSH connection', async () => {
@@ -424,7 +420,8 @@ describe('useEditorPanelContentState', () => {
       expect.objectContaining({
         compare: expect.objectContaining({ headOid: 'head', mergeBase: 'merge-base' }),
         filePath: 'api/src/file.ts'
-      })
+      }),
+      { wakeWslDistro: true }
     )
   })
 

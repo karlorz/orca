@@ -1,7 +1,10 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { connect, type Socket } from 'node:net'
 import { join } from 'node:path'
-import { parseDaemonPidFile, type ParsedDaemonPid } from '../main/daemon/daemon-pid-file-parse'
+import {
+  parseDaemonPidFile,
+  type ParsedDaemonPid
+} from '../main/daemon/endpoint/identity/daemon-pid-file-parse'
 import type { HomeLiveDaemonState } from '../main/home-appimage-release-policy'
 
 const PID_FILE_PATTERN = /^daemon-v(\d+)\.pid$/

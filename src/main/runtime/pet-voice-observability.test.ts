@@ -90,7 +90,7 @@ describe('PetVoiceRelay Rec 4 observability', () => {
         )
       )
       await expect(relay.sendSpeakAccepted('ev-obs-accept')).resolves.toEqual({ accepted: true })
-      logger.flush()
+      await logger.flushAsync()
 
       const lines = readLog(logPath)
       const boundaries = lines

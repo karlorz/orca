@@ -1,20 +1,23 @@
-import type { RuntimeClient } from './runtime-client'
-import type { GlobalSettings } from '../shared/global-settings-types'
-import type { PersistedUIState } from '../shared/persisted-ui-state-types'
-import type { Repo } from '../shared/repo-types'
-import type { GitHubWorkItem, ListWorkItemsResult } from '../shared/github/work-item-types'
-import type { GitHubOwnerRepo } from '../shared/github/pull-request-types'
-import type { TaskSourceContext } from '../shared/task-source-context'
+import type { RuntimeClient } from './runtime/client'
+import type { GlobalSettings } from '../shared/settings/global-settings-types'
+import type { PersistedUIState } from '../shared/orca-profiles/persisted-ui-state-types'
+import type { Repo } from '../shared/repository/repo-types'
+import type {
+  GitHubWorkItem,
+  ListWorkItemsResult
+} from '../shared/github/work-items/work-item-types'
+import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../shared/github/repositories/repository-identity'
+import type { TaskSourceContext } from '../shared/work-items/task-source-context'
 import { getTaskPageRepoSourceContext } from '../shared/task-page-source-context'
 import {
   getDefaultTaskRepoSelection,
   getTaskEligibleRepos,
   normalizeTaskRepoSelection
 } from '../shared/task-page-default-repo-selection'
-import { getTaskPresetQuery } from '../shared/task-preset-query'
-import { parseTaskQuery, stripRepoQualifiers } from '../shared/task-query'
-import { normalizeVisibleTaskProviders } from '../shared/task-providers'
-import { RuntimeClientError } from './runtime/types'
+import { getTaskPresetQuery } from '../shared/work-items/task-preset-query'
+import { parseTaskQuery, stripRepoQualifiers } from '../shared/work-items/task-query'
+import { normalizeVisibleTaskProviders } from '../shared/work-items/task-providers'
+import { RuntimeClientError } from './runtime/connection/types'
 
 type TaskReviewClient = Pick<RuntimeClient, 'call'>
 type MainWorkItem = Omit<GitHubWorkItem, 'repoId'>

@@ -1,16 +1,21 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page, TestInfo } from '@playwright/test'
-import { test, expect } from './helpers/orca-app'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { expect } from '@stablyai/playwright-test'
 import {
   execInTerminal,
   sendToTerminal,
-  waitForActivePanePtyId,
   waitForActiveTerminalManager,
   waitForPaneCount,
   waitForTerminalOutput
-} from './helpers/terminal'
-import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+} from './terminal/layout/terminal-pane-operations'
+import { waitForActivePanePtyId } from './terminal/input/terminal'
+import {
+  ensureTerminalVisible,
+  waitForActiveWorktree,
+  waitForSessionReady
+} from './desktop/renderer-probes/store'
 
 const FIXTURE_PATH = path.join(
   process.cwd(),
@@ -185,7 +190,7 @@ test.describe('terminal right-click mouse tracking ownership', () => {
   }, testInfo) => {
     const { ptyId } = await startMouseAwareTuiFixture(orcaPage, testInfo)
 
-    // First open context menu via Option override to set a pane title
+    // Use the platform override to set a title while the TUI owns terminal-content clicks.
     await orcaPage.evaluate(() => {
       const state = window.__store?.getState()
       const worktreeId = state?.activeWorktreeId
@@ -204,7 +209,8 @@ test.describe('terminal right-click mouse tracking ownership', () => {
           clientX: rect.left + rect.width / 2,
           clientY: rect.top + rect.height / 2,
           button: 2,
-          altKey: true
+          altKey: navigator.userAgent.includes('Mac'),
+          shiftKey: !navigator.userAgent.includes('Mac')
         })
       )
     })

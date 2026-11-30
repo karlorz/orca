@@ -1,10 +1,9 @@
+import { WORKER_THREAD_ENTRY_NAMES } from './worker-thread-entry-names'
 import { spawn } from 'node:child_process'
 import { isBuiltin } from 'node:module'
 import { join } from 'node:path'
 import type { Plugin, Rollup } from 'vite'
-import { CLI_MAIN_ENTRY_NAMES } from './plain-node-cli-entry-names'
-
-export { CLI_MAIN_ENTRY_NAMES }
+import { CLI_MAIN_ENTRY_NAMES } from './cli-main-entry-names'
 
 type NormalizedInputOptions = Rollup.NormalizedInputOptions
 type NormalizedOutputOptions = Rollup.NormalizedOutputOptions
@@ -16,28 +15,20 @@ type OutputChunk = Rollup.OutputChunk
 
 // Plain-Node processes and CLI modules cannot load Electron's API.
 const PLAIN_NODE_ENTRY_NAMES = [
+  'backend-entry',
+  'browser-extension-native-host-supervisor-entry',
   'daemon-entry',
   'parcel-watcher-process-entry',
+  // Utility process on desktop, forked child in orcad.
+  'stt-worker',
+  'utility-worker-host-entry',
   'session-scanner-service-entry',
   'computer-sidecar',
   'wsl-transcript-fs-process-entry',
   'orcad/orcad-local-serve-selection-entry',
+  // ELECTRON_RUN_AS_NODE plugin worker host; it now bundles sucrase for TypeScript workers.
+  'plugin-host-entry',
   ...CLI_MAIN_ENTRY_NAMES
-] as const
-
-// Electron is unavailable in main-process worker threads too (verified Electron 43); scan their graphs rather than trusting entry comments.
-const WORKER_THREAD_ENTRY_NAMES = [
-  'stt-worker',
-  'warp-theme-parser-worker',
-  'foreign-sqlite-reader-entry',
-  'main-thread-hang-watchdog-entry',
-  'port-scan-command-worker-entry',
-  'worker-thread-child-process-entry',
-  'usage-scan-worker-entry',
-  'workspace-space-scan-worker-entry',
-  'claude-profile-setup-worker-entry',
-  'profile-state-backup-worker-entry',
-  'profile-state-writer-worker-entry'
 ] as const
 
 export const GUARDED_ENTRY_NAMES = [
@@ -150,7 +141,7 @@ function assertDaemonExternalsAreMirrored(
   }
 }
 
-// Owned by the argv parser in src/main/daemon/daemon-entry.ts — keep in sync.
+// Owned by the argv parser in src/main/daemon/launch/daemon-command-arguments.ts — keep in sync.
 const DAEMON_USAGE_PREFIX = 'Usage: daemon-entry'
 
 export type SmokeTimings = {

@@ -1,20 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { connect, type RpcClient } from './rpc-client'
+import { connect } from './rpc/direct-rpc-connect'
+import type { RpcClient } from './rpc/rpc-client-contract'
 import {
   createStableLogicalRpcClient,
   type MobileConnectionPath,
   type StableLogicalRpcClient
-} from './stable-logical-rpc-client'
-import { MobileE2EEAuthenticationError } from './mobile-e2ee-v2-physical-channel'
-import { RelayOuterError } from './mobile-relay-e2ee-link'
-import type { RelayHostReachability } from './relay-host-reachability'
-import type { MobileRelayCredentialBundle } from './mobile-relay-credential-bundle'
-import type { MobileRelayRpcSession } from './mobile-relay-rpc-session'
-import { RelayDialStageTracker, type RelayDialStage } from './relay-dial-stage'
+} from './connection/stable-logical-rpc-client'
+import { MobileE2EEAuthenticationError } from './encryption/mobile-e2ee-v2-physical-channel'
+import { RelayOuterError } from './encryption/mobile-relay-e2ee-link'
+import type { RelayHostReachability } from './relay/relay-host-reachability'
+import type { MobileRelayCredentialBundle } from '../host-credentials/mobile-relay-credential-bundle'
+import type { MobileRelayRpcSession } from './relay/mobile-relay-rpc-session'
+import { RelayDialStageTracker, type RelayDialStage } from './relay/relay-dial-stage'
 import {
   MobileEndpointSupervisor,
   type MobileEndpointSupervisorDependencies
-} from './mobile-endpoint-supervisor'
+} from './connection/mobile-endpoint-supervisor'
 import type { ConnectionState, HostProfile, RpcResponse } from './types'
 
 // Exercise relay-paired phones with unreachable direct endpoints so LAN retry cannot starve relay recovery.
@@ -27,7 +28,7 @@ vi.mock('expo-crypto', () => ({
   getRandomBytes: (length: number) => new Uint8Array(length)
 }))
 
-vi.mock('./e2ee', () => ({
+vi.mock('./encryption/e2ee', () => ({
   generateKeyPair: () => ({
     publicKey: new Uint8Array(32),
     secretKey: new Uint8Array(32)
@@ -87,7 +88,6 @@ class FakeRelaySession extends FakeSession implements MobileRelayRpcSession {
   getResumeExpiresAt = () => Date.now() + 30 * 24 * 3_600_000
   getResumeConfirmation = () => null
   getFailure = () => this.failure
-  readonly probeAfterBackground = vi.fn()
 }
 
 class FakeLogicalClient extends FakeSession implements StableLogicalRpcClient {
@@ -222,7 +222,11 @@ function dependencies(
     readBundle: vi.fn(async () => bundleWith(2, Number.MAX_SAFE_INTEGER)),
     writeBundle: vi.fn(async () => {}),
     setRelayRouting: vi.fn(async () => {}),
+    lastGoodPathWasDirectHere: vi.fn(async () => true),
+    recordGoodPath: vi.fn(async () => {}),
+    readLocalNetwork: vi.fn(async () => null),
     directPath: 'lan',
+    directProbeTimeoutMs: 4_000,
     now: Date.now,
     randomBytes: (length: number) => new Uint8Array(length),
     setTimer: (handler, ms) => setTimeout(handler, ms),
@@ -247,7 +251,7 @@ describe('relay runtime recovery without direct connectivity', () => {
     const logical = new FakeLogicalClient('disconnected', 'lan')
     const openRelay = vi
       .fn()
-      .mockReturnValueOnce(new FakeRelaySession('disconnected', new RelayOuterError(4401)))
+      .mockReturnValueOnce(new FakeRelaySession('disconnected', new RelayOuterError(4401, true)))
       .mockImplementation(() => new FakeRelaySession('connected'))
     const readBundle = vi
       .fn(async () => bundleWith(3, Number.MAX_SAFE_INTEGER))
@@ -364,7 +368,7 @@ describe('relay runtime recovery without direct connectivity', () => {
     const logical = new FakeLogicalClient('disconnected', 'lan')
     const openRelay = vi
       .fn()
-      .mockReturnValueOnce(new FakeRelaySession('disconnected', new RelayOuterError(4401)))
+      .mockReturnValueOnce(new FakeRelaySession('disconnected', new RelayOuterError(4401, true)))
       .mockImplementation(() => new FakeRelaySession('connected'))
     const readBundle = vi
       .fn(async () => bundleWith(1, Number.MAX_SAFE_INTEGER))

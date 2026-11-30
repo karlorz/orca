@@ -1,9 +1,12 @@
 import { createReadStream } from 'node:fs'
 import { resolve } from 'node:path'
 import { AgentSessionControlTargetParams } from '../shared/agent-session-bound-control'
-import { CancelParams, SendParams } from '../shared/rpc-contract/structured-agent-session-params'
-import { getOptionalStringFlag } from './flags'
-import { RuntimeClientError } from './runtime/types'
+import {
+  CancelParams,
+  SendParams
+} from '../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
+import { getOptionalStringFlag } from './arguments/flags'
+import { RuntimeClientError } from './runtime/connection/types'
 
 const MAX_REQUEST_BYTES = 512 * 1024
 

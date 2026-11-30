@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { RuntimeClient } from './runtime-client'
+import type { RuntimeClient } from './runtime/client'
 import { listSavedTaskReviewRows } from './tasks-review-view'
 import { startTaskReview } from './tasks-review-start'
 

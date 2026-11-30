@@ -1,6 +1,6 @@
 import { readdir, readFile, readlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { getPlatformUserDataPath } from './runtime/metadata'
+import { getPlatformUserDataPath } from './runtime/profile/metadata'
 
 export type HomeUpdateProfileSource = 'env' | 'running-app' | 'default'
 

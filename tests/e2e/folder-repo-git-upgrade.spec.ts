@@ -1,10 +1,11 @@
 import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect } from './helpers/orca-app'
-import { waitForSessionReady } from './helpers/store'
-import { openSidebarProjectDialog } from './helpers/sidebar-project-dialog'
-import { chooseFolderInAppBrowserIfShown } from './helpers/in-app-folder-browser'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { expect } from '@stablyai/playwright-test'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
+import { openSidebarProjectMenu } from './workspaces/sidebar/sidebar-project-dialog'
+import { chooseFolderInAppBrowserIfShown } from './desktop/electron-fixtures/in-app-folder-browser'
 import { runProcess } from '@orca/process-host'
 
 test.use({ seedTestRepo: false })
@@ -28,8 +29,8 @@ test('Add Project opens a folder and preserves its workspace when Git appears', 
   await electronApp.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path], bookmarks: [] })
   }, folderPath)
-  await openSidebarProjectDialog(orcaPage)
-  await orcaPage.getByRole('button', { name: /Browse folder/i }).click()
+  await openSidebarProjectMenu(orcaPage)
+  await orcaPage.getByRole('menuitem', { name: /Browse folder/i }).click()
   await chooseFolderInAppBrowserIfShown(orcaPage, folderPath)
   const dialog = orcaPage.getByRole('dialog', { name: 'Open as Folder' })
   await expect(dialog).toBeVisible()

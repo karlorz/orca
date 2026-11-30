@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ReactModule from 'react'
-import type { NestedRepoScanResult } from '../../../../shared/project-group-types'
-import type { Repo } from '../../../../shared/repo-types'
+import type { NestedRepoScanResult } from '../../../../shared/project/groups/project-group-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof ReactModule>()
@@ -58,6 +58,7 @@ function makeRepo(path: string): Repo {
 describe('useAddRepoLocalFolderFlow', () => {
   const addRepoPath = vi.fn()
   const closeModal = vi.fn()
+  const openModal = vi.fn()
   const fetchWorktrees = vi.fn()
   const scanNestedRepos = vi.fn()
   const setActiveNestedScanId = vi.fn()
@@ -85,7 +86,8 @@ describe('useAddRepoLocalFolderFlow', () => {
 
   it('adds every selected local folder and completes one default-checkout handoff', async () => {
     pickFolders.mockResolvedValue(['/projects/alpha', '/projects/beta'])
-    const { useAddRepoLocalFolderFlow } = await import('./useAddRepoLocalFolderFlow')
+    const { useAddRepoLocalFolderFlow } =
+      await import('./project-admission/dialog/useAddRepoLocalFolderFlow')
 
     const { handleBrowse } = useAddRepoLocalFolderFlow({
       isOpen: true,
@@ -93,6 +95,7 @@ describe('useAddRepoLocalFolderFlow', () => {
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,
@@ -130,7 +133,8 @@ describe('useAddRepoLocalFolderFlow', () => {
   })
 
   it('adds a typed or in-app-picked local folder without opening the native picker', async () => {
-    const { useAddRepoLocalFolderFlow } = await import('./useAddRepoLocalFolderFlow')
+    const { useAddRepoLocalFolderFlow } =
+      await import('./project-admission/dialog/useAddRepoLocalFolderFlow')
 
     const { handleAddLocalPath } = useAddRepoLocalFolderFlow({
       isOpen: true,
@@ -138,6 +142,7 @@ describe('useAddRepoLocalFolderFlow', () => {
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,
@@ -167,7 +172,8 @@ describe('useAddRepoLocalFolderFlow', () => {
       controls?.onProgress?.(scan)
       return scan
     })
-    const { useAddRepoLocalFolderFlow } = await import('./useAddRepoLocalFolderFlow')
+    const { useAddRepoLocalFolderFlow } =
+      await import('./project-admission/dialog/useAddRepoLocalFolderFlow')
 
     const { handleBrowse } = useAddRepoLocalFolderFlow({
       isOpen: true,
@@ -175,6 +181,7 @@ describe('useAddRepoLocalFolderFlow', () => {
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,
@@ -204,7 +211,8 @@ describe('useAddRepoLocalFolderFlow', () => {
         repos: [{ path: '/projects/monorepo/app', displayName: 'app', depth: 1 }]
       })
     )
-    const { useAddRepoLocalFolderFlow } = await import('./useAddRepoLocalFolderFlow')
+    const { useAddRepoLocalFolderFlow } =
+      await import('./project-admission/dialog/useAddRepoLocalFolderFlow')
 
     const { handleBrowse } = useAddRepoLocalFolderFlow({
       isOpen: true,
@@ -212,6 +220,7 @@ describe('useAddRepoLocalFolderFlow', () => {
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,
@@ -240,13 +249,15 @@ describe('useAddRepoLocalFolderFlow', () => {
         resolveScan = resolve
       })
     )
-    const { useAddRepoLocalFolderFlow } = await import('./useAddRepoLocalFolderFlow')
+    const { useAddRepoLocalFolderFlow } =
+      await import('./project-admission/dialog/useAddRepoLocalFolderFlow')
     const flow = useAddRepoLocalFolderFlow({
       isOpen: true,
       droppedLocalPath: '',
       activeRuntimeEnvironmentId: null,
       addRepoPath,
       closeModal,
+      openModal,
       fetchWorktrees,
       scanNestedRepos,
       setActiveNestedScanId,

@@ -1,8 +1,18 @@
 import { dirname, join } from 'node:path'
-import { getGrokChatHistoryPath, readGrokSessionMetadata } from './grok-result-discovery'
+import { readGrokSessionMetadata } from './grok-session-metadata'
+import {
+  findGrokChatHistoryByCwd,
+  findGrokChatHistoryBySessionId
+} from './providers/grok/grok-session-paths'
+import {
+  cacheGrokCompletedResult,
+  completedGrokResultKey,
+  getCachedGrokCompletedResult
+} from './grok-completed-result-cache'
+import { createCoalescingKeyedRunner } from '../concurrency/coalescing-keyed-runner'
 import { normalizeGrokPromptId } from './listener-limits'
 import { parseAgentHookJson } from './request-body'
-import { scanFileRegionsBackward } from './reverse-file-region-scan'
+import { scanFileRegionsBackwardAsync } from './reverse-file-region-scan'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -17,22 +27,29 @@ function isResultMetadata(kind: unknown): boolean {
   )
 }
 
-export function readGrokCompletedUpdateResult(
+async function readUncachedGrokCompletedUpdateResult(
   hookPayload: Record<string, unknown>,
   grokHome?: string
-): string | undefined {
+): Promise<string | undefined> {
   const metadata = readGrokSessionMetadata(hookPayload, grokHome)
   const promptId = normalizeGrokPromptId(hookPayload.promptId ?? hookPayload.prompt_id)
   if (!metadata || !promptId) {
     return undefined
   }
-  const historyPath = getGrokChatHistoryPath(hookPayload, grokHome)
+  const historyPath =
+    (metadata.cwd
+      ? await findGrokChatHistoryByCwd({
+          sessionId: metadata.sessionId,
+          cwd: metadata.cwd,
+          sessionsDir: metadata.sessionsDir
+        })
+      : null) ?? (await findGrokChatHistoryBySessionId(metadata.sessionsDir, metadata.sessionId))
   if (!historyPath) {
     return undefined
   }
   const chunks: string[] = []
   let sawCompletion = false
-  const result = scanFileRegionsBackward(
+  const result = await scanFileRegionsBackwardAsync(
     join(dirname(historyPath), 'updates.jsonl'),
     { chunkBytes: 64 * 1024, maxScanBytes: 256 * 1024 },
     (region, position): string | null | undefined => {
@@ -96,4 +113,45 @@ export function readGrokCompletedUpdateResult(
     }
   )
   return result ?? undefined
+}
+
+const pendingReads = new Map<string, Promise<string | undefined>>()
+const serializedReads = createCoalescingKeyedRunner<string | undefined>()
+
+/** One disk scan at a time, bounded queued reads, and exact session/prompt ownership. */
+export function readGrokCompletedUpdateResult(
+  hookPayload: Record<string, unknown>,
+  grokHome?: string
+): Promise<string | undefined> {
+  const key = completedGrokResultKey(hookPayload, grokHome)
+  if (!key) {
+    return Promise.resolve(undefined)
+  }
+  const pending = pendingReads.get(key)
+  if (pending) {
+    return pending
+  }
+  if (pendingReads.size >= 64) {
+    return Promise.resolve(undefined)
+  }
+  const read = serializedReads('grok-completed', key, () =>
+    readUncachedGrokCompletedUpdateResult(hookPayload, grokHome)
+  )
+    .then((result) => {
+      cacheGrokCompletedResult(key, result)
+      return result
+    })
+    .finally(() => {
+      pendingReads.delete(key)
+    })
+  pendingReads.set(key, read)
+  return read
+}
+
+export function cachedGrokCompletedUpdateResult(
+  hookPayload: Record<string, unknown>,
+  grokHome?: string
+): string | undefined {
+  const key = completedGrokResultKey(hookPayload, grokHome)
+  return key ? getCachedGrokCompletedResult(key) : undefined
 }

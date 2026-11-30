@@ -1,11 +1,11 @@
 // @ts-nocheck -- mechanically split from OrcaRuntimeService; behavior is covered by AST equivalence and characterization tests.
 import { OrcaRuntimeWithWaitForLeafPtyId } from './terminal/view/renderer-terminal-snapshot'
 import type { RuntimeTerminalFocus } from '../../shared/runtime-types'
-import { parsePaneKey } from '../../shared/stable-pane-id'
-import { getLatestPtyTitle } from './runtime-worktree-status-projection'
-import { copySleepingAgentLaunchConfig } from './runtime-agent-launch-resolution'
+import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
+import { getLatestPtyTitle } from './workspaces/process-listing/runtime-worktree-status-projection'
+import { copySleepingAgentLaunchConfig } from './terminal/launch/runtime-agent-launch-resolution'
 import type { TerminalHandleRecord } from './runtime-terminal-contracts'
-import type { RuntimePtyWorktreeRecord } from './runtime-terminal-state-records'
+import type { RuntimePtyWorktreeRecord } from './terminal/records/runtime-terminal-state-records'
 
 export type LivePtyHandle = { record: TerminalHandleRecord; pty: RuntimePtyWorktreeRecord }
 
@@ -220,7 +220,7 @@ export class OrcaRuntimeWithGuardedPtyReveal extends OrcaRuntimeWithWaitForLeafP
         ) {
           throw new Error('terminal_handle_stale')
         }
-        if (!ctx.isCurrent() || this.notifier !== notifier) {
+        if (!revealed || !ctx.isCurrent() || this.notifier !== notifier) {
           return {
             handle,
             tabId: revealed?.tabId ?? pane.tabId ?? live.record.tabId,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   SSH_TUNNEL_UNREACHABLE_HINT,
   withRuntimeUnreachableHint
-} from './runtime-environment-unreachable-hint'
+} from './requests/runtime-environment-unreachable-hint'
 import { withRemoteRuntimeTailscaleHint } from '../../../shared/remote-runtime/remote-runtime-tailscale-hint'
 
 const UNREACHABLE = 'Could not connect to the remote Orca runtime at ws://127.0.0.1:42000.'

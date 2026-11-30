@@ -2,9 +2,9 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DeviceRegistry } from './device-registry'
-import { OrcaRuntimeRpcServer } from './runtime-rpc'
-import { createMobileRpcSurfaceRuntime } from './runtime-rpc-mobile-method-allowlist-fixtures'
+import { DeviceRegistry } from './rpc/server/pairing/device-registry'
+import { OrcaRuntimeRpcServer } from './rpc/server/runtime-rpc'
+import { createMobileRpcSurfaceRuntime } from './rpc/server/runtime-rpc-mobile-method-allowlist-fixtures'
 
 describe('OrcaRuntimeRpcServer pet.speak mobile allowlist', () => {
   it('allows pet.speak.accepted on a mobile-scoped token', async () => {

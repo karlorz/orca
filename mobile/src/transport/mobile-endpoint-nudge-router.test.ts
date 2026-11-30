@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { MobileEndpointNudgeRouter } from './mobile-endpoint-nudge-router'
-import type { RelayReconnectController } from './mobile-relay-reconnect-controller'
-import type { StableLogicalRpcClient } from './stable-logical-rpc-client'
+import { MobileEndpointNudgeRouter } from './connection/mobile-endpoint-nudge-router'
+import type { RelayReconnectController } from './relay/mobile-relay-reconnect-controller'
+import type { StableLogicalRpcClient } from './connection/stable-logical-rpc-client'
 
 function routerFixture(shouldRetain = () => false) {
   let foreground = false
@@ -23,8 +23,9 @@ function routerFixture(shouldRetain = () => false) {
     isForeground: () => foreground,
     shouldRetainHostConnection: shouldRetain,
     setForeground,
-    replaceRelay: vi.fn(),
-    scheduleDirectProbe
+    scheduleDirectProbe,
+    readLocalNetwork: async () => null,
+    onLocalNetworkArrival: vi.fn()
   })
   return { handleActiveNudge, logical, router, scheduleDirectProbe, setForeground }
 }
@@ -67,6 +68,6 @@ describe('MobileEndpointNudgeRouter', () => {
 
     expect(fixture.setForeground).not.toHaveBeenCalled()
     expect(fixture.handleActiveNudge).toHaveBeenCalledWith(fixture.logical, 'network-change')
-    expect(fixture.scheduleDirectProbe).toHaveBeenCalledOnce()
+    expect(fixture.scheduleDirectProbe).not.toHaveBeenCalled()
   })
 })

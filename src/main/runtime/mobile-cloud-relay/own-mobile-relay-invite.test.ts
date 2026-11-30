@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import nacl from 'tweetnacl'
 import WebSocket from 'ws'
-import { deriveRelayHostId } from './relay-http-client'
+import { deriveRelayHostId } from './director/relay-http-client'
 import { listenOwnMobileRelay } from './own-mobile-relay-http'
-import { RelayControlClient } from './relay-control-client'
+import { RelayControlClient } from './control-channel/relay-control-client'
 import { loginAndObtainSessionToken, TEST_OPERATOR } from './own-mobile-relay-test-auth'
-import type { E2EEKeypair } from '../e2ee-keypair'
+import type { E2EEKeypair } from '../rpc/server/pairing/e2ee-keypair'
 
 function waitForOpen(socket: WebSocket): Promise<void> {
   return new Promise((resolve, reject) => {

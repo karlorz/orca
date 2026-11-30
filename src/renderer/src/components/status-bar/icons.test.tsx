@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { GrokIcon, MiniMaxIcon } from './icons'
+import { GrokIcon, MiniMaxIcon } from './accounts/provider-icons'
 
 describe('GrokIcon', () => {
   it('renders the grok.com orbit-slash as a currentColor SVG', () => {

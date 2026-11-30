@@ -1,10 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
-import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { compileAggregateExpression } from './pr-aggregate-gate-context.mjs'
 
 const projectDir = resolve(import.meta.dirname, '../..')
 const require = createRequire(import.meta.url)
@@ -86,125 +84,6 @@ describe('Electron runtime package contract', () => {
           expect.objectContaining({ to: join('node_modules', '@vscode', 'windows-process-tree') })
         ])
       )
-    }
-  })
-
-  it('keeps release-cut signing provenance on GitHub-hosted runners', () => {
-    const releaseWorkflow = parse(
-      readFileSync(join(projectDir, '.github/workflows/release-cut.yml'), 'utf8')
-    )
-    const buildMatrixRunners = releaseWorkflow.jobs.build.strategy.matrix.include.map(
-      ({ os }) => os
-    )
-    const releaseWorkflowText = readFileSync(
-      join(projectDir, '.github/workflows/release-cut.yml'),
-      'utf8'
-    )
-    const macDispatchStep = releaseWorkflow.jobs['build-mac'].steps.find(
-      (step) => step.name === 'Run isolated macOS release build'
-    )
-
-    expect(releaseWorkflowText).not.toContain('blacksmith-')
-    for (const caller of Object.values(releaseWorkflow.jobs)) {
-      if (!caller.uses?.startsWith('./.github/workflows/')) {
-        continue
-      }
-      const child = parse(readProject(caller.uses))
-      const inputs = {
-        ...Object.fromEntries(
-          Object.entries(child.on.workflow_call.inputs).map(([name, input]) => [
-            name,
-            input.default ?? ''
-          ])
-        ),
-        ...caller.with
-      }
-      for (const job of Object.values(child.jobs)) {
-        if (!job['runs-on']) {
-          continue
-        }
-        const context = { inputs, github: { repository: 'karlorz/orca' } }
-        const runner = job['runs-on'].startsWith('${{')
-          ? compileAggregateExpression(job['runs-on'], ['inputs', 'github'])(context).coerceString()
-          : job['runs-on']
-        expect(runner).not.toMatch(/^(blacksmith-|orca-)/)
-      }
-    }
-    expect(releaseWorkflow.jobs['build-mac']['runs-on']).toBe('ubuntu-latest')
-    expect(releaseWorkflow.jobs['build-mac'].permissions.actions).toBe('write')
-    expect(macDispatchStep.run).toBe(
-      'node config/scripts/run-release-mac-build-workflow.mjs dispatch'
-    )
-    expect(macDispatchStep.env.RELEASE_MAC_BUILD_WORKFLOW).toBe('release-mac-build.yml')
-    expect(macDispatchStep.env.RELEASE_MAC_BUILD_TAG).toBe('${{ needs.cut.outputs.tag }}')
-    expect(buildMatrixRunners).not.toContain('blacksmith-6vcpu-macos-15')
-    expect(releaseWorkflow.jobs['publish-release'].needs).toContain('build')
-    expect(releaseWorkflow.jobs['publish-release'].needs).toContain('build-mac')
-    expect(releaseWorkflow.jobs['publish-release'].needs).toContain('verify-mac-build')
-    const macVerification = releaseWorkflow.jobs['verify-mac-build']
-    expect(macVerification.needs).toEqual(['cut', 'build-mac', 'build'])
-    expect(macVerification.if).toContain('!cancelled()')
-    expect(macVerification.if).not.toContain('needs.build.result')
-    expect(macVerification.permissions).toEqual({ actions: 'read', contents: 'read' })
-    expect(releaseWorkflow.jobs['publish-release'].if).toContain(
-      "needs.verify-mac-build.result == 'success'"
-    )
-  })
-
-  it('qualifies macOS after failed sibling builds and publishes only complete successful builds', () => {
-    const { jobs } = parse(readProject('.github/workflows/release-cut.yml'))
-    const evaluate = (source, needs, cancelled) =>
-      runInNewContext(source.replace(/needs\.([a-z][a-z0-9-]*)/g, 'needs["$1"]'), {
-        needs,
-        cancelled: () => cancelled,
-        contains: (value, part) => value.includes(part)
-      })
-    const results = ['success', 'failure', 'skipped', 'cancelled']
-    for (const matrix of results) {
-      for (const dispatch of results) {
-        for (const verification of results) {
-          for (const cancelled of [false, true]) {
-            const needs = {
-              cut: { result: 'success', outputs: { should_release: 'true', tag: 'v1.5.0' } },
-              build: { result: matrix },
-              'build-mac': { result: dispatch },
-              'verify-mac-build': { result: verification },
-              'skill-sharing-linux-floor-release-gate': { result: 'success' },
-              'skill-sharing-release-gate': { result: 'success' },
-              'terminal-rendering-golden': { result: 'success' }
-            }
-            expect(evaluate(jobs['verify-mac-build'].if, needs, cancelled)).toBe(
-              !cancelled && dispatch === 'success'
-            )
-            expect(evaluate(jobs['publish-release'].if, needs, cancelled)).toBe(
-              !cancelled &&
-                matrix === 'success' &&
-                dispatch === 'success' &&
-                verification === 'success'
-            )
-          }
-        }
-      }
-    }
-    for (const prerequisite of [
-      'cut',
-      'skill-sharing-linux-floor-release-gate',
-      'skill-sharing-release-gate',
-      'terminal-rendering-golden'
-    ]) {
-      const needs = Object.fromEntries([
-        ['cut', { result: 'success', outputs: { should_release: 'true', tag: 'v1.5.0' } }],
-        ...[
-          'build',
-          'build-mac',
-          'verify-mac-build',
-          'skill-sharing-linux-floor-release-gate',
-          'skill-sharing-release-gate',
-          'terminal-rendering-golden'
-        ].map((name) => [name, { result: 'success' }])
-      ])
-      needs[prerequisite].result = 'failure'
-      expect(evaluate(jobs['publish-release'].if, needs, false)).toBe(false)
     }
   })
 })

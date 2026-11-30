@@ -19,11 +19,27 @@ describe('own-relay protocol path allowlist', () => {
       )
     ).toBe(true)
     expect(
-      pathMatchesOwnRelayProtocolAllowlist('src/shared/mobile-relay-phone-protocol.ts', config)
+      pathMatchesOwnRelayProtocolAllowlist(
+        'src/shared/remote-runtime/relay/mobile-relay-phone-protocol.ts',
+        config
+      )
     ).toBe(true)
     expect(
-      pathMatchesOwnRelayProtocolAllowlist('src/main/runtime/rpc/relay-transport.ts', config)
+      pathMatchesOwnRelayProtocolAllowlist(
+        'src/main/runtime/rpc/transports/relay-transport.ts',
+        config
+      )
     ).toBe(true)
+  })
+
+  it('matches relocated mobile pairing and encrypted relay owners', () => {
+    for (const path of [
+      'mobile/src/pairing/pre-profile-pairing-coordinator.ts',
+      'mobile/src/transport/encryption/mobile-relay-e2ee-link.ts',
+      'src/main/orca-profiles/cloud-session/profile-cloud-session-store.ts'
+    ]) {
+      expect(pathMatchesOwnRelayProtocolAllowlist(path, config)).toBe(true)
+    }
   })
 
   it('does not match SSH PTY daemon or hook-relay files', () => {

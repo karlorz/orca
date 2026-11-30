@@ -1,9 +1,9 @@
 import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalWebViewCommand } from './terminal-webview-messages'
-import { useTerminalWebViewController } from './use-terminal-webview-controller'
-import { TERMINAL_WRITE_FLUSH_WINDOW_MS } from './terminal-write-coalescer'
+import type { TerminalWebViewCommand } from './webview/terminal-webview-messages'
+import { useTerminalWebViewController } from './webview/use-terminal-webview-controller'
+import { TERMINAL_WRITE_FLUSH_WINDOW_MS } from './output-flow/terminal-write-coalescer'
 
 vi.mock('react-native', () => ({
   AppState: { currentState: 'active' },

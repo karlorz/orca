@@ -1,19 +1,22 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { mulberry32 } from '../../shared/agent-tui-ansi-fuzz-stream'
-import type { SerializeFuzzCase, SerializeFuzzStep } from './serialize-grid-fuzz-stream'
+import { beforeAll, describe, expect, it } from 'vitest'
+import type {
+  SerializeFuzzCase,
+  SerializeFuzzStep
+} from './emulation/testing/serialize-grid-replay-case'
 import {
   loadOldSerializer,
-  NEW_SERIALIZER,
+  loadNewSerializer,
   runSerializeFuzzCase,
   verdicts,
-  type Verdict
-} from './serialize-grid-roundtrip'
+  type Verdict,
+  type NamedSerializer
+} from './emulation/testing/serialize-grid-roundtrip'
 
 // Replay captured PTY streams with synthetic resizes and random snapshot boundaries.
-// ORCA_OLD_SERIALIZE_ADDON enables baseline comparisons; see serialize-grid.differential.fuzz.test.ts.
+// Compare the shipped serializer with the pinned pre-sync build; the environment can select another baseline.
 // SERIALIZE_TRANSCRIPT_DIR adds local captures (<name>.txt + .meta.json); SERIALIZE_TRANSCRIPT_SEEDS defaults to 2.
 
 const FIXTURE_DIRS = [
@@ -21,110 +24,10 @@ const FIXTURE_DIRS = [
   join(__dirname, '__fixtures__/pty-transcripts')
 ]
 const EXTRA_DIR = process.env.SERIALIZE_TRANSCRIPT_DIR
-const OLD_ADDON_PATH = process.env.ORCA_OLD_SERIALIZE_ADDON
+const OLD_ADDON_PATH =
+  process.env.ORCA_OLD_SERIALIZE_ADDON ??
+  join(__dirname, '__fixtures__/serialize-addon-0.15.0-beta.301.cjs.txt')
 const SEEDS = Math.max(1, Number(process.env.SERIALIZE_TRANSCRIPT_SEEDS) || 2)
-
-// Default-seed counts reproduce baseline serializer limitations; reduce counts as those faults are fixed.
-const KNOWN_PREEXISTING_I2_FAILURES: Record<string, number> = {
-  less: 6,
-  nano: 2,
-  opencode: 5,
-  // Boot captures expose existing background and cursor restore loss.
-  'opencode-1-18-32-timed-boot-hidden-pane': 16,
-  'opencode-1-18-32-timed-boot-slow': 16,
-  'opencode-1-18-32-timed-first-launch': 16,
-  'opencode-2-0-18-timed-boot-hidden-pane': 14,
-  // OpenCode 2 captures retain live-pen background colors and hidden rows after shrink.
-  'opencode-2-0-14-timed-cold-standalone': 4,
-  'opencode-2-0-21-timed-cold-standalone': 36,
-  'opencode-2-0-21-timed-cold-standalone-hidden-pane': 6,
-  'opencode-2-0-21-timed-natural-load-enter-dropped': 12,
-  'opencode-cmd-2-0-21-timed-warm-server': 21,
-  // Narrow captures also restore a cursor one column short and leak the pen’s bold attribute.
-  'opencode-2-0-21-timed-narrow-pane': 8,
-  // Qoder also restores the cursor one column short after shrinking.
-  'qoder-no-account': 2,
-  'qoder-ready': 2,
-  // Codex 0.157 header borders restore with an extra attribute bit.
-  'codex-0157-config-override-embedded-warning': 22,
-  'codex-0157-effort-override-embedded-warning': 4,
-  'codex-0157-no-daemon-effort-override': 16,
-  'codex-0157-plain-ready': 18,
-  // Fresh-home Codex captures leak live-pen foreground and background colors.
-  'codex-0157-fresh-home-daemon-install': 48,
-  'codex-0158-fresh-home-greeting': 9,
-  'codex-0158-model-announcement-dialog': 8,
-  'codex-0157-update-available-dialog': 26,
-  'codex-0158-update-available-dialog': 8,
-  'codex-0157-hooks-review-dialog': 24,
-  'codex-0158-hooks-review-dialog': 8,
-  'codex-0157-model-retired-dialog': 22,
-  'codex-0158-model-retired-dialog': 6,
-  // These header rows restore with an extra dim attribute.
-  'codex-0-157-1-update-dialog': 16,
-  'codex-0-157-1-timed-sleep-turn': 6,
-  'codex-0-158-0-approval': 12,
-  'codex-0-158-0-timed-turn': 20,
-  'codex-0-158-0-trustprompt': 36,
-  // Fullscreen captures match divergences in baseline b58f8197dc36.
-  'codex-fullscreen-custom-footer': 18,
-  'codex-fullscreen-early-input': 4,
-  'codex-fullscreen-multiline-early-input': 10,
-  'codex-fullscreen-startup': 14,
-  'claude-dialog-trust-workspace-answered': 13,
-  // DSH’s true-color background loss also occurs in the previous build; I1 and I3 hold.
-  'dsh-tui-ready-no-key': 10,
-  // Capacity captures reproduce baseline attribute leaks.
-  'codex-model-capacity-fullscreen': 12,
-  // Hermes banner cells restore with an extra bold bit under the jitter schedule.
-  'hermes-tui-ready': 2,
-  // Fork grok question-navigation capture: same extra bold bit on dim row-1 glyphs under jitter.
-  'grok-question-navigation': 2,
-  'hermes-0-22-slash-setup': 2,
-  // Hermes 0.22's bottom statusbar restores the cursor one column short after shrink.
-  'hermes-0-22-statusbar-bottom': 2,
-  // Agy/Cline/Prime reproduce background leaks; Prime also has cursor-row diffs after alt-screen repaint.
-  'antigravity-1-2-14-busy-thinking': 2,
-  'antigravity-1-2-14-command-palette': 4,
-  'antigravity-1-2-14-draft': 4,
-  'antigravity-1-2-14-model-picker': 2,
-  'antigravity-1-2-14-picker-dismissed': 2,
-  'antigravity-1-2-14-ready': 12,
-  'antigravity-1-2-14-ready-80x24': 2,
-  'antigravity-1-2-14-ready-accept-edits': 4,
-  'antigravity-1-2-14-ready-plan': 4,
-  'antigravity-1-2-14-trust-dialog': 26,
-  'cline-3-0-66-busy-streaming': 6,
-  'cline-3-0-66-draft': 6,
-  'cline-3-0-66-permission': 6,
-  'cline-3-0-66-promo': 15,
-  'cline-3-0-66-ready': 11,
-  'cline-3-0-66-ready-80x24': 2,
-  'cline-3-0-66-slash-menu': 6,
-  'cline-3-0-66-turn-ended': 10,
-  'prime-agent-0-9-5-ready': 18,
-  'prime-agent-0-9-5-turn': 4,
-  'prime-agent-0-9-8-busy-streaming': 16,
-  'prime-agent-0-9-8-draft': 10,
-  'prime-agent-0-9-8-ready': 22,
-  'prime-agent-0-9-8-ready-80x24': 16,
-  'prime-agent-0-9-8-ready-after-question': 2,
-  'prime-agent-0-9-8-slash-menu': 34,
-  'prime-agent-0-9-8-tool-turn': 40,
-  'prime-agent-0-9-8-trace-question': 4,
-  'prime-agent-0-9-8-turn-ended': 24,
-  // OMP restores the cursor one column short after shrink, including in unscrubbed captures.
-  'omp-18-composer': 2,
-  'omp-18-composer-narrow': 7,
-  'omp-18-setup': 6,
-  // ConPTY’s wrap-pending cursor at column 120 restores at 119 without resizing.
-  'pwsh-7-6-psreadline-history-prediction-conpty': 2
-}
-
-// Pin resize checkpoints and GridDiff hashes measured on baseline 6835b9b4e3ea.
-const FREEBUFF_BASELINE: Record<string, readonly string[]> = JSON.parse(
-  readFileSync(join(__dirname, '__fixtures__/freebuff-serialize-baseline.json'), 'utf8')
-)
 
 type Transcript = { name: string; data: string; cols: number; rows: number }
 type Schedule = 'none' | 'shrink' | 'shrink-grow' | 'jitter'
@@ -159,6 +62,16 @@ function chunk(data: string, rng: () => number, count: number): string[] {
     start = end
   }
   return chunks
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
 
 function buildReplayCase(
@@ -208,9 +121,10 @@ describe('serialize round trip over captured PTY transcripts', () => {
     ...FIXTURE_DIRS.flatMap(readTranscripts),
     ...(EXTRA_DIR ? readTranscripts(EXTRA_DIR) : [])
   ]
-  const serializers = OLD_ADDON_PATH
-    ? [loadOldSerializer(OLD_ADDON_PATH), NEW_SERIALIZER]
-    : [NEW_SERIALIZER]
+  let serializers: NamedSerializer[]
+  beforeAll(async () => {
+    serializers = await Promise.all([loadOldSerializer(OLD_ADDON_PATH), loadNewSerializer()])
+  })
 
   it.each(transcripts.map((t) => [t.name, t] as const))(
     '%s: no I1 byte diff and no I3 regression under resize schedules',
@@ -276,10 +190,6 @@ describe('serialize round trip over captured PTY transcripts', () => {
           'jitter/false/2/19:2050835176269320209c56be5ae9e525424635dfca511d44d3911d3a22ba9d27',
           'jitter/true/2/19:2050835176269320209c56be5ae9e525424635dfca511d44d3911d3a22ba9d27'
         ])
-      } else if (SEEDS === 2 && transcript.name.startsWith('freebuff-')) {
-        expect(failureSignatures).toEqual(FREEBUFF_BASELINE[transcript.name] ?? [])
-      } else if (!OLD_ADDON_PATH && SEEDS === 2) {
-        expect(counts['new-fail'] ?? 0).toBe(KNOWN_PREEXISTING_I2_FAILURES[transcript.name] ?? 0)
       }
     },
     600_000

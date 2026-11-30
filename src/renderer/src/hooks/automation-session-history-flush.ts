@@ -9,7 +9,7 @@ export async function waitForAutomationSessionHistoryFlush(
   if (!paneKey) {
     return
   }
-  const agent = useAppStore.getState().agentStatusByPaneKey?.[paneKey]?.agentType
+  const agent = useAppStore.getState().agentStatusByPaneKey?.get(paneKey)?.agentType
   if (agent !== 'claude') {
     return
   }

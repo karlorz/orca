@@ -1,9 +1,9 @@
 import path from 'node:path'
 import {
   appImageNamespaceKey,
-  readAppImageSourceOfNamespace,
+  readAppImageSourceOfNamespaceAsync,
   resolveAppImageGenerationOfExecutable
-} from '../shared/appimage-cache-identity'
+} from '../shared/desktop-distribution/appimage/appimage-cache-identity'
 
 type HomeAppImageInput = {
   platform: string
@@ -38,9 +38,9 @@ export function isEnsureManagedHomeAppImage(input: HomeAppImageInput): boolean {
 }
 
 /** Cached desktop launches can lose the launcher's opt-in and AppImage environment. */
-export function resolveEnsureManagedHomeAppImage(
+export async function resolveEnsureManagedHomeAppImage(
   input: HomeAppImageInput & { execPath: string }
-): string | null {
+): Promise<string | null> {
   if (isEnsureManagedHomeAppImage(input)) {
     return input.appImagePath ?? null
   }
@@ -56,7 +56,10 @@ export function resolveEnsureManagedHomeAppImage(
   if (!generation) {
     return null
   }
-  const source = readAppImageSourceOfNamespace(generation.cacheRootPath, generation.namespaceKey)
+  const source = await readAppImageSourceOfNamespaceAsync(
+    generation.cacheRootPath,
+    generation.namespaceKey
+  )
   const defaultImage = path.join(
     input.homeDirectory,
     '.local',

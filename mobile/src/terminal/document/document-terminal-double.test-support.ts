@@ -7,7 +7,16 @@ export function terminalDocumentDouble() {
   const terminal: TerminalDocumentTerminal = {
     cols: 80,
     rows: 24,
-    options: { theme: {}, minimumContrastRatio: 3, fontSize: 13 },
+    options: {
+      theme: {},
+      minimumContrastRatio: 3,
+      fontSize: 13,
+      fontFamily: 'monospace',
+      fontWeight: 'normal',
+      fontWeightBold: 'bold',
+      lineHeight: 1,
+      scrollback: 1000
+    },
     buffer: {
       active: {
         length: 1,
@@ -21,7 +30,7 @@ export function terminalDocumentDouble() {
     get element() {
       return openedOn
     },
-    unicode: { activeVersion: '6' },
+    unicode: { activeVersion: '6', register() {}, versions: ['6'] },
     write(_data: string, callback?: () => void) {
       callback?.()
     },

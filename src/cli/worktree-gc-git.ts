@@ -1,11 +1,11 @@
 import path from 'node:path'
 import { runProcess } from '@orca/process-host'
-import { GitCapabilityCache } from '../shared/git-capability-cache'
+import { GitCapabilityCache } from '../shared/git/commands/git-capability-cache'
 import {
   hasUnsupportedRevParsePathFormatEcho,
   isUnsupportedRevParsePathFormatError
-} from '../shared/git-worktree-command-capabilities'
-import { parseWorktreeList } from '../shared/git-worktree-porcelain-parser'
+} from '../shared/git/worktrees/git-worktree-command-capabilities'
+import { parseWorktreeList } from '../shared/git/worktrees/git-worktree-porcelain-parser'
 import type { GitWorktreeInfo } from '../shared/worktree/types'
 import type { WorktreeGcGitResult, WorktreeGcGitRunner } from './worktree-gc-model'
 

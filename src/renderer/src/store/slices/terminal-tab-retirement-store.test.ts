@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session-resume'
+import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 
 const mockKill = vi.fn().mockResolvedValue(undefined)
 const mockRuntimeCall = vi.fn().mockResolvedValue({
@@ -20,21 +20,18 @@ vi.stubGlobal('window', {
 import {
   capturedPanesByTabId,
   parkedWatchersByTabId
-} from '@/components/terminal-pane/terminal-parked-watcher-registry'
-import {
-  createTestStore,
-  makeWorktree,
-  makeTab,
-  makeTabGroup,
-  makeUnifiedTab,
-  seedStore
-} from './store-test-helpers'
+} from '@/components/terminal-pane/parking/output-watchers/terminal-parked-watcher-registry'
+import { createTestStore, seedStore } from '../testing/app-store-test-fixture'
+import { makeWorktree } from './worktrees/worktree.test-fixture'
+import { makeTab } from '../terminals/testing/terminal-tab.test-fixture'
+import { makeTabGroup, makeUnifiedTab } from './tabs/tab-group.test-fixture'
+import { AcceptedAgentStatuses } from './agent-status/status-ownership/accepted-agent-statuses'
 
 function createRetirementStore() {
   const store = createTestStore()
   seedStore(store, {
     worktreesByRepo: {
-      repo1: [makeWorktree({ id: 'wt-1', repoId: 'repo1', path: '/repo/wt-1' })]
+      repo1: [makeWorktree({ id: 'wt-1', repoId: 'repo1', hostId: 'local', path: '/repo/wt-1' })]
     }
   })
   return store
@@ -249,20 +246,24 @@ describe('terminal tab retirement store boundary', () => {
           ptyIdsByLeafId: { 'leaf-1': 'pty-live' }
         }
       },
-      agentStatusByPaneKey: {
-        'tab-1:leaf-1': {
-          state: 'working',
-          prompt: 'ping',
-          updatedAt: 1,
-          stateStartedAt: 1,
-          stateHistory: [],
-          agentType: 'claude',
-          paneKey: 'tab-1:leaf-1',
-          tabId: 'tab-1',
-          worktreeId: 'wt-1',
-          providerSession: { key: 'session_id', id: 'sess-live' }
-        }
-      }
+      agentStatusByPaneKey: new AcceptedAgentStatuses(
+        new Map(
+          Object.entries({
+            'tab-1:leaf-1': {
+              state: 'working',
+              prompt: 'ping',
+              updatedAt: 1,
+              stateStartedAt: 1,
+              stateHistory: [],
+              agentType: 'claude',
+              paneKey: 'tab-1:leaf-1',
+              tabId: 'tab-1',
+              worktreeId: 'wt-1',
+              providerSession: { key: 'session_id', id: 'sess-live' }
+            }
+          })
+        )
+      )
     })
 
     store.getState().closeTab('tab-1')
@@ -305,20 +306,24 @@ describe('terminal tab retirement store boundary', () => {
           ptyIdsByLeafId: { 'leaf-1': 'pty-unified-only' }
         }
       },
-      agentStatusByPaneKey: {
-        'terminal-tab-1:leaf-1': {
-          state: 'working',
-          prompt: 'ping',
-          updatedAt: 1,
-          stateStartedAt: 1,
-          stateHistory: [],
-          agentType: 'claude',
-          paneKey: 'terminal-tab-1:leaf-1',
-          tabId: 'terminal-tab-1',
-          worktreeId: 'wt-1',
-          providerSession: { key: 'session_id', id: 'sess-unified' }
-        }
-      }
+      agentStatusByPaneKey: new AcceptedAgentStatuses(
+        new Map(
+          Object.entries({
+            'terminal-tab-1:leaf-1': {
+              state: 'working',
+              prompt: 'ping',
+              updatedAt: 1,
+              stateStartedAt: 1,
+              stateHistory: [],
+              agentType: 'claude',
+              paneKey: 'terminal-tab-1:leaf-1',
+              tabId: 'terminal-tab-1',
+              worktreeId: 'wt-1',
+              providerSession: { key: 'session_id', id: 'sess-unified' }
+            }
+          })
+        )
+      )
     })
 
     store.getState().closeTab('terminal-tab-1')

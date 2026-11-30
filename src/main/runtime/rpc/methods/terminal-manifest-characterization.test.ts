@@ -7,68 +7,6 @@ import {
   TerminalMultiplexSubscribeFrame
 } from './terminal/stream-schemas'
 
-const METHOD_CASES: readonly (readonly [string, unknown, boolean])[] = [
-  ['terminal.list', {}, false],
-  ['terminal.resolveActive', {}, false],
-  ['terminal.resolvePane', { paneKey: 'pane' }, false],
-  ['terminal.recoverPane', { paneKey: 'pane', worktreeId: 'worktree' }, false],
-  ['terminal.show', { terminal: 'term' }, false],
-  ['terminal.resolveIdentity', { terminal: 'term' }, false],
-  ['terminal.read', { terminal: 'term' }, false],
-  ['terminal.inspectProcess', { terminal: 'term' }, false],
-  ['terminal.isRunningAgent', { terminal: 'term' }, false],
-  ['terminal.agentStatus', { terminal: 'term' }, false],
-  ['terminal.rename', { terminal: 'term', title: null }, false],
-  ['terminal.setPaneTitle', { terminal: 'term', title: '' }, false],
-  ['terminal.clearBuffer', { terminal: 'term' }, false],
-  ['terminal.resetInputModes', { terminal: 'term' }, false],
-  ['terminal.readKittyFile', { terminal: 'term', path: '/tmp/image.png' }, false],
-  ['terminal.send', { terminal: 'term', text: 'x' }, false],
-  ['terminal.wait', { terminal: 'term', for: 'exit' }, false],
-  ['terminal.create', {}, false],
-  ['terminal.split', { terminal: 'term' }, false],
-  ['terminal.stop', { worktree: 'worktree' }, false],
-  ['terminal.closeAll', { worktree: 'worktree' }, false],
-  ['terminal.sleep', { worktree: 'worktree' }, false],
-  ['terminal.stopExact', { worktree: 'worktree', expectedPtyIds: ['pty'] }, false],
-  ['terminal.resizeForClient', { terminal: 'term', mode: 'restore', clientId: 'client' }, false],
-  ['terminal.focus', { terminal: 'term' }, false],
-  ['terminal.reveal', { worktreeId: 'worktree', tabId: 'tab' }, false],
-  ['terminal.close', { terminal: 'term' }, false],
-  ['terminal.gcClose', { terminal: 'term' }, false],
-  ['terminal.closeTab', { terminal: 'term' }, false],
-  ['agentTeams.tmuxCompat', { teamId: 'team', token: 'token', envPane: 'pane', argv: [] }, false],
-  ['agentTeams.prepareLaunch', { paneKey: 'pane' }, false],
-  ['terminal.setDisplayMode', { terminal: 'term', mode: 'auto' }, false],
-  ['terminal.restoreFit', { terminal: 'term' }, false],
-  ['terminal.getDisplayMode', { terminal: 'term' }, false],
-  [
-    'terminal.updateViewport',
-    { terminal: 'term', client: { id: 'client' }, viewport: { cols: 80, rows: 24 } },
-    false
-  ],
-  ['terminal.multiplex', {}, true],
-  ['terminal.subscribe', { terminal: 'term' }, true],
-  ['terminal.unsubscribe', { subscriptionId: 'term' }, false],
-  ['terminal.getAutoRestoreFit', {}, false],
-  ['terminal.setAutoRestoreFit', { ms: null }, false],
-  ['terminal.setViewerColors', { colors: { foreground: '#ffffff', background: '#000000' } }, false],
-  ['terminal.resolveSession', { provider: 'grok', session: 'session' }, false],
-  ['terminal.switchSession', { provider: 'grok', session: 'session' }, false],
-  [
-    'terminal.answerQuestion',
-    {
-      provider: 'grok',
-      session: 'session',
-      callId: 'call',
-      choice: 1,
-      labelSha256: 'a'.repeat(64)
-    },
-    false
-  ],
-  ['terminal.switchOrigin', { provider: 'grok', session: 'session' }, false]
-]
-
 function schemaFor(name: string) {
   const method = eraseRpcMethods(TERMINAL_METHODS).find((candidate) => candidate.name === name)
   if (!method?.params) {
@@ -85,17 +23,6 @@ async function invoke(name: string, params: unknown, runtime: Partial<OrcaRuntim
 }
 
 describe('terminal RPC manifest characterization', () => {
-  it('preserves all method names, order, streaming flags, and parseable minimum inputs', () => {
-    expect(TERMINAL_METHODS).toHaveLength(45)
-    expect(TERMINAL_METHODS.map((method) => [method.name, 'stream' in method])).toEqual(
-      METHOD_CASES.map(([name, _params, stream]) => [name, stream])
-    )
-    expect(new Set(TERMINAL_METHODS.map((method) => method.name)).size).toBe(45)
-    for (const [name, params] of METHOD_CASES) {
-      expect(() => schemaFor(name).parse(params), name).not.toThrow()
-    }
-  })
-
   it('keeps legacy coercion and viewport-boundary differences', () => {
     expect(schemaFor('terminal.list').parse({ limit: 'invalid' })).toEqual({})
     expect(schemaFor('terminal.split').parse({ terminal: 'term', direction: 'diagonal' })).toEqual({

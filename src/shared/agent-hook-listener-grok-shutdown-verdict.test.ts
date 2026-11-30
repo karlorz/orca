@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeHookPayload } from './agent-hook-listener'
+import { normalizeHookPayload } from './agent-hook-listener/normalization/normalize-hook-payload'
 import { createHookListenerState } from './agent-hook-listener/listener-state'
-import { PANE_KEY } from './agent-hook-listener-test-harness'
+const PANE_KEY = 'tab:11111111-1111-4111-8111-111111111111'
 
 describe('Grok shutdown preserves the finished turn verdict', () => {
   it.each(['StopFailure', 'StopCancelled'])(

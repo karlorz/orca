@@ -4,13 +4,14 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AutomationRun } from '../../../../shared/automations-types'
-import { AutomationRunDetailsPage } from './AutomationRunDetailsPage'
-import type { AutomationRunViewState } from './automation-run-view-state'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { AutomationRunDetailsPage } from './runs/AutomationRunDetailsPage'
+import type { AutomationRunViewState } from './runs/automation-run-view-state'
 
 const viewStateMock = vi.hoisted(() => ({ current: null as AutomationRunViewState | null }))
 
-vi.mock('./use-automation-run-live-view-state', () => ({
-  useAutomationRunLiveViewState: () => viewStateMock.current
+vi.mock('./runs/use-full-automation-run', () => ({
+  useFullAutomationRun: (run: AutomationRun) => ({ run, loading: false, notice: null })
 }))
 
 // These fixtures exercise markdown without rendering diagrams.
@@ -20,7 +21,9 @@ const boundaryMocks = vi.hoisted(() => ({
   })
 }))
 
-vi.mock('@/components/sidebar/CommentMermaidBlock', () => ({ default: boundaryMocks.mermaid }))
+vi.mock('@/components/comment-markdown/CommentMermaidBlock', () => ({
+  default: boundaryMocks.mermaid
+}))
 
 const run: AutomationRun = {
   id: 'run-1',
@@ -47,17 +50,34 @@ const run: AutomationRun = {
 function renderPage(viewState: AutomationRunViewState): void {
   viewStateMock.current = viewState
   render(
-    <AutomationRunDetailsPage
-      automation={null}
-      run={run}
-      relativeNow={1}
-      workspaceDisplay={null}
-      canRerun={false}
-      isRerunPending={false}
-      onRerun={() => {}}
-      onOpenWorkspace={() => {}}
-      onBack={() => {}}
-    />
+    <TooltipProvider>
+      <AutomationRunDetailsPage
+        automation={null}
+        run={run}
+        relativeNow={1}
+        nav={null}
+        runs={[run]}
+        history={{
+          automationId: run.automationId,
+          rowKey: null,
+          ownerKey: null,
+          authority: null,
+          navigation: null,
+          reloadToken: 0,
+          runs: [run],
+          notice: null
+        }}
+        hostLabel="This Mac"
+        workspaceName={viewState.canOpen ? viewState.actionLabel : null}
+        workspaceActionLabel={viewState.canOpen ? viewState.actionLabel : null}
+        canRerun={false}
+        isRerunPending={false}
+        onRerun={() => {}}
+        onOpenWorkspace={() => {}}
+        onReviewSetup={() => {}}
+        onSelectRun={() => {}}
+      />
+    </TooltipProvider>
   )
 }
 

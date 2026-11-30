@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { AgentHookServer } from './server'
-import { normalizeHookPayload } from '../../shared/agent-hook-listener'
+import { normalizeHookPayload } from '../../shared/agent-hook-listener/normalization/normalize-hook-payload'
 import type { AgentHookEventPayload } from '../../shared/agent-hook-listener/listener-event'
 import type { GrokSessionTerminalOwner } from '../../shared/grok-session-binding'
 

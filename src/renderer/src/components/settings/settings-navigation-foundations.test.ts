@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import type { SpeechModelState } from '../../../../shared/speech-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import type { SpeechModelState } from '../../../../shared/speech/speech-types'
 import { MAC_SYSTEM_SPEECH_MODEL_ID } from '../../../../shared/voice-dictation-selection'
-import { hasReadyVoiceModel } from './settings-navigation-foundations'
+import { hasReadyVoiceModel } from './navigation/settings-navigation-foundations'
 
 describe('hasReadyVoiceModel', () => {
   it('returns true when useMacSpeech is true and mac-system-speech is ready even if another model is not ready', () => {

@@ -1,5 +1,5 @@
-import type { AgentStateHistoryEntry } from '../../../shared/agent-status-types'
-import { mainAgentStatusEqual } from '../../../shared/main-agent-status'
+import type { AgentStateHistoryEntry } from '../../../shared/agent-status/lifecycle/agent-state-history'
+import { mainAgentStatusEqual } from '../../../shared/agent-status/lifecycle/main-agent-status'
 
 export function getAgentStateHistoryOverlap(
   previous: AgentStateHistoryEntry[],

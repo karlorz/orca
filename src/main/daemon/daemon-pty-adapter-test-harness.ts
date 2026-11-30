@@ -2,11 +2,11 @@ import { vi } from 'vitest'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DaemonPtyAdapter } from './daemon-pty-adapter'
-import { DaemonServer } from './daemon-server'
-import { getDaemonSocketPath } from './daemon-spawner'
-import type { SubprocessHandle } from './session-subprocess-handle'
-import type { DaemonFileLog } from './daemon-file-log'
+import { DaemonPtyAdapter } from './providers/adapter/daemon-pty-adapter'
+import { DaemonServer } from './server/daemon-server'
+import { getDaemonSocketPath } from './launch/daemon-spawner'
+import type { SubprocessHandle } from './sessions/session-subprocess-handle'
+import type { DaemonFileLog } from './observability/daemon-file-log'
 
 export type SpawnSubprocess = ConstructorParameters<typeof DaemonServer>[0]['spawnSubprocess']
 
@@ -43,9 +43,13 @@ export function createMockSubprocess(dataOnSubscribe?: string): SubprocessHandle
     resize: vi.fn(),
     pause: vi.fn<() => void>(),
     resume: vi.fn<() => void>(),
-    kill: vi.fn(() => setTimeout(() => onExitCb?.(0), 5)),
+    kill: vi.fn(() => {
+      setTimeout(() => onExitCb?.(0), 5)
+    }),
     terminateOwnedTree: () => 'unavailable' as const,
-    forceKill: vi.fn(() => setTimeout(() => onExitCb?.(137), 5)),
+    forceKill: vi.fn(() => {
+      setTimeout(() => onExitCb?.(137), 5)
+    }),
     signal: vi.fn(),
     onData(cb) {
       onDataCb = cb

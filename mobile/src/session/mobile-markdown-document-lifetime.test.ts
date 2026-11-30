@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { hookMount, performHookAction } from '../test-support/rpc-recording/hook-mount'
-import { mountFixture } from '../test-support/rpc-recording/recorder-fixture-shape'
-import type { RpcResponse } from '../transport/types'
-import type { MarkdownDocState, MobileSessionTab } from './mobile-session-route-types'
-import { useMobileSessionDocumentReaders } from './use-mobile-session-document-readers'
-import { useMobileSessionCloseActions } from './use-mobile-session-close-actions'
+import {
+  hookMount,
+  performHookAction
+} from '../test-support/rpc-recording/react-mounting/hook-mount'
+import { mountFixture } from '../test-support/rpc-recording/react-mounting/recorder-fixture-shape'
+import type { RpcResponse } from '../transport/rpc/rpc-wire-types'
+import type { MobileSessionTab } from './tabs/mobile-session-tabs'
+import type { MarkdownDocState } from '../files/session-documents/session-document-state'
+import { useMobileSessionDocumentReaders } from '../files/session-documents/use-mobile-session-document-readers'
+import { useMobileSessionCloseActions } from './tabs/use-mobile-session-close-actions'
 
 type ReaderScope = Parameters<typeof useMobileSessionDocumentReaders>[0]
 type CloseScope = Parameters<typeof useMobileSessionCloseActions>[0]
@@ -28,7 +32,10 @@ function mountDocuments(readReply: () => Promise<RpcResponse>) {
   const client = {
     sendRequest: vi.fn(async (method: string): Promise<RpcResponse> =>
       method === 'markdown.readTab' || method === 'files.read' ? readReply() : closeReply()
-    )
+    ),
+    getState: () => 'connected' as const,
+    onStateChange: () => () => {},
+    getLastConnectedAt: () => 0
   }
   let readers: ReturnType<typeof useMobileSessionDocumentReaders> | undefined
   let close: ReturnType<typeof useMobileSessionCloseActions> | undefined
@@ -48,20 +55,35 @@ function mountDocuments(readReply: () => Promise<RpcResponse>) {
     )
     close = useMobileSessionCloseActions(
       mountFixture<CloseScope>({
+        hostId: 'host-1',
         worktreeId: 'folder-workspace',
         client,
         sessionTabsRef: tabs,
         setSessionTabs: () => {},
         setFileDocs: () => {},
         setMarkdownDocs: setDocs,
-        reconcileBufferedDraftsRef: { current: () => {} },
         closedTabTombstonesRef: { current: new Map() },
         activeSessionTabIdRef: { current: null },
         selectedSessionTabIdRef: { current: null },
         activeSessionTabTypeRef: { current: null },
         activeHandleRef: { current: null },
         setActiveSessionTabId: () => {},
-        setActiveHandle: () => {}
+        setActiveHandle: () => {},
+        setTerminals: () => {},
+        terminalsRef: { current: [] },
+        forgetLastSessionTab: () => {},
+        closingTerminalTabsRef: { current: new Set() },
+        terminalRowHandlesRef: { current: new Map() },
+        terminalRefs: { current: new Map() },
+        pendingSelectionRef: { current: null },
+        pendingBrowserFocusPageIdRef: { current: null },
+        unsubscribeTerminal: () => {},
+        subscribeToTerminal: () => true,
+        scheduleDelayedAction: () => {},
+        fetchTerminals: async () => true,
+        showToast: () => {},
+        switchSessionTab: () => {},
+        switchSessionTabRef: { current: null }
       })
     )
   })

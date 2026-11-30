@@ -6,6 +6,9 @@ import VoiceSettingsScreen from './voice-settings-screen'
 import type { VoiceSettingsOperations } from './voice-settings-operations'
 import { findAllByHostType } from '../test-support/react-test-renderer-host-nodes'
 
+vi.hoisted(() => {
+  Object.assign(globalThis, { __DEV__: false })
+})
 vi.mock('react-native', () => ({
   View: 'View',
   Text: 'Text',
@@ -16,15 +19,32 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (value: unknown) => value, hairlineWidth: 1 },
   AppState: { addEventListener: () => ({ remove() {} }) }
 }))
+vi.mock('expo-network', () => ({
+  addNetworkStateListener: () => ({ remove() {} }),
+  getIpAddressAsync: async () => '',
+  getNetworkStateAsync: async () => ({}),
+  NetworkStateType: {}
+}))
 vi.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: 'SafeAreaView',
   useSafeAreaInsets: () => ({ top: 0, bottom: 0 })
 }))
 vi.mock('expo-router', () => ({
   useFocusEffect: (callback: () => void) => useEffect(callback, [callback])
 }))
 vi.mock('lucide-react-native', () => ({ ChevronLeft: 'Icon', ChevronRight: 'Icon' }))
-vi.mock('../components/BottomDrawer', () => ({ BottomDrawer: () => null }))
-vi.mock('../components/VoiceModelList', () => ({ VoiceModelList: () => null }))
+vi.mock('../components/bottom-drawer/BottomDrawer', () => ({ BottomDrawer: () => null }))
+vi.mock('../components/controls/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('../components/list/SwipeRowActions', () => ({ SwipeRowActions: 'SwipeRowActions' }))
+vi.mock('../host-update-notice/HostUpdateNotice', () => ({ HostUpdateNotice: 'HostUpdateNotice' }))
+vi.mock('./voice-transcribe-on-section', () => ({ VoiceTranscribeOnSection: () => null }))
+vi.mock('./settings-screen-frame', () => ({
+  SettingsScreen: ({ children, overlays }: { children?: unknown; overlays?: unknown }) =>
+    createElement('View', null, children, overlays),
+  SettingsSection: ({ children }: { children?: unknown }) => createElement('View', null, children),
+  SettingsNote: ({ children }: { children?: unknown }) => createElement('Text', null, children)
+}))
+vi.mock('../dictation/setup/VoiceModelList', () => ({ VoiceModelList: () => null }))
 vi.mock('../dictation/use-dictation-setup-poller', () => ({
   useDictationSetupPoller: ({ refresh }: { refresh: () => Promise<unknown> }) => {
     useEffect(() => {
@@ -174,11 +194,11 @@ describe('shared settings screen state', () => {
         createElement(VoiceSettingsScreen, { operations, focused: true, onBack: vi.fn() })
       )
     })
-    const macSwitch = () => renderer.root.findByProps({ testID: 'voice-use-mac-speech' }).props
+    const macSwitch = () => renderer.root.findByProps({ testID: 'voice-mac-speech' }).props
     const modelPicker = () => renderer.root.findByProps({ testID: 'voice-model-picker' }).props
     expect(macSwitch().value).toBe(false)
-    expect(macSwitch().disabled).toBe(false)
-    expect(modelPicker().disabled).toBe(false)
+    expect(macSwitch().disabled).toBeFalsy()
+    expect(modelPicker().disabled).toBeFalsy()
 
     await act(async () => {
       macSwitch().onValueChange(true)

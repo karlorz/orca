@@ -1,31 +1,65 @@
-import './orca-runtime-test-lifecycle.spec'
-import { describe, expect, it, vi } from 'vitest'
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-ipc-payload'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { setRuntimeDesktopSurface } from './construction/runtime-desktop-surface'
+import { bindPaneFirst } from './terminal/layout/bind-first-pane.test-fixture'
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-30T00:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  setRuntimeDesktopSurface(null)
+})
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import {
   AgentStatusObservedPaneIdentities,
   recordObservedAgentStatusPaneIdentity
-} from './agent-status-observed-pane-identity'
-import { OrcaRuntimeService } from './orca-runtime-test-mocks.spec'
-import { createMobileCreateTestNotifier } from './orca-runtime-test-scenario-builders.spec'
+} from './terminal/identity/agent-status-observed-pane-identity'
+import { OrcaRuntimeService } from './orca-runtime'
 import {
-  store,
+  createMobileCreateTestNotifier,
+  makeRuntimeStoreWithWorkspaceSession,
+  makeWorkspaceSessionWithHeadlessTerminal,
   TEST_WORKTREE_ID,
   TEST_WORKTREE_PATH,
   HEADLESS_LEAF_ID
-} from './orca-runtime-test-fixtures.spec'
+} from './terminal/focus/session-owner-runtime.test-fixture'
 
 async function makeOriginRuntime() {
+  const { runtimeStore: store } = makeRuntimeStoreWithWorkspaceSession(
+    makeWorkspaceSessionWithHeadlessTerminal()
+  )
+  setRuntimeDesktopSurface({
+    showNotification: () => false,
+    hasWindow: () => true,
+    hasLiveRenderer: () => true,
+    sendToWindow: () => true,
+    requestRenderer: () => Promise.reject(new Error('unexpected renderer request'))
+  })
   const rows: AgentStatusIpcPayload[] = []
   const observed = new AgentStatusObservedPaneIdentities()
   const runtime = new OrcaRuntimeService(store, undefined, {
     getAgentStatusSnapshot: () => rows,
     readObservedAgentStatusPaneIdentity: (paneKey) => observed.read(paneKey)
   })
+  Object.assign(runtime, {
+    resolveGitWorktreeSelector: vi.fn(async (selector: string) => {
+      expect(selector).toBe(`id:${TEST_WORKTREE_ID}`)
+      return { id: TEST_WORKTREE_ID, git: { path: TEST_WORKTREE_PATH } }
+    })
+  })
   const tabId = 'origin-tab'
   const ptyId = 'origin-pty'
   const incarnationId = 'origin-incarnation'
   const paneKey = `${tabId}:${HEADLESS_LEAF_ID}`
   runtime.attachWindow(1)
+  bindPaneFirst(runtime, {
+    worktreeId: TEST_WORKTREE_ID,
+    ptyId,
+    tabId,
+    leafId: HEADLESS_LEAF_ID,
+    incarnationId
+  })
   runtime.registerPty(ptyId, TEST_WORKTREE_ID, null, {
     tabId,
     leafId: HEADLESS_LEAF_ID,
@@ -55,9 +89,9 @@ async function makeOriginRuntime() {
     agentType: 'grok',
     prompt: 'Origin probe',
     state: 'done',
-    stateStartedAt: Date.now(),
-    receivedAt: Date.now(),
-    evidenceObservedAt: Date.now(),
+    stateStartedAt: Date.parse('2026-11-30T00:00:00Z'),
+    receivedAt: Date.parse('2026-11-30T00:00:00Z'),
+    evidenceObservedAt: Date.parse('2026-11-30T00:00:00Z'),
     providerSession: { key: 'session_id', id: 'origin-session' },
     terminalHandle: terminal.handle,
     observation: {
@@ -66,7 +100,7 @@ async function makeOriginRuntime() {
       authorityId: 'test-host',
       incarnation: 1,
       revision: 1,
-      observedAt: Date.now()
+      observedAt: Date.parse('2026-11-30T00:00:00Z')
     }
   })
   recordObservedAgentStatusPaneIdentity(
@@ -76,8 +110,8 @@ async function makeOriginRuntime() {
       connectionId: null,
       worktreeId: TEST_WORKTREE_ID,
       providerSession: { key: 'session_id', id: 'origin-session' },
-      receivedAt: Date.now(),
-      stateStartedAt: Date.now(),
+      receivedAt: Date.parse('2026-11-30T00:00:00Z'),
+      stateStartedAt: Date.parse('2026-11-30T00:00:00Z'),
       payload: { state: 'done', prompt: 'Origin probe', agentType: 'grok' }
     },
     runtime

@@ -3,13 +3,14 @@ import type * as ExecCommandModule from './remote-exec/remote-exec-command'
 import type * as RecordFile from '../managed-server/install/orcad-remote-record-file'
 import type * as InstallLock from '../managed-server/install/remote-install-lock'
 import type * as VersionedInstall from '../managed-server/install/remote-versioned-install'
-import type * as ShellArgumentQuoting from '../../shared/shell-argument-quoting'
+import type * as ShellArgumentQuoting from '../../shared/shell/launch/shell-argument-quoting'
 
+import type * as OrcadRemotePreflight from '../managed-server/install/orcad-remote-preflight'
 vi.mock('./remote-exec/remote-exec-command', async (importOriginal) => ({
   ...(await importOriginal<typeof ExecCommandModule>()),
   execCommand: vi.fn()
 }))
-vi.mock('../../shared/shell-argument-quoting', async (importOriginal) => ({
+vi.mock('../../shared/shell/launch/shell-argument-quoting', async (importOriginal) => ({
   ...(await importOriginal<typeof ShellArgumentQuoting>()),
   quotePosixShell: (s: string) => `'${s}'`
 }))
@@ -26,20 +27,24 @@ vi.mock('../managed-server/install/remote-versioned-install', async (importOrigi
   readLocalFullVersion: () => '0.2.0+bb01'
 }))
 vi.mock('../managed-server/install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() }))
-vi.mock('../managed-server/install/orcad-remote-preflight', () => ({
-  preflightInstalledOrcad: vi.fn()
+vi.mock('../managed-server/install/orcad-remote-preflight', async (importOriginal) => ({
+  ...(await importOriginal<typeof OrcadRemotePreflight>()),
+  preflightInstalledOrcad: vi.fn(async () => ({ liveDaemonProtocols: [] }))
 }))
-vi.mock('./orcad-local-build-hash', () => ({
+vi.mock('../managed-server/install/orcad-local-build-hash', () => ({
   computeLocalOrcadBuildHash: () => 'abc123def4567890'
 }))
 
 import { execCommand } from './remote-exec/remote-exec-command'
-import { acquireInstallLock } from '../managed-server/install/remote-install-lock'
+import {
+  RemoteInstallLockBusyError,
+  acquireInstallLock
+} from '../managed-server/install/remote-install-lock'
 import { writeAtomicOrcadRemoteRecord } from '../managed-server/install/orcad-remote-record-file'
-import { deployOrcad } from './orcad-remote-deploy'
-import { getRemoteHostPlatform } from './ssh-remote-platform'
-import { ORCAD_SNAPSHOT_SPACE_INSUFFICIENT_CODE } from './orcad-snapshot-room'
-import { isSnapshotCaptureCommand } from './orcad-snapshot-capture-command'
+import { deployOrcad } from '../managed-server/install/orcad-remote-deploy'
+import { getRemoteHostPlatform } from './remote-host/ssh-remote-platform'
+import { ORCAD_SNAPSHOT_SPACE_INSUFFICIENT_CODE } from '../managed-server/host-state/orcad-snapshot-room'
+import { isSnapshotCaptureCommand } from '../managed-server/activation/testing/orcad-snapshot-capture-command'
 import { OrcadFenceLostError } from '../managed-server/activation/orcad-activation-fence-scope'
 import {
   emptyOrcadActivationRecord,
@@ -87,9 +92,6 @@ beforeEach(() => {
   host = FakeOrcadHost.deployedOld()
   vi.mocked(acquireInstallLock).mockImplementation(async (_conn, dir, _host, options) => {
     if (!host.acquireFence(options)) {
-      const { RemoteInstallLockBusyError } = await vi.importActual<typeof InstallLock>(
-        '../managed-server/install/remote-install-lock'
-      )
       throw new RemoteInstallLockBusyError(dir, 0)
     }
   })

@@ -1,6 +1,6 @@
 // Hook-payload provider session parsing, split from agent-session-resume.ts (max-lines); re-exported there.
-import type { AgentHookSource } from './agent-hook-relay'
-import type { AgentProviderSessionMetadata } from './agent-session-resume'
+import type { AgentHookSource } from './agent-hook-listener/transport/agent-hook-relay'
+import type { AgentProviderSessionMetadata } from './agent-session/lifecycle/agent-session-resume'
 
 const PROVIDER_SESSION_ID_MAX_LENGTH = 512
 
@@ -82,7 +82,6 @@ export function extractAgentProviderSession(
       const id = readSessionId(payload, ['session_id'])
       return id ? withTranscriptPath({ key: 'session_id', id }, payload) : null
     }
-    case 'gemini':
     case 'droid':
     // Why: Kimi Code posts a Claude-shaped `session_id` (e.g. session_<uuid>).
     // falls through

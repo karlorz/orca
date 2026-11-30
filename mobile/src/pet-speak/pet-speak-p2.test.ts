@@ -9,7 +9,7 @@ import {
 import { resetPetSpeakCrossHostForTests } from './pet-speak-cross-host'
 import { parsePetSpeakRate } from './pet-speak-payload-validation'
 import { subscribeToPetSpeak } from './pet-speak-subscription'
-import type { RpcClient } from '../transport/rpc-client'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 
 vi.mock('expo-notifications', () => ({
   AndroidImportance: { HIGH: 'high' },

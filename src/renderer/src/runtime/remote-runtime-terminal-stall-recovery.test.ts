@@ -6,12 +6,12 @@ import {
   encodeTerminalStreamFrame,
   encodeTerminalStreamJson,
   encodeTerminalStreamText
-} from '../../../shared/terminal-stream-protocol'
+} from '../../../shared/terminal/stream/terminal-stream-protocol'
 import {
   REMOTE_TERMINAL_COMMAND_RESPONSE_TIMEOUT_MS,
   REMOTE_TERMINAL_DELIVERY_STALL_TIMEOUT_MS
-} from './remote-terminal-stream-watchdog'
-import { TERMINAL_MULTIPLEX_ACK_FLUSH_MS } from '../../../shared/terminal-multiplex-flow-control'
+} from './hosted-terminals/streams/recovery/remote-terminal-stream-watchdog'
+import { TERMINAL_MULTIPLEX_ACK_FLUSH_MS } from '../../../shared/terminal/stream/terminal-multiplex-flow-control'
 
 describe('remote terminal stalled stream recovery', () => {
   const sendBinary = vi.fn()
@@ -54,9 +54,9 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('restarts only the stream whose renderer delivery credit never settles', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const { takeCurrentTerminalDeliveryCredit } =
-      await import('../lib/pane-manager/terminal-delivery-credit')
+      await import('../lib/pane-manager/terminal-output/terminal-delivery-credit')
     const stalledCredits: (() => void)[] = []
     const onTransportClose = vi.fn()
     const multiplexer = getRemoteRuntimeTerminalMultiplexer('windows-test')
@@ -104,7 +104,7 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('restarts a stream from the e2e recover hook without waiting for the watchdog', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const onTransportClose = vi.fn()
     const multiplexer = getRemoteRuntimeTerminalMultiplexer('windows-test')
     const stream = await multiplexer.subscribeTerminal({
@@ -122,9 +122,9 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('keeps a stream alive once the transport takes the ack for its parsed output', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const { takeCurrentTerminalDeliveryCredit } =
-      await import('../lib/pane-manager/terminal-delivery-credit')
+      await import('../lib/pane-manager/terminal-output/terminal-delivery-credit')
     const credits: (() => void)[] = []
     const onTransportClose = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({
@@ -157,9 +157,9 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('keeps the delivery deadline anchored while sibling frames keep settling', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const { takeCurrentTerminalDeliveryCredit } =
-      await import('../lib/pane-manager/terminal-delivery-credit')
+      await import('../lib/pane-manager/terminal-output/terminal-delivery-credit')
     const credits: (() => void)[] = []
     const onTransportClose = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({
@@ -193,9 +193,9 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('probes then restarts a stream when an entered command receives no frames', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const { REMOTE_TERMINAL_SNAPSHOT_REQUEST_TIMEOUT_MS } =
-      await import('./remote-runtime-terminal-snapshot-state')
+      await import('./hosted-terminals/snapshots/remote-terminal-snapshot-policy')
     const onTransportClose = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({
       terminal: 'term-silent',
@@ -227,7 +227,7 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('keeps a silent responsive stream after its authoritative snapshot probe', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const onTransportClose = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({
       terminal: 'term-password',
@@ -279,7 +279,7 @@ describe('remote terminal stalled stream recovery', () => {
     ['an unsolicited snapshot', (id) => emitSnapshot(id, undefined, 'baseline', 8)]
   ])('recovers missing live output despite %s', async (_label, emitIntervening) => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const onTransportClose = vi.fn()
     const onData = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({
@@ -308,7 +308,7 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('establishes a probe baseline before recovering an unsequenced stream', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const onTransportClose = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({
       terminal: 'term-first-output-lost',
@@ -388,7 +388,7 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('keeps a responsive stream when its probe confirms zero output high-water', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const onTransportClose = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({
       terminal: 'term-unsequenced-silent',
@@ -413,7 +413,7 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('keeps a command stream when any host frame proves it is responsive', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const onTransportClose = vi.fn()
     const onData = vi.fn()
     const stream = await getRemoteRuntimeTerminalMultiplexer('windows-test').subscribeTerminal({
@@ -438,7 +438,7 @@ describe('remote terminal stalled stream recovery', () => {
 
   it('classifies a capacity rejection followed by end as recoverable transport pressure', async () => {
     const { getRemoteRuntimeTerminalMultiplexer } =
-      await import('./remote-runtime-terminal-multiplexer')
+      await import('./hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry')
     const onEnd = vi.fn()
     const onError = vi.fn()
     const onTransportClose = vi.fn()

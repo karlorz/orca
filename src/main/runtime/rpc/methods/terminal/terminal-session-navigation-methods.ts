@@ -8,7 +8,7 @@ import {
 import {
   navigationTargetsHost,
   resolveRuntimeNavigationTarget
-} from '../../../../../shared/runtime-navigation'
+} from '../../../../../shared/remote-runtime/session-graph/runtime-navigation'
 
 export const TERMINAL_SESSION_NAVIGATION_METHODS = [
   defineMethod({

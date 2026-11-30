@@ -1,4 +1,4 @@
-import type { WorkspaceSessionState } from '../../../shared/workspace-session-state-types'
+import type { WorkspaceSessionState } from '../../../shared/workspace-session/workspace-session-state-types'
 import type { OrcaRuntimeService } from '../orca-runtime'
 import {
   CANARY_LEAF_ID,
@@ -13,7 +13,7 @@ import {
   canarySyncedLeaf,
   canarySyncedTab
 } from './orca-runtime-terminal-close-continuity-state-fixture'
-import { makePaneKey } from '../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 
 export type CloseContinuityGraphOptions = {
   ptyId: string
@@ -38,7 +38,7 @@ export function createCloseContinuityGraphFixture({
   markSiblingPtyIncluded
 }: CloseContinuityGraphFixtureArgs) {
   const syncFixtureGraph = () =>
-    runtime.syncWindowGraph(1, {
+    syncWindowGraph(runtime, {
       tabs: [
         {
           tabId: TAB_ID,
@@ -88,7 +88,7 @@ export function createCloseContinuityGraphFixture({
     })
 
   const syncCanaryGraph = () =>
-    runtime.syncWindowGraph(1, {
+    syncWindowGraph(runtime, {
       tabs: [canarySyncedTab],
       leaves: [canarySyncedLeaf],
       ...(publishMobileSurface
@@ -108,10 +108,10 @@ export function createCloseContinuityGraphFixture({
         : {})
     })
 
-  const syncEmptyGraph = () => runtime.syncWindowGraph(1, { tabs: [], leaves: [] })
+  const syncEmptyGraph = () => syncWindowGraph(runtime, { tabs: [], leaves: [] })
 
   const syncFixtureTabWithoutLeaf = () =>
-    runtime.syncWindowGraph(1, {
+    syncWindowGraph(runtime, {
       tabs: [
         {
           tabId: TAB_ID,
@@ -152,7 +152,7 @@ export function createCloseContinuityGraphFixture({
         [makePaneKey(TAB_ID, SIBLING_LEAF_ID)]: SIBLING_INCARNATION_ID
       }
     })
-    runtime.syncWindowGraph(1, {
+    syncWindowGraph(runtime, {
       tabs: [
         {
           tabId: TAB_ID,
@@ -224,4 +224,11 @@ export function createCloseContinuityGraphFixture({
     syncFixtureTabWithoutLeaf,
     syncSplitFixtureGraph
   }
+}
+
+function syncWindowGraph(
+  runtime: OrcaRuntimeService,
+  graph: Parameters<OrcaRuntimeService['syncWindowGraph']>[1]
+) {
+  return runtime.syncWindowGraph(1, graph, { includeAgentSenders: false })
 }

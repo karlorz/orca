@@ -4,7 +4,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode, type ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NeedsSetupProjectHostOption } from '@/lib/project-host-setup-options'
+import type { NeedsSetupProjectHostOption } from '@/lib/workspace/creation/project-host-setup-options'
 
 const storeMocks = vi.hoisted(() => ({
   setupProjectExistingFolder: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock('@/store', () => ({
   useAppStore: (selector: (state: unknown) => unknown) => selector(storeMocks)
 }))
 
-vi.mock('@/components/sidebar/RemoteFileBrowser', () => ({
+vi.mock('@/components/sidebar/host-path-browser/RemoteFileBrowser', () => ({
   RemoteFileBrowser: ({
     targetId,
     onSelect,
@@ -36,7 +36,7 @@ vi.mock('@/components/sidebar/RemoteFileBrowser', () => ({
   )
 }))
 
-import { SetProjectLocationDialog } from './SetProjectLocationDialog'
+import { SetProjectLocationDialog } from './project-location/SetProjectLocationDialog'
 
 const option: NeedsSetupProjectHostOption = {
   kind: 'needs-setup',

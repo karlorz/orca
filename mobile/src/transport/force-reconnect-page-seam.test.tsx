@@ -1,16 +1,19 @@
 import { act, create } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BRIDGE_PROTOCOL_VERSION } from '../mobile-web-shell/bridge/bridge-envelope'
-import type { ForceReconnect, RpcClientContextValue } from './rpc-client-context-contract'
+import { BRIDGE_PROTOCOL_VERSION } from '../mobile-web-shell/bridge/protocol/bridge-frame-fields'
+import type {
+  ForceReconnect,
+  RpcClientContextValue
+} from './connection/rpc-client-context-contract'
 
 const page = vi.hoisted(() => ({ read: (): RpcClientContextValue | null => null }))
 
 // Vitest uses the native extension by default; Metro resolves the web context sibling.
-vi.mock('./rpc-client-context', () => ({ useRpcClientContext: () => page.read() }))
+vi.mock('./connection/rpc-client-context', () => ({ useRpcClientContext: () => page.read() }))
 
-import { createShellPageClient } from '../mobile-web-shell/bridge/page-bootstrap'
-import { RpcClientProvider, useRpcClientContext } from './client-context.web'
-import { useForceReconnect } from './host-client-hooks'
+import { createShellPageClient } from '../mobile-web-shell/bridge/page-lifecycle/page-bootstrap'
+import { RpcClientProvider, useRpcClientContext } from './connection/client-context.web'
+import { useForceReconnect } from './connection/host-client-hooks'
 
 page.read = useRpcClientContext
 

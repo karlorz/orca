@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import type { RawData, WebSocket } from 'ws'
-import { computeRelayHostProofAck, createRelayHostChallenge } from './relay-host-proof'
+import {
+  computeRelayHostProofAck,
+  createRelayHostChallenge
+} from './control-channel/relay-host-proof'
 import type { SecurityStateRelayGrant } from './own-mobile-relay-security-state'
 import {
   OWN_RELAY_CONTROL_LEASE_MS,

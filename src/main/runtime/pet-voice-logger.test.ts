@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 describe('PetVoiceLogger', () => {
-  it('writes ndjson events to the injected log file path and rotates at maxBytes keeping maxFiles', () => {
+  it('writes ndjson events to the injected log file path and rotates at maxBytes keeping maxFiles', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pet-voice-logger-'))
-    const logPath = join(dir, 'pet-voice.ndjson')
+    const logPath = join(dir, 'private', 'pet-voice.ndjson')
 
     try {
       const logger = new PetVoiceLogger({
@@ -25,7 +25,7 @@ describe('PetVoiceLogger', () => {
       logger.logReconnectDelay({ delayMs: 1000 })
       logger.logSubscriberDisconnect({ reason: 'socket end' })
 
-      logger.flush()
+      await logger.flushAsync()
 
       const content = readFileSync(logPath, 'utf8')
       const lines = content
@@ -48,7 +48,7 @@ describe('PetVoiceLogger', () => {
     }
   })
 
-  it('rotates files when exceeding maxBytes and keeps 2 files', () => {
+  it('rotates files when exceeding maxBytes and keeps 2 files', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pet-voice-logger-rot-'))
     const logPath = join(dir, 'pet-voice.ndjson')
 
@@ -62,8 +62,9 @@ describe('PetVoiceLogger', () => {
 
       for (let i = 0; i < 10; i++) {
         logger.logSpeakIntent({ event_id: `ev-${i}`, charsCount: 20, rate: 1.2 })
+        await logger.flushAsync()
       }
-      logger.flush()
+      await logger.flushAsync()
 
       expect(existsSync(logPath)).toBe(true)
       expect(existsSync(`${logPath}.1`)).toBe(true)

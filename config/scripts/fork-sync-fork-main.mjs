@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
-import { resolvePnpmCliInvocation } from './pnpm-cli-invocation.mjs'
+import { resolvePnpmCliInvocation } from './tool-invocation/pnpm-cli-invocation.mjs'
 import { loadUpstreamReleases, selectLatestTrains } from './fork-upstream-trains.mjs'
 import { parseUpstreamMobileBase, resolveForkMobileAppJson } from './fork-next-mobile-tag.mjs'
 import {
@@ -72,7 +72,7 @@ export function appendGitHubOutput(outputPath, values) {
 export const AUTO_RESOLVABLE_SYNC_PATHS = Object.freeze([
   'mobile/app.json',
   '.gitignore',
-  'config/scripts/build-native-for-platform.mjs',
+  'config/scripts/native-build/composition/build-native-for-platform.mjs',
   'mobile/src/terminal/terminal-webview-payload-hash.test.ts'
 ])
 
@@ -222,7 +222,7 @@ export function resolveAllowlistedSyncConflicts({ cwd, fingerprintCwd } = {}) {
         join(root, path),
         unionIgnoreFile(showStage(':2', path, { cwd }), showStage(':3', path, { cwd }))
       )
-    } else if (path === 'config/scripts/build-native-for-platform.mjs') {
+    } else if (path === 'config/scripts/native-build/composition/build-native-for-platform.mjs') {
       writeFileSync(
         join(root, path),
         mergeBuildNativeForPlatform(showStage(':2', path, { cwd }), showStage(':3', path, { cwd }))

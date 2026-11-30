@@ -1,4 +1,4 @@
-import { StructuredAgentSessionHost } from './structured-agent-session-host'
+import { StructuredAgentSessionHost } from './host/structured-agent-session-host'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BOUND_CALLER,
@@ -7,8 +7,8 @@ import {
   boundStop,
   openBoundControlRig
 } from './structured-agent-session-bound-control.test-fixture'
-import { HOST_TEST_SESSION } from './structured-agent-session-host-test-data'
-import { openTestAgentSessionRecordStore } from '../../runtime/agent-session-record-store-test-harness'
+import { HOST_TEST_SESSION } from './host/testing/structured-agent-session-host-test-data.test-fixture'
+import { openTestAgentSessionRecordStore } from '../../runtime/agent-session/records/agent-session-record-store-test-harness'
 
 let rig: Awaited<ReturnType<typeof openBoundControlRig>>
 beforeEach(async () => {
@@ -95,7 +95,9 @@ describe('bound Grok controls over the real host, store and journal', () => {
       ok: true,
       value: { controlReceipt: { state: 'unconfirmed' } }
     })
-    expect(rig.session.journal.submissions()).toMatchObject([{ dispatchState: 'unknown' }])
+    expect(
+      await rig.session.journal.reads.submission(params.envelope.clientOperationId)
+    ).toMatchObject({ dispatchState: 'unknown' })
     expect(await rig.host.send(BOUND_CALLER, params)).toMatchObject({
       ok: true,
       replayed: true,
@@ -206,7 +208,7 @@ describe('bound Grok controls over the real host, store and journal', () => {
       throw new Error('Expected active Stop target')
     }
     expect(await rig.host.send(BOUND_CALLER, boundSend(result.target))).toMatchObject({ ok: false })
-    expect(rig.session.journal.submissions()).toEqual([])
+    expect(await rig.session.journal.reads.pendingSubmissions()).toEqual([])
     expect(rig.dispatch).not.toHaveBeenCalled()
     expect(rig.cancelTurn).not.toHaveBeenCalled()
   })
@@ -214,25 +216,24 @@ describe('bound Grok controls over the real host, store and journal', () => {
   it('does not promote cancellation return alone, bounds observation and never reissues unconfirmed Stop', async () => {
     await rig.turn('turn-1')
     const params = boundStop(await rig.target())
+    const closeSession = rig.host.deps.adapter.closeSession
     rig.host.deps.adapter.closeSession = async () => false
-    const call = rig.host.cancel(BOUND_CALLER, params)
-    await vi.waitFor(() => expect(rig.cancelTurn).toHaveBeenCalledOnce())
-    vi.useFakeTimers()
-    await vi.advanceTimersByTimeAsync(5100)
-    expect(await call).toMatchObject({
-      ok: true,
-      value: { controlReceipt: { state: 'unconfirmed' } }
-    })
-    vi.useRealTimers()
-    expect(await rig.host.cancel(BOUND_CALLER, params)).toMatchObject({
-      ok: true,
-      replayed: true,
-      value: { controlReceipt: { state: 'unconfirmed' } }
-    })
-    expect(rig.cancelTurn).toHaveBeenCalledOnce()
-    rig.host.deps.adapter.closeSession = async () => {
-      rig.state.live = false
-      return true
+    try {
+      const call = rig.host.cancel(BOUND_CALLER, params)
+      expect(await call).toMatchObject({
+        ok: true,
+        value: { controlReceipt: { state: 'unconfirmed' } }
+      })
+      vi.useRealTimers()
+      expect(await rig.host.cancel(BOUND_CALLER, params)).toMatchObject({
+        ok: true,
+        replayed: true,
+        value: { controlReceipt: { state: 'unconfirmed' } }
+      })
+      expect(rig.cancelTurn).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+      rig.host.deps.adapter.closeSession = closeSession
     }
   })
 
@@ -268,7 +269,6 @@ describe('bound Grok controls over the real host, store and journal', () => {
     await rig.turn('turn-1')
     const params = boundStop(await rig.target())
     rig.host.deps.adapter.awaitStoppedRequestEnd = async () => {
-      await new Promise<void>((resolve) => setTimeout(resolve, 30))
       await rig.turn('turn-1', true)
     }
     rig.cancelTurn.mockImplementationOnce(async (input) => {

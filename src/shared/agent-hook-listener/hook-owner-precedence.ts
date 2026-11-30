@@ -1,7 +1,7 @@
-import { resolveAgentStatusIdentity } from '../agent-status-identity'
-import { sameAgentStatusTerminalOwner } from '../agent-status-terminal-owner'
-import type { AgentProcessIdentity } from '../agent-process-presence'
-import type { AgentHookSource } from '../agent-hook-relay'
+import { resolveAgentStatusIdentity } from '../agent-status/identity/agent-status-identity'
+import { sameAgentStatusTerminalOwner } from '../agent-status/identity/agent-status-terminal-owner'
+import type { AgentProcessIdentity } from '../agent-status/process/agent-process-presence'
+import type { AgentHookSource } from './transport/agent-hook-relay'
 import type { AgentHookEventPayload } from './listener-event'
 
 export function isHookFromInheritedAgent(

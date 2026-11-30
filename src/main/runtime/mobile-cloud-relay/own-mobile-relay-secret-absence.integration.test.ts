@@ -6,8 +6,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import nacl from 'tweetnacl'
 import { startOwnRelayServer, parseOwnRelayServeConfig } from './own-mobile-relay-main'
 import { TEST_FAST_PASSWORD_POLICY } from './own-mobile-relay-password'
-import { deriveRelayHostId } from './relay-http-client'
-import { RelayControlClient } from './relay-control-client'
+import { deriveRelayHostId } from './director/relay-http-client'
+import { RelayControlClient } from './control-channel/relay-control-client'
 
 function sha256Base64Url(raw: string): string {
   return createHash('sha256').update(raw).digest('base64url')

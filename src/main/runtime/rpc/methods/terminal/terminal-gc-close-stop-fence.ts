@@ -1,9 +1,11 @@
 import { classifyGcTerminalIdle } from '../../../../../shared/worktree-gc-terminal-idle'
+import type { TerminalSurfaceCloseCapture } from '../../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-close'
 
 export type TerminalGcCloseStopOptions = {
   expectedIncarnationId?: string
   gcIdleTermMin?: number
   gcCoordHandle?: string
+  originalPresentation?: TerminalSurfaceCloseCapture
 }
 
 export function capturePtyIncarnationIds(
@@ -59,29 +61,29 @@ export function gcCloseRefuseError(why: string, gcIdleTermMin: number | undefine
   )
 }
 
-export type GcCloseStopHost = {
+export type GcCloseStopHost<Incarnation extends string | null | undefined = string> = {
   ptysById: {
     get(id: string): { incarnationId?: string | null; lastOutputAt?: number | null } | undefined
   }
   stopExplicitlyClosedTabPtys(
     ptyIds: readonly string[],
     addressedPtyId: string,
-    capturedIncarnations?: ReadonlyMap<string, string>
+    capturedIncarnations?: ReadonlyMap<string, Incarnation>
   ): Promise<{ stopped: boolean }>
 }
 
-export async function finishGuardedPtyStop(
-  host: GcCloseStopHost,
+export async function finishGuardedPtyStop<Incarnation extends string | null | undefined>(
+  host: GcCloseStopHost<Incarnation>,
   handle: string,
   ptyIds: readonly string[],
   addressedPtyId: string,
-  capturedIncarnations: ReadonlyMap<string, string>,
+  capturedIncarnations?: ReadonlyMap<string, Incarnation>,
   options?: TerminalGcCloseStopOptions
 ): Promise<{ stopped: boolean }> {
   const live = host.ptysById.get(addressedPtyId)
   const verdict = gcCloseAfterAwaitVerdict({
     expectedIncarnationId:
-      options?.expectedIncarnationId ?? capturedIncarnations.get(addressedPtyId),
+      options?.expectedIncarnationId ?? capturedIncarnations?.get(addressedPtyId) ?? undefined,
     liveIncarnationId: live?.incarnationId,
     lastOutputAt: live?.lastOutputAt,
     nowMs: Date.now(),
@@ -91,5 +93,12 @@ export async function finishGuardedPtyStop(
   if (!verdict.ok) {
     throw gcCloseRefuseError(verdict.why, options?.gcIdleTermMin)
   }
-  return host.stopExplicitlyClosedTabPtys(ptyIds, addressedPtyId, capturedIncarnations)
+  const stop = await host.stopExplicitlyClosedTabPtys(ptyIds, addressedPtyId, capturedIncarnations)
+  if (
+    options?.expectedIncarnationId &&
+    host.ptysById.get(addressedPtyId)?.incarnationId !== options.expectedIncarnationId
+  ) {
+    throw new Error('terminal_handle_stale')
+  }
+  return stop
 }

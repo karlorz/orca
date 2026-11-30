@@ -4,37 +4,33 @@
 
 include:
   - src/main/runtime/mobile-cloud-relay/**
-  - src/main/runtime/rpc/relay-transport.ts
-  - src/main/runtime/rpc/relay-transport.test.ts
-  - src/shared/e2ee-crypto.ts
-  - src/main/runtime/rpc/e2ee-crypto.test.ts
-  - src/main/runtime/rpc/mobile-e2ee-v2-desktop-session.ts
-  - src/shared/mobile-relay-*
-  - src/shared/mobile-e2ee-v2-*
-  - src/shared/retry-after-header.ts
-  - src/main/orca-profiles/profile-cloud-pkce.ts
-  - src/main/orca-profiles/profile-cloud-pkce.test.ts
-  - src/main/orca-profiles/profile-cloud-auth-config.ts
+  - src/main/runtime/rpc/transports/relay-transport.ts
+  - src/shared/remote-runtime/e2ee/**
+  - src/main/runtime/rpc/mobile/e2ee/mobile-e2ee-v2-desktop-session.ts
+  - src/shared/remote-runtime/relay/mobile-relay-*
+  - src/shared/network/retry-after-header.ts
+  - src/main/orca-profiles/cloud-auth/profile-cloud-pkce.ts
+  - src/main/orca-profiles/cloud-auth/profile-cloud-auth-config.ts
   - src/main/orca-profiles/profile-cloud-auth-config.test.ts
-  - src/main/orca-profiles/profile-cloud-client.ts
-  - src/main/orca-profiles/profile-cloud-client.test.ts
-  - src/main/orca-profiles/profile-cloud-session-exchange.ts
-  - src/main/orca-profiles/profile-cloud-session-refresh.ts
-  - src/main/orca-profiles/profile-cloud-session-refresh.test.ts
-  - src/main/orca-profiles/profile-cloud-session-store.ts
+  - src/main/orca-profiles/cloud-auth/profile-cloud-client.ts
+  - src/main/orca-profiles/cloud-session/profile-cloud-session-exchange.ts
+  - src/main/orca-profiles/cloud-session/profile-cloud-session-refresh.ts
+  - src/main/orca-profiles/cloud-session/profile-cloud-session-store.ts
   - src/main/orca-profiles/profile-cloud-session-store.test.ts
-  - src/main/orca-profiles/profile-cloud-capability-refresh.ts
-  - src/main/orca-profiles/profile-cloud-callback-page.ts
+  - src/main/orca-profiles/cloud-auth/profile-cloud-capability-refresh.ts
+  - src/main/orca-profiles/cloud-auth/profile-cloud-callback-page.ts
+  - mobile/src/transport/relay/mobile-relay-*
+  - mobile/src/transport/encryption/mobile-e2ee-v2-*
+  - mobile/src/transport/encryption/mobile-relay-e2ee-link.ts
   - mobile/src/transport/mobile-relay-*
-  - mobile/src/transport/mobile-e2ee-v2-*
-  - mobile/src/transport/pre-profile-pairing-coordinator.ts
-  - mobile/src/transport/pairing-relay-candidate.ts
+  - mobile/src/pairing/**
+  - mobile/src/transport/connection/mobile-relay-replacement.ts
 
 exclude:
   - '**/own-mobile-relay-*'
   - src/relay/**
-  - src/shared/agent-hook-relay.ts
-  - src/shared/wsl-hook-relay-contract.ts
-  - src/shared/relay-frame-decoder.ts
-  - src/shared/relay-frame-decoder-contract.ts
-  - src/shared/relay-frame-buffer.ts
+  - src/shared/agent-hook-listener/transport/agent-hook-relay.ts
+  - src/shared/agent-hook-listener/transport/wsl-hook-relay-contract.ts
+  - src/shared/remote-runtime/relay/relay-frame-decoder.ts
+  - src/shared/remote-runtime/relay/relay-frame-decoder-contract.ts
+  - src/shared/remote-runtime/relay/relay-frame-buffer.ts

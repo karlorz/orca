@@ -1,4 +1,4 @@
-import { agentSessionProviderHandleChainHead } from '../../../shared/agent-session-provider-handle'
+import { agentSessionProviderHandleChainHead } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { randomUUID } from 'node:crypto'
 import {
   AGENT_SESSION_BOUND_CONTROL_CAPABILITY,
@@ -8,12 +8,11 @@ import {
 import {
   canonicalAgentSessionDigest,
   refuseUnlessWriterAdmitted
-} from '../../../shared/agent-session-mutation-envelope'
-import { refuse } from '../../../shared/agent-session-wire'
-import type { StructuredAgentSessionMutationContext } from './structured-agent-session-mutation-context'
-import { structuredAgentSessionProviderSessionMetadata } from './structured-agent-session-history-result'
-import { holdsLiveProviderChild } from './structured-agent-session-provider-child'
-import { hostStructuredAgentSessionCurrentWork } from './structured-agent-session-host-current-work'
+} from '../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
+import { refuse } from '../../../shared/agent-session/failures/agent-session-wire-refusals'
+import type { StructuredAgentSessionMutationContext } from './operations/structured-agent-session-mutation-context'
+import { holdsLiveProviderChild } from './host/structured-agent-session-provider-child'
+import { hostStructuredAgentSessionCurrentWork } from './observations/structured-agent-session-host-current-work'
 
 export class StructuredAgentSessionControlTargets {
   private readonly runtimeId = randomUUID()
@@ -49,13 +48,14 @@ export class StructuredAgentSessionControlTargets {
       .filter((record) => {
         return (
           record.provider === 'grok' &&
-          structuredAgentSessionProviderSessionMetadata(record)?.id === nativeSessionId
+          agentSessionProviderHandleChainHead(record?.providerHandleChain)?.handle.nativeId ===
+            nativeSessionId
         )
       })
       .map((record) => record.sessionId)
   }
 
-  read(sessionId: string, ownMessageId?: string): AgentSessionControlTargetResult {
+  async read(sessionId: string, ownMessageId?: string): Promise<AgentSessionControlTargetResult> {
     const { sessions, deps } = this.context()
     const session = sessions.get(sessionId)
     const record = deps.store.getRecord(sessionId)
@@ -80,7 +80,8 @@ export class StructuredAgentSessionControlTargets {
       return { supported: false, reason: 'unsupported' }
     }
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
-    const nativeSessionId = structuredAgentSessionProviderSessionMetadata(record)?.id
+    const nativeSessionId = agentSessionProviderHandleChainHead(record?.providerHandleChain)?.handle
+      .nativeId
     if (
       head?.handle.transport !== 'acp' ||
       head.handle.agent !== 'grok' ||
@@ -91,7 +92,8 @@ export class StructuredAgentSessionControlTargets {
       this.snapshots.delete(sessionId)
       return { supported: false, reason: 'nativeMismatch' }
     }
-    const currentWork = hostStructuredAgentSessionCurrentWork(
+    const before = session.journal.cursor()
+    const currentWork = await hostStructuredAgentSessionCurrentWork(
       { store: deps.store, sessions },
       sessionId
     )
@@ -104,22 +106,18 @@ export class StructuredAgentSessionControlTargets {
       turnId !== binding.turnId ||
       (turnId === null &&
         (deps.adapter.holdsDispatch?.(sessionId) ||
-          session.journal
-            .submissions()
-            .some((s) => s.clientMessageId !== ownMessageId && s.dispatchState === 'pending')))
+          (await session.journal.reads.pendingSubmissions()).some(
+            (s) => s.clientMessageId !== ownMessageId && s.dispatchState === 'pending'
+          )))
     ) {
       this.snapshots.delete(sessionId)
       return { supported: false, reason: 'inFlightUnresolved' }
     }
-    const pending: [string, number][] = []
-    session.journal.visitItems((itemId, _sequence, body) => {
-      if (
-        (body.kind === 'question' || body.kind === 'approval') &&
-        body.resolution.state === 'pending'
-      ) {
-        pending.push([itemId, session.journal.item(itemId)?.revision ?? 0])
-      }
-    })
+    const pending = currentWork.actionablePrompts().map((item) => [item.itemId, item.revision])
+    const after = session.journal.cursor()
+    if (before.epoch !== after.epoch || before.sequence !== after.sequence) {
+      return { supported: false, reason: 'inFlightUnresolved' }
+    }
     const identity = {
       executionHostId: record.location.executionHostId,
       runtimeId: this.runtimeId,
@@ -152,7 +150,51 @@ export class StructuredAgentSessionControlTargets {
     }
   }
 
-  validateIdentity(target: AgentSessionControlTarget, current = this.read(target.sessionId)) {
+  validateIdentity(target: AgentSessionControlTarget, current?: AgentSessionControlTargetResult) {
+    if (current === undefined) {
+      const { deps, sessions } = this.context()
+      const record = deps.store.getRecord(target.sessionId)
+      const session = sessions.get(target.sessionId)
+      const child = session?.child
+      const binding = deps.adapter.controlBinding?.(target.sessionId)
+      const head = record
+        ? agentSessionProviderHandleChainHead(record.providerHandleChain)
+        : undefined
+      current =
+        record &&
+        session &&
+        child &&
+        binding &&
+        !child.close &&
+        child.phase === 'ready' &&
+        !refuseUnlessWriterAdmitted(record.lease) &&
+        child.generation === binding.acquisitionGeneration &&
+        holdsLiveProviderChild(
+          session,
+          record.lease.runtimeFence,
+          (generation) =>
+            deps.adapter.holdsLiveProviderProcess?.(target.sessionId, generation) === true
+        ) &&
+        head?.handle.transport === 'acp' &&
+        head.handle.agent === 'grok' &&
+        head.handle.nativeId === binding.nativeSessionId
+          ? {
+              supported: true,
+              capability: AGENT_SESSION_BOUND_CONTROL_CAPABILITY,
+              target: {
+                ...target,
+                executionHostId: record.location.executionHostId,
+                runtimeId: this.runtimeId,
+                nativeSessionId: binding.nativeSessionId,
+                runtimeFence: record.lease.runtimeFence,
+                turnId: binding.turnId,
+                acquisitionGeneration: binding.acquisitionGeneration
+              },
+              canFollowUp: binding.canFollowUp && !binding.promptPending,
+              canStop: binding.turnId !== null
+            }
+          : { supported: false, reason: 'unsupported' }
+    }
     const { token: _token, revision: _revision, ...identity } = target
     if (current.supported) {
       const { token: _currentToken, revision: _currentRevision, ...now } = current.target
@@ -167,8 +209,8 @@ export class StructuredAgentSessionControlTargets {
     )
   }
 
-  validate(target: AgentSessionControlTarget, followUp: boolean) {
-    const current = this.read(target.sessionId)
+  async validate(target: AgentSessionControlTarget, followUp: boolean) {
+    const current = await this.read(target.sessionId)
     if (
       !current.supported ||
       canonicalAgentSessionDigest(current.target) !== canonicalAgentSessionDigest(target)

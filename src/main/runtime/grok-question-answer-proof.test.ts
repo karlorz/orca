@@ -50,11 +50,13 @@ function fixture() {
   save()
   return { args, dir, question, history, events, save }
 }
-describe('Grok question answer proof', () => {
-  it('accepts the exact open single-choice call and original label hash', () => {
-    expect(() => verifyGrokQuestionAnswer(fixture().args)).not.toThrow()
+describe('Grok question answer proof', async () => {
+  it('accepts the exact open single-choice call and original label hash', async () => {
+    await expect(verifyGrokQuestionAnswer(fixture().args)).resolves.toMatchObject([
+      { text: 'Pick one' }
+    ])
   })
-  it.each(['call', 'label', 'index', 'boundary'])('refuses changed %s', (kind) => {
+  it.each(['call', 'label', 'index', 'boundary'])('refuses changed %s', async (kind) => {
     const { args } = fixture()
     if (kind === 'call') {
       args.callId = 'other'
@@ -68,9 +70,9 @@ describe('Grok question answer proof', () => {
     if (kind === 'boundary') {
       args.boundaryAt = 3000
     }
-    expect(() => verifyGrokQuestionAnswer(args)).toThrow()
+    await expect(verifyGrokQuestionAnswer(args)).rejects.toThrow()
   })
-  it.each(['completed', 'turn-ended', 'duplicate-open'])('refuses %s', (kind) => {
+  it.each(['completed', 'turn-ended', 'duplicate-open'])('refuses %s', async (kind) => {
     const { args, events, save } = fixture()
     events.push({
       type:
@@ -83,21 +85,21 @@ describe('Grok question answer proof', () => {
       ts: new Date(2500).toISOString()
     })
     save()
-    expect(() => verifyGrokQuestionAnswer(args)).toThrow('question_not_waiting')
+    await expect(verifyGrokQuestionAnswer(args)).rejects.toThrow('question_not_waiting')
   })
-  it('refuses a malformed question payload', () => {
+  it('refuses a malformed question payload', async () => {
     const { args, history, save } = fixture()
     history[0].tool_calls[0].arguments = JSON.stringify({ questions: [{}] })
     save()
-    expect(() => verifyGrokQuestionAnswer(args)).toThrow()
+    await expect(verifyGrokQuestionAnswer(args)).rejects.toThrow()
   })
-  it('accepts multi-select when every original label hash is present', () => {
+  it('accepts multi-select when every original label hash is present', async () => {
     const { args, history, question, save } = fixture()
     history[0].tool_calls[0].arguments = JSON.stringify({
       questions: [{ ...question, multi_select: true }]
     })
     save()
-    expect(() =>
+    await expect(
       verifyGrokQuestionAnswer({
         ...args,
         choice: undefined,
@@ -110,15 +112,15 @@ describe('Grok question answer proof', () => {
           }
         ]
       })
-    ).not.toThrow()
+    ).resolves.toMatchObject([{ multiSelect: true }])
   })
-  it('refuses answering only the first question of a batch', () => {
+  it('refuses answering only the first question of a batch', async () => {
     const { args, history, question, save } = fixture()
     history[0].tool_calls[0].arguments = JSON.stringify({ questions: [question, question] })
     save()
-    expect(() => verifyGrokQuestionAnswer(args)).toThrow('question_call_unverifiable')
+    await expect(verifyGrokQuestionAnswer(args)).rejects.toThrow('question_call_unverifiable')
   })
-  it('refuses history completion before the event flush', () => {
+  it('refuses history completion before the event flush', async () => {
     const { args } = fixture()
     writeFileSync(
       args.historyPath,
@@ -127,21 +129,21 @@ describe('Grok question answer proof', () => {
         flag: 'a'
       }
     )
-    expect(() => verifyGrokQuestionAnswer(args)).toThrow('question_already_completed')
+    await expect(verifyGrokQuestionAnswer(args)).rejects.toThrow('question_already_completed')
   })
-  it('refuses a newer history question while the earlier call is still unresolved', () => {
+  it('refuses a newer history question while the earlier call is still unresolved', async () => {
     const { args, history, save } = fixture()
     history.push({ ...history[0], tool_calls: [{ ...history[0].tool_calls[0], id: 'new-call' }] })
     args.callId = 'new-call'
     save()
-    expect(() => verifyGrokQuestionAnswer(args)).toThrow('question_call_unverifiable')
+    await expect(verifyGrokQuestionAnswer(args)).rejects.toThrow('question_call_unverifiable')
   })
-  it('refuses partial JSONL and symlinked evidence', () => {
+  it('refuses partial JSONL and symlinked evidence', async () => {
     const { args, dir } = fixture()
     writeFileSync(join(dir, 'events.jsonl'), '{}', { flag: 'a' })
-    expect(() => verifyGrokQuestionAnswer(args)).toThrow()
+    await expect(verifyGrokQuestionAnswer(args)).rejects.toThrow()
     const link = join(dir, 'linked.jsonl')
     symlinkSync(args.historyPath, link)
-    expect(() => verifyGrokQuestionAnswer({ ...args, historyPath: link })).toThrow()
+    await expect(verifyGrokQuestionAnswer({ ...args, historyPath: link })).rejects.toThrow()
   })
 })

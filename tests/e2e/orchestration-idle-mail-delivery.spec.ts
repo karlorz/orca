@@ -1,6 +1,7 @@
 // #12536: push mail to an already-idle unsupervised agent without waiting for a busy→idle edge.
 // Real PTY stdin ledgers prove pointer/Enter delivery; runtime units cover microtask, respawn and waiter-reservation races.
-import { test, expect } from './helpers/orca-app'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { expect } from '@stablyai/playwright-test'
 import type { ElectronApplication, Page, TestInfo } from '@stablyai/playwright-test'
 import { randomUUID } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
@@ -9,32 +10,31 @@ import {
   waitForActiveWorktree,
   ensureTerminalVisible,
   getActiveTabId
-} from './helpers/store'
+} from './desktop/renderer-probes/store'
 import {
   execInTerminal,
-  waitForActivePaneHookDescriptor,
-  waitForActivePanePtyId,
-  waitForActiveTerminalManager,
-  waitForPaneIdentitySnapshot
-} from './helpers/terminal'
-import { RuntimeClient, type RuntimeRpcSuccess } from '../../src/cli/runtime-client'
-import { RuntimeRpcFailureError } from '../../src/cli/runtime/types'
-import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
+  waitForActiveTerminalManager
+} from './terminal/layout/terminal-pane-operations'
+import { waitForActivePaneHookDescriptor } from './terminal/input/terminal-active-pane'
+import { waitForActivePanePtyId, waitForPaneIdentitySnapshot } from './terminal/input/terminal'
+import { RuntimeClient } from '../../src/cli/runtime/client'
+import type { RuntimeRpcSuccess } from '../../src/shared/remote-runtime/rpc/runtime-rpc-envelope'
+import type { RuntimeTerminalListResult } from '../../src/shared/terminal/runtime/runtime-terminal-contracts'
 import {
   CODEX_IDLE_TITLE,
   CODEX_WORKING_TITLE,
   CURSOR_IDLE_TITLE,
   createMailPaneAgent,
   type MailPaneAgent
-} from './helpers/orchestration-mail-pane-agent'
+} from './orchestration/orchestration-mail-pane-agent'
 import {
   insertDirectRunMail,
   mailDisposition,
   readMailbox,
   readMailRow
-} from './helpers/orchestration-mail-store'
-import { waitForPtyShellEcho } from './terminal-pty-readiness'
-import { parkHiddenTabBehindDecoy } from './helpers/terminal-hidden-parking'
+} from './orchestration/orchestration-mail-store'
+import { waitForPtyShellEcho } from './terminal/lifecycle/terminal-pty-readiness'
+import { parkHiddenTabBehindDecoy } from './terminal/lifecycle/terminal-hidden-parking'
 
 const POINTER_COMMAND = 'orca-dev orchestration check'
 
@@ -199,11 +199,6 @@ async function expectSubmitted(pane: AgentPane): Promise<void> {
     .toBe(true)
 }
 
-/** Inverse of expectSubmitted, for the panes whose submit stays user-owned. */
-function expectNotSubmitted(pane: AgentPane): void {
-  expect(pane.agent.readStdin()).not.toContain('\r')
-}
-
 function countOccurrences(value: string, needle: string): number {
   return value.split(needle).length - 1
 }
@@ -305,55 +300,19 @@ test.describe('orchestration push-on-idle mail delivery', () => {
     await expectSubmitted(pane)
   })
 
-  // #19542 deleted the legacy-Run write fallback, so a sender in no Run has
-  // nowhere to file mail to a bare handle: the send is refused outright, which
-  // is what keeps an unsafe pointer out of the pane on the next idle frame.
-  test('refuses unbound direct mail from a sender in no Run instead of pushing it', async ({
-    orcaPage,
-    electronApp
-  }) => {
+  test('delivers durable direct mail from an unbound sender', async ({ orcaPage, electronApp }) => {
     test.setTimeout(180_000)
     const { client, userDataDir, openAgentPane } = await setUpMailFixture(orcaPage, electronApp)
     const pane = await openAgentPane()
     await driveToLiveIdle(client, pane)
-
-    // Unbound terminals still need durable direct mail; reopen must not classify it as pre-Runs state.
-    const stdinBeforeScan = pane.agent.readStdin()
-    const refusal = await sendMail(client, pane.handle, { subject: 'Unbound direct mail' }).then(
-      () => undefined,
-      (error: unknown) => error
-    )
-    // Why runtime_error and not run_required: insertMessage throws a plain
-    // Error, which the dispatcher passes through with its message and no
-    // recovery data — the sibling no-recipient path is the one that adds it.
-    // The request-id suffix and stamp are the client's durable-mutation bookkeeping.
-    expect(refusal).toBeInstanceOf(RuntimeRpcFailureError)
-    expect(refusal).toMatchObject({
-      code: 'runtime_error',
-      message: expect.stringContaining('Run is required')
-    })
-    // Pins that the SERVER attached no orchestrationSkillRecoveryData, without
-    // freezing whatever else the client may stamp alongside its request id.
-    const refusalData = (refusal as RuntimeRpcFailureError).data
-    expect(refusalData).toMatchObject({ orchestrationRequestId: expect.any(String) })
-    expect(refusalData).not.toHaveProperty('effectsApplied')
-    expect(refusalData).not.toHaveProperty('guide')
-    expect(refusalData).not.toHaveProperty('nextCommandArgs')
-    expect(refusalData).not.toHaveProperty('nextSteps')
-    expect(readMailbox(userDataDir, pane.handle)).toEqual([])
-
-    // A busy→idle edge is the push trigger. Walking one proves the refusal left
-    // nothing behind for the scan to point at, not merely that the push was slow.
-    pane.agent.setTitle(CODEX_WORKING_TITLE)
-    await waitForObservedTitle(client, pane.handle, CODEX_WORKING_TITLE)
-    pane.agent.setTitle(CODEX_IDLE_TITLE)
-    await waitForObservedTitle(client, pane.handle, CODEX_IDLE_TITLE)
-
-    // The ledger only proves anything once the push window has fully elapsed.
-    await orcaPage.waitForTimeout(NO_DELIVERY_SETTLE_MS)
-    expect(readMailbox(userDataDir, pane.handle)).toEqual([])
-
-    expect(pane.agent.readStdin()).toBe(stdinBeforeScan)
+    const messageId = await sendMail(client, pane.handle, { subject: 'Unbound direct mail' })
+    await expectPointed(pane)
+    await expectSubmitted(pane)
+    await expect
+      .poll(() => mailDisposition(readMailRow(userDataDir, messageId)), {
+        timeout: DELIVERY_TIMEOUT_MS
+      })
+      .toBe('pushed')
   })
 
   test('leaves the mail to a live waiter instead of pushing it into the pane', async ({
@@ -366,7 +325,6 @@ test.describe('orchestration push-on-idle mail delivery', () => {
     await driveToLiveIdle(client, pane)
     const mailbox = await createRunMailbox(client, pane, 'Live waiter')
 
-    // A supervised waiter consumes read while push stamps delivered_at; either alone leaves duplicate delivery possible.
     // Two waits model a forgotten listener plus its replacement.
     const waitForMail = (): Promise<WaitingCheck> =>
       client.call<WaitingCheck['result']>('orchestration.check', {
@@ -386,7 +344,7 @@ test.describe('orchestration push-on-idle mail delivery', () => {
     expect(first.result.deliveryId).toEqual(expect.any(String))
     expect(second.result.deliveryId).toBe(first.result.deliveryId)
     expect(pane.agent.readStdin()).not.toContain(POINTER_COMMAND)
-    expect(mailDisposition(readMailRow(userDataDir, messageId))).toBe('pending')
+    expect(mailDisposition(readMailRow(userDataDir, messageId))).toBe('pulled')
     for (const waiter of [first, second]) {
       await client.call('orchestration.check', {
         terminal: pane.handle,
@@ -479,12 +437,15 @@ test.describe('orchestration push-on-idle mail delivery', () => {
     await expectPointed(pane)
     await expectSubmitted(pane)
     expect(pane.agent.readStdin()).not.toContain(body)
-    const pointedRow = readMailRow(userDataDir, sent.result.message.id)
-    expect(pointedRow).toMatchObject({
-      to_handle: runAddress,
-      read: 0,
-      delivered_at: expect.any(String)
-    })
+    await expect
+      .poll(() => readMailRow(userDataDir, sent.result.message.id), {
+        timeout: DELIVERY_TIMEOUT_MS
+      })
+      .toMatchObject({
+        to_handle: runAddress,
+        read: 0,
+        delivered_at: expect.any(String)
+      })
 
     const stdinAfterFirstPointer = pane.agent.readStdin()
     const duplicate = await client.call<{ message: { id: string } }>(
@@ -512,65 +473,7 @@ test.describe('orchestration push-on-idle mail delivery', () => {
     ])
   })
 
-  // STA-11980: an unacked batch defers the nudge for newer mail instead of dropping it.
-  test('points newer mail once behind an unacked Delivery, after a turn that started in the Enter delay', async ({
-    orcaPage,
-    electronApp
-  }) => {
-    // Agent launch, two idle edges and two settle windows.
-    test.setTimeout(180_000)
-    const { client, userDataDir, openAgentPane } = await setUpMailFixture(orcaPage, electronApp)
-    const reminder = 'which you have not acknowledged'
-    const pane = await openAgentPane({
-      titleOnStdin: { needle: reminder, title: CODEX_WORKING_TITLE }
-    })
-    pane.agent.setTitle(CODEX_WORKING_TITLE)
-    await waitForObservedTitle(client, pane.handle, CODEX_WORKING_TITLE)
-    const mailbox = await createRunMailbox(client, pane, 'Unacked Delivery')
-    await sendMail(client, mailbox, { subject: 'Held batch' })
-    const held = await client.call<WaitingCheck['result']>('orchestration.check', {
-      terminal: pane.handle
-    })
-    const heldId = held.result.deliveryId!
-    const newerId = await sendMail(client, mailbox, { subject: 'Newer mail' })
-
-    // The fake starts working as the reminder lands, inside the Enter delay.
-    pane.agent.setTitle(CODEX_IDLE_TITLE)
-    await expect
-      .poll(() => countOccurrences(pane.agent.readStdin(), reminder), {
-        timeout: DELIVERY_TIMEOUT_MS,
-        message: 'held-batch reminder never reached the agent'
-      })
-      .toBe(1)
-    expect(pane.agent.readStdin()).toContain(`--ack ${heldId}`)
-    await waitForObservedTitle(client, pane.handle, CODEX_WORKING_TITLE)
-    // ast-grep-ignore: test-no-real-time-wait -- outlast the Enter delay; a withheld Enter has no signal
-    await orcaPage.waitForTimeout(1_000)
-    expect(countOccurrences(pane.agent.readStdin(), '\r')).toBe(0)
-
-    pane.agent.setTitle(CODEX_IDLE_TITLE)
-    await expectSubmitted(pane)
-    await expect
-      .poll(() => mailDisposition(readMailRow(userDataDir, newerId)), {
-        timeout: DELIVERY_TIMEOUT_MS
-      })
-      .toBe('pushed')
-
-    // A later idle edge with nothing newer stays quiet.
-    await driveToLiveIdle(client, pane)
-    // ast-grep-ignore: test-no-real-time-wait -- absence of a second pointer needs the delivery chain's window
-    await orcaPage.waitForTimeout(NO_DELIVERY_SETTLE_MS)
-    expect(countOccurrences(pane.agent.readStdin(), reminder)).toBe(1)
-    expect(countOccurrences(pane.agent.readStdin(), '\r')).toBe(1)
-
-    const acked = await client.call<WaitingCheck['result']>('orchestration.check', {
-      terminal: pane.handle,
-      ack: heldId
-    })
-    expect(acked.result.messages.map((message) => message.subject)).toEqual(['Newer mail'])
-  })
-
-  test('never points direct Run A mail after the pane binds Run B', async ({
+  test('routes each bound Run mailbox without consuming another Run mail', async ({
     orcaPage,
     electronApp
   }) => {
@@ -622,13 +525,17 @@ test.describe('orchestration push-on-idle mail delivery', () => {
       messages: [],
       count: 0
     })
-    expect(pane.agent.readStdin()).not.toContain(POINTER_COMMAND)
-    expectNotSubmitted(pane)
-    expect(readMailRow(userDataDir, messageId)).toMatchObject({
-      to_handle: `run:${runA.result.run.id}`,
-      read: 0,
-      delivered_at: null
-    })
+    await expectPointed(pane)
+    await expectSubmitted(pane)
+    await expect
+      .poll(() => readMailRow(userDataDir, messageId), {
+        timeout: DELIVERY_TIMEOUT_MS
+      })
+      .toMatchObject({
+        to_handle: `run:${runA.result.run.id}`,
+        read: 0,
+        delivered_at: expect.any(String)
+      })
   })
 
   test('writes and submits the pointer for the active coordinator pane', async ({
@@ -718,7 +625,11 @@ test.describe('orchestration delivery to a cold-parked agent', () => {
         }
       )
       .toEqual({ pointers: 1, enters: 1 })
-    expect(mailDisposition(readMailRow(userDataDir, messageId))).toBe('pushed')
+    await expect
+      .poll(() => mailDisposition(readMailRow(userDataDir, messageId)), {
+        timeout: DELIVERY_TIMEOUT_MS
+      })
+      .toBe('pushed')
     const stdinAfterPointer = pane.agent.readStdin()
 
     const promptMarker = `ORCA_E2E_PARKED_PROMPT_${randomUUID()}`
@@ -855,6 +766,10 @@ test.describe('orchestration delivery to a cold-parked agent', () => {
         }
       )
       .toEqual({ pointers: 1, enters: 1 })
-    expect(mailDisposition(readMailRow(userDataDir, messageId))).toBe('pushed')
+    await expect
+      .poll(() => mailDisposition(readMailRow(userDataDir, messageId)), {
+        timeout: DELIVERY_TIMEOUT_MS
+      })
+      .toBe('pushed')
   })
 })

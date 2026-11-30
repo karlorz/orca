@@ -48,11 +48,11 @@ vi.mock('../orca-profiles/profile-index-store', () => ({
   setActiveOrcaProfile: vi.fn()
 }))
 
-vi.mock('../orca-profiles/profile-project-transfer', () => ({
+vi.mock('../orca-profiles/project-transfer/profile-project-transfer', () => ({
   transferOrcaProfileProject: vi.fn()
 }))
 
-vi.mock('../orca-profiles/profile-cloud-service', () => ({
+vi.mock('../orca-profiles/cloud-auth/profile-cloud-service', () => ({
   createCloudLinkedOrcaProfile: createCloudLinkedOrcaProfileMock,
   connectCurrentOrcaProfile: connectCurrentOrcaProfileMock,
   getCurrentOrcaProfileAuthStatus: getCurrentOrcaProfileAuthStatusMock,
@@ -61,12 +61,22 @@ vi.mock('../orca-profiles/profile-cloud-service', () => ({
   signOutCurrentOrcaProfile: signOutCurrentOrcaProfileMock
 }))
 
-vi.mock('../runtime/mobile-cloud-relay/desktop-password-handoff', () => ({
+vi.mock('./profiles/desktop-password-handoff', () => ({
   openDesktopPasswordPage: openDesktopPasswordPageMock
 }))
 
-import { registerOrcaProfileHandlers } from './orca-profiles'
-import { installFakeAppEnvironment } from '../../../config/scripts/vitest-host-ports-setup'
+import { OrcaAccountService } from '../orca-profiles/orca-account-service'
+import { registerOrcaProfileHandlers } from './profiles/orca-profiles'
+vi.mock('../orca-profiles/cloud-auth/profile-cloud-capability-refresh', () => ({
+  refreshCurrentOrcaProfileAuth: refreshCurrentOrcaProfileAuthMock
+}))
+
+const openBrowser = vi.fn()
+function accountService() {
+  return new OrcaAccountService({ openBrowser, userDataPath: () => '/tmp/orca-user-data' })
+}
+
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 
 describe('registerOrcaProfileHandlers auth channels', () => {
   beforeEach(() => {
@@ -91,11 +101,14 @@ describe('registerOrcaProfileHandlers auth channels', () => {
       persistence: 'none'
     }
     getCurrentOrcaProfileAuthStatusMock.mockReturnValue(status)
-    registerOrcaProfileHandlers({
-      flush: vi.fn(),
-      freezeWrites: vi.fn(),
-      getSettings: () => ({})
-    } as never)
+    registerOrcaProfileHandlers(
+      {
+        flush: vi.fn(),
+        freezeWrites: vi.fn(),
+        getSettings: () => ({})
+      } as never,
+      accountService()
+    )
 
     await expect(Promise.resolve(handlers.get('orcaProfiles:authStatus')?.(null))).resolves.toBe(
       status
@@ -108,11 +121,14 @@ describe('registerOrcaProfileHandlers auth channels', () => {
     const signOutResult = { status: 'signed-out', auth: { activeProfileId: 'local-default' } }
     connectCurrentOrcaProfileMock.mockResolvedValue(connectResult)
     signOutCurrentOrcaProfileMock.mockResolvedValue(signOutResult)
-    registerOrcaProfileHandlers({
-      flush: vi.fn(),
-      freezeWrites: vi.fn(),
-      getSettings: () => ({})
-    } as never)
+    registerOrcaProfileHandlers(
+      {
+        flush: vi.fn(),
+        freezeWrites: vi.fn(),
+        getSettings: () => ({})
+      } as never,
+      accountService()
+    )
 
     await expect(
       Promise.resolve(handlers.get('orcaProfiles:connectCurrent')?.(null))
@@ -120,18 +136,25 @@ describe('registerOrcaProfileHandlers auth channels', () => {
     await expect(
       Promise.resolve(handlers.get('orcaProfiles:signOutCurrent')?.(null))
     ).resolves.toBe(signOutResult)
-    expect(connectCurrentOrcaProfileMock).toHaveBeenCalledWith('/tmp/orca-user-data')
+    expect(connectCurrentOrcaProfileMock).toHaveBeenCalledWith(
+      '/tmp/orca-user-data',
+      openBrowser,
+      expect.any(Function)
+    )
     expect(signOutCurrentOrcaProfileMock).toHaveBeenCalledWith('/tmp/orca-user-data')
   })
 
   it('refreshes profile auth through the cloud service', async () => {
     const refreshResult = { status: 'refreshed', auth: { activeProfileId: 'local-default' } }
     refreshCurrentOrcaProfileAuthMock.mockResolvedValue(refreshResult)
-    registerOrcaProfileHandlers({
-      flush: vi.fn(),
-      freezeWrites: vi.fn(),
-      getSettings: () => ({})
-    } as never)
+    registerOrcaProfileHandlers(
+      {
+        flush: vi.fn(),
+        freezeWrites: vi.fn(),
+        getSettings: () => ({})
+      } as never,
+      accountService()
+    )
 
     await expect(Promise.resolve(handlers.get('orcaProfiles:refreshAuth')?.(null))).resolves.toBe(
       refreshResult
@@ -142,11 +165,14 @@ describe('registerOrcaProfileHandlers auth channels', () => {
   it('validates organization selection before calling the cloud service', async () => {
     const selectResult = { status: 'selected', auth: { activeProfileId: 'local-default' } }
     selectCurrentOrcaProfileOrgMock.mockResolvedValue(selectResult)
-    registerOrcaProfileHandlers({
-      flush: vi.fn(),
-      freezeWrites: vi.fn(),
-      getSettings: () => ({})
-    } as never)
+    registerOrcaProfileHandlers(
+      {
+        flush: vi.fn(),
+        freezeWrites: vi.fn(),
+        getSettings: () => ({})
+      } as never,
+      accountService()
+    )
 
     await expect(
       Promise.resolve(handlers.get('orcaProfiles:selectOrg')?.(null, { orgId: ' org-1 ' }))
@@ -167,11 +193,14 @@ describe('registerOrcaProfileHandlers auth channels', () => {
       profile: { id: 'cloud-1' }
     }
     createCloudLinkedOrcaProfileMock.mockResolvedValue(createResult)
-    registerOrcaProfileHandlers({
-      flush: vi.fn(),
-      freezeWrites: vi.fn(),
-      getSettings: () => ({})
-    } as never)
+    registerOrcaProfileHandlers(
+      {
+        flush: vi.fn(),
+        freezeWrites: vi.fn(),
+        getSettings: () => ({})
+      } as never,
+      accountService()
+    )
 
     await expect(
       Promise.resolve(
@@ -196,11 +225,14 @@ describe('registerOrcaProfileHandlers auth channels', () => {
       }
     )
 
-    registerOrcaProfileHandlers({
-      flush: vi.fn(),
-      freezeWrites: vi.fn(),
-      getSettings: () => ({})
-    } as never)
+    registerOrcaProfileHandlers(
+      {
+        flush: vi.fn(),
+        freezeWrites: vi.fn(),
+        getSettings: () => ({})
+      } as never,
+      accountService()
+    )
 
     const handler = handlers.get('orcaProfiles:openPasswordPage')
     expect(handler).toBeDefined()

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { UpdateStatus } from '../shared/update-status-types'
-import type * as UpdaterModule from './updater'
+import type { UpdateStatus } from '../shared/updater/update-status-types'
+import type * as UpdaterModule from './updater/updater-service'
+import { updaterMainWindow } from './updater-test-main-window'
 import { loadUpdaterModule, warmUpdaterModule } from './updater-test-module-loader'
 
 const {
@@ -66,14 +67,19 @@ vi.mock('electron', () => ({
 }))
 
 vi.mock('electron-updater', () => ({ autoUpdater: autoUpdaterMock }))
-vi.mock('./electron-updater-loader', () => ({ loadElectronAutoUpdater: () => autoUpdaterMock }))
-vi.mock('./ipc/pty/kill-all', () => ({ killAllPty: vi.fn() }))
-vi.mock('./updater-changelog', () => ({ fetchChangelog: vi.fn().mockResolvedValue(null) }))
-vi.mock('./updater-nudge', () => ({
+vi.mock('./updater/electron-updater-loader', () => ({
+  loadElectronAutoUpdater: () => autoUpdaterMock
+}))
+vi.mock('./ipc/pty/provider/kill-all', () => ({ killAllPty: vi.fn() }))
+vi.mock('./updater/releases/updater-changelog', () => ({
+  fetchChangelog: vi.fn().mockResolvedValue(null)
+}))
+vi.mock('./updater/nudges/nudge-campaign', () => ({
   fetchNudge: vi.fn().mockResolvedValue(null),
   shouldApplyNudge: vi.fn().mockReturnValue(false)
 }))
-vi.mock('./updater-prerelease-feed', () => ({
+vi.mock('./updater/releases/updater-prerelease-feed', () => ({
+  fetchLatestStableReleaseTag: vi.fn().mockResolvedValue('v1.0.51'),
   fetchNewerReleaseTagsWithReadiness: vi.fn().mockResolvedValue({ tags: [], state: 'no-newer' }),
   fetchNewerForkDesktopReleaseTag: vi.fn().mockResolvedValue(null),
   getReleaseDownloadUrl: vi.fn(() => 'https://example.invalid/download'),
@@ -82,19 +88,19 @@ vi.mock('./updater-prerelease-feed', () => ({
   STABLYAI_RELEASE_FEED: {},
   KARLORZ_FORK_RELEASE_FEED: {}
 }))
-vi.mock('./update-install-exit-watchdog', () => ({
+vi.mock('./updater/update-install-exit-watchdog', () => ({
   armUpdateInstallExitWatchdog: vi.fn(),
   disarmUpdateInstallExitWatchdog: vi.fn()
 }))
-vi.mock('./updater-lifecycle-diagnostics', () => ({
+vi.mock('./updater/updater-lifecycle-diagnostics', () => ({
   recordUpdaterLifecycle: recordUpdaterLifecycleMock
 }))
-vi.mock('./linux-update-package-type', () => ({
+vi.mock('./updater/linux-package/linux-update-package-type', () => ({
   getLinuxPackageType: () => 'deb',
   getLinuxRootPackageType: () => 'deb',
   isExternallyManagedLinuxInstall: () => false
 }))
-vi.mock('./linux-package-update-recovery', () => ({
+vi.mock('./updater/linux-package/linux-package-update-recovery', () => ({
   captureLinuxPackageArtifact: vi.fn(() => getTrackedLinuxPackageArtifactMock()),
   clearTrackedLinuxPackageArtifact: clearTrackedLinuxPackageArtifactMock,
   clearTrackedLinuxPackageArtifactForOtherVersion: vi.fn(),
@@ -112,6 +118,7 @@ const ARTIFACT = {
 const MANUAL_INSTALL_STATUS = {
   state: 'error',
   message: 'Quit Orca before running the system package install command.',
+  messageCode: 'linuxPackageManualInstall',
   recovery: {
     kind: 'linux-package-install',
     packageType: 'deb',
@@ -155,7 +162,7 @@ describe('linux package recovery actions', () => {
   }> => {
     const send = vi.fn()
     const updater = await loadUpdaterModule()
-    updater.setupAutoUpdater({ webContents: { send } } as never, {
+    updater.setupAutoUpdater(updaterMainWindow(send), {
       getLastUpdateCheckAt: () => Date.now()
     })
     return { send, updater }

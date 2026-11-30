@@ -4,16 +4,16 @@ import type { ReactElement, ReactNode } from 'react'
 import { cloneElement, isValidElement, StrictMode } from 'react'
 import { act, render, cleanup, fireEvent } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
-import type { TabDragItemData } from '../tab-group/useTabDragSplit'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import type { TabDragItemData } from '../tab-group/drag/tab-drag-data'
 import { useAppStore } from '../../store'
-import SortableTab from './SortableTab'
-import { requestTerminalTabRename } from './terminal-tab-rename-request'
+import SortableTab from './terminal-tabs/SortableTab'
+import { requestTerminalTabRename } from './terminal-tabs/terminal-tab-rename-request'
 
 type ProbeState = {
   unreadTerminalTabs: Record<string, boolean>
   unreadAgentCompletionPanes: Record<string, boolean>
-  agentStatusByPaneKey: Record<string, unknown>
+  agentStatusByPaneKey: Map<string, unknown>
   agentStatusEpoch: number
   runtimePaneTitlesByTabId: Record<string, Record<number, string>>
   ptyIdsByTabId: Record<string, string[]>
@@ -36,7 +36,7 @@ async function createProbeStore(): Promise<StoreApiWithHook> {
     globals[globalKey] = create<ProbeState>(() => ({
       unreadTerminalTabs: {},
       unreadAgentCompletionPanes: {},
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: new Map(),
       agentStatusEpoch: 0,
       runtimePaneTitlesByTabId: {},
       ptyIdsByTabId: {},
@@ -88,7 +88,7 @@ vi.mock('@/components/ui/input', () => ({
 }))
 
 // Count this unconditional child because the harness counter cannot observe internal SortableTab renders.
-vi.mock('./TerminalTabLeadingIcon', () => ({
+vi.mock('./terminal-tabs/TerminalTabLeadingIcon', () => ({
   TerminalTabLeadingIcon: () => {
     tabRenderCount += 1
     return <span />
@@ -96,7 +96,7 @@ vi.mock('./TerminalTabLeadingIcon', () => ({
 }))
 
 const menuCompletions: (() => void)[] = []
-vi.mock('./SortableTabContextMenu', () => ({
+vi.mock('./terminal-tabs/SortableTabContextMenu', () => ({
   SortableTabContextMenu: ({
     open,
     onSessionSwitchComplete
@@ -178,6 +178,7 @@ afterEach(() => {
   probeStore.setState({ unreadTerminalTabs: {}, agentStatusEpoch: 0 })
   renderCount = 0
   tabRenderCount = 0
+  menuCompletions.length = 0
 })
 
 describe('SortableTab update-depth probe', () => {
@@ -225,12 +226,16 @@ describe('SortableTab update-depth probe', () => {
   })
 })
 
-it('retires completion ownership for repeated gestures and batched blur/reopen', () => {
+it('retires completion ownership for repeated gestures and batched blur/reopen', async () => {
   const { container } = render(<Harness tab={makeTab()} />)
   const slot = container.querySelector('[data-tab-strip-slot]')!
-  act(() => fireEvent.contextMenu(slot))
+  await act(async () => {
+    fireEvent.contextMenu(slot)
+  })
   const first = menuCompletions.at(-1)!
-  act(() => fireEvent.contextMenu(slot))
+  await act(async () => {
+    fireEvent.contextMenu(slot)
+  })
   act(first)
   expect(container.querySelector('[data-testid="open-menu"]')).not.toBeNull()
   const second = menuCompletions.at(-1)!

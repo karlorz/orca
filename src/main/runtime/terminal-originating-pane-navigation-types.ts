@@ -1,6 +1,6 @@
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-ipc-payload'
-import type { ObservedAgentStatusPaneIdentity } from '../ipc/agent-status-ipc-boundary'
-import type { TerminalRevealIdentity } from '../../shared/terminal-reveal-identity'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
+import type { ObservedAgentStatusPaneIdentity } from '../ipc/agent-hooks/agent-status-ipc-boundary'
+import type { TerminalRevealIdentity } from '../../shared/workspace-layout/terminal-surfaces/terminal-reveal-identity'
 
 export type OriginatingPaneProvider = 'grok' | 'codex' | 'claude' | 'cursor'
 export type OriginatingPaneTarget = {

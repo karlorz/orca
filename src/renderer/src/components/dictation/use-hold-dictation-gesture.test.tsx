@@ -1,21 +1,18 @@
 // @vitest-environment happy-dom
 
-import { createRef, type MutableRefObject, act } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DictationState } from '../../../../shared/speech-types'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import type { DictationInsertionTarget } from './dictation-insertion-target'
+import type { DictationState } from '../../../../shared/speech/speech-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { useHoldDictationGesture } from './use-hold-dictation-gesture'
 
 const originalUserAgent = navigator.userAgent
 
 let root: Root | null = null
 let container: HTMLDivElement | null = null
-let dictationStateRef: MutableRefObject<DictationState>
-let holdGestureActiveRef: MutableRefObject<boolean>
-let insertionTargetRef: MutableRefObject<DictationInsertionTarget | null>
-let intentionalTargetCancellationRef: MutableRefObject<boolean>
+let dictationStateRef: { current: DictationState }
+let isHolding: () => boolean
 let startDictation: ReturnType<typeof vi.fn<() => void>>
 let stopDictation: ReturnType<typeof vi.fn<() => void>>
 
@@ -37,16 +34,15 @@ function holdSettings(): GlobalSettings {
 }
 
 function Probe(): null {
-  useHoldDictationGesture({
-    dictationStateRef,
-    holdGestureActiveRef,
-    insertionTargetRef,
-    intentionalTargetCancellationRef,
+  const gesture = useHoldDictationGesture({
+    canStartDictation: () => dictationStateRef.current === 'idle',
+    isDictationUnderway: () => dictationStateRef.current !== 'idle',
     keybindings: {},
     settings: holdSettings(),
     startDictation,
     stopDictation
   })
+  isHolding = gesture.isHolding
   return null
 }
 
@@ -80,14 +76,8 @@ function beginHold(init: KeyboardEventInit = {}): void {
 
 beforeEach(() => {
   setUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)')
-  dictationStateRef = createRef<DictationState>() as MutableRefObject<DictationState>
-  dictationStateRef.current = 'idle'
-  holdGestureActiveRef = createRef<boolean>() as MutableRefObject<boolean>
-  holdGestureActiveRef.current = false
-  insertionTargetRef = createRef<DictationInsertionTarget | null>()
-  insertionTargetRef.current = null
-  intentionalTargetCancellationRef = createRef<boolean>() as MutableRefObject<boolean>
-  intentionalTargetCancellationRef.current = false
+  dictationStateRef = { current: 'idle' }
+  isHolding = () => false
   startDictation = vi.fn<() => void>()
   stopDictation = vi.fn<() => void>()
 })
@@ -120,16 +110,15 @@ describe('useHoldDictationGesture', () => {
     } as unknown as GlobalSettings
 
     function MacSpeechProbe(): null {
-      useHoldDictationGesture({
-        dictationStateRef,
-        holdGestureActiveRef,
-        insertionTargetRef,
-        intentionalTargetCancellationRef,
+      const gesture = useHoldDictationGesture({
+        canStartDictation: () => dictationStateRef.current === 'idle',
+        isDictationUnderway: () => dictationStateRef.current !== 'idle',
         keybindings: {},
         settings: macSpeechSettings,
         startDictation,
         stopDictation
       })
+      isHolding = gesture.isHolding
       return null
     }
 
@@ -140,7 +129,7 @@ describe('useHoldDictationGesture', () => {
     beginHold()
 
     expect(startDictation).toHaveBeenCalledTimes(1)
-    expect(holdGestureActiveRef.current).toBe(true)
+    expect(isHolding()).toBe(true)
   })
 
   it('stops when the shortcut key is released after the modifier', async () => {
@@ -154,7 +143,7 @@ describe('useHoldDictationGesture', () => {
 
     expect(startDictation).toHaveBeenCalledTimes(1)
     expect(stopDictation).toHaveBeenCalledTimes(1)
-    expect(holdGestureActiveRef.current).toBe(false)
+    expect(isHolding()).toBe(false)
   })
 
   it('stops after a layout-aware shortcut key release drops the modifier flag', async () => {
@@ -168,7 +157,7 @@ describe('useHoldDictationGesture', () => {
 
     expect(startDictation).toHaveBeenCalledTimes(1)
     expect(stopDictation).toHaveBeenCalledTimes(1)
-    expect(holdGestureActiveRef.current).toBe(false)
+    expect(isHolding()).toBe(false)
   })
 
   it('stops when the required modifier is released before the shortcut key', async () => {
@@ -182,7 +171,7 @@ describe('useHoldDictationGesture', () => {
 
     expect(startDictation).toHaveBeenCalledTimes(1)
     expect(stopDictation).toHaveBeenCalledTimes(1)
-    expect(holdGestureActiveRef.current).toBe(false)
+    expect(isHolding()).toBe(false)
   })
 
   it('ignores unrelated key releases while the shortcut is held', async () => {
@@ -196,7 +185,7 @@ describe('useHoldDictationGesture', () => {
 
     expect(startDictation).toHaveBeenCalledTimes(1)
     expect(stopDictation).not.toHaveBeenCalled()
-    expect(holdGestureActiveRef.current).toBe(true)
+    expect(isHolding()).toBe(true)
   })
 
   it('ignores modifier releases that were not part of the accepted chord', async () => {
@@ -210,7 +199,7 @@ describe('useHoldDictationGesture', () => {
 
     expect(startDictation).toHaveBeenCalledTimes(1)
     expect(stopDictation).not.toHaveBeenCalled()
-    expect(holdGestureActiveRef.current).toBe(true)
+    expect(isHolding()).toBe(true)
   })
 
   it('falls back to key identity when the accepted keydown has no code', async () => {
@@ -223,7 +212,7 @@ describe('useHoldDictationGesture', () => {
     })
 
     expect(stopDictation).not.toHaveBeenCalled()
-    expect(holdGestureActiveRef.current).toBe(true)
+    expect(isHolding()).toBe(true)
 
     act(() => {
       dispatchKeyUp({ key: 'e', code: '', metaKey: false })
@@ -231,7 +220,7 @@ describe('useHoldDictationGesture', () => {
 
     expect(startDictation).toHaveBeenCalledTimes(1)
     expect(stopDictation).toHaveBeenCalledTimes(1)
-    expect(holdGestureActiveRef.current).toBe(false)
+    expect(isHolding()).toBe(false)
   })
 
   it('falls back to key identity when the release has no code', async () => {
@@ -245,7 +234,7 @@ describe('useHoldDictationGesture', () => {
 
     expect(startDictation).toHaveBeenCalledTimes(1)
     expect(stopDictation).toHaveBeenCalledTimes(1)
-    expect(holdGestureActiveRef.current).toBe(false)
+    expect(isHolding()).toBe(false)
   })
 
   it('stops on non-Mac when the shortcut key is released after Ctrl has dropped', async () => {
@@ -260,6 +249,6 @@ describe('useHoldDictationGesture', () => {
 
     expect(startDictation).toHaveBeenCalledTimes(1)
     expect(stopDictation).toHaveBeenCalledTimes(1)
-    expect(holdGestureActiveRef.current).toBe(false)
+    expect(isHolding()).toBe(false)
   })
 })

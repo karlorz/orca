@@ -4,14 +4,16 @@ import os from 'node:os'
 import path from 'node:path'
 import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { PNG } from 'pngjs'
-import type { RuntimeTerminalRead } from '../../src/shared/runtime-types'
-import { toWebTerminalSurfaceTabId } from '../../src/shared/terminal-surface-id'
-import { expect, test } from './helpers/orca-app'
+import type { RuntimeTerminalRead } from '../../src/shared/terminal/runtime/runtime-terminal-contracts'
+import { toWebTerminalSurfaceTabId } from '../../src/shared/workspace-layout/terminal-surface-id'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
 import {
   createRuntimeDesktopPairingOffer,
   launchPairedWebClient
-} from './helpers/paired-electron-client'
-import { getTerminalContent, waitForActivePanePtyId } from './helpers/terminal'
+} from './remote/paired-runtime/client-hosts/paired-electron-client'
+import { getTerminalContent } from './terminal/layout/terminal-pane-identity'
+import { waitForActivePanePtyId } from './terminal/input/terminal'
 
 type RemoteTerminalAckGate = {
   recover: (terminals: string[]) => number

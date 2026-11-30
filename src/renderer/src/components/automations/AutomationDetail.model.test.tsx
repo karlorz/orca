@@ -25,10 +25,8 @@ async function renderDetail(overrides: Parameters<typeof makeAutomation>[0]): Pr
           projectDefaultBaseRef="main"
           runNowAvailability={null}
           now={0}
-          onRunNow={vi.fn()}
-          onEdit={vi.fn()}
-          onToggle={vi.fn()}
-          onDelete={vi.fn()}
+          onOpenRun={vi.fn()}
+          onShowAllRuns={vi.fn()}
         />
       </TooltipProvider>
     )

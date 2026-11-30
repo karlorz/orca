@@ -187,13 +187,13 @@ export async function setupTerminalCreateSurfacing(
   vi.doMock('@/runtime/web-runtime-session-environment', () => ({
     isWebRuntimeSessionActive: vi.fn(() => false)
   }))
-  vi.doMock('@/lib/focus-terminal-tab-surface', () => ({
+  vi.doMock('@/components/terminal-pane/input/focus/focus-terminal-tab-surface', () => ({
     focusTerminalTabSurface
   }))
-  vi.doMock('@/runtime/mounted-terminal-tab-registry', () => ({
+  vi.doMock('@/runtime/hosted-terminals/mounted-surfaces/mounted-terminal-tab-registry', () => ({
     focusRuntimeTerminalSurface
   }))
-  vi.doMock('@/lib/activate-tab-and-focus-pane', () => ({
+  vi.doMock('@/lib/workspace/tabs/activate-tab-and-focus-pane', () => ({
     activateTabAndFocusPane
   }))
   vi.stubGlobal(
@@ -207,8 +207,12 @@ export async function setupTerminalCreateSurfacing(
     })
   )
 
-  const { useIpcEvents: registerIpcEvents } = await import('./useIpcEvents')
-  registerIpcEvents()
+  const { registerTerminalPresentationIpcBridge } =
+    await import('./ipc-events/terminal/terminal-presentation-ipc-bridge')
+  const { registerTerminalUiRoutingIpcBridge } =
+    await import('./ipc-events/terminal/terminal-ui-routing-ipc-bridge')
+  registerTerminalPresentationIpcBridge([])
+  registerTerminalUiRoutingIpcBridge([])
   await Promise.resolve()
 
   if (typeof createTerminalListenerRef.current !== 'function') {

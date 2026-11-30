@@ -1,10 +1,13 @@
 import type * as ManagedRuntimeContext from './orcad-managed-runtime-context'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getRemoteHostPlatform, type RemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import {
+  getRemoteHostPlatform,
+  type RemoteHostPlatform
+} from '../../ssh/remote-host/ssh-remote-platform'
 import {
   ORCAD_UPDATE_ADMISSION_FENCE_MS,
   ORCAD_UPDATE_ADMISSION_STOP_BY_MS
-} from '../../../shared/orcad-terminal-census'
+} from '../../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
 
 const mocks = vi.hoisted(() => {
   const host: { current: RemoteHostPlatform | null } = { current: null }
@@ -83,7 +86,7 @@ vi.mock('./orcad-rollback-terminal-barrier', () => ({
 }))
 vi.mock('./orcad-managed-wake', () => ({ wakeStoppedManagedOrcad: mocks.wake }))
 vi.mock('./orcad-managed-tunnel', () => ({ rebuildOrcadManagedTunnel: mocks.rebuild }))
-vi.mock('../../ssh/orcad-terminal-census-client', () => ({
+vi.mock('./orcad-terminal-census-client', () => ({
   collectManagedTerminalCensus: mocks.census
 }))
 vi.mock('../install/orcad-remote-runtime-control', () => ({

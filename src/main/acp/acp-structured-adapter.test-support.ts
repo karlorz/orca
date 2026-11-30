@@ -1,28 +1,72 @@
-import { FakeAcpChild } from './acp-scripted-connection.test-fixture'
-export { FakeAcpChild, PID } from './acp-scripted-connection.test-fixture'
+import { FakeAcpChild } from './process/testing/acp-scripted-connection.test-fixture'
+export { FakeAcpChild, PID } from './process/testing/acp-scripted-connection.test-fixture'
 
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { vi } from 'vitest'
 import { z } from 'zod'
-import type { AgentJournalMessageItem } from '../../shared/agent-session-journal-types'
-import type { AgentChatPermissionChoice } from '../../shared/agent-chat-permission-mode'
-import type { StructuredAgentSessionLifecycleEvent } from '../native-chat/agent-session-wire/structured-agent-session-adapter'
-import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/agent-session-wire/structured-agent-session-provider-open-contract'
+import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import type { StructuredAgentSessionLifecycleEvent } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
+import { createTrackedJournalOpener } from '../native-chat/agent-session-journal/store-lifecycle/journal-host-database-test-support'
+import { createDeferredStructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
+import { testEventSinkLogging } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-logger.test-fixture'
+import { acpLaunchSpecFor } from './launch/acp-launch-registry'
+import type { AcpLaunchSpec } from './launch/acp-launch-contract'
 import {
-  openProviderTimelineRig,
+  type AcpScriptedAgent,
+  tick,
+  type FakeFrame
+} from './process/testing/acp-scripted-agent.test-support'
+import type { AcpStructuredLaunch } from './launch/acp-structured-launch-resolution'
+import { AcpStructuredSessionAdapter } from './session/acp-structured-session-adapter'
+import type { AcpStructuredSessionAdapterDeps } from './session/acp-structured-session-adapter-deps'
+
+import { SESSION, PROVIDER_SESSION } from './acp-structured-protocol.test-fixture'
+export {
   SESSION,
-  type ProviderTimelineRig
-} from '../native-chat/agent-session-timeline/provider-timeline-assembler-test-support'
-import { acpLaunchSpecFor, type AcpLaunchSpec } from './acp-launch-specs'
-import { type AcpScriptedAgent, tick, type FakeFrame } from './acp-scripted-agent.test-support'
-import type { AcpStructuredLaunch } from './acp-structured-launch-resolution'
-import { AcpStructuredSessionAdapter } from './acp-structured-session-adapter'
-import type { AcpStructuredSessionAdapterDeps } from './acp-structured-session-adapter-deps'
+  PROVIDER_SESSION,
+  sendHello,
+  replyChunk,
+  shellCall
+} from './acp-structured-protocol.test-fixture'
+const journals = createTrackedJournalOpener()
+const cleanups: (() => Promise<void>)[] = []
+const roots: string[] = []
+
+export async function closeAcpAdapterRigs(): Promise<void> {
+  for (const cleanup of cleanups.splice(0)) {
+    await cleanup()
+  }
+  await journals.closeAll()
+  for (const root of roots.splice(0)) {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+async function openAcpJournalRig() {
+  const root = await mkdtemp(join(tmpdir(), 'orca-acp-control-'))
+  roots.push(root)
+  const journal = await journals.open({
+    stateDirectory: root,
+    identity: {
+      sessionId: SESSION,
+      workspaceId: 'workspace-1',
+      hostId: 'local',
+      agent: 'grok',
+      providerHandle: null
+    },
+    now: () => 1_000
+  })
+  const deferred = createDeferredStructuredAgentSessionEventSink(testEventSinkLogging(SESSION))
+  deferred.bind({ journal, fence: 1, publish: () => {} })
+  cleanups.push(async () => deferred.close())
+  return { eventSink: deferred.sink, drained: () => deferred.drained() }
+}
 
 export const GROK = acpLaunchSpecFor('grok')!
 const RIG_ENV = { PATH: '/usr/bin', ORCA_PANE_KEY: 'tab-1:pane-1', ORCA_AGENT_HOOK_PORT: '1234' }
-export const PROVIDER_SESSION = 'acp-session-1'
 
 export const GROK_CONFIG_OPTIONS = [
   {
@@ -50,7 +94,7 @@ export const GROK_CONFIG_OPTIONS = [
 ]
 
 export type AcpAdapterRig = {
-  rig: ProviderTimelineRig
+  rig: Awaited<ReturnType<typeof openAcpJournalRig>>
   adapter: AcpStructuredSessionAdapter
   child: () => FakeAcpChild
   spawned: string[]
@@ -81,7 +125,7 @@ export async function openAcpAdapterRig(
     deps?: Partial<AcpStructuredSessionAdapterDeps>
   } = {}
 ): Promise<AcpAdapterRig> {
-  const rig = await openProviderTimelineRig()
+  const rig = await openAcpJournalRig()
   let current: FakeAcpChild | null = null
   const spawned: string[] = []
   const lifecycle: StructuredAgentSessionLifecycleEvent[] = []
@@ -99,7 +143,8 @@ export async function openAcpAdapterRig(
     (async () => ({
       spec,
       command: `/opt/bin/${spec.command}`,
-      args: spec.args({ fullAccess: false, pluginDir: null }),
+      prefixArgs: [],
+      args: spec.args({ fullAccess: false, pluginDirs: [] }),
       cwd: '/workspace/project',
       env: { ...RIG_ENV, ...account },
       envToDelete: [],
@@ -162,6 +207,9 @@ export async function openAcpAdapterRig(
       }
       options.deps?.onEvent?.(event)
     }
+  })
+  cleanups.push(async () => {
+    await adapter.closeSession(SESSION)
   })
   const frames = () => current?.agent.frames ?? []
   return {
@@ -236,40 +284,8 @@ export async function openAcpAdapterRig(
       for (let round = 0; round < 5; round += 1) {
         await tick()
       }
-      await rig.rows()
+      await rig.drained()
     }
-  }
-}
-
-const HELLO: AgentJournalMessageItem = {
-  kind: 'message',
-  role: 'user',
-  blocks: [{ type: 'text', text: 'hello' }]
-}
-
-export function sendHello(rig: AcpAdapterRig, clientMessageId: string, fence = 1) {
-  return rig.adapter.dispatch({ sessionId: SESSION, clientMessageId, body: HELLO, fence })
-}
-
-export function replyChunk(promptId: string, text: string, meta: Record<string, unknown> = {}) {
-  return {
-    sessionId: PROVIDER_SESSION,
-    update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } },
-    _meta: { promptId, ...meta }
-  }
-}
-
-export function shellCall(promptId: string, status: 'in_progress' | 'completed') {
-  return {
-    sessionId: PROVIDER_SESSION,
-    update: {
-      sessionUpdate: status === 'in_progress' ? 'tool_call' : 'tool_call_update',
-      toolCallId: 'sleep-1',
-      title: 'sleep 25; echo first-done',
-      kind: 'execute',
-      status
-    },
-    _meta: { promptId }
   }
 }
 

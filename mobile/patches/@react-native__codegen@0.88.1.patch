@@ -1,0 +1,14 @@
+diff --git a/lib/parsers/flow/components/commands.js b/lib/parsers/flow/components/commands.js
+--- a/lib/parsers/flow/components/commands.js
++++ b/lib/parsers/flow/components/commands.js
+@@ -8,8 +8,8 @@
+   const optional = property.optional;
+   const value = getValueFromTypes(property.value, types);
+   const firstParam = value.params[0].typeAnnotation;
+-  if (!(firstParam.id != null && firstParam.id.type === 'QualifiedTypeIdentifier' && firstParam.id.qualification.name === 'React' && firstParam.id.id.name === 'ElementRef')) {
+-    throw new Error(`The first argument of method ${name} must be of type React.ElementRef<>`);
++  if (!(firstParam.id != null && firstParam.id.type === 'QualifiedTypeIdentifier' && firstParam.id.qualification.name === 'React' && (firstParam.id.id.name === 'ElementRef' || firstParam.id.id.name === 'ComponentRef'))) {
++    throw new Error(`The first argument of method ${name} must be of type React.ElementRef<> or React.ComponentRef<>`);
+   }
+   const params = value.params.slice(1).map(param => {
+     const paramName = param.name.name;

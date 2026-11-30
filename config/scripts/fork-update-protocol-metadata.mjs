@@ -5,7 +5,7 @@ const tag = process.env.TAG_NAME
 if (!tag || !/^v\d+\.\d+\.\d+-\d+$/.test(tag)) {
   throw new Error('Protocol metadata requires an immutable fork desktop tag')
 }
-const source = readFileSync(resolve('src/main/daemon/daemon-protocol-version.ts'), 'utf8')
+const source = readFileSync(resolve('src/main/daemon/protocol/daemon-protocol-version.ts'), 'utf8')
 const match = source.match(/^export const PROTOCOL_VERSION = (\d+)\s*$/m)
 if (!match) {
   throw new Error('Cannot resolve the release daemon protocol')

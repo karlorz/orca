@@ -1,12 +1,12 @@
-import type { Repo } from './repo-types'
-import { normalizeGitRemoteUrl } from './git-remote-identity'
-import { getWorkspaceAttachmentUrlScope } from './workspace-attachment-normalization'
-import { parseGitHubIssueOrPRLink } from './github/links'
-import { githubRepoIdentityKey } from './github/repository-identity-key'
-import type { GitHubWorkItem } from './github/work-item-types'
-import { getWorkspaceAttachments } from './workspace-attachments'
+import type { Repo } from './repository/repo-types'
+import { normalizeGitRemoteUrl } from './git/remotes/git-remote-identity'
+import { getWorkspaceAttachmentUrlScope } from './workspace-attachments/workspace-attachment-normalization'
+import { parseGitHubIssueOrPRLink } from './github/repositories/links'
+import { githubRepoIdentityKey } from './github/repositories/repository-identity-key'
+import type { GitHubWorkItem } from './github/work-items/work-item-types'
+import { getWorkspaceAttachments } from './workspace-attachments/workspace-attachments'
 import type { Worktree } from './worktree/types'
-import { parseWorkspaceKey } from './workspace-scope'
+import { parseWorkspaceKey } from './workspace/identity/workspace-scope'
 
 type GitHubWorkItemType = GitHubWorkItem['type']
 

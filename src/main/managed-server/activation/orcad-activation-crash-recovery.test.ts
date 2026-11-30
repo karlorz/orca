@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ExecCommandModule from '../../ssh/remote-exec/remote-exec-command'
 import type * as RecordFile from '../install/orcad-remote-record-file'
+import type * as Preflight from '../install/orcad-remote-preflight'
 import type * as InstallLock from '../install/remote-install-lock'
 import type * as VersionedInstall from '../install/remote-versioned-install'
 import type * as Crypto from 'node:crypto'
-import type * as ShellArgumentQuoting from '../../../shared/shell-argument-quoting'
+import type * as ShellArgumentQuoting from '../../../shared/shell/launch/shell-argument-quoting'
 
 const uuid = vi.hoisted((): { fixed: string | null } => ({ fixed: null }))
 vi.mock('node:crypto', async (importOriginal) => {
@@ -16,7 +17,7 @@ vi.mock('../../ssh/remote-exec/remote-exec-command', async (importOriginal) => (
   ...(await importOriginal<typeof ExecCommandModule>()),
   execCommand: vi.fn()
 }))
-vi.mock('../../../shared/shell-argument-quoting', async (importOriginal) => ({
+vi.mock('../../../shared/shell/launch/shell-argument-quoting', async (importOriginal) => ({
   ...(await importOriginal<typeof ShellArgumentQuoting>()),
   quotePosixShell: (s: string) => `'${s}'`
 }))
@@ -33,24 +34,25 @@ vi.mock('../install/remote-versioned-install', async (importOriginal) => ({
   readLocalFullVersion: () => '0.2.0+bb01'
 }))
 vi.mock('../install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() }))
-vi.mock('../install/orcad-remote-preflight', () => ({
-  preflightInstalledOrcad: vi.fn()
+vi.mock('../install/orcad-remote-preflight', async (importOriginal) => ({
+  ...(await importOriginal<typeof Preflight>()),
+  preflightInstalledOrcad: vi.fn(async () => ({ liveDaemonProtocols: [] }))
 }))
-vi.mock('../../ssh/orcad-local-build-hash', () => ({
+vi.mock('../install/orcad-local-build-hash', () => ({
   computeLocalOrcadBuildHash: () => 'abc123def4567890'
 }))
 
 import { execCommand } from '../../ssh/remote-exec/remote-exec-command'
-import { acquireInstallLock } from '../install/remote-install-lock'
+import { RemoteInstallLockBusyError, acquireInstallLock } from '../install/remote-install-lock'
 import { writeAtomicOrcadRemoteRecord } from '../install/orcad-remote-record-file'
-import { deployOrcad } from '../../ssh/orcad-remote-deploy'
+import { deployOrcad } from '../install/orcad-remote-deploy'
 import { rollbackOrcad } from '../install/orcad-remote-rollback'
 import { recoverInterruptedOrcadActivation } from './orcad-activation-recovery'
 import { wakeStoppedManagedOrcad } from '../lifecycle/orcad-managed-wake'
 import { planManagedOrcadAutoUpdate } from '../lifecycle/orcad-managed-update-decision'
 import { parseOrcadActivationRecord } from './orcad-activation-record'
-import { getRemoteHostPlatform } from '../../ssh/ssh-remote-platform'
-import type { OrcadHostTransport } from '../../ssh/orcad-host-transport'
+import { getRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
+import type { OrcadHostTransport } from '../install/orcad-host-transport'
 import {
   BUILD_HASH,
   FakeOrcadHost,
@@ -122,9 +124,6 @@ beforeEach(() => {
   vi.mocked(execCommand).mockImplementation(async (_conn, command) => host.exec(command))
   vi.mocked(acquireInstallLock).mockImplementation(async (_conn, dir, _host, options) => {
     if (!host.acquireFence(options)) {
-      const { RemoteInstallLockBusyError } = await vi.importActual<typeof InstallLock>(
-        '../install/remote-install-lock'
-      )
       throw new RemoteInstallLockBusyError(dir, 0)
     }
   })
@@ -373,9 +372,6 @@ describe('recovery refusals keep the fence', () => {
     host.crashAt = null
     const journal = host.journal
     expect(journal).not.toBeNull()
-    const { RemoteInstallLockBusyError } = await vi.importActual<typeof InstallLock>(
-      '../install/remote-install-lock'
-    )
     vi.mocked(acquireInstallLock).mockRejectedValueOnce(new RemoteInstallLockBusyError('/l', 0))
     expect(await recoverInterruptedOrcadActivation({ ...slot })).toMatchObject({
       outcome: 'pending'

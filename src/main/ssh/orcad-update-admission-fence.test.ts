@@ -1,6 +1,7 @@
+import type * as RemotePreflight from '../managed-server/install/orcad-remote-preflight'
 // Final census holds admission closed through stop and reopens it if incumbent keeps serving.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type * as ShellArgumentQuoting from '../../shared/shell-argument-quoting'
+import type * as ShellArgumentQuoting from '../../shared/shell/launch/shell-argument-quoting'
 import type * as ExecCommandModule from './remote-exec/remote-exec-command'
 import type * as RecordFile from '../managed-server/install/orcad-remote-record-file'
 import type * as InstallLock from '../managed-server/install/remote-install-lock'
@@ -10,7 +11,7 @@ vi.mock('./remote-exec/remote-exec-command', async (importOriginal) => ({
   ...(await importOriginal<typeof ExecCommandModule>()),
   execCommand: vi.fn()
 }))
-vi.mock('../../shared/shell-argument-quoting', async (importOriginal) => ({
+vi.mock('../../shared/shell/launch/shell-argument-quoting', async (importOriginal) => ({
   ...(await importOriginal<typeof ShellArgumentQuoting>()),
   quotePosixShell: (s: string) => `'${s}'`
 }))
@@ -27,23 +28,24 @@ vi.mock('../managed-server/install/remote-versioned-install', async (importOrigi
   readLocalFullVersion: () => '0.2.0+bb01'
 }))
 vi.mock('../managed-server/install/orcad-remote-install', () => ({ installOrcadBundle: vi.fn() }))
-vi.mock('../managed-server/install/orcad-remote-preflight', () => ({
-  preflightInstalledOrcad: vi.fn()
+vi.mock('../managed-server/install/orcad-remote-preflight', async (importOriginal) => ({
+  ...(await importOriginal<typeof RemotePreflight>()),
+  preflightInstalledOrcad: vi.fn(async () => ({ liveDaemonProtocols: [] }))
 }))
-vi.mock('./orcad-local-build-hash', () => ({
+vi.mock('../managed-server/install/orcad-local-build-hash', () => ({
   computeLocalOrcadBuildHash: () => 'abc123def4567890'
 }))
 
 import { execCommand } from './remote-exec/remote-exec-command'
 import { acquireInstallLock } from '../managed-server/install/remote-install-lock'
 import { writeAtomicOrcadRemoteRecord } from '../managed-server/install/orcad-remote-record-file'
-import { deployOrcad } from './orcad-remote-deploy'
-import { getRemoteHostPlatform } from './ssh-remote-platform'
+import { deployOrcad } from '../managed-server/install/orcad-remote-deploy'
+import { getRemoteHostPlatform } from './remote-host/ssh-remote-platform'
 import {
   ORCAD_UPDATE_ADMISSION_FENCE_MS,
   ORCAD_UPDATE_ADMISSION_STOP_BY_MS
-} from '../../shared/orcad-terminal-census'
-import type { OrcadTerminalCensus } from '../../shared/orcad-terminal-census'
+} from '../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
+import type { OrcadTerminalCensus } from '../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
 import {
   TerminalUpdateAdmission,
   TerminalUpdateAdmissionClosedError

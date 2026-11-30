@@ -1,4 +1,4 @@
-import { RuntimeServerEnvironmentCommands } from '../../runtime/runtime-server-environment-commands'
+import { RuntimeServerEnvironmentCommands } from '../../runtime/files/server-browse/runtime-server-environment-commands'
 
 const localDirectoryBrowser = new RuntimeServerEnvironmentCommands()
 

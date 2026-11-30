@@ -1,8 +1,8 @@
 import { getRuntimeOwnerEnvironments } from '@/lib/runtime-owner-catalog'
 import { sameCanonicalRuntimeOwner } from '../../../../shared/runtime-environment-owner'
-import { getRemoteRuntimePtyEnvironmentId } from '../runtime-terminal-stream'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
-import { isMirroredTerminalSurfaceId } from './terminal-surfaces'
+import { getRemoteRuntimePtyEnvironmentId } from '../hosted-terminals/identity/remote-runtime-pty-owner'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import { isMirroredTerminalSurfaceId } from './tab-projection/terminal-surfaces'
 
 /**
  * Whether this worktree is already mirrored here from another paired runtime.

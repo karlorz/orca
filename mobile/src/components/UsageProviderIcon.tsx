@@ -1,5 +1,5 @@
 import { Gauge } from 'lucide-react-native'
-import { ClaudeIcon, GrokIcon, OpenAIIcon } from './AgentIcons'
+import { ClaudeIcon, GrokIcon, OpenAIIcon } from './icons/AgentIcons'
 import type { UsageProviderKey } from './account-usage-state'
 
 // Why: home cards and the accounts display section shared a grok-vs-Gauge

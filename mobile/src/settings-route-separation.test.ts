@@ -11,6 +11,7 @@ vi.hoisted(() => {
 
 vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: () => {} }) },
+  Animated: { View: 'View' },
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -21,15 +22,31 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'android', Version: 34 }
 }))
 
+vi.mock('@orca/expo-two-way-audio', () => ({
+  hasNativeSpeech: () => false,
+  addExpoTwoWayAudioEventListener: () => ({ remove() {} }),
+  speechAvailability: async () => ({ status: 'unsupported', locale: null }),
+  speechDownload: async () => {}
+}))
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: { getItem: async () => null, setItem: async () => {} }
+}))
+
+vi.mock('expo-localization', () => ({
+  getLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }],
+  useLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }]
+}))
+
 vi.mock('expo-router', () => ({
   useRouter: () => ({
     push: (route: string) => pushedRoutes.push(route),
-    back: () => backCalled.push(Date.now())
+    back: () => backCalled.push(1)
   }),
   useFocusEffect: vi.fn()
 }))
 
 vi.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: 'SafeAreaView',
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 })
 }))
 
@@ -50,28 +67,36 @@ vi.mock('lucide-react-native', () => {
     MessageSquare: Icon,
     Terminal: Icon,
     KeyRound: Icon,
-    Gauge: Icon
+    Gauge: Icon,
+    X: Icon,
+    SunMoon: Icon,
+    ArrowUpRight: Icon,
+    Check: Icon,
+    ChevronDown: Icon,
+    RefreshCw: Icon
   }
 })
 
-vi.mock('../src/settings/settings-app-update-section', () => ({
-  SettingsAppUpdateSection: () => null
+vi.mock('../src/app-update/app-update-runtime', () => ({
+  installedAppVersion: '0.0.72',
+  useAppUpdateState: () => ({ available: false })
 }))
 
-vi.mock('../src/transport/host-credential-cleanup', () => ({
+vi.mock('./host-credentials/host-credential-cleanup', () => ({
   loadPendingHostCredentialCleanup: vi.fn(async () => ({ ids: [], storageUnreadable: false })),
   subscribePendingHostCredentialCleanup: vi.fn(() => () => {})
 }))
 
-vi.mock('../src/transport/host-store', () => ({
+vi.mock('./host-catalog/host-store', () => ({
   loadHosts: vi.fn(async () => []),
+  peekHosts: vi.fn(() => []),
   retryPendingHostCredentialCleanup: vi.fn(async () => ({
     remainingIds: [],
     storageUnreadable: false
   }))
 }))
 
-vi.mock('../src/transport/settings-host-client-connections', () => ({
+vi.mock('./settings/settings-host-client-connections', () => ({
   useFocusedSettingsHostClients: vi.fn(() => ({ clients: [], focused: true }))
 }))
 
@@ -92,11 +117,20 @@ vi.mock('../src/dictation/mobile-dictation-setup', () => ({
   isModelInFlight: vi.fn(() => false)
 }))
 
-vi.mock('../src/components/BottomDrawer', () => ({
+vi.mock('./components/controls/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('./components/motion/use-working-motion', () => ({
+  useWorkingSweep: () => ({ style: {}, onLayout: undefined }),
+  useWorkingPulse: () => ({ style: {} })
+}))
+vi.mock('./platform/accessibility/use-reduced-motion', () => ({
+  useReducedMotionEnabled: () => false
+}))
+
+vi.mock('../src/components/bottom-drawer/BottomDrawer', () => ({
   BottomDrawer: ({ children }: { children?: unknown }) => children
 }))
 
-vi.mock('../src/components/VoiceModelList', () => ({
+vi.mock('./dictation/setup/VoiceModelList', () => ({
   VoiceModelList: () => null
 }))
 

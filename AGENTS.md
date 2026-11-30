@@ -1,21 +1,32 @@
-# Useful Commands
+# Checks
 
-- **Before handoff**: `pnpm check:changed --maxWorkers=2` (format, lint, typecheck, affected tests, ratchets; cached when nothing changed)
-- **Typecheck**: `pnpm tc` (or `tc:node` / `tc:cli` / `tc:web`)
-- **Test**: `pnpm test [path/to/file.test.ts]`; affected only: `pnpm test:changed [path] --maxWorkers=2` ([details](.github/CONTRIBUTING.md#targeting-local-tests))
-- **Lint**: `oxlint`; format: `pnpm format`
+- **Gate**: `pnpm check:changed` runs format, lint, typecheck, the tests that import your changes, and the ratchets your paths select, and prints only failures. Run it once when you are done editing (and again after a rebase or fix), then push. A pass is cached, so don't rerun it "to be sure", and don't also run `pnpm tc`, `pnpm lint`, or the full suite. Never `--no-verify`.
+- **While iterating**: run only what you touched: `pnpm test <file.test.ts> --maxWorkers=2`, `pnpm tc:node|tc:web|tc:cli`, `pnpm exec oxlint <files>`, `pnpm exec oxfmt --write <files>`. Transitive tests and the full suite are CI's job ([details](.github/CONTRIBUTING.md#targeting-local-tests)).
+- Run checks in the foreground with `timeout 900`. Don't background them and poll with `sleep`.
+- Stacked PRs: `ORCA_CODE_QUALITY_BASE=<ref>` or `--base=<ref>`; `--base=HEAD` covers only uncommitted edits.
+- CI: `gh pr checks --watch` or `gh run watch <id> --compact --exit-status` (no polling). Read failures with `gh run view <id> --log-failed`; for long logs, filter with `grep -nE "error|FAIL|✗"` instead of tailing.
+
+# Repo Rules
+
+- Ensure main is always releasable
+- Never break the CI. If it's broken, merge fixes.
+- **Tests are the exception.** Prove a change by running it (app via CDP screenshot, CLI, script), not by committing a test. Commit one only for logic where a silent regression is costly: parsers/codecs/round-trips, security boundaries (escaping, path traversal, auth, crypto), persistence/migrations/data loss, concurrency or state-machine invariants, cross-platform paths. It must call real code with minimal mocks, hardcode its expectations, and fail if the fix is reverted; prefer one invariant over many examples. Never test UI behavior ("button does X"), wiring/IPC glue, mock calls, copy, constants, or timing. Critical user flows belong in the golden E2E journeys (`tests/e2e/golden-journeys`), not unit tests. Delete low-value tests you touch instead of updating them. Perf contracts: `*.performance.test.*` only ([rules](./docs/agents-md-refs/test-antipatterns.md#perf-contracts)); more in [anti-patterns](./docs/agents-md-refs/test-antipatterns.md).
 
 # Design System
 
 ## Fork Release Rules
 
+Before any upstream sync, read [fork feature preservation](docs/fork-preservation.md).
+The self-hosted relay and mobile pet voice are required fork behavior; resolve
+upstream moves without dropping their owners, permissions, or acceptance checks.
+
 This is `karlorz/orca`, a fork of `stablyai/orca`. Follow these rules for all fork releases:
 
 0. **Branches.** Default and working branch is `fork-main`. GitHub `main` is a disposable mirror of `stablyai/orca` `main`, refreshed by `.github/workflows/fork-sync-main.yml` via `merge-upstream` (`branch=main` only; needs `FORK_SYNC_TOKEN` with `repo` + `workflow`). The same workflow then merges `stablyai/orca` `main` into `fork-main` with `git merge --no-ff` (`config/scripts/fork-sync-fork-main.mjs`; auto-resolves allowlisted fork-delta conflicts: `mobile/app.json`, `.gitignore` union, sequential speech in `build-native-for-platform.mjs`, and the WebView payload-hash test), mirrors upstream `v*` tags into the fork (`config/scripts/fork-sync-upstream-tags.mjs`), auto-cuts `v<base>-0` on new upstream desktop bases (`config/scripts/fork-next-desktop-tag.mjs --auto`), and auto-cuts `mobile-android-v<train>-0` on a new **published** mobile train (`config/scripts/fork-next-mobile-tag.mjs --auto`, bumps `app.json` first). Daily 01:17 UTC (09:17 HKT) + `workflow_dispatch`. Never use GitHub **Sync fork**. Never call `merge-upstream` on `fork-main`. Never commit product work on `main`. Record each landed fork feat in `config/fork-features.yml`. Trains are published GitHub releases, not `main` `app.json`.
 1. **Two trains, like upstream.** Desktop is `release-cut` / `v1.4.x`. Mobile Android is `mobile-android-v*`. Never put macOS DMG/ZIP on a mobile tag.
-2. **Keep fork mobile marketing version equal to the current published upstream mobile train.** Train = newest `stablyai/orca` release tag matching `mobile-android-vX.Y.Z` exactly, not `main` `app.json` (today: `0.0.58`; upstream prerelease flag does not exclude a train). Sync auto-resolves `mobile/app.json` to that train + `max(fork,upstream) versionCode`, then auto-cuts `mobile-android-v<train>-0` when the fork has no suffix on that base. Extra `-1`/`-2` stay attended: `node config/scripts/fork-next-mobile-tag.mjs --write`. Never rewind Play `versionCode`.
-3. **Fork mobile tags:** `mobile-android-v<published-train>-N` (current train `0.0.58`; auto `-0`, then attended suffixes). Never `fork-voice-v*`, never `-karlorz.N`.
-   3b. **Fork desktop tags:** `v1.4.240-0`, `v1.4.240-1`, … from `fork-main`. Base = newest upstream desktop tag (release candidates count; drop `-rc.N`). Never a bare `v1.4.x` without suffix. Multi-platform desktop prereleases (self-signed macOS, Linux AppImage/deb/rpm, unsigned Windows NSIS) via `fork-desktop-voice-release.yml` and secrets `ORCA_FORK_CSC_LINK` / `ORCA_FORK_CSC_KEY_PASSWORD`. Never rewrite a published tag. Never put desktop files on a mobile tag. Fork desktop builds (`X.Y.Z-N`) resolve update feeds against `karlorz/orca` prereleases. Ad-hoc installs cannot auto-update onto the first self-signed cut.
+2. **Keep fork mobile marketing version equal to the current published upstream mobile train.** Train = newest `stablyai/orca` release tag matching `android-vX.Y.Z` or historical `mobile-android-vX.Y.Z` exactly, not `main` `app.json` (as of 2026-11-30: `0.0.72`; upstream prerelease flag does not exclude a train). Sync auto-resolves `mobile/app.json` to that train + `max(fork,upstream) versionCode`, then auto-cuts `mobile-android-v<train>-0` when the fork has no suffix on that base. Extra `-1`/`-2` stay attended: `node config/scripts/fork-next-mobile-tag.mjs --write`. Never rewind Play `versionCode`.
+3. **Fork mobile tags:** `mobile-android-v<published-train>-N` (current train `0.0.72`; auto `-0`, then attended suffixes). Never `fork-voice-v*`, never `-karlorz.N`.
+   3b. **Fork desktop tags:** `v1.4.282-0`, `v1.4.282-1`, … from `fork-main`. Base = newest upstream desktop tag (release candidates count; drop `-rc.N`). Never a bare `v1.4.x` without suffix. Multi-platform desktop prereleases (self-signed macOS, Linux AppImage/deb/rpm, unsigned Windows NSIS) via `fork-desktop-voice-release.yml` and secrets `ORCA_FORK_CSC_LINK` / `ORCA_FORK_CSC_KEY_PASSWORD`. Never rewrite a published tag. Never put desktop files on a mobile tag. Fork desktop builds (`X.Y.Z-N`) resolve update feeds against `karlorz/orca` prereleases. Ad-hoc installs cannot auto-update onto the first self-signed cut.
 4. **Never rewrite a published tag.** If CI fails or you need changes, use a new suffix (`-1`, `-2`, …).
 5. **Push only to fork remote.** Never push tags, commits, or branches to `stablyai/orca` (upstream). Only push to `fork` (`https://github.com/karlorz/orca.git`).
 6. **CI publishes as prerelease, not draft.** `--draft --prerelease`, verify assets, then `gh release edit --draft=false --prerelease --latest=false`. Operator switches Latest in the GitHub UI (uncheck Pre-release first).
@@ -99,7 +110,13 @@ CI changes must exercise the affected checks in the PR. Required check names mus
 
 Always use the primary working directory (the worktree) for all file reads and edits. Never follow absolute paths from subagent results that point to the main repo.
 
-## Cross-Platform Support
+1. Cross-Platform Support (mac/linux/windows)
+   - Guard platform-specific behavior at runtime; use platform-aware shortcuts, paths, and existing process wrappers. Before changing platform-specific code, processes, shells, shortcuts, paths, or native modules, read [`docs/agents-md-refs/cross-platform-support.md`](./docs/agents-md-refs/cross-platform-support.md).
+2. Remote hosts
+   - Features should work locally and on remote hosts
+3. Mobile
+4. Folder Workspaces
+   - Don't assume every workspace is a git worktree.
 
 Orca targets macOS, Linux, and Windows. Keep all platform-dependent behavior behind runtime checks:
 

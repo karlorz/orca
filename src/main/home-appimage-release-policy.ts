@@ -1,3 +1,4 @@
+import { lazyZodSchema } from '../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
 import { compareHomeTags } from './orca-home-appimage-install'
 import { KARLORZ_FORK_RELEASE_FEED } from './updater-release-feeds'
@@ -99,20 +100,26 @@ export function normalizeHomeLiveDaemonState(
   return value as HomeLiveDaemonState
 }
 
-export const homeReleaseTag = z.string().regex(/^v\d+\.\d+\.\d+-\d+$/)
-const assetSchema = z.object({ name: z.string(), browser_download_url: z.string().url() })
-const releaseSchema = z.object({
-  tag_name: homeReleaseTag,
-  draft: z.boolean(),
-  prerelease: z.boolean(),
-  assets: z.array(assetSchema)
-})
+export const homeReleaseTag = lazyZodSchema(() => z.string().regex(/^v\d+\.\d+\.\d+-\d+$/))
+const assetSchema = lazyZodSchema(() =>
+  z.object({ name: z.string(), browser_download_url: z.string().url() })
+)
+const releaseSchema = lazyZodSchema(() =>
+  z.object({
+    tag_name: homeReleaseTag,
+    draft: z.boolean(),
+    prerelease: z.boolean(),
+    assets: z.array(assetSchema)
+  })
+)
 export type HomeAppImageRelease = z.infer<typeof releaseSchema>
-export const homeProtocolMetadata = z.object({
-  schemaVersion: z.literal(1),
-  tag: homeReleaseTag,
-  daemonProtocol: z.number().int().positive()
-})
+export const homeProtocolMetadata = lazyZodSchema(() =>
+  z.object({
+    schemaVersion: z.literal(1),
+    tag: homeReleaseTag,
+    daemonProtocol: z.number().int().positive()
+  })
+)
 export type HomeProtocolMetadata = z.infer<typeof homeProtocolMetadata>
 
 export const compareHomeReleaseTags = compareHomeTags

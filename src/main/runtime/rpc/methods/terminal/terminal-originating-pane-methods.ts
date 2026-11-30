@@ -3,7 +3,7 @@ import { TerminalSwitchOrigin } from '../../../../../shared/rpc-contract/termina
 import {
   navigationTargetsHost,
   resolveRuntimeNavigationTarget
-} from '../../../../../shared/runtime-navigation'
+} from '../../../../../shared/remote-runtime/session-graph/runtime-navigation'
 import { TERMINAL_ORIGINATING_PANE_NAVIGATION_RUNTIME_CAPABILITY } from '../../../../../shared/terminal-navigation-runtime-capabilities'
 
 export const TERMINAL_ORIGINATING_PANE_METHODS = [

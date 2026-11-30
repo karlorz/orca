@@ -9,7 +9,7 @@ export type OwnMobileRelayCleanupScheduler = {
 }
 
 export function createOwnMobileRelayCleanupScheduler(options: {
-  securityState: OwnMobileRelaySecurityState
+  securityState: Pick<OwnMobileRelaySecurityState, 'cleanupExpired'>
   intervalMs?: number
   batchLimit?: number
 }): OwnMobileRelayCleanupScheduler {
@@ -17,35 +17,44 @@ export function createOwnMobileRelayCleanupScheduler(options: {
   const batchLimit = options.batchLimit ?? RELAY_CLEANUP_BATCH_LIMIT
   let timer: NodeJS.Timeout | null = null
   let stopped = false
+  let started = false
+  let nextDelay = intervalMs
 
   async function runCleanup(): Promise<void> {
     if (stopped) {
       return
     }
     try {
-      await options.securityState.cleanupExpired({
-        maxBatchSize: batchLimit
-      })
+      const result = await options.securityState.cleanupExpired({ maxBatchSize: batchLimit })
+      const deleted =
+        result.expiredSessionsDeleted + result.expiredGrantsDeleted + result.expiredDevicesDeleted
+      nextDelay = deleted > 0 ? intervalMs : Math.min(nextDelay * 2, intervalMs * 12)
     } catch {
+      nextDelay = Math.min(nextDelay * 2, intervalMs * 12)
       process.stderr.write('[own-mobile-relay] cleanup-failure\n')
+    } finally {
+      if (!stopped) {
+        timer = setTimeout(() => {
+          timer = null
+          void runCleanup()
+        }, nextDelay)
+        timer.unref?.()
+      }
     }
   }
 
   return {
     start: () => {
-      if (stopped || timer) {
+      if (stopped || started) {
         return
       }
+      started = true
       void runCleanup()
-      timer = setInterval(() => {
-        void runCleanup()
-      }, intervalMs)
-      timer.unref?.()
     },
     stop: () => {
       stopped = true
       if (timer) {
-        clearInterval(timer)
+        clearTimeout(timer)
         timer = null
       }
     }

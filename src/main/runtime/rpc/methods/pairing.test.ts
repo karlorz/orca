@@ -1,8 +1,8 @@
-import '../unused-default-rpc-methods.test-fixture'
+import '../dispatch/testing/unused-default-rpc-methods.test-fixture'
 import { describe, expect, it, vi } from 'vitest'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { RpcDispatcher } from '../dispatcher'
-import { PAIRING_METHODS } from './pairing'
+import { PAIRING_METHODS } from './pairing/pairing'
 
 function dispatchPairing(
   method: string,

@@ -1,16 +1,16 @@
 import type * as ExecCommandModule from '../../ssh/remote-exec/remote-exec-command'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ORCAD_UPDATE_ADMISSION_STOP_BY_MS } from '../../../shared/orcad-terminal-census'
+import { ORCAD_UPDATE_ADMISSION_STOP_BY_MS } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
 import type * as RecordFile from './orcad-remote-record-file'
 import type * as InstallLock from './remote-install-lock'
 import type * as TerminalBarrier from '../lifecycle/orcad-rollback-terminal-barrier'
-import type * as ShellArgumentQuoting from '../../../shared/shell-argument-quoting'
+import type * as ShellArgumentQuoting from '../../../shared/shell/launch/shell-argument-quoting'
 
 vi.mock('../../ssh/remote-exec/remote-exec-command', async (importOriginal) => ({
   ...(await importOriginal<typeof ExecCommandModule>()),
   execCommand: vi.fn()
 }))
-vi.mock('../../../shared/shell-argument-quoting', async (importOriginal) => ({
+vi.mock('../../../shared/shell/launch/shell-argument-quoting', async (importOriginal) => ({
   ...(await importOriginal<typeof ShellArgumentQuoting>()),
   quotePosixShell: (s: string) => `'${s}'`
 }))
@@ -67,9 +67,9 @@ import {
   emptyOrcadActivationRecord,
   type OrcadActivationRecord
 } from '../activation/orcad-activation-record'
-import { getRemoteHostPlatform } from '../../ssh/ssh-remote-platform'
+import { getRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 import { isReadinessRead } from '../activation/orcad-activation-host-test-harness'
-import { isSnapshotCaptureCommand } from '../../ssh/orcad-snapshot-capture-command'
+import { isSnapshotCaptureCommand } from '../activation/testing/orcad-snapshot-capture-command'
 
 const mockExec = vi.mocked(execCommand)
 const ACTIVE = '0.2.0+bb01'

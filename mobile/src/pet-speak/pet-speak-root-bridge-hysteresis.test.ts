@@ -88,22 +88,22 @@ vi.mock('react-native', () => ({
   }
 }))
 
-vi.mock('../notifications/notification-permissions', () => ({
+vi.mock('../notifications/delivery-policy/notification-permissions', () => ({
   ensureNotificationPermissions: vi.fn(async () => true)
 }))
 
-vi.mock('../transport/host-logical-client', () => ({
+vi.mock('../transport/connection/host-logical-client', () => ({
   openHostLogicalClient: (...args: unknown[]) => openHostLogicalClientMock(...args)
 }))
 // These voice-session fakes have no RPC surface for the opener's descriptor probe.
-vi.mock('../transport/runtime-status-probe', () => ({
+vi.mock('../transport/connection/runtime-status-probe', () => ({
   startRuntimeStatusProbe: () => () => {}
 }))
-vi.mock('../transport/host-store', () => ({
+vi.mock('../host-catalog/host-store', () => ({
   loadHostCatalog: () => loadHostCatalogMock(),
   loadHosts: () => loadHostCatalogMock()
 }))
-vi.mock('../transport/connection-revival-triggers', () => ({
+vi.mock('../diagnostics/connection/connection-revival-triggers', () => ({
   subscribeConnectionRevivalTriggers: () => () => {}
 }))
 
@@ -111,7 +111,7 @@ vi.mock('./pet-speak-subscription', () => ({
   subscribeToPetSpeak: subscribeToPetSpeakMock
 }))
 
-import { RpcClientProvider } from '../transport/client-context'
+import { RpcClientProvider } from '../transport/connection/client-context'
 import { PET_SPEAK_RETRY_DELAYS_MS, PetSpeakRootBridge } from './pet-speak-root-bridge'
 
 type FakeClient = RpcClient & {

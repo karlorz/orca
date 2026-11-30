@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs'
-import { DaemonPtyRouter } from '../daemon/daemon-pty-router'
+import { DaemonPtyRouter } from '../daemon/providers/routing/daemon-pty-router'
 import {
   createMockSubprocess,
   startDaemonAdapterHarness
@@ -29,6 +29,8 @@ export async function runObservedExitSocketScenario(
 ) {
   const harness = await startLateExitHarness()
   const legacy = await startDaemonAdapterHarness(() => createMockSubprocess())
+  // A live unrelated session keeps this legacy daemon from retiring during inventory recovery.
+  await legacy.adapter.spawn({ sessionId: 'unrelated-legacy-session', cols: 80, rows: 24 })
   const router = new DaemonPtyRouter({ current: harness.adapter, legacy: [legacy.adapter] })
   let fallbackKills = 0
   try {

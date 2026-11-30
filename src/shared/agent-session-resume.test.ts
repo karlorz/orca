@@ -6,7 +6,7 @@ import {
   isResumableTuiAgent,
   normalizeAgentProviderSession,
   providerSessionMetadataForAgentResume
-} from './agent-session-resume'
+} from './agent-session/lifecycle/agent-session-resume'
 
 describe('agent session resume metadata', () => {
   it('treats devin as a resumable TUI agent', () => {
@@ -20,7 +20,6 @@ describe('agent session resume metadata', () => {
   it.each([
     ['claude', { session_id: 'claude-session' }, { key: 'session_id', id: 'claude-session' }],
     ['codex', { session_id: 'codex-session' }, { key: 'session_id', id: 'codex-session' }],
-    ['gemini', { session_id: 'gemini-session' }, { key: 'session_id', id: 'gemini-session' }],
     [
       'antigravity',
       { conversationId: 'agy-conversation' },
@@ -68,7 +67,6 @@ describe('agent session resume metadata', () => {
     ['claude', { key: 'session_id', id: 's1' }, ['claude', '--resume', 's1']],
     ['codebuddy', { key: 'session_id', id: 's1' }, ['codebuddy', '--resume', 's1']],
     ['codex', { key: 'session_id', id: 's1' }, ['codex', 'resume', 's1']],
-    ['gemini', { key: 'session_id', id: 's1' }, ['gemini', '--resume', 's1']],
     ['antigravity', { key: 'conversation_id', id: 's1' }, ['agy', '--conversation', 's1']],
     ['opencode', { key: 'session_id', id: 's1' }, ['opencode', '--session', 's1']],
     [
@@ -171,7 +169,7 @@ describe('agent session resume metadata', () => {
 
   it('does not attach transcript_path for non-native-chat agents', () => {
     expect(
-      extractAgentProviderSession('gemini', { session_id: 'gs', transcript_path: '/x/r.jsonl' })
+      extractAgentProviderSession('grok', { sessionId: 'gs', transcript_path: '/x/r.jsonl' })
     ).toEqual({ key: 'session_id', id: 'gs' })
   })
 

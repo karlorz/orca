@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { displayHostEndpoint } from './host-endpoint'
-import { resolveHostEndpointEdit } from './host-endpoint-edit'
+import { translate } from '../i18n/mobile-i18n'
+import { displayHostEndpoint } from './hosts/host-endpoint'
+import { resolveHostEndpointEdit } from './hosts/host-endpoint-edit'
 import { PLAINTEXT_HOST_ERROR } from './plaintext-host-policy'
 
 describe('resolveHostEndpointEdit', () => {
@@ -19,7 +20,7 @@ describe('resolveHostEndpointEdit', () => {
     ['legacy bare host and port', 'desk.local:7777'],
     ['legacy unparsable endpoint', 'not-a-url']
   ])('preserves an untouched %s endpoint', (_label, stored) => {
-    const edit = resolveHostEndpointEdit(stored, displayHostEndpoint(stored))
+    const edit = resolveHostEndpointEdit(stored, displayHostEndpoint(stored), translate)
 
     expect(edit).toEqual({ kind: 'unchanged', endpoint: stored })
   })
@@ -31,7 +32,7 @@ describe('resolveHostEndpointEdit', () => {
     ['ws://old.local:80', 'new.local', 'ws://new.local:80'],
     ['wss://[2001:db8::1]', '[2001:db8::2]', 'wss://[2001:db8::2]:443']
   ])('uses the current endpoint semantics for an address edit', (stored, input, expected) => {
-    const edit = resolveHostEndpointEdit(stored, input)
+    const edit = resolveHostEndpointEdit(stored, input, translate)
 
     expect(edit).toEqual({ kind: 'changed', endpoint: expected })
   })
@@ -49,7 +50,7 @@ describe('resolveHostEndpointEdit', () => {
   ])(
     'resolves explicit secure URLs independently of the saved port (%s → %s)',
     (stored, input, expected) => {
-      expect(resolveHostEndpointEdit(stored, input)).toEqual({
+      expect(resolveHostEndpointEdit(stored, input, translate)).toEqual({
         kind: 'changed',
         endpoint: expected
       })
@@ -57,7 +58,9 @@ describe('resolveHostEndpointEdit', () => {
   )
 
   it('rejects a public hostname inherited over ws://', () => {
-    expect(resolveHostEndpointEdit('ws://192.168.1.10:6768', 'tunnel.example.com')).toEqual({
+    expect(
+      resolveHostEndpointEdit('ws://192.168.1.10:6768', 'tunnel.example.com', translate)
+    ).toEqual({
       kind: 'invalid',
       error: PLAINTEXT_HOST_ERROR
     })
@@ -71,7 +74,7 @@ describe('resolveHostEndpointEdit', () => {
   ])('preserves routed endpoint bytes for equivalent %s', (_label, input) => {
     const stored = 'wss://Desk.Example.com/%6Fruntime?route=%72ed'
 
-    expect(resolveHostEndpointEdit(stored, input)).toEqual({
+    expect(resolveHostEndpointEdit(stored, input, translate)).toEqual({
       kind: 'unchanged',
       endpoint: stored
     })
@@ -79,7 +82,11 @@ describe('resolveHostEndpointEdit', () => {
 
   it('preserves the hidden route when the authority changes', () => {
     expect(
-      resolveHostEndpointEdit('wss://old.example.com/%6Fruntime?route=%72ed', 'new.example.com')
+      resolveHostEndpointEdit(
+        'wss://old.example.com/%6Fruntime?route=%72ed',
+        'new.example.com',
+        translate
+      )
     ).toEqual({
       kind: 'changed',
       endpoint: 'wss://new.example.com:443/%6Fruntime?route=%72ed'
@@ -88,7 +95,7 @@ describe('resolveHostEndpointEdit', () => {
 
   it('discriminates invalid input without a candidate endpoint', () => {
     expect(
-      resolveHostEndpointEdit('wss://desk.example.com/orca', 'https://desk.example.com')
+      resolveHostEndpointEdit('wss://desk.example.com/orca', 'https://desk.example.com', translate)
     ).toEqual({
       kind: 'invalid',
       error: 'Use ws:// or wss:// (or host:port).'

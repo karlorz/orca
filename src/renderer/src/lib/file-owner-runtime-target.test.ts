@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/constants'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 import {
   getRuntimeTargetForFileOwner,
   getRuntimeTargetForWorktreeOwner,
   requireRuntimeTargetForEditorFileRead,
   requireRuntimeTargetForFileOwner
-} from './file-owner-runtime-target'
-import type { WorktreeOperationRouteState } from './worktree-operation-route'
+} from './files/access/file-owner-runtime-target'
+import type { WorktreeOperationRouteState } from './workspace/ownership/worktree-operation-route'
 
 const settings = { activeRuntimeEnvironmentId: 'focused-env' }
 

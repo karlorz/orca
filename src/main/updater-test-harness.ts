@@ -54,6 +54,7 @@ type UpdaterModuleFactories = {
   ptyKillAll: () => { killAllPty: UpdaterSpy }
   linuxUpdatePackageType: () => {
     getLinuxPackageType: Mock<() => LinuxPackageType>
+    getLinuxPackageTypeAsync: () => Promise<LinuxPackageType>
     getLinuxRootPackageType: Mock<() => 'deb' | 'rpm' | null>
     isExternallyManagedLinuxInstall: Mock<() => boolean>
   }
@@ -228,6 +229,7 @@ export function createUpdaterMocks(): UpdaterMocks {
     // Keep real artifact capture/redaction under test; fake only package-type detection.
     linuxUpdatePackageType: () => ({
       getLinuxPackageType: getLinuxPackageTypeMock,
+      getLinuxPackageTypeAsync: async () => getLinuxPackageTypeMock(),
       getLinuxRootPackageType: getLinuxRootPackageTypeMock,
       isExternallyManagedLinuxInstall: isExternallyManagedLinuxInstallMock
     }),
@@ -238,7 +240,11 @@ export function createUpdaterMocks(): UpdaterMocks {
       armUpdateInstallExitWatchdog: armExitWatchdogMock,
       disarmUpdateInstallExitWatchdog: disarmExitWatchdogMock
     }),
-    updaterPrereleaseFeed: () => createPrereleaseFeedMockFactory(fetchNewerReleaseTagsMock),
+    updaterPrereleaseFeed: () =>
+      createPrereleaseFeedMockFactory(
+        fetchNewerReleaseTagsMock,
+        () => `v${appMock.getVersion().replace(/-.*/, '')}`
+      ),
     localBuildSwitch: () => ({ chooseLocalBuild: chooseLocalBuildMock }),
     localBuildFeedServer: () => ({ startLocalBuildFeed: startLocalBuildFeedMock })
   }

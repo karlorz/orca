@@ -58,22 +58,22 @@ vi.mock('react-native', () => ({
   }
 }))
 
-vi.mock('../notifications/notification-permissions', () => ({
+vi.mock('../notifications/delivery-policy/notification-permissions', () => ({
   ensureNotificationPermissions: vi.fn(async () => true)
 }))
 
-vi.mock('../transport/host-logical-client', () => ({
+vi.mock('../transport/connection/host-logical-client', () => ({
   openHostLogicalClient: (...args: unknown[]) => openHostLogicalClientMock(...args)
 }))
 // These voice-session fakes have no RPC surface for the opener's descriptor probe.
-vi.mock('../transport/runtime-status-probe', () => ({
+vi.mock('../transport/connection/runtime-status-probe', () => ({
   startRuntimeStatusProbe: () => () => {}
 }))
-vi.mock('../transport/host-store', () => ({
+vi.mock('../host-catalog/host-store', () => ({
   loadHostCatalog: () => loadHostCatalogMock(),
   loadHosts: () => loadHostCatalogMock()
 }))
-vi.mock('../transport/connection-revival-triggers', () => ({
+vi.mock('../diagnostics/connection/connection-revival-triggers', () => ({
   subscribeConnectionRevivalTriggers: () => () => {}
 }))
 
@@ -85,7 +85,7 @@ vi.mock('./pet-speech-persist-checklist', () => ({
   syncPetSpeechPersistSettings: vi.fn(async () => {})
 }))
 
-import { RpcClientProvider } from '../transport/client-context'
+import { RpcClientProvider } from '../transport/connection/client-context'
 import { PetSpeakRootBridge } from './pet-speak-root-bridge'
 import { subscribeToPetSpeak } from './pet-speak-subscription'
 import type { PetSpeechPreferences } from './pet-speech-preferences'
@@ -259,19 +259,19 @@ describe('PetSpeakRootBridge Enabled Lifecycle Gate', () => {
     // Flip switch to On
     await act(async () => {
       updatePrefs({ enabled: true })
-      await new Promise((r) => setTimeout(r, 20))
     })
 
-    expect(subscribeToPetSpeak).toHaveBeenCalled()
-    expect(acquireVoiceSessionMock).toHaveBeenCalled()
+    await vi.waitFor(() => {
+      expect(subscribeToPetSpeak).toHaveBeenCalled()
+      expect(acquireVoiceSessionMock).toHaveBeenCalled()
+    })
 
     // Flip switch back to Off
     await act(async () => {
       updatePrefs({ enabled: false })
-      await new Promise((r) => setTimeout(r, 20))
     })
 
-    expect(releaseVoiceSessionMock).toHaveBeenCalled()
+    await vi.waitFor(() => expect(releaseVoiceSessionMock).toHaveBeenCalled())
 
     root.unmount()
   })

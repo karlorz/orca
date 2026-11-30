@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LocalPtyProvider } from '../../../providers/local-pty-provider'
-import type { PtyProcessInfo } from '../../../providers/pty-process-info'
+import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
+import type { PtyProcessInfo } from '../../../providers/pty/process-info'
 import { ptyIncarnationById, ptyOwnership } from '../provider/ownership-state'
 import { getLocalPtyProvider, setLocalPtyProvider } from '../provider/registry'
 import { listProcessesFromRuntimeController } from './inventory-operations'

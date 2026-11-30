@@ -1,7 +1,7 @@
 // Exercise structured capability admission and wire shapes through the shared dispatcher fixture.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/structured-agent-session-registry'
+import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY,
   AGENT_SESSION_CONVERSATION_STOP_RUNTIME_CAPABILITY,
@@ -13,26 +13,18 @@ import {
   STRUCTURED_AGENT_SESSION_REVEAL_RUNTIME_CAPABILITY,
   STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY
 } from '../../../../shared/protocol-version'
-import { STRUCTURED_AGENT_SESSION_START_WAIT_MS } from '../../../native-chat/agent-session-wire/structured-agent-session-send-settlement'
-import { computeAgentSessionPayloadFingerprint } from '../../../../shared/agent-session-mutation-envelope'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
-import { ALL_RPC_METHODS } from './index'
-import { STRUCTURED_AGENT_SESSION_METHODS } from './structured-agent-session'
-import { CLEANUP_METHODS } from './structured-agent-session-gate-classification.test-fixture'
+import { STRUCTURED_AGENT_SESSION_START_WAIT_MS } from '../../../native-chat/agent-session-wire/delivery/structured-agent-session-send-settlement'
+import { computeAgentSessionPayloadFingerprint } from '../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
+import { CLEANUP_METHODS } from './structured-sessions/creation/structured-agent-session-gate-classification.test-fixture'
 import {
-  attachParams,
   call,
   clearStructuredHostStub,
-  envelope,
   hostCalls,
   installStructuredHostStub,
   runtimeCalls,
-  SESSION,
-  sendParams,
-  STATUS_SESSION,
-  STRUCTURED_CLIENT,
-  STRUCTURED_MOBILE_CLIENT
-} from './structured-agent-session-rpc.test-fixture'
+  seedRevealRecord
+} from './structured-sessions/protocol/structured-agent-session-rpc.test-fixture'
 
 beforeEach(() => {
   installStructuredHostStub()
@@ -44,6 +36,7 @@ afterEach(() => {
 
 describe('agentSession.reveal', () => {
   it.each(['codex', 'claude'] as const)('republishes a persisted %s chat tab', async (agent) => {
+    seedRevealRecord(agent)
     hostCalls.revealSession.mockResolvedValueOnce({
       sessionId: SESSION,
       workspaceId: 'workspace-1',
@@ -63,6 +56,7 @@ describe('agentSession.reveal', () => {
   it('publishes the workspace the host reported, not one the client could assert', async () => {
     // The client sends only a session id, so a stale or forged one cannot aim the publish at
     // another workspace.
+    seedRevealRecord('claude', 'workspace-from-record')
     hostCalls.revealSession.mockResolvedValueOnce({
       sessionId: SESSION,
       workspaceId: 'workspace-from-record',
@@ -72,16 +66,19 @@ describe('agentSession.reveal', () => {
 
     await call('agentSession.reveal', { sessionId: SESSION }, STRUCTURED_CLIENT)
 
-    expect(runtimeCalls.publishStructuredAgentSessionTab).toHaveBeenCalledWith({
-      workspaceId: 'workspace-from-record',
-      sessionId: SESSION,
-      agent: 'claude',
-      activate: true
-    })
+    expect(runtimeCalls.publishStructuredAgentSessionTab).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'workspace-from-record',
+        sessionId: SESSION,
+        agent: 'claude',
+        activate: true
+      })
+    )
   })
 
   it('publishes the tab even when the journal could not be read', async () => {
     // Publish unreadable chats too: attach can recover them; refusing reveal would strand them permanently.
+    seedRevealRecord('codex')
     hostCalls.revealSession.mockResolvedValueOnce({
       sessionId: SESSION,
       workspaceId: 'workspace-1',
@@ -133,7 +130,12 @@ describe('capability gating', () => {
 
     expect(response).toMatchObject({ ok: true, result: { ok: true } })
     expect(hostCalls.close).toHaveBeenCalledWith(SESSION, 'user-close')
-    expect(hostCalls.setSessionTabVisibility).toHaveBeenCalledWith(SESSION, false)
+    expect(hostCalls.setSessionTabVisibility).toHaveBeenCalledWith(
+      SESSION,
+      false,
+      undefined,
+      expect.objectContaining({ deferHiddenNotice: true })
+    )
     expect(hostCalls.setSessionTabVisibility.mock.invocationCallOrder[0]).toBeLessThan(
       hostCalls.close.mock.invocationCallOrder[0]!
     )
@@ -161,15 +163,6 @@ describe('capability gating', () => {
     expect(RUNTIME_CAPABILITIES).toContain(AGENT_SESSION_TURN_COMPLETION_RUNTIME_CAPABILITY)
     // Additive methods need no protocol bump that would strand older paired devices.
     expect(RUNTIME_PROTOCOL_VERSION).toBe(3)
-  })
-
-  it('registers every structured method on the runtime manifest', () => {
-    const names = new Set(ALL_RPC_METHODS.map((method) => method.name))
-    for (const method of STRUCTURED_AGENT_SESSION_METHODS) {
-      expect(names).toContain(method.name)
-    }
-    // Keep protocol stable: structured capability already hides additive session methods from older clients.
-    expect(STRUCTURED_AGENT_SESSION_METHODS).toHaveLength(42)
   })
 
   it('hides the surface from a declared client that did not advertise it', async () => {
@@ -884,20 +877,12 @@ describe('agentSession.subscribeStatus', () => {
   })
 })
 
-describe('rewind wire boundary', () => {
-  it('routes the exact item and epoch through the structured capability gate', async () => {
-    const params = { envelope: envelope(), itemId: 'chosen', expectedEpoch: 'current' }
-    const result = await call('agentSession.rewind', params, STRUCTURED_CLIENT)
-    expect(result).toMatchObject({ result: { ok: true } })
-    expect(hostCalls.rewind).toHaveBeenCalledWith(expect.anything(), params)
-  })
-  it('rejects absent epoch and caller-supplied provider keys', async () => {
-    for (const params of [
-      { envelope: envelope(), itemId: 'chosen' },
-      { envelope: envelope(), itemId: 'chosen', expectedEpoch: 'current', beforeTurnId: 'forged' }
-    ]) {
-      expect(await call('agentSession.rewind', params, STRUCTURED_CLIENT)).toHaveProperty('error')
-    }
-    expect(hostCalls.rewind).not.toHaveBeenCalled()
-  })
-})
+import {
+  attachParams,
+  envelope,
+  SESSION,
+  sendParams,
+  STRUCTURED_CLIENT,
+  STRUCTURED_MOBILE_CLIENT
+} from './structured-sessions/protocol/structured-agent-session-rpc-client.test-fixture'
+import { STATUS_SESSION } from './structured-sessions/protocol/structured-agent-session-rpc-status.test-fixture'

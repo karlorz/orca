@@ -99,6 +99,9 @@ jobs:
           pnpm run build:keyboard-layout-macos
           pnpm run build:notification-status-macos
           pnpm run build:speech-macos
+          pnpm run build:process-footprint-macos
+          pnpm run build:socket-owner-macos
+          pnpm run build:menu-bar-macos
           pnpm run ensure:electron-runtime
 
       # After the app build so nothing that cleans out/ can drop it; electron-builder ships it.

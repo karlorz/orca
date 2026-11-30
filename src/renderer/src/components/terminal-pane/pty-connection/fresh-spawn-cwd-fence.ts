@@ -1,7 +1,7 @@
 import { useAppStore } from '@/store'
-import { hasWorktreeTeardownStarted } from '@/store/slices/worktree-delete-state-types'
+import { hasWorktreeTeardownStarted } from '@/store/slices/worktrees/teardown/worktree-delete-state-types'
 import type { ConnectPanePtySession } from './connect-pane-pty-session'
-import type { PendingStartupCommand } from './fresh-spawn-types'
+import type { PendingStartupCommand } from './startup/fresh-spawn-types'
 
 export function createFreshSpawnCwdFence(session: ConnectPanePtySession): {
   release: () => void

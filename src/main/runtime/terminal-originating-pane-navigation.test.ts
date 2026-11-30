@@ -3,8 +3,8 @@ import {
   switchOriginatingPaneWithHost,
   type TerminalOriginatingPaneHost
 } from './terminal-originating-pane-navigation'
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-ipc-payload'
-import { AGENT_STATUS_STALE_AFTER_MS } from '../../shared/agent-status-types'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
+import { AGENT_STATUS_STALE_AFTER_MS } from '../../shared/agent-status/contracts/agent-status-freshness'
 
 function makeFixture(now = 1_000_000) {
   const ptyId = 'pty-1'

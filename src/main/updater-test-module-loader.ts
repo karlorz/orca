@@ -1,17 +1,17 @@
 import { beforeAll, TestRunner } from 'vitest'
-import type * as UpdaterModule from './updater'
+import type * as UpdaterModule from './updater/updater-service'
 
 // Warm the module graph under hookTimeout so initial transforms do not consume testTimeout.
 export function warmUpdaterModule(): void {
   beforeAll(async () => {
-    await import('./updater')
+    await import('./updater/updater-service')
   })
 }
 
 // Vitest cannot cancel timed-out imports; reject late continuations before they touch the next test.
 export async function loadUpdaterModule(): Promise<typeof UpdaterModule> {
   const owner = TestRunner.getCurrentTest()
-  const module = await import('./updater')
+  const module = await import('./updater/updater-service')
   if (owner !== undefined && TestRunner.getCurrentTest() !== owner) {
     // The timed-out test's rejection is already settled, so report the late import separately.
     process.emitWarning(

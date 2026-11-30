@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
-import { getOrphanTerminalIds } from './terminal-orphan-helpers'
-import { buildTerminalTabRetirementPlan } from './terminal-tab-retirement'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import { getOrphanTerminalIds } from '../terminals/retirement/terminal-orphan-cleanup'
+import { buildTerminalTabRetirementPlan } from '../terminals/retirement/terminal-tab-retirement'
 
 // Reconnect-map sessions count as retirement ownership and must also prevent orphan deletion before rebind (#9911).
 

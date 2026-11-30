@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/layout-owner-switch'
-import { makePaneKey } from '../../shared/stable-pane-id'
-import type { WorkspaceSessionState } from '../../shared/workspace-session-state-types'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
+import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
 import { Store } from '../persistence/loading-store/store'
 import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
 import { OrcaRuntimeService } from './orca-runtime'
@@ -25,8 +25,8 @@ import {
 import {
   retireTerminalSurfaceFromPersistence,
   sanitizeWorkspaceSessionTerminalRetirements
-} from './mobile-session-terminal-persistence-retirement'
-import { advanceTerminalTopologyRevision } from '../persistence/terminal-topology/terminal-topology-membership'
+} from './terminal/surface/mobile-session-terminal-persistence-retirement'
+import { advanceTerminalTopologyRevision } from '../persistence/terminal-topology/pane-ownership/terminal-topology-membership'
 
 const splitLayout = {
   root: {

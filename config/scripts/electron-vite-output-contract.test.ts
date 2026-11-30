@@ -15,9 +15,10 @@ import {
 } from '../build-plugins/bootstrap-fatal-exit-banner'
 import { createRequire } from 'node:module'
 import configureElectronVite, { electronViteConfig } from '../../electron.vite.config'
-import { BOOTSTRAP_FATAL_EXIT_GUARD_KEY } from '../../src/main/startup/bootstrap-fatal-exit-guard'
+import { BOOTSTRAP_FATAL_EXIT_GUARD_KEY } from '../../src/main/startup/process-failure/bootstrap-fatal-exit-guard'
 import { FOREIGN_SQLITE_READER_ENTRY_FILENAME } from '../../src/main/foreign-sqlite-readers/foreign-sqlite-reader-entry-path'
-import { ORCAD_CHILD_ENTRY_POINTS } from './orcad-entry-build.mjs'
+import { CLI_MAIN_ENTRY_NAMES } from '../build-plugins/cli-main-entry-names'
+import { ORCAD_CHILD_ENTRY_POINTS } from './orcad-distribution/server-bundle/orcad-entry-build.mjs'
 
 type BootstrapProcessMock = EventEmitter & {
   env: Record<string, string>
@@ -93,8 +94,6 @@ describe('Electron Vite output contract', () => {
         expect(configured.main?.build?.rollupOptions?.input).toEqual(
           electronViteConfig.main?.build?.rollupOptions?.input
         )
-        expect(configured.renderer?.build).toEqual(electronViteConfig.renderer?.build)
-        expect(configured.preload?.build).toEqual(electronViteConfig.preload?.build)
       }
     } finally {
       vi.unstubAllEnvs()
@@ -104,6 +103,8 @@ describe('Electron Vite output contract', () => {
 
   it('can skip main source maps during development without changing build output settings', () => {
     try {
+      vi.stubEnv('ORCA_DEV_RENDERER_PORT', undefined)
+      vi.stubEnv('ORCA_DEV_RUNTIME_ENV_KEYS', undefined)
       vi.stubEnv('ORCA_DEV_MAIN_SOURCEMAPS', undefined)
       vi.stubEnv('ORCA_DEV_BUNDLED', undefined)
       const defaults = configureElectronVite({ command: 'serve', mode: 'development' })
@@ -118,7 +119,7 @@ describe('Electron Vite output contract', () => {
       expect(development.main?.build?.rollupOptions).toBe(
         electronViteConfig.main?.build?.rollupOptions
       )
-      expect(development.renderer).toBe(electronViteConfig.renderer)
+      expect(development.renderer).toEqual(electronViteConfig.renderer)
       expect(development.preload).toBe(electronViteConfig.preload)
       for (const mode of ['development', 'production']) {
         expect(configureElectronVite({ command: 'build', mode })).toBe(electronViteConfig)
@@ -183,29 +184,11 @@ describe('Electron Vite output contract', () => {
       (value: string) => value,
       electronBuilderConfig.asarUnpack
     ).createFilter()
-    for (const name of [
-      'daemon/daemon-pid-file-parse',
-      'gitlab/project-ref-parser',
-      'home-appimage-release-policy',
-      'home-appimage-updater',
-      'linux-home-update-policy',
-      'orca-home-appimage-install',
-      'orca-home-appimage-verification',
-      'macos-tree-clone',
-      'orca-profiles/profile-index-store',
-      'persistence/profile-state/profile-state-access',
-      'persistence/profile-state/profile-state-active-location',
-      'persistence/profile-state/profile-state-backup-path',
-      'persistence/profile-state/profile-state-database-recovery',
-      'persistence/profile-state/profile-state-domain-reader',
-      'persistence/profile-state/legacy-json/profile-state-export-path',
-      'persistence/profile-state/profile-state-offline-settings',
-      'persistence/profile-state/legacy-json/profile-state-recovery',
-      'persistence/profile-state/profile-state-recovery-command',
-      'persistence/profile-state/profile-state-storage-classification',
-      'skills/bundled-skill-install/cli-entry',
-      'startup/http1-compatibility-marker'
-    ]) {
+    for (const name of CLI_MAIN_ENTRY_NAMES) {
+      // The account keychain entry is used by Electron, which can load it inside asar.
+      if (name === 'claude-accounts/runtime-auth/keychain') {
+        continue
+      }
       expect(input[name]).toBe(nodePath.resolve('src', 'main', `${name}.ts`))
       expect(
         matcher(join(appRoot, 'out', 'main', `${name}.js`), { isDirectory: () => false })

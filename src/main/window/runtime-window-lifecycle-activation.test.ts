@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import type { BrowserWindow, IpcMain, IpcMainEvent } from 'electron'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import type { RuntimeNotifier } from '../runtime/runtime-notifier-contract'
+import type { RuntimeNotifier } from '../runtime/client/events/runtime-notifier-contract'
 
 const mockAppFocus = vi.fn()
 const mockSafelyRevealWindow = vi.fn()
@@ -11,19 +11,23 @@ vi.mock('electron', () => ({
   app: { focus: (...args: unknown[]) => mockAppFocus(...args) },
   ipcMain: { on: vi.fn(), removeListener: vi.fn() }
 }))
-vi.mock('./focus-existing-window', () => ({
+vi.mock('./activation/focus-existing-window', () => ({
   safelyRevealWindow: (...args: unknown[]) => mockSafelyRevealWindow(...args)
 }))
-vi.mock('./foreground-activation-policy', () => ({
+vi.mock('./activation/foreground-activation-policy', () => ({
   isBackgroundLaunch: () => mockIsBackgroundLaunch
 }))
-vi.mock('../ipc/worktree-change-invalidators', () => ({ runWorktreeChangeInvalidators: vi.fn() }))
+vi.mock('../ipc/worktrees/listing/worktree-change-invalidators', () => ({
+  runWorktreeChangeInvalidators: vi.fn()
+}))
 vi.mock('./mobile-markdown-request-relay', () => ({ requestMobileMarkdownFromRenderer: vi.fn() }))
-vi.mock('./renderer-document-navigation', () => ({ registerRendererDocumentNavigation: vi.fn() }))
-vi.mock('./session-tab-close-request-relay', () => ({
+vi.mock('./security/renderer-document-navigation', () => ({
+  registerRendererDocumentNavigation: vi.fn()
+}))
+vi.mock('./renderer-relays/session-tab-close-request-relay', () => ({
   requestSessionTabCloseFromRenderer: vi.fn()
 }))
-vi.mock('./terminal-tab-close-request-relay', () => ({
+vi.mock('./renderer-relays/terminal-tab-close-request-relay', () => ({
   requestTerminalTabCloseFromRenderer: vi.fn()
 }))
 
@@ -60,6 +64,7 @@ describe('runtime window lifecycle existing-session activation policy', () => {
       webContents: { isDestroyed: () => false, send, on: vi.fn() }
     }
     const runtime = {
+      onClientEvent: vi.fn(() => () => {}),
       attachWindow: vi.fn(),
       markGraphReloadFailed: vi.fn(),
       setNotifier: (next: RuntimeNotifier | null) => {

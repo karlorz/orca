@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { LegacyRelayBridgedPane } from '../../../../shared/legacy-relay-bridge-contract'
-import type { PtyTransport } from './pty-transport-types'
+import type { LegacyRelayBridgedPane } from '../../../../shared/remote-runtime/relay/legacy-relay-bridge-contract'
+import type { PtyTransport } from './pty-transport/pty-transport-types'
 
 const PTY = 'ssh:ssh-box@@pty-1'
 
@@ -49,9 +49,9 @@ vi.stubGlobal('window', {
 })
 
 const { createLegacyRelayBridgeTransport: createTransport } =
-  await import('./legacy-relay-bridge-transport')
+  await import('./pty-transport/legacy-relay/legacy-relay-bridge-transport')
 const { legacyRelayBridgePtyIdForPane, legacyRelayBridgedPtyIdsForClosingTab } =
-  await import('./legacy-relay-bridge-panes')
+  await import('./pty-transport/legacy-relay/legacy-relay-bridge-panes')
 
 const created: PtyTransport[] = []
 function createLegacyRelayBridgeTransport(ptyId: string, inner: PtyTransport): PtyTransport {

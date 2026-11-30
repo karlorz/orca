@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session-resume'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
-import { brandEphemeralSetupTerminalWorktreeId } from '../../../../shared/ephemeral-setup-terminal-worktree-id'
-import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
+import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
+import { brandEphemeralSetupTerminalWorktreeId } from '../../../../shared/workspace-setup/ephemeral-setup-terminal-worktree-id'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import {
   buildTerminalTabRetirementPlan,
   buildTerminalTabRetirementPlans,
   isTerminalTabPresent,
   markClosedTabSessionsForExplicitResume,
   removeSleepingAgentSessionsForTab
-} from './terminal-tab-retirement'
+} from '../terminals/retirement/terminal-tab-retirement'
 
 type RetirementState = Parameters<typeof buildTerminalTabRetirementPlan>[0]
 

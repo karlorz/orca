@@ -1,9 +1,12 @@
+import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
+import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
+import { useMobileColors } from '../src/theme/use-mobile-color-scheme'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text, StyleSheet, Pressable, Switch, ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
-import { colors, spacing, typography } from '../src/theme/mobile-theme'
+import { spacing, typography } from '../src/theme/mobile-theme'
 import {
   USAGE_PROVIDERS,
   DEFAULT_VISIBLE_USAGE_PROVIDERS,
@@ -15,6 +18,10 @@ import {
 } from '../src/storage/preferences'
 
 export default function AccountUsageSettingsScreen() {
+  const t = useMobileTranslation()
+
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   // Why: null until the stored set loads. Switches stay disabled while null so a
@@ -71,11 +78,13 @@ export default function AccountUsageSettingsScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t('fork.account.usage.settings.76900f1bfd', 'Back')}
         >
           <ChevronLeft size={22} color={colors.textSecondary} />
         </Pressable>
-        <Text style={styles.heading}>Account usage</Text>
+        <Text style={styles.heading}>
+          {t('fork.account.usage.settings.013f9b429e', 'Account usage')}
+        </Text>
       </View>
 
       <ScrollView
@@ -83,7 +92,10 @@ export default function AccountUsageSettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.intro}>
-          Choose which providers appear in the Account usage cards and the per-host accounts screen.
+          {t(
+            'fork.account.usage.settings.a7d0de2049',
+            'Choose which providers appear in the Account usage cards and the per-host accounts screen.'
+          )}
         </Text>
 
         <View style={styles.section}>
@@ -93,7 +105,11 @@ export default function AccountUsageSettingsScreen() {
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>{descriptor.label}</Text>
                 <Switch
-                  accessibilityLabel={`Show ${descriptor.label} usage`}
+                  accessibilityLabel={t(
+                    'fork.account.usage.showProvider',
+                    'Show {{provider}} usage',
+                    { provider: descriptor.label }
+                  )}
                   value={
                     visible
                       ? visible.has(descriptor.id)
@@ -116,7 +132,7 @@ export default function AccountUsageSettingsScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const stylesSheet = themedStyleSheet((colors) => ({
   container: {
     flex: 1,
     backgroundColor: colors.bgBase,
@@ -169,4 +185,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderSubtle,
     marginLeft: spacing.md + 2
   }
-})
+}))

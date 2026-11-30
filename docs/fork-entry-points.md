@@ -25,18 +25,20 @@ The desktop app remains the CLI version authority.
 
 ## Mobile Android APK updates
 
-Fork Android APKs check GitHub Releases on `karlorz/orca` for `mobile-android-v*` tags. This is an APK download check from the home card and the protocol wall, not Expo EAS OTA. Installed `expo.version` is the published train (`0.0.55` today); fork tags carry a suffix (`mobile-android-v0.0.55-8`). The checker offers a newer train only. The published same-train APK is `mobile-android-v0.0.55-8` (versionCode 95). It is a manual install because the binary still reports the train `0.0.55`.
+Fork Android APKs check GitHub Releases on `karlorz/orca` for `mobile-android-v*` tags. This is an APK download check from the home card and the protocol wall, not Expo EAS OTA. `expo.version` follows the published upstream mobile train; fork release tags add a suffix. The installed release before this sync is `mobile-android-v0.0.58-11`. This integration targets train `0.0.72` and retains the fork's Android application ID and signing identity. Never replace the fork's Android `versionCode` with upstream's smaller number.
 
 The About source row and Settings Support issues link also use `karlorz/orca`.
 
 ## Current upstream sync and release trains
 
-As of 2026-10-16 the published upstream trains and fork tags are:
+As of 2026-11-30, GitHub publishes these upstream trains. The new fork releases are planned until their release workflows and assets have been verified.
 
-| Train          | Upstream release                                                                                 | Fork tag                   | Notes                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Desktop        | [`v1.4.227`](https://github.com/stablyai/orca/releases/tag/v1.4.227)                             | `v1.4.227-6`               | Published prerelease: Linux AppImage/deb/rpm, self-signed macOS DMG/ZIP, unsigned Windows NSIS.                        |
-| Mobile Android | [`mobile-android-v0.0.55`](https://github.com/stablyai/orca/releases/tag/mobile-android-v0.0.55) | `mobile-android-v0.0.55-8` | Published APK, expo `0.0.55`, versionCode 95. `-8` is the APK that checks `karlorz/orca`. Train string stays `0.0.55`. |
+| Train          | Published upstream release                                                         | Last published fork release | Planned next fork base     |
+| -------------- | ---------------------------------------------------------------------------------- | --------------------------- | -------------------------- |
+| Desktop        | [`v1.4.283`](https://github.com/stablyai/orca/releases/tag/v1.4.283)               | `v1.4.240-8`                | `v1.4.283-N`               |
+| Mobile Android | [`android-v0.0.72`](https://github.com/stablyai/orca/releases/tag/android-v0.0.72) | `mobile-android-v0.0.58-11` | `mobile-android-v0.0.72-N` |
+
+Upstream now uses `android-v*` for mobile releases. Train selection accepts both that prefix and historical `mobile-android-v*` tags. Fork Android tags keep `mobile-android-v<train>-N`; a published upstream prerelease still counts as a mobile train.
 
 The 2026-10-01 sync that first landed `v1.4.217` / `mobile-android-v0.0.50` is historical: merge `ce818bd5151a02937033752cb22cae2a522ba81b`, later run [`36764405538`](https://github.com/karlorz/orca/actions/runs/36764405538). Desktop retry `v1.4.217-1` published through [workflow run `36746061692`](https://github.com/karlorz/orca/actions/runs/36746061692) (no APK). Mobile on that train ended at `mobile-android-v0.0.50-8`.
 

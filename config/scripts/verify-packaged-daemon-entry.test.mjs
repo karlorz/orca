@@ -10,7 +10,7 @@ const {
   runTerminalHostRoundTrip,
   verifyPackagedDaemonEntryBoots,
   verifyPackagedMacTerminalHostBoots
-} = require('./verify-packaged-daemon-entry.cjs')
+} = require('./desktop-distribution/runtime-verification/verify-packaged-daemon-entry.cjs')
 
 describe('verify-packaged-daemon-entry', () => {
   let resourcesDir
@@ -100,14 +100,15 @@ describe.skipIf(process.platform === 'win32')('terminal host round trip', () => 
     return entry
   }
 
-  async function roundTrip(entry, timeoutMs) {
+  async function roundTrip(entry, timeoutMs, shell) {
     const startedAt = Date.now()
     let diagnostics
     const error = await runTerminalHostRoundTrip({
       command: [process.execPath],
       entry,
       deadline: startedAt + timeoutMs,
-      scratchPrefix: join(root, 'oth-')
+      scratchPrefix: join(root, 'oth-'),
+      shell
     }).then(
       (result) => {
         diagnostics = result
@@ -305,7 +306,7 @@ describe.skipIf(process.platform === 'win32')('terminal host round trip', () => 
         `require(${JSON.stringify(join(process.cwd(), 'src/main/daemon/daemon-entry.ts'))})`
       ].join('\n')
     )
-    const result = await roundTrip(entry, 5_000)
+    const result = await roundTrip(entry, 5_000, '/bin/bash')
     expect(result.error).toBeNull()
     expect(result.diagnostics.createAck).toBe('accepted')
     expect(result.diagnostics.shellState).toBe('pending')

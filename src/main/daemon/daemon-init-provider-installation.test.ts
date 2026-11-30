@@ -1,3 +1,4 @@
+import type * as FsPromises from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -27,8 +28,14 @@ const {
   installDefaultNetConnectStub,
   moduleFactories
 } = await vi.hoisted(async () =>
-  (await import('./daemon-init-test-harness')).createDaemonInitMocks()
+  (await import('./providers/lifecycle/testing/daemon-init-test-harness')).createDaemonInitMocks()
 )
+
+const { readFileMock } = vi.hoisted(() => ({ readFileMock: vi.fn() }))
+vi.mock('node:fs/promises', async (importOriginal) => ({
+  ...(await importOriginal<typeof FsPromises>()),
+  readFile: readFileMock
+}))
 
 vi.mock('fs', () => moduleFactories.fs())
 vi.mock('node:fs', () => moduleFactories.fs())
@@ -37,23 +44,30 @@ vi.mock('child_process', async (importOriginal) =>
 )
 vi.mock('net', () => moduleFactories.net())
 vi.mock('node:net', () => moduleFactories.net())
-vi.mock('./daemon-health', () => moduleFactories.daemonHealth())
-vi.mock('./daemon-pid-identity', () => moduleFactories.daemonPidIdentity())
-vi.mock('./daemon-tcc-attribution', () => moduleFactories.daemonTccAttribution())
-vi.mock('./daemon-bundle-staleness', () => moduleFactories.daemonBundleStaleness())
-vi.mock('./daemon-stale-kill', () => moduleFactories.daemonStaleKill())
-vi.mock('./daemon-process-start-time', () => moduleFactories.daemonProcessStartTime())
-vi.mock('./daemon-pid-file-parse', () => moduleFactories.daemonPidFileParse())
+vi.mock('./health/daemon-health', () => moduleFactories.daemonHealth())
+vi.mock('./endpoint/identity/daemon-pid-identity', () => moduleFactories.daemonPidIdentity())
+vi.mock('./permissions/daemon-tcc-attribution', () => moduleFactories.daemonTccAttribution())
+vi.mock('./launch/daemon-bundle-staleness', () => moduleFactories.daemonBundleStaleness())
+vi.mock('./launch/daemon-stale-kill', () => moduleFactories.daemonStaleKill())
+vi.mock('./endpoint/identity/daemon-process-start-time', () =>
+  moduleFactories.daemonProcessStartTime()
+)
+vi.mock('./endpoint/identity/daemon-pid-file-parse', () => moduleFactories.daemonPidFileParse())
 vi.mock('./client', () => moduleFactories.client())
-vi.mock('./daemon-lifecycle-event', () => moduleFactories.daemonLifecycleEvent())
-vi.mock('./daemon-adoption-telemetry-event', () => moduleFactories.daemonAdoptionTelemetryEvent())
-vi.mock('./daemon-spawner', () => moduleFactories.daemonSpawner())
-vi.mock('./daemon-pty-adapter', () => moduleFactories.daemonPtyAdapter())
+vi.mock('./observability/daemon-lifecycle-event', () => moduleFactories.daemonLifecycleEvent())
+vi.mock('./observability/daemon-adoption-telemetry-event', () =>
+  moduleFactories.daemonAdoptionTelemetryEvent()
+)
+vi.mock('./launch/daemon-spawner', () => moduleFactories.daemonSpawner())
+vi.mock('./providers/adapter/daemon-pty-adapter', () => moduleFactories.daemonPtyAdapter())
 vi.mock('../ipc/pty/provider/registry', () => moduleFactories.ptyProviderRegistry())
 vi.mock('../ipc/pty/provider/listener-lifecycle', () => moduleFactories.ptyListenerLifecycle())
 
 describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   beforeEach(() => {
+    readFileMock
+      .mockReset()
+      .mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }))
     installDefaultNetConnectStub()
   })
 
@@ -283,7 +297,8 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
 
     await mod.initDaemonPtyProvider()
 
-    const { DegradedDaemonPtyProvider } = await import('./degraded-daemon-pty-provider')
+    const { DegradedDaemonPtyProvider } =
+      await import('./providers/routing/degraded-daemon-pty-provider')
     const provider = mod.getDaemonProvider()
     expect(provider).toBeInstanceOf(DegradedDaemonPtyProvider)
     expect(getLocalPtyProviderMock).toHaveBeenCalledOnce()
@@ -314,7 +329,8 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
       mode: 'degraded-new-pty-fallback'
     }))
     await degraded.initDaemonPtyProvider()
-    const { DegradedDaemonPtyProvider } = await import('./degraded-daemon-pty-provider')
+    const { DegradedDaemonPtyProvider } =
+      await import('./providers/routing/degraded-daemon-pty-provider')
     expect(degraded.getDaemonProvider()).toBeInstanceOf(DegradedDaemonPtyProvider)
     expect(degraded.daemonOwnsFreshPersistentPtys()).toBe(false)
   })
@@ -329,7 +345,8 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
     await mod.initDaemonPtyProvider()
     checkDaemonHealthMock.mockClear()
 
-    const { DegradedDaemonPtyProvider } = await import('./degraded-daemon-pty-provider')
+    const { DegradedDaemonPtyProvider } =
+      await import('./providers/routing/degraded-daemon-pty-provider')
     const provider = mod.getDaemonProvider()
     expect(provider).toBeInstanceOf(DegradedDaemonPtyProvider)
     const degradedProvider = provider as InstanceType<typeof DegradedDaemonPtyProvider>
@@ -345,6 +362,7 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   it('keeps legacy daemon pid/token files when the probe fails but the pid-file process is alive', async () => {
     const mod = await importFresh()
     readFileSyncMock.mockReturnValue('{"pid":123}')
+    readFileMock.mockResolvedValue('{"pid":123}')
     parseDaemonPidFileMock.mockReturnValue({
       pid: process.pid,
       startedAtMs: null
@@ -361,9 +379,10 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   it('cleans up legacy daemon pid/token files when the probe fails and the process is gone', async () => {
     const mod = await importFresh()
     readFileSyncMock.mockReturnValue('{"pid":123}')
+    readFileMock.mockResolvedValue('{"pid":123}')
     // Inject ESRCH instead of depending on an unallocated real PID.
     const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => {
-      throw new Error('ESRCH')
+      throw Object.assign(new Error('ESRCH'), { code: 'ESRCH' })
     })
     parseDaemonPidFileMock.mockReturnValue({ pid: 999_999, startedAtMs: null })
 

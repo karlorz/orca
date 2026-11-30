@@ -4,12 +4,12 @@ import { act, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BundledSkillInstallResult } from '../../../../shared/bundled-skill-plan'
-import type { ProjectAgentSkillRuntime } from '@/lib/project-skill-runtime'
-import type { BundledSkillTarget } from '@/lib/bundled-skill-target'
+import type { BundledSkillInstallResult } from '../../../../shared/skills/bundled/bundled-skill-plan'
+import type { ProjectAgentSkillRuntime } from '@/lib/skills/runtime/project-skill-runtime'
+import type { BundledSkillTarget } from '@/lib/skills/runtime/bundled-skill-target'
 import { doneResult, planOf, sharedEntry } from '../skills/bundled-skill-plan-fixtures.test-support'
 import { TooltipProvider } from '../ui/tooltip'
-import { AgentSkillSetupPanel } from './AgentSkillSetupPanel'
+import { AgentSkillSetupPanel } from '../skills/setup/AgentSkillSetupPanel'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -28,12 +28,12 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('@/runtime/runtime-bundled-skills-client', () => ({
+vi.mock('@/runtime/skills/bundled/runtime-bundled-skills-client', () => ({
   planBundledSkillsOnTarget: mocks.plan,
   executeBundledSkillsOnTarget: mocks.execute
 }))
 
-vi.mock('@/hooks/useActiveProjectSkillRuntime', () => ({
+vi.mock('@/hooks/skills/runtime/useActiveProjectSkillRuntime', () => ({
   useActiveProjectSkillRuntime: () => ({
     bundledSkillTarget: mocks.target,
     agentRuntime: mocks.agentRuntime,
@@ -42,15 +42,15 @@ vi.mock('@/hooks/useActiveProjectSkillRuntime', () => ({
   })
 }))
 
-vi.mock('@/hooks/installed-agent-skill-discovery', () => ({
+vi.mock('@/hooks/skills/discovery/installed-agent-skill-discovery', () => ({
   notifyInstalledAgentSkillsChanged: mocks.skillsChanged
 }))
 
-vi.mock('@/hooks/useInstalledAgentSkills', () => ({
+vi.mock('@/hooks/skills/discovery/useInstalledAgentSkills', () => ({
   notifyInstalledAgentSkillsRefreshed: mocks.skillsRefreshed
 }))
 
-vi.mock('@/hooks/useSkillFreshness', () => ({
+vi.mock('@/hooks/skills/freshness/useSkillFreshness', () => ({
   refreshSkillFreshness: mocks.freshnessRefresh
 }))
 
@@ -326,7 +326,7 @@ describe('AgentSkillSetupPanel', () => {
 
     mocks.plan.mockResolvedValue({ kind: 'plan', plan: replaced })
     mocks.execute.mockResolvedValueOnce(doneResult(replaced))
-    await clickButton("Replace with Orca's copy")
+    await clickButton('Replace with Orca’s')
 
     const path = '/home/u/.agents/skills/orca-cli'
     expect(mocks.plan).toHaveBeenCalledWith(
@@ -346,10 +346,10 @@ describe('AgentSkillSetupPanel', () => {
     mocks.execute.mockResolvedValueOnce(doneResult(plan))
     await renderInteractivePanel()
 
-    await clickButton("Replace with Orca's copy")
+    await clickButton('Replace with Orca’s')
 
     expect(container?.textContent).toContain(
-      'Installed · Update skipped in Shared folder: Skill edited outside Orca'
+      "Installed · Update skipped in Shared folder: This copy differs from Orca's"
     )
     expect(container?.textContent).not.toContain('Needs attention')
   })
@@ -496,7 +496,7 @@ describe('AgentSkillSetupPanel', () => {
     await renderInteractivePanel()
     await clickButton('Install')
     expect(container?.querySelector('[data-testid="wsl-terminal"]')?.textContent).toBe(
-      `npx skills@1.7.2 add https://github.com/karlorz/orca/tree/${'0'.repeat(40)} --skill orca-cli --global`
+      `env LC_ALL=C npx skills@1.7.2 add https://github.com/karlorz/orca/tree/${'0'.repeat(40)} --skill orca-cli --global`
     )
     expect(mocks.plan).not.toHaveBeenCalled()
     expect(mocks.execute).not.toHaveBeenCalled()

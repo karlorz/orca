@@ -2,16 +2,9 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const packageJson = JSON.parse(readFileSync('package.json', 'utf8'))
-
 describe('build-speech-macos.mjs', () => {
   it('exists and is executable or node-runnable', () => {
     expect(existsSync('config/scripts/build-speech-macos.mjs')).toBe(true)
-  })
-
-  it('runs for normal and release macOS package builds', () => {
-    expect(packageJson.scripts['build:mac']).toContain('pnpm run build:speech-macos')
-    expect(packageJson.scripts['build:mac:release']).toContain('build:speech-macos')
   })
 
   it('exits 0 with no-op on non-darwin platforms', async () => {

@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTerminalDocumentScope, type TerminalDocumentScope } from './document-scope'
 import { startTerminalDocument, stopTerminalDocument } from './create-terminal-document'
-import { handleMsg } from './host-message-router'
-import { notify } from './host-notify'
-import { flog } from './viewport-transform'
-import { attachWebglAddon } from './webgl-recovery'
+import { handleMsg } from './host-bridge/host-message-router'
+import { notify } from './host-bridge/host-notify'
+import { flog } from './viewport/viewport-transform'
+import { attachWebglAddon } from './engine/webgl-recovery'
 import type { TerminalDocumentHost, TerminalViewportChange } from './document-host-seams'
 
 // Check native defaults and mount overrides: embedded terminals must not use the shell’s bridge or rely on engine globals.
@@ -39,7 +39,16 @@ function terminalDouble() {
   const terminal = {
     cols: 80,
     rows: 24,
-    options: { theme: {}, minimumContrastRatio: 3, fontSize: 13 },
+    options: {
+      theme: {},
+      minimumContrastRatio: 3,
+      fontSize: 13,
+      fontFamily: 'monospace',
+      fontWeight: 'normal',
+      fontWeightBold: 'bold',
+      lineHeight: 1,
+      scrollback: 1000
+    },
     buffer: {
       active: {
         baseY: 0,
@@ -53,7 +62,7 @@ function terminalDouble() {
     get element() {
       return opened
     },
-    unicode: { activeVersion: '6' },
+    unicode: { activeVersion: '6', register() {}, versions: ['6'] },
     loaded,
     write(_data: string, callback?: () => void) {
       callback?.()

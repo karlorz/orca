@@ -1,4 +1,4 @@
-import { getAgentSessionOptionCatalog } from '../../../shared/agent-session-option-catalog'
+import { getAgentSessionOptionCatalog } from '../../../shared/agent-session/options/agent-session-option-catalog'
 import {
   isAutomationReasoningEffortSupported,
   normalizeAutomationModel,

@@ -37,7 +37,7 @@ vi.mock('react-native', () => ({
   }
 }))
 
-vi.mock('../notifications/notification-permissions', () => ({
+vi.mock('../notifications/delivery-policy/notification-permissions', () => ({
   ensureNotificationPermissions
 }))
 

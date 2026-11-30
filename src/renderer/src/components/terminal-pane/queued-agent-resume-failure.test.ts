@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PtyPaneStartup } from './pty-connection-types'
+import type { PtyPaneStartup } from './pty-connection/startup/pty-pane-startup'
 import { createQueuedAgentResumeFailureHandler } from './queued-agent-resume-failure'
 import { findQueuedAgentResumeTab } from '@/lib/queued-agent-resume-tab'
 

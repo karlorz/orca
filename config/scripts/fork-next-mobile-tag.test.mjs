@@ -16,6 +16,7 @@ describe('fork next mobile tag planner', () => {
   it('parses exact upstream mobile-android tags', () => {
     expect(parseUpstreamMobileBase('mobile-android-v0.0.46')).toBe('0.0.46')
     expect(parseUpstreamMobileBase('mobile-android-v0.0.44')).toBe('0.0.44')
+    expect(parseUpstreamMobileBase('android-v0.0.71')).toBe('0.0.71')
   })
 
   it('rejects fork suffixes, karlorz suffixes, and desktop tags', () => {
@@ -51,6 +52,13 @@ describe('fork next mobile tag planner', () => {
       forkTags: ['mobile-android-v0.0.46-0']
     })
     expect(plan.nextTag).toBe('mobile-android-v0.0.46-1')
+  })
+
+  it('keeps fork tags on the installed legacy app train after upstream renames its tags', () => {
+    const input = { upstreamTag: 'android-v0.0.71', forkTags: ['mobile-android-v0.0.58-11'] }
+    expect(buildNextMobileTagPlan(input).nextTag).toBe('mobile-android-v0.0.71-0')
+    expect(buildAutoCutPlan(input).nextTag).toBe('mobile-android-v0.0.71-0')
+    expect(() => parseUpstreamMobileBase('android-v0.0.71-0')).toThrow()
   })
 
   it('auto-cut plans a -0 when fork has not covered the new mobile base', () => {

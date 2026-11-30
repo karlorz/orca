@@ -84,18 +84,18 @@ vi.mock('react-native', () => ({
   }
 }))
 
-vi.mock('../notifications/notification-permissions', () => ({
+vi.mock('../notifications/delivery-policy/notification-permissions', () => ({
   ensureNotificationPermissions: vi.fn(async () => true)
 }))
 
-vi.mock('../transport/host-logical-client', () => ({
+vi.mock('../transport/connection/host-logical-client', () => ({
   openHostLogicalClient: vi.fn()
 }))
-vi.mock('../transport/host-store', () => ({
+vi.mock('../host-catalog/host-store', () => ({
   loadHostCatalog: () => loadHostCatalogMock(),
   loadHosts: () => loadHostCatalogMock()
 }))
-vi.mock('../transport/connection-revival-triggers', () => ({
+vi.mock('../diagnostics/connection/connection-revival-triggers', () => ({
   subscribeConnectionRevivalTriggers: () => () => {}
 }))
 
@@ -103,7 +103,7 @@ vi.mock('./pet-speak-subscription', () => ({
   subscribeToPetSpeak: vi.fn(() => vi.fn())
 }))
 
-import { RpcClientProvider } from '../transport/client-context'
+import { RpcClientProvider } from '../transport/connection/client-context'
 import { PetSpeakRootBridge } from './pet-speak-root-bridge'
 import { applyPetSpeakLiveCaption } from './pet-speak-live-caption'
 import { showPetSpeakCaptionPreview, hidePetSpeakCaptionPreview } from './pet-speak-caption-preview'

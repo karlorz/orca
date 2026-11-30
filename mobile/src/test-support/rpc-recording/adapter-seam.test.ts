@@ -5,7 +5,7 @@ import { MOUNTED_OPERATION_MODULES } from './adapters/mounted-operation-modules'
 import {
   HOST_CLIENT_CONTEXT_LOCAL,
   hostClientContextExposure
-} from './host-client-context-exposure'
+} from './module-mounting/host-client-context-exposure'
 
 const root = resolve(import.meta.dirname, '../../../..')
 const engine = resolve(import.meta.dirname)
@@ -15,7 +15,9 @@ const sources = MOUNTED_OPERATION_MODULES.map((module) => module.source)
 
 describe('the adapter directory', () => {
   it('registers every file in the adapter directory', () => {
-    const present = readdirSync(directory).filter((file) => file !== REGISTER)
+    const present = readdirSync(directory, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && file !== REGISTER)
+      .map((file) => file.replaceAll('\\', '/'))
     expect(present.sort()).toEqual([...sources].sort())
   })
 
@@ -23,13 +25,16 @@ describe('the adapter directory', () => {
     // Exposure uses module-private names without type checking; pin declarations so renames fail here instead of during recording.
     const [, source] = hostClientContextExposure
     const declaration = `const ${HOST_CLIENT_CONTEXT_LOCAL} = RpcClientContext`
-    const context = readFileSync(join(root, 'mobile/src/transport/client-context.tsx'), 'utf8')
+    const context = readFileSync(
+      join(root, 'mobile/src/transport/connection/client-context.tsx'),
+      'utf8'
+    )
     expect(context.split(declaration).length - 1).toBe(1)
     const copies = [engine, directory]
       .flatMap((from) =>
-        readdirSync(from, { withFileTypes: true })
+        readdirSync(from, { withFileTypes: true, recursive: true })
           .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
-          .map((entry) => join(from, entry.name))
+          .map((entry) => join(entry.parentPath, entry.name))
       )
       .filter((file) => readFileSync(file, 'utf8').includes(source.trim()))
       .map((file) => relative(root, file))

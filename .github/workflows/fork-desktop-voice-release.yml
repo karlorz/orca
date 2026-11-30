@@ -232,13 +232,13 @@ jobs:
         uses: actions/cache@v5
         with:
           path: native/windows-cli-launcher/.build
-          key: windows-cli-launcher-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/windows-cli-launcher/**', 'config/scripts/build-windows-cli-launcher.mjs') }}
+          key: windows-cli-launcher-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/windows-cli-launcher/**', 'config/scripts/native-build/windows/build-windows-cli-launcher.mjs') }}
 
       - name: Build Windows native helpers
         shell: pwsh
         run: |
-          node config/scripts/build-windows-cli-launcher.mjs
-          node config/scripts/build-windows-process-tree-addon.mjs --arch=x64
+          node config/scripts/native-build/windows/build-windows-cli-launcher.mjs
+          node config/scripts/native-build/windows/build-windows-process-tree-addon.mjs --arch=x64
 
       - name: Build package inputs
         shell: bash
@@ -248,7 +248,7 @@ jobs:
 
       - name: Prepare Electron native runtime
         shell: bash
-        run: node config/scripts/ensure-native-runtime.mjs --runtime=electron
+        run: node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
 
       # After the app build so nothing that cleans out/ can drop it; electron-builder ships it.
       - name: Download the orcad deployment template
@@ -273,7 +273,7 @@ jobs:
           ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
         run: |
           pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
-          node config/scripts/generate-windows-blockmap.mjs 'dist/orca-windows-setup.exe' 'dist/orca-windows-setup.exe.blockmap'
+          node config/scripts/desktop-distribution/windows/generate-windows-blockmap.mjs 'dist/orca-windows-setup.exe' 'dist/orca-windows-setup.exe.blockmap'
 
       - name: Stage windows artifacts
         shell: pwsh

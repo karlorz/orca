@@ -1,18 +1,28 @@
 import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { VoiceModelList } from './VoiceModelList'
+import { VoiceModelList } from '../dictation/setup/VoiceModelList'
 import type { MobileSpeechModel, MobileSpeechSetup } from '../dictation/mobile-dictation-setup'
 
 vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   Pressable: 'Pressable',
+  Platform: { OS: 'ios' },
   StyleSheet: {
     create: <T,>(styles: T) => styles,
     hairlineWidth: 1
   },
   Text: 'Text',
   View: 'View'
+}))
+
+// Swipe actions pull in the gesture runtime; these tests read the row content.
+vi.mock('./list/SwipeRowActions', () => ({
+  SwipeRowActions: ({
+    children
+  }: {
+    children: (guardPress: (onPress: () => void) => () => void) => unknown
+  }) => children((onPress) => onPress)
 }))
 
 vi.mock('lucide-react-native', () => ({

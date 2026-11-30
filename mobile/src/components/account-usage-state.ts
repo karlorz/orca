@@ -1,11 +1,11 @@
 // Keep shapes aligned with shared types/rate-limit-types without pulling Electron-coupled desktop graph into mobile.
 // Pure RN-free selectors stay directly testable; AccountUsage re-exports them with UsageBar.
-import { formatResetCountdown } from '../../../src/shared/rate-limit-reset-format'
+import { formatResetCountdown } from '../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
 import type {
   AccountsSnapshot,
   InactiveAccountUsage,
   ProviderRateLimits
-} from './accounts-snapshot'
+} from '../accounts/accounts-snapshot'
 
 export {
   AccountsSnapshotSchema,
@@ -19,7 +19,7 @@ export {
   type ProviderRateLimits,
   type RateLimitRuntimeTarget,
   type RateLimitWindow
-} from './accounts-snapshot'
+} from '../accounts/accounts-snapshot'
 
 // Why: only Claude and Codex have Orca-managed accounts and interactive
 // switching (add/re-auth stays desktop-only). Everything else is display-only

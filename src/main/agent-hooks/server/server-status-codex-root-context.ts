@@ -1,4 +1,4 @@
-import { reconcileRemoteCodexState } from '../../../shared/agent-hook-listener/providers/codex-state'
+import { reconcileRemoteCodexState } from '../../../shared/agent-hook-listener/providers/codex/codex-state'
 import type { HookListenerState } from '../../../shared/agent-hook-listener/listener-state'
 import type { AgentHookEventPayload } from '../../../shared/agent-hook-listener/listener-event'
 

@@ -1,10 +1,12 @@
+import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
 import { useCallback, useEffect, useState } from 'react'
 import { AppState, Pressable, ScrollView, Switch, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
-import { colors, spacing } from '../src/theme/mobile-theme'
-import { styles } from '../src/pet-speak/pet-speech-settings-styles'
+import { spacing } from '../src/theme/mobile-theme'
+import { useMobileColors } from '../src/theme/use-mobile-color-scheme'
+import { usePetSpeechSettingsStyles } from '../src/pet-speak/pet-speech-settings-styles'
 import type { CanonicalLanguage } from '../src/pet-speak/pet-language-normalizer'
 import {
   loadPetSpeechPreferences,
@@ -23,6 +25,10 @@ import { PetSpeechPersistSettingsPanel } from '../src/pet-speak/pet-speech-persi
 import { PetSpeechSettingsEnabledControls } from '../src/pet-speak/pet-speech-settings-enabled-controls'
 
 export default function PetSpeechSettingsScreen() {
+  const t = useMobileTranslation()
+
+  const colors = useMobileColors()
+  const styles = usePetSpeechSettingsStyles()
   const router = useRouter()
   const insets = useSafeAreaInsets()
 
@@ -107,7 +113,7 @@ export default function PetSpeechSettingsScreen() {
         <Pressable style={styles.backButton} onPress={() => router.back()}>
           <ChevronLeft size={22} color={colors.textSecondary} />
         </Pressable>
-        <Text style={styles.heading}>Pet Speech</Text>
+        <Text style={styles.heading}>{t('fork.pet.speech.settings.e24af4209e', 'Pet Speech')}</Text>
       </View>
 
       <ScrollView
@@ -117,13 +123,20 @@ export default function PetSpeechSettingsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.groupHeading}>MODULE</Text>
+        <Text style={styles.groupHeading}>
+          {t('fork.pet.speech.settings.b1cb5d6ea4', 'MODULE')}
+        </Text>
         <View style={[styles.section, styles.sectionTopGap]}>
           <View style={styles.row}>
             <View style={styles.rowContent}>
-              <Text style={styles.rowLabel}>Enable Pet Speech</Text>
+              <Text style={styles.rowLabel}>
+                {t('fork.pet.speech.settings.70f5782e80', 'Enable Pet Speech')}
+              </Text>
               <Text style={styles.rowSublabel}>
-                Speak desktop pet messages on this device using local Android TTS voices.
+                {t(
+                  'fork.pet.speech.settings.c0751ab27b',
+                  'Speak desktop pet messages on this device using local Android TTS voices.'
+                )}
               </Text>
             </View>
             <Switch
@@ -136,10 +149,14 @@ export default function PetSpeechSettingsScreen() {
           {isEnabled ? (
             <View style={styles.row}>
               <View style={styles.rowContent}>
-                <Text style={styles.rowLabel}>Live captions</Text>
+                <Text style={styles.rowLabel}>
+                  {t('fork.pet.speech.settings.7193214541', 'Live captions')}
+                </Text>
                 <Text style={styles.rowSublabel}>
-                  Show spoken pet text when you may not hear the speaker. Off by default. Tap × on
-                  the pill to turn off.
+                  {t(
+                    'fork.pet.speech.settings.6213f8e54f',
+                    'Show spoken pet text when you may not hear the speaker. Off by default. Tap × on the pill to turn off.'
+                  )}
                 </Text>
               </View>
               <Switch
@@ -155,8 +172,10 @@ export default function PetSpeechSettingsScreen() {
         {!isEnabled || !prefs ? (
           <View style={[styles.section, styles.sectionTopGap]}>
             <Text style={styles.disabledNotice}>
-              Pet Speech is currently disabled. Enable to configure local voices, speed, and test
-              speech.
+              {t(
+                'fork.pet.speech.settings.2eeb64d394',
+                'Pet Speech is currently disabled. Enable to configure local voices, speed, and test speech.'
+              )}
             </Text>
           </View>
         ) : (

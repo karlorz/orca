@@ -1,8 +1,11 @@
-import type { GitLabProjectRef } from './gitlab-types'
-import type { Repo } from './repo-types'
-import { normalizeTaskSourceContext, type TaskSourceContext } from './task-source-context'
-import { projectHostSetupProjectionFromRepos } from './project-host-setup-projection'
-import { getRepoExecutionHostId } from './execution-host'
+import type { GitLabProjectRef } from './gitlab/gitlab-types'
+import type { Repo } from './repository/repo-types'
+import {
+  normalizeTaskSourceContext,
+  type TaskSourceContext
+} from './work-items/task-source-context'
+import { projectHostSetupProjectionFromRepos } from './project/host-setup/project-host-setup-projection'
+import { getRepoExecutionHostId } from './execution-host/execution-host'
 
 export function getTaskPageRepoSourceContext(
   repo: Repo | null | undefined,

@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { decodeJwt } from 'jose'
 import nacl from 'tweetnacl'
 import { describe, expect, it } from 'vitest'
-import { createRelayTokenVerifier } from '../../../../cloud/apps/relay/src/relay-token-verifier'
+import { createRelayTokenVerifier } from '../../../../cloud/apps/relay/src/authentication/relay-token-verifier'
 import type { RelayConfig } from '../../../../cloud/apps/relay/src/config'
-import { deriveRelayHostId } from './relay-http-client'
+import { deriveRelayHostId } from './director/relay-http-client'
 import { listenOwnMobileRelay } from './own-mobile-relay-http'
 import {
   createRelayTokenSigningKey,

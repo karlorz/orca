@@ -1,13 +1,16 @@
-import { AGENT_STATUS_ASSISTANT_MESSAGE_MAX_LENGTH } from '../../shared/agent-status-types'
-import type { AutomationRun, AutomationRunOutputSnapshot } from '../../shared/automations-types'
+import { AGENT_STATUS_ASSISTANT_MESSAGE_MAX_LENGTH } from '../../shared/agent-status/contracts/agent-status-types'
+import type {
+  AutomationRun,
+  AutomationRunOutputSnapshot
+} from '../../shared/automations/history/automation-run'
 import type {
   AutomationAgentResultSource,
   AutomationAgentResultStatus
 } from './automation-run-agent-result-source'
-import { selectFreshExplicitAgentStatusRow } from '../runtime/runtime-hook-agent-row-selection'
-import { createHeadlessAutomationOutputSnapshotBuffer } from './headless-dispatch'
-import type { Store } from '../persistence'
-import type { AutomationRunWriter } from './automation-run-writer'
+import { selectFreshExplicitAgentStatusRow } from '../runtime/workspaces/process-listing/runtime-hook-agent-row-selection'
+import { createAutomationOutputSnapshotBuffer } from './launch/automation-launch'
+import type { Store } from '../persistence/loading-store/store'
+import type { AutomationRunWriter } from './run-history/run-writer'
 import { isGrokAutomationResultPending } from '../../shared/agent-hook-listener/grok-result-retry'
 
 const MAX_TRACKED_RESULT_PANES = 128
@@ -182,7 +185,7 @@ export class AutomationRunResultCapture {
     ) {
       return current
     }
-    const buffer = createHeadlessAutomationOutputSnapshotBuffer()
+    const buffer = createAutomationOutputSnapshotBuffer()
     const result = row.automationAssistantResult
     const full =
       result?.providerPromptId === row.providerPromptId &&

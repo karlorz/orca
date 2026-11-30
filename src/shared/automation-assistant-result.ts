@@ -1,7 +1,7 @@
 import type { AutomationAssistantResult } from './automation-assistant-result-types'
-import { isSafeGrokSessionId } from './grok-session-paths'
+import { isSafeGrokSessionId } from './agent-hook-listener/providers/grok/grok-session-paths'
 import { normalizeGrokPromptId } from './agent-hook-listener/listener-limits'
-import { readGrokCompletedUpdateResult } from './agent-hook-listener/grok-completed-update-result'
+import { cachedGrokCompletedUpdateResult } from './agent-hook-listener/grok-completed-update-result'
 import {
   readGrokHomeEnvelope,
   readGrokSessionMetadata
@@ -63,7 +63,7 @@ export function readGrokAutomationAssistantResult(
   const text =
     typeof direct === 'string' && direct.trim()
       ? direct
-      : readGrokCompletedUpdateResult(record, home)
+      : cachedGrokCompletedUpdateResult(record, home)
   return text
     ? boundedAutomationAssistantResult({
         content: text,

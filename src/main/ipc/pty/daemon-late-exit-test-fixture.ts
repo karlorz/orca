@@ -1,3 +1,5 @@
+import { bindPaneFirst } from '../../runtime/terminal/layout/bind-first-pane.test-fixture'
+import { partialRuntimeStore } from '../../runtime/construction/test-context/runtime-store-partial-fixture'
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 import { Socket } from 'node:net'
 import { rmSync } from 'node:fs'
@@ -19,7 +21,7 @@ import { finishPtyShutdown } from './provider/liveness'
 import { stopAndWaitPtyFromRuntimeController } from './runtime/kill'
 import type { PtyRuntimeControllerDeps } from './runtime/controller-deps'
 import { createPtyIpcSession } from './session'
-import type { DaemonPtyAdapter } from '../../daemon/daemon-pty-adapter'
+import type { DaemonPtyAdapter } from '../../daemon/providers/adapter/daemon-pty-adapter'
 
 const PTY_ID = 'repo::/tmp/late-exit-audit@@terminal'
 const TAB_ID = '00000000-0000-4000-8000-000000000001'
@@ -57,7 +59,7 @@ export async function startLateExitHarness() {
     subprocess = createMockSubprocess()
     return subprocess
   })
-  const runtime = new LateExitRuntime()
+  const runtime = new LateExitRuntime(partialRuntimeStore({}))
   const priorProvider = getLocalPtyProvider()
   const deliveredData: string[] = []
   const rendererExits: { id: string; code: number; incarnationId?: string }[] = []
@@ -122,6 +124,13 @@ export async function startLateExitHarness() {
   if (result.incarnationId) {
     ptyIncarnationById.set(PTY_ID, result.incarnationId)
   }
+  bindPaneFirst(runtime, {
+    worktreeId: 'repo::/tmp/late-exit-audit',
+    ptyId: PTY_ID,
+    tabId: TAB_ID,
+    leafId: LEAF_ID,
+    incarnationId: result.incarnationId
+  })
   runtime.registerPty(PTY_ID, 'repo::/tmp/late-exit-audit', null, {
     tabId: TAB_ID,
     leafId: LEAF_ID,
@@ -152,6 +161,13 @@ export async function startLateExitHarness() {
       if (replacement.incarnationId) {
         ptyIncarnationById.set(PTY_ID, replacement.incarnationId)
       }
+      bindPaneFirst(runtime, {
+        worktreeId: 'repo::/tmp/late-exit-audit',
+        ptyId: PTY_ID,
+        tabId: TAB_ID,
+        leafId: LEAF_ID,
+        incarnationId: replacement.incarnationId
+      })
       runtime.registerPty(PTY_ID, 'repo::/tmp/late-exit-audit', null, {
         tabId: TAB_ID,
         leafId: LEAF_ID,

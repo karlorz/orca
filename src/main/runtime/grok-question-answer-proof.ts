@@ -1,27 +1,34 @@
 import { createHash } from 'node:crypto'
-import { closeSync, fstatSync, openSync, readSync, constants } from 'node:fs'
+import { constants } from 'node:fs'
+import { lstat, open } from 'node:fs/promises'
+import { fileStatSignature } from '../filesystem/file-stat-signature'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 
 const TAIL_BYTES = 1024 * 1024
-const RecordSchema = z.record(z.string(), z.unknown())
-const CallSchema = z.object({ id: z.string(), name: z.string(), arguments: z.unknown() })
-const QuestionSchema = z.object({
-  questions: z
-    .array(
-      z.object({
-        question: z.string().min(1),
-        multi_select: z.boolean().optional(),
-        multiSelect: z.boolean().optional(),
-        options: z
-          .array(z.object({ label: z.string().min(1) }))
-          .min(2)
-          .max(9)
-      })
-    )
-    .min(1)
-    .max(9)
-})
+const RecordSchema = lazyZodSchema(() => z.record(z.string(), z.unknown()))
+const CallSchema = lazyZodSchema(() =>
+  z.object({ id: z.string(), name: z.string(), arguments: z.unknown() })
+)
+const QuestionSchema = lazyZodSchema(() =>
+  z.object({
+    questions: z
+      .array(
+        z.object({
+          question: z.string().min(1),
+          multi_select: z.boolean().optional(),
+          multiSelect: z.boolean().optional(),
+          options: z
+            .array(z.object({ label: z.string().min(1) }))
+            .min(2)
+            .max(9)
+        })
+      )
+      .min(1)
+      .max(9)
+  })
+)
 
 export type GrokQuestionAnswerItem = {
   questionIndex: number
@@ -49,17 +56,25 @@ export function normalizeGrokQuestionAnswers(args: {
   throw new Error('invalid_argument')
 }
 
-function readRecords(path: string): Record<string, unknown>[] {
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+async function readRecords(path: string) {
+  const handle = await open(
+    path,
+    constants.O_RDONLY | constants.O_NOFOLLOW | (constants.O_NONBLOCK ?? 0)
+  )
   try {
-    const stat = fstatSync(fd)
-    if (!stat.isFile()) {
+    const stat = await handle.stat({ bigint: true })
+    if (!stat.isFile() || stat.size > BigInt(Number.MAX_SAFE_INTEGER)) {
       throw new Error('question_unverifiable')
     }
-    const start = Math.max(0, stat.size - TAIL_BYTES)
-    const buffer = Buffer.alloc(Math.min(stat.size, TAIL_BYTES))
-    const count = readSync(fd, buffer, 0, buffer.length, start)
-    if (count !== buffer.length) {
+    const size = Number(stat.size)
+    const start = Math.max(0, size - TAIL_BYTES)
+    const buffer = Buffer.alloc(Math.min(size, TAIL_BYTES))
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, start)
+    const signature = fileStatSignature(stat)
+    if (
+      bytesRead !== buffer.length ||
+      fileStatSignature(await handle.stat({ bigint: true })) !== signature
+    ) {
       throw new Error('question_unverifiable')
     }
     const lines = buffer.toString('utf8').split('\n')
@@ -69,21 +84,51 @@ function readRecords(path: string): Record<string, unknown>[] {
     if (lines.pop() !== '') {
       throw new Error('question_unverifiable')
     }
-    return lines.filter((line) => line.trim()).map((line) => RecordSchema.parse(JSON.parse(line)))
+    return {
+      path,
+      signature,
+      records: lines
+        .filter((line) => line.trim())
+        .map((line) => RecordSchema.parse(JSON.parse(line)))
+    }
   } finally {
-    closeSync(fd)
+    await handle.close()
   }
 }
 
-export function verifyGrokQuestionAnswer(args: {
+type QuestionProofArgs = {
   historyPath: string
   boundaryAt: number
   callId: string
   choice?: number
   labelSha256?: string
   answers?: GrokQuestionAnswerItem[]
-}): VerifiedGrokQuestion[] {
-  const events = readRecords(join(dirname(args.historyPath), 'events.jsonl'))
+}
+
+export async function verifyGrokQuestionAnswer(
+  args: QuestionProofArgs
+): Promise<VerifiedGrokQuestion[]> {
+  const evidence = await Promise.all([
+    readRecords(join(dirname(args.historyPath), 'events.jsonl')),
+    readRecords(args.historyPath)
+  ])
+  const verified = verifyQuestionRecords(args, evidence[0].records, evidence[1].records)
+  // Refuse a replaced or changed evidence file, including changes while the other file was read.
+  await Promise.all(
+    evidence.map(async ({ path, signature }) => {
+      if (fileStatSignature(await lstat(path, { bigint: true })) !== signature) {
+        throw new Error('question_unverifiable')
+      }
+    })
+  )
+  return verified
+}
+
+function verifyQuestionRecords(
+  args: QuestionProofArgs,
+  events: Record<string, unknown>[],
+  history: Record<string, unknown>[]
+): VerifiedGrokQuestion[] {
   let openQuestions = 0
   for (const event of events) {
     const time = typeof event.ts === 'string' ? Date.parse(event.ts) : Number.NaN
@@ -106,7 +151,6 @@ export function verifyGrokQuestionAnswer(args: {
   if (openQuestions !== 1) {
     throw new Error('question_not_waiting')
   }
-  const history = readRecords(args.historyPath)
   const callsByRecord = history.map((record) =>
     record.type === 'assistant' && Array.isArray(record.tool_calls)
       ? record.tool_calls

@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runProcess } from '@orca/process-host'
-import { ORCAD_LAUNCHER_FILENAME, ORCAD_SERVER_ENTRY_FILENAME } from '../../shared/orcad-artifacts'
+import {
+  ORCAD_LAUNCHER_FILENAME,
+  ORCAD_SERVER_ENTRY_FILENAME
+} from '../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
 
 let directory = ''
 let launcher = ''
@@ -12,7 +15,9 @@ let launcher = ''
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'orcad-help-'))
   launcher = join(directory, ORCAD_LAUNCHER_FILENAME)
-  const builder = pathToFileURL(join(process.cwd(), 'config/scripts/orcad-entry-build.mjs')).href
+  const builder = pathToFileURL(
+    join(process.cwd(), 'config/scripts/orcad-distribution/server-bundle/orcad-entry-build.mjs')
+  ).href
   const built = await runProcess({
     program: process.execPath,
     args: [

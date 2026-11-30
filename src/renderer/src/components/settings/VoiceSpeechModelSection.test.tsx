@@ -8,8 +8,8 @@ import type {
   SpeechModelManifest,
   SpeechModelState,
   VoiceSettings
-} from '../../../../shared/speech-types'
-import { getDefaultVoiceSettings } from '../../../../shared/constants'
+} from '../../../../shared/speech/speech-types'
+import { getDefaultVoiceSettings } from '../../../../shared/orca-profiles/constants'
 
 const toastErrorMock = vi.hoisted(() => vi.fn())
 const menuDismissMock = vi.hoisted(() => vi.fn())
@@ -20,7 +20,8 @@ vi.mock('sonner', () => ({
   }
 }))
 
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (original) => ({
+  ...(await original<object>()),
   translate: (_key: string, fallback: string, values?: Record<string, string>) =>
     values ? fallback.replace('{{value0}}', values.value0) : fallback
 }))
@@ -59,7 +60,7 @@ vi.mock('../ui/dropdown-menu', () => ({
   )
 }))
 
-import { VoiceSpeechModelSection } from './VoiceSpeechModelSection'
+import { VoiceSpeechModelSection } from './voice/VoiceSpeechModelSection'
 
 const localModel: SpeechModelManifest = {
   id: 'model-a',
@@ -67,6 +68,7 @@ const localModel: SpeechModelManifest = {
   description: 'Runs offline',
   provider: 'local',
   language: 'en',
+  languages: ['en'],
   type: 'transducer',
   streaming: true,
   sampleRate: 16000,
@@ -87,6 +89,7 @@ const systemModel: SpeechModelManifest = {
   type: 'system',
   provider: 'system',
   language: 'system-dictation',
+  languages: ['en'],
   sampleRate: 16000,
   streaming: true
 }
@@ -126,7 +129,12 @@ function renderSection(args: {
         catalog={catalog}
         modelStates={modelStates}
         onUpdateVoiceSettings={args.onUpdateVoiceSettings ?? vi.fn()}
-        onOpenOpenAiDialog={vi.fn()}
+        onOpenCloudSetup={vi.fn()}
+        ratingLanguage="en"
+        setUpModelId={undefined}
+        setUpPending={false}
+        onSetUp={vi.fn()}
+        cloudSettings={null}
         onRefreshModelStates={args.refreshModelStates ?? vi.fn()}
       />
     )
@@ -247,12 +255,14 @@ describe('VoiceSpeechModelSection', () => {
     root.unmount()
   })
 
-  it('keeps the model menu open when starting a local model download', async () => {
+  it('starts a local model download from the model row', async () => {
     const { container, root } = renderSection({
       deleteModel: () => Promise.resolve(),
       modelStates: [{ id: localModel.id, status: 'not-downloaded' }]
     })
-    const modelOption = container.querySelector<HTMLElement>('[role="option"]')
+    const modelOption = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Download'
+    )
 
     await act(async () => {
       modelOption!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -264,7 +274,7 @@ describe('VoiceSpeechModelSection', () => {
     root.unmount()
   })
 
-  it('filters system models from the speech model dropdown list', () => {
+  it('filters system models from the selectable speech model rows', () => {
     const { container, root } = renderSection({
       catalog: [systemModel, localModel],
       modelStates: [
@@ -272,14 +282,14 @@ describe('VoiceSpeechModelSection', () => {
         { id: localModel.id, status: 'ready' }
       ]
     })
-    const options = container.querySelectorAll<HTMLElement>('[role="option"]')
+    const options = container.querySelectorAll<HTMLElement>('[role="listitem"]')
     expect(options.length).toBe(1)
     expect(options[0].textContent).toContain('Local Model')
     expect(container.textContent).not.toContain('Mac speech')
     root.unmount()
   })
 
-  it('disables the dropdown button when useMacSpeech is true', () => {
+  it('disables local model selection when useMacSpeech is true', () => {
     const { container, root } = renderSection({
       voiceSettings: {
         ...getDefaultVoiceSettings(),
@@ -288,8 +298,7 @@ describe('VoiceSpeechModelSection', () => {
         sttModel: 'model-a'
       }
     })
-    const trigger = container.querySelector<HTMLButtonElement>('button')
-    expect(trigger?.disabled).toBe(true)
+    expect(container.querySelector('fieldset')?.disabled).toBe(true)
     root.unmount()
   })
 })

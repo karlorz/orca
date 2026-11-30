@@ -1,5 +1,5 @@
 import { sameGrokSessionBinding, type GrokSessionBinding } from '../../shared/grok-session-binding'
-import type { RuntimeTerminalSend } from '../../shared/runtime-types'
+import type { RuntimeTerminalSend } from '../../shared/terminal/runtime/runtime-terminal-send-contract'
 import {
   normalizeGrokQuestionAnswers,
   type GrokQuestionAnswerItem,

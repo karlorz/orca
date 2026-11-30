@@ -5,7 +5,7 @@ import {
   TERMINAL_WRITE_MAX_PENDING_UNITS,
   TERMINAL_INTERACTIVE_WRITE_WINDOW_MS,
   TERMINAL_INTERACTIVE_WRITE_DURATION_MS
-} from './terminal-write-coalescer'
+} from './output-flow/terminal-write-coalescer'
 
 function createDeliverySink() {
   const delivered: string[] = []

@@ -6,7 +6,7 @@ import {
   isEnsureManagedHomeAppImage,
   resolveEnsureManagedHomeAppImage
 } from './linux-home-update-policy'
-import { appImageNamespaceKey } from '../shared/appimage-cache-identity'
+import { appImageNamespaceKey } from '../shared/desktop-distribution/appimage/appimage-cache-identity'
 
 const homeDirectory = path.join(tmpdir(), 'orca-policy-home')
 const homeImage = {
@@ -76,18 +76,18 @@ describe('managed home AppImage cache recovery', () => {
 
   it.each([true, false])(
     'recovers a canonical home generation with source record=%s',
-    (withSource) => {
+    async (withSource) => {
       const input = cachedHome(withSource)
-      expect(resolveEnsureManagedHomeAppImage(input)).toBe(
+      expect(await resolveEnsureManagedHomeAppImage(input)).toBe(
         path.join(input.homeDirectory, '.local', 'opt', 'orca', 'orca-linux.AppImage')
       )
     }
   )
 
-  it('keeps a recorded custom home root behind the explicit managed opt-in', () => {
+  it('keeps a recorded custom home root behind the explicit managed opt-in', async () => {
     const input = cachedHome(true, true)
-    expect(resolveEnsureManagedHomeAppImage(input)).toBeNull()
-    expect(resolveEnsureManagedHomeAppImage({ ...input, managed: '1' })).toBe(
+    expect(await resolveEnsureManagedHomeAppImage(input)).toBeNull()
+    expect(await resolveEnsureManagedHomeAppImage({ ...input, managed: '1' })).toBe(
       path.join(input.homeDirectory, 'custom', 'orca-linux.AppImage')
     )
   })
@@ -103,16 +103,16 @@ describe('managed home AppImage cache recovery', () => {
     { appImagePath: '/another/orca-linux.AppImage' },
     { execPath: '/opt/Orca/orca-ide' },
     { execPath: path.join(homeDirectory, 'a'.repeat(24), 'invalid-generation', 'orca-ide') }
-  ])('does not recover an unrelated runtime or override %o', (override) => {
-    expect(resolveEnsureManagedHomeAppImage({ ...cachedHome(), ...override })).toBeNull()
+  ])('does not recover an unrelated runtime or override %o', async (override) => {
+    expect(await resolveEnsureManagedHomeAppImage({ ...cachedHome(), ...override })).toBeNull()
   })
 
-  it('recovers a canonical namespace even when its optional source record is corrupt', () => {
+  it('recovers a canonical namespace even when its optional source record is corrupt', async () => {
     const input = cachedHome()
     const namespace = path.dirname(path.dirname(input.execPath))
     writeFileSync(path.join(namespace, 'source-appimage'), '/outside/orca-linux.AppImage')
     // The canonical namespace still identifies this install even if its optional record is corrupt.
-    expect(resolveEnsureManagedHomeAppImage(input)).toBe(
+    expect(await resolveEnsureManagedHomeAppImage(input)).toBe(
       path.join(input.homeDirectory, '.local', 'opt', 'orca', 'orca-linux.AppImage')
     )
   })

@@ -1,7 +1,8 @@
 import {
+  refuse,
   AgentSessionRefusalError,
   isAgentSessionRefusalError
-} from '../../../shared/agent-session-wire-refusals'
+} from '../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type {
   AgentSessionControlReceipt,
   AgentSessionControlTarget
@@ -9,28 +10,27 @@ import type {
 import {
   agentSessionSendBodyFingerprint,
   agentSessionMessagePayload
-} from '../../../shared/structured-agent-session-send-mutation'
-import { USER_MESSAGE_SOURCE } from '../../../shared/agent-session/agent-session-message-source'
-import {
-  refuse,
-  type AgentSessionCancelResult,
-  type AgentSessionMutationEnvelope,
-  type AgentSessionMutationResult,
-  type AgentSessionSendResult
-} from '../../../shared/agent-session-wire'
-import type { AgentJournalMessageItem } from '../../../shared/agent-session-journal-types'
+} from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { USER_MESSAGE_SOURCE } from '../../../shared/agent-session/journal/agent-session-message-source'
+import type {
+  AgentSessionCancelResult,
+  AgentSessionMutationEnvelope,
+  AgentSessionMutationResult,
+  AgentSessionSendResult
+} from '../../../shared/agent-session/agent-session-wire'
+import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import {
   mutateStructuredAgentSession,
   type StructuredAgentSessionMutationContext
-} from './structured-agent-session-mutation-context'
+} from './operations/structured-agent-session-mutation-context'
 import { StructuredAgentSessionControlTargets } from './structured-agent-session-control-target'
-import type { StructuredAgentSessionCaller } from './structured-agent-session-host-types'
-import { openForWrite } from './structured-agent-session-send-preparation'
-import { performSend } from './structured-agent-session-turns'
-import { beginSubmissionHandover } from './structured-agent-session-handover'
-import { mutateWithChatStop } from './structured-agent-session-chat-stop'
-import { STOP_COMMAND_RECEIPT } from './structured-agent-session-stop-acceptance'
-import type { StructuredAgentSessionSendSettlement } from './structured-agent-session-send-settlement'
+import type { StructuredAgentSessionCaller } from './host/structured-agent-session-host-types'
+import { openForWrite } from './operations/structured-agent-session-send-preparation'
+import { performSend } from './operations/structured-agent-session-turns'
+import { beginSubmissionHandover } from './delivery/structured-agent-session-handover'
+import { mutateWithChatStop } from './operations/structured-agent-session-chat-stop'
+import { STOP_COMMAND_RECEIPT } from './operations/structured-agent-session-stop-acceptance'
+import type { StructuredAgentSessionSendSettlement } from './delivery/structured-agent-session-send-settlement'
 import {
   recordedBoundControlReceipt,
   recordedBoundControlFromStore,
@@ -52,7 +52,7 @@ export class StructuredAgentSessionBoundControls {
     this.targets = new StructuredAgentSessionControlTargets(context)
   }
 
-  private validate(params: BoundParams, followUp: boolean) {
+  private async validate(params: BoundParams, followUp: boolean) {
     return params.envelope.sessionId !== params.expectedControlTarget.sessionId ||
       params.envelope.expectedRuntimeFence !== params.expectedControlTarget.runtimeFence
       ? refuse(
@@ -106,7 +106,7 @@ export class StructuredAgentSessionBoundControls {
               )
             }
           }
-          const refusal = this.validate(params, true)
+          const refusal = await this.validate(params, true)
           if (refusal) {
             return { ok: false, refusal }
           }
@@ -123,13 +123,13 @@ export class StructuredAgentSessionBoundControls {
             return sent
           }
           const beforePromptWrite = () => {
-            const current = this.targets.read(target.sessionId, envelope.clientOperationId)
-            const stale = this.targets.validateIdentity(target, current)
+            const stale = this.targets.validateIdentity(target)
+            const binding = context.deps.adapter.controlBinding?.(target.sessionId)
             const cursor = ctx.journal.cursor()
             if (
               stale ||
-              !current.supported ||
-              !current.canFollowUp ||
+              !binding?.canFollowUp ||
+              binding.promptPending ||
               cursor.epoch !== beforeAcceptance.epoch ||
               cursor.sequence !== beforeAcceptance.sequence + 2
             ) {
@@ -145,30 +145,35 @@ export class StructuredAgentSessionBoundControls {
               record: () => context.deps.store.getRecord(ctx.sessionId),
               childWork: () => context.readChildWork(ctx.sessionId),
               childWorkOpen: () => context.childWorkOpen(ctx.sessionId),
-              beforeDispatch: async () => beforePromptWrite(),
+              beforeDispatch: async () => {
+                const current = await this.targets.read(
+                  target.sessionId,
+                  envelope.clientOperationId
+                )
+                if (
+                  !current.supported ||
+                  !current.canFollowUp ||
+                  this.targets.validateIdentity(target, current)
+                ) {
+                  throw new Error('Control target changed during preparation.')
+                }
+                beforePromptWrite()
+              },
               beforePromptWrite
             },
             sent.value.submission,
-            () =>
-              !this.targets.validateIdentity(
-                target,
-                this.targets.read(target.sessionId, envelope.clientOperationId)
-              )
+            () => !this.targets.validateIdentity(target),
+            () => !this.targets.validateIdentity(target)
           )
           if (pending) {
-            try {
-              const resolve = await pending.dispatch()
-              await resolve()
-            } finally {
-              pending.release?.()
-            }
+            await pending.run(async (resolve) => resolve())
           }
           return { ok: true, value: { ...sent.value, controlReceipt: accepted } }
         },
-        replay: (ctx, prior) => {
+        replay: async (ctx, prior) => {
           const saved = recordedBoundControlReceipt(prior)
           const controlReceipt = saved?.receipt
-          const submission = ctx.journal.submission(envelope.clientOperationId)
+          const submission = await ctx.journal.reads.submission(envelope.clientOperationId)
           return controlReceipt && submission
             ? { clientMessageId: envelope.clientOperationId, submission, controlReceipt }
             : null
@@ -210,13 +215,9 @@ export class StructuredAgentSessionBoundControls {
         conversationWrite: true,
         commandReceipt: STOP_COMMAND_RECEIPT,
         prepareCancel: () => {
-          const current = this.targets.read(target.sessionId)
-          const stale = this.targets.validateIdentity(target, current)
+          const stale = this.targets.validateIdentity(target)
           if (stale) {
             throw new AgentSessionRefusalError(stale)
-          }
-          if (current.supported) {
-            cancelTarget = current.target
           }
         },
         beforeCancel: () => {
@@ -262,7 +263,7 @@ export class StructuredAgentSessionBoundControls {
             )
           }
         }
-        const refusal = this.validate(params, false)
+        const refusal = await this.validate(params, false)
         if (refusal) {
           return { ok: false, refusal }
         }
@@ -299,7 +300,7 @@ export class StructuredAgentSessionBoundControls {
   }
 
   private async prepare(params: BoundParams, followUp: boolean) {
-    const refusal = this.validate(params, followUp)
+    const refusal = await this.validate(params, followUp)
     return refusal ? { ok: false as const, refusal } : { ok: true as const }
   }
 }

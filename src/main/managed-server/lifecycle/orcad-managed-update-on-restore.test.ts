@@ -1,14 +1,21 @@
-import type { ManagedServerUpdateDeps } from '../../ssh/managed-server-update-check'
+import type { ManagedServerUpdateDeps } from '../../ssh/host-server/managed-server-update-check'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SshTarget } from '../../../shared/ssh-types'
+import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { ManagedOrcadAutoUpdateOutcome } from './orcad-managed-auto-update'
 import { MANAGED_ORCAD_RESTORE_HOLD_ENV } from '../../ssh/managed-orcad-restore-hold'
-import {
-  redeployStoppedManagedOrcad,
-  resetManagedOrcadRestoreUpdatesForTests,
-  updateManagedOrcadOnRestore,
-  type ManagedOrcadRestoreUpdateDeps
+import type {
+  redeployStoppedManagedOrcad as RedeployStoppedManagedOrcad,
+  updateManagedOrcadOnRestore as UpdateManagedOrcadOnRestore,
+  ManagedOrcadRestoreUpdateDeps
 } from './orcad-managed-update-on-restore'
+
+let updateManagedOrcadOnRestore: typeof UpdateManagedOrcadOnRestore
+let redeployStoppedManagedOrcad: typeof RedeployStoppedManagedOrcad
+async function reloadRestoreUpdates() {
+  vi.resetModules()
+  ;({ updateManagedOrcadOnRestore, redeployStoppedManagedOrcad } =
+    await import('./orcad-managed-update-on-restore'))
+}
 
 // Read the last locked retry decision rather than an earlier overlapping attempt.
 const failedBeforeOf = (autoUpdate: ManagedServerUpdateDeps['autoUpdate']) =>
@@ -38,8 +45,8 @@ function deps(
 }
 
 describe('updating a managed server when the launch restores its tunnel', () => {
-  beforeEach(() => {
-    resetManagedOrcadRestoreUpdatesForTests()
+  beforeEach(async () => {
+    await reloadRestoreUpdates()
     delete process.env[MANAGED_ORCAD_RESTORE_HOLD_ENV]
   })
 
@@ -124,8 +131,8 @@ describe('updating a managed server when the launch restores its tunnel', () => 
 })
 
 describe('redeploying a server another desktop stopped mid-session', () => {
-  beforeEach(() => {
-    resetManagedOrcadRestoreUpdatesForTests()
+  beforeEach(async () => {
+    await reloadRestoreUpdates()
     delete process.env[MANAGED_ORCAD_RESTORE_HOLD_ENV]
   })
 

@@ -10,7 +10,7 @@ import {
 import { PetSpeakRootBridge } from './pet-speak-root-bridge'
 import { hidePetSpeakCaptionPreview, showPetSpeakCaptionPreview } from './pet-speak-caption-preview'
 import { setPetSpeechCaptionsEnabled } from './pet-speech-preferences'
-import { RpcClientProvider } from '../transport/client-context'
+import { RpcClientProvider } from '../transport/connection/client-context'
 import type { HostProfile } from '../transport/types'
 
 vi.mock('expo-notifications', () => ({
@@ -92,25 +92,25 @@ vi.mock('./pet-speech-preferences', () => ({
   setPetSpeechCaptionOffset: vi.fn(async () => {})
 }))
 
-vi.mock('../notifications/notification-permissions', () => ({
+vi.mock('../notifications/delivery-policy/notification-permissions', () => ({
   ensureNotificationPermissions: vi.fn(async () => true)
 }))
 
 const openHostLogicalClientMock = vi.fn()
 const loadHostCatalogMock = vi.fn()
 
-vi.mock('../transport/host-logical-client', () => ({
+vi.mock('../transport/connection/host-logical-client', () => ({
   openHostLogicalClient: (...args: unknown[]) => openHostLogicalClientMock(...args)
 }))
 // These voice-session fakes have no RPC surface for the opener's descriptor probe.
-vi.mock('../transport/runtime-status-probe', () => ({
+vi.mock('../transport/connection/runtime-status-probe', () => ({
   startRuntimeStatusProbe: () => () => {}
 }))
-vi.mock('../transport/host-store', () => ({
+vi.mock('../host-catalog/host-store', () => ({
   loadHostCatalog: () => loadHostCatalogMock(),
   loadHosts: () => loadHostCatalogMock()
 }))
-vi.mock('../transport/connection-revival-triggers', () => ({
+vi.mock('../diagnostics/connection/connection-revival-triggers', () => ({
   subscribeConnectionRevivalTriggers: () => () => {}
 }))
 
@@ -123,9 +123,7 @@ describe('PetSpeakHandler onCaption listener (TDD)', () => {
     captions = []
     mockTts = {
       getAvailableVoices: vi.fn(async () => ['yue-HK', 'zh-HK']),
-      speak: vi.fn(async (_text: string, _locale: string) => {
-        await new Promise((r) => setTimeout(r, 20))
-      })
+      speak: vi.fn(async (_text: string, _locale: string) => {})
     }
     mockMediaSession = {
       startSession: vi.fn(async (_text: string) => 'session-1'),
@@ -134,6 +132,8 @@ describe('PetSpeakHandler onCaption listener (TDD)', () => {
   })
 
   it('shows caption when utterance starts playback and hides (null) on completion', async () => {
+    const completion = Promise.withResolvers<void>()
+    mockTts.speak = vi.fn(() => completion.promise)
     const handler = new PetSpeakHandler({
       tts: mockTts,
       mediaSession: mockMediaSession,
@@ -142,22 +142,24 @@ describe('PetSpeakHandler onCaption listener (TDD)', () => {
       }
     })
 
-    await handler.handleEvent({
+    const playback = handler.handleEvent({
       type: 'pet.speak',
       text: '你好呀，這是一條測試語音',
       lang: 'yue',
       event_id: 'evt-cap-1'
     })
 
+    await vi.waitFor(() => expect(mockTts.speak).toHaveBeenCalledOnce())
+    expect(captions).toEqual([{ eventId: 'evt-cap-1', text: '你好呀，這是一條測試語音' }])
+    completion.resolve()
+    await playback
     expect(captions).toEqual([{ eventId: 'evt-cap-1', text: '你好呀，這是一條測試語音' }, null])
   })
 
   it('shows caption when nativeAdapter starts speak and hides on complete', async () => {
+    const completion = Promise.withResolvers<'spoken'>()
     const mockNativeAdapter: PetSpeechNativeAdapter = {
-      speak: vi.fn(async () => {
-        await new Promise((r) => setTimeout(r, 20))
-        return 'spoken'
-      })
+      speak: vi.fn(() => completion.promise)
     }
 
     const handler = new PetSpeakHandler({
@@ -167,14 +169,17 @@ describe('PetSpeakHandler onCaption listener (TDD)', () => {
       }
     })
 
-    await handler.handleEvent({
+    const playback = handler.handleEvent({
       type: 'pet.speak',
       text: '原生語音字幕測試',
       lang: 'yue-HK',
       event_id: 'evt-cap-native-1'
     })
 
-    expect(mockNativeAdapter.speak).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(mockNativeAdapter.speak).toHaveBeenCalledOnce())
+    expect(captions).toEqual([{ eventId: 'evt-cap-native-1', text: '原生語音字幕測試' }])
+    completion.resolve('spoken')
+    await playback
     expect(captions).toEqual([{ eventId: 'evt-cap-native-1', text: '原生語音字幕測試' }, null])
   })
 
@@ -261,9 +266,8 @@ describe('PetSpeakHandler onCaption listener (TDD)', () => {
   })
 
   it('does NOT show caption for queue-capacity overflow cancellations', async () => {
-    mockTts.speak = vi.fn(async () => {
-      await new Promise((r) => setTimeout(r, 100))
-    })
+    const completion = Promise.withResolvers<void>()
+    mockTts.speak = vi.fn(() => completion.promise)
 
     const handler = new PetSpeakHandler({
       tts: mockTts,
@@ -293,6 +297,10 @@ describe('PetSpeakHandler onCaption listener (TDD)', () => {
       event_id: 'evt-q-3'
     })
 
+    await vi.waitFor(() => expect(mockTts.speak).toHaveBeenCalledOnce())
+    await p3
+    expect(captions.some((caption) => caption?.eventId === 'evt-q-3')).toBe(false)
+    completion.resolve()
     await Promise.all([p1, p2, p3])
 
     // Only evt-q-1 and evt-q-2 were played and showed captions; evt-q-3 was cancelled before play
@@ -310,9 +318,10 @@ describe('PetSpeakHandler onCaption listener (TDD)', () => {
       speakStartedResolve = resolve
     })
 
+    const completion = Promise.withResolvers<void>()
     mockTts.speak = vi.fn(async () => {
       speakStartedResolve()
-      await new Promise((r) => setTimeout(r, 100))
+      await completion.promise
     })
 
     const handler = new PetSpeakHandler({
@@ -334,6 +343,7 @@ describe('PetSpeakHandler onCaption listener (TDD)', () => {
     expect(captions).toEqual([{ eventId: 'evt-cancel-cap-1', text: '中途取消語音' }])
 
     handler.cancelInFlightUtterance()
+    completion.resolve()
     await p
 
     expect(captions).toEqual([{ eventId: 'evt-cancel-cap-1', text: '中途取消語音' }, null])

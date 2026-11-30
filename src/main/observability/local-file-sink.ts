@@ -1,21 +1,10 @@
-// Flush synchronously so buffered diagnostics can survive crash boundaries; batch sparse writes on a timer.
+import { chmod, mkdir } from 'node:fs/promises'
+// Trace writes are queued and appended off the event loop; a stalled disk drops spans instead of freezing the process.
 
-import {
-  chmodSync,
-  closeSync,
-  existsSync,
-  fchmodSync,
-  fstatSync,
-  mkdirSync,
-  openSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeSync
-} from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { createBoundedLogFileWriter, DEFAULT_MAX_QUEUED_CHARS } from './bounded-log-file-writer'
 
-const DEFAULT_FLUSH_BUFFER_THRESHOLD = 32
 export const DEFAULT_MAX_BYTES = 10 * 1024 * 1024
 export const DEFAULT_MAX_FILES = 10
 export const DEFAULT_BATCH_WINDOW_MS = 200
@@ -29,14 +18,17 @@ export type LocalFileSinkOptions = {
   readonly maxBytes?: number
   readonly maxFiles?: number
   readonly batchWindowMs?: number
-  readonly flushBufferThreshold?: number
+  readonly maxQueuedChars?: number
 }
 
 export type LocalFileSink = {
   readonly filePath: string
   push(record: unknown): void
-  /** Flush buffered lines synchronously. */
+  /** Writes queued records before returning; for crash boundaries only. */
   flush(): void
+  /** Resolves once every record pushed before the call has been written or dropped. */
+  flushAsync(): Promise<void>
+  /** Stops accepting records and flushes like flush(); safe to call from an exit handler. */
   close(): void
 }
 
@@ -56,124 +48,56 @@ function tightenTraceFamilyPermissions(filePath: string, maxFiles: number): void
   }
 }
 
+function droppedRecordMarker(fields: Record<string, unknown>): string {
+  return `${JSON.stringify({
+    type: DROPPED_RECORD_TYPE,
+    ...fields,
+    // Let the collector age markers out like spans.
+    endTimeUnixNano: `${Date.now()}000000`
+  })}\n`
+}
+
 export function createLocalFileSink(opts: LocalFileSinkOptions): LocalFileSink {
+  const traceDirectory = dirname(opts.filePath)
+  mkdirSync(traceDirectory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
+  chmodPathIfPresent(traceDirectory, PRIVATE_DIRECTORY_MODE)
+  tightenTraceFamilyPermissions(opts.filePath, opts.maxFiles ?? DEFAULT_MAX_FILES)
+  return createPreparedLocalFileSink(opts)
+}
+
+/** Normal runtime logging prepares its private directory off the event loop. */
+export function createAsyncLocalFileSink(opts: LocalFileSinkOptions): LocalFileSink {
+  return createPreparedLocalFileSink(opts, async () => {
+    const directory = dirname(opts.filePath)
+    await mkdir(directory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
+    await chmod(directory, PRIVATE_DIRECTORY_MODE).catch(() => undefined)
+    for (let i = 0; i < (opts.maxFiles ?? DEFAULT_MAX_FILES); i++) {
+      await chmod(i === 0 ? opts.filePath : `${opts.filePath}.${i}`, PRIVATE_FILE_MODE).catch(
+        () => undefined
+      )
+    }
+  })
+}
+
+function createPreparedLocalFileSink(
+  opts: LocalFileSinkOptions,
+  prepare?: () => Promise<void>
+): LocalFileSink {
   const filePath = opts.filePath
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES
   const maxFiles = opts.maxFiles ?? DEFAULT_MAX_FILES
-  const batchWindowMs = opts.batchWindowMs ?? DEFAULT_BATCH_WINDOW_MS
-  const flushThreshold = opts.flushBufferThreshold ?? DEFAULT_FLUSH_BUFFER_THRESHOLD
+  const maxQueuedChars = opts.maxQueuedChars ?? DEFAULT_MAX_QUEUED_CHARS
 
-  // Traces contain paths and crash context; restrict access regardless of umask.
-  const traceDirectory = dirname(filePath)
-  mkdirSync(traceDirectory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
-  chmodPathIfPresent(traceDirectory, PRIVATE_DIRECTORY_MODE)
-  tightenTraceFamilyPermissions(filePath, maxFiles)
-
-  // Size the open file descriptor so path replacement cannot race sizing.
-  let fd: number = openAppend(filePath)
-  let currentBytes: number = safeFstatSize(fd)
-
-  let buffer: (string | null)[] = []
-  let timer: NodeJS.Timeout | null = null
-  let closed = false
-
-  function openAppend(path: string): number {
-    const handle = openSync(path, 'a', PRIVATE_FILE_MODE)
-    try {
-      fchmodSync(handle, PRIVATE_FILE_MODE)
-    } catch {
-      // Some Windows volumes reject POSIX chmod.
-    }
-    return handle
-  }
-
-  function safeFstatSize(handle: number): number {
-    try {
-      return fstatSync(handle).size
-    } catch {
-      // Fall back to zero; the next write resizes.
-      return 0
-    }
-  }
-
-  function rotate(): void {
-    // CIFS and other filesystems may refuse to rename open files.
-    try {
-      closeSync(fd)
-    } catch {}
-    for (let i = maxFiles - 1; i >= 1; i--) {
-      const src = i === 1 ? filePath : `${filePath}.${i - 1}`
-      const dst = `${filePath}.${i}`
-      if (!existsSync(src)) {
-        continue
-      }
-      try {
-        if (existsSync(dst)) {
-          // Remove a destination left by a crashed rotation before renaming.
-          unlinkSync(dst)
-        }
-        renameSync(src, dst)
-      } catch {
-        // Partial rotation must not crash the process.
-      }
-    }
-    fd = openAppend(filePath)
-    currentBytes = 0
-  }
-
-  function flushBuffer(): void {
-    if (buffer.length === 0 || closed) {
-      return
-    }
-    const lines = buffer
-    buffer = []
-    let pendingChunk: string[] = []
-    let pendingChunkBytes = 0
-
-    function writeChunk(chunkLines: string[], chunkBytes: number): void {
-      if (chunkLines.length === 0) {
-        return
-      }
-      const chunk = chunkLines.join('')
-      try {
-        writeSync(fd, chunk)
-        currentBytes += chunkBytes
-      } catch {
-        // Retry once; optional diagnostics must not crash main.
-        try {
-          try {
-            closeSync(fd)
-          } catch {}
-          fd = openAppend(filePath)
-          writeSync(fd, chunk)
-          currentBytes = safeFstatSize(fd)
-        } catch {}
-      }
-    }
-
-    function flushPendingChunk(): void {
-      writeChunk(pendingChunk, pendingChunkBytes)
-      pendingChunk = []
-      pendingChunkBytes = 0
-    }
-
-    for (const line of lines) {
-      if (line === null) {
-        continue
-      }
-      const lineBytes = Buffer.byteLength(line, 'utf8')
-      if (pendingChunkBytes > 0 && currentBytes + pendingChunkBytes + lineBytes > maxBytes) {
-        flushPendingChunk()
-      }
-      // Avoid empty rotated files on new installations.
-      if (currentBytes > 0 && currentBytes + lineBytes > maxBytes) {
-        rotate()
-      }
-      pendingChunk.push(line)
-      pendingChunkBytes += lineBytes
-    }
-    flushPendingChunk()
-  }
+  const writer = createBoundedLogFileWriter({
+    filePath,
+    prepare,
+    maxBytes,
+    maxFiles,
+    batchWindowMs: opts.batchWindowMs ?? DEFAULT_BATCH_WINDOW_MS,
+    maxQueuedChars,
+    formatDroppedLine: (droppedRecords) =>
+      droppedRecordMarker({ reason: 'queue-full', droppedRecords })
+  })
 
   /** Count dropped UTF-16 units to avoid scanning rejected payloads for byte length. */
   function oversizeMarker(record: unknown, droppedChars: number): string | null {
@@ -181,37 +105,18 @@ export function createLocalFileSink(opts: LocalFileSinkOptions): LocalFileSink {
       typeof record === 'object' && record !== null ? (record as Record<string, unknown>) : {}
     const name = typeof span.name === 'string' ? span.name.slice(0, MAX_MARKER_NAME_CHARS) : null
     const traceId = typeof span.traceId === 'string' ? span.traceId.slice(0, 32) : null
-    const marker = `${JSON.stringify({
-      type: DROPPED_RECORD_TYPE,
+    const marker = droppedRecordMarker({
       reason: 'oversize',
       droppedChars,
-      // Let the collector age markers out like spans.
-      endTimeUnixNano: `${Date.now()}000000`,
       ...(name === null ? {} : { name }),
       ...(traceId === null ? {} : { traceId })
-    })}\n`
+    })
     return Buffer.byteLength(marker, 'utf8') > maxBytes ? null : marker
-  }
-
-  function ensureTimer(): void {
-    if (timer || closed) {
-      return
-    }
-    timer = setTimeout(() => {
-      timer = null
-      flushBuffer()
-    }, batchWindowMs)
-    if (typeof timer.unref === 'function') {
-      timer.unref()
-    }
   }
 
   return {
     filePath,
     push(record: unknown): void {
-      if (closed) {
-        return
-      }
       let line: string
       try {
         line = `${JSON.stringify(record)}\n`
@@ -220,38 +125,19 @@ export function createLocalFileSink(opts: LocalFileSinkOptions): LocalFileSink {
         return
       }
       // UTF-8 uses at most three bytes per UTF-16 unit; small records need no admission scan.
+      // A record the queue could never hold gets a named marker instead of an anonymous drop.
       const oversized =
         line.length > maxBytes ||
+        line.length > maxQueuedChars ||
         (line.length * 3 > maxBytes && Buffer.byteLength(line, 'utf8') > maxBytes)
-      // Preserve flush timing with a marker slot so rejected records leave a visible gap.
-      buffer.push(oversized ? oversizeMarker(record, line.length) : line)
-      if (buffer.length >= flushThreshold) {
-        flushBuffer()
-      } else {
-        ensureTimer()
+      const admitted = oversized ? oversizeMarker(record, line.length) : line
+      if (admitted !== null) {
+        writer.write(admitted)
       }
     },
-    flush(): void {
-      if (timer) {
-        clearTimeout(timer)
-        timer = null
-      }
-      flushBuffer()
-    },
-    close(): void {
-      if (closed) {
-        return
-      }
-      if (timer) {
-        clearTimeout(timer)
-        timer = null
-      }
-      flushBuffer()
-      try {
-        closeSync(fd)
-      } catch {}
-      closed = true
-    }
+    flush: () => writer.flushSync(),
+    flushAsync: () => writer.flush(),
+    close: () => writer.close()
   }
 }
 

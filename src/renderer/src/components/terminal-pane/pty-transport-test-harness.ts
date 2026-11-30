@@ -55,6 +55,7 @@ export function installIpcPtyWindow(
         })
       }
     }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the transport fixture supplies every IPC member reached by these tests; unrelated window APIs are unused.
   } as unknown as typeof window
 }
 

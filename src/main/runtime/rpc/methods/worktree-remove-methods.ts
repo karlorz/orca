@@ -1,11 +1,15 @@
-import { getLocalWorktreeCatalogVersion } from '../../../local-worktree-scan-generation'
-import { getExplicitWorktreeIdSelector } from '../../runtime-worktree-selection'
+import { queueWorkspaceDelete } from '../../workspaces/lifecycle/workspace-lifecycle-commands'
+import { getLocalWorktreeCatalogVersion } from '../../../workspaces/catalog/local-worktree-scan-generation'
+import { getExplicitWorktreeIdSelector } from '../../workspaces/catalog/runtime-worktree-selection'
 import { splitWorktreeId } from '../../../../shared/worktree/id'
-import { WorktreeGcRemove, WorktreeRemove } from '../../../../shared/rpc-contract/worktree-params'
+import {
+  WorktreeGcRemove,
+  WorktreeRemove
+} from '../../../../shared/rpc-contract/workspaces/worktree-params'
 import { listLocalProcessCwds } from '../../../../shared/worktree-gc-process-cwd'
 import { defineMethod, type RpcContext } from '../core'
-import { resolvePairedCallerHostId } from './paired-caller-host-id'
-import { readsWorktreeRemovalMarker } from '../worktree-removal-marker-projection'
+import { resolvePairedCallerHostId } from './pairing/paired-caller-host-id'
+import { waitsForWorktreeRemoval } from '../workspace-client-views/worktree-removal-marker-projection'
 import type { z } from 'zod'
 
 async function removeWorktreeFromRpc(
@@ -13,6 +17,9 @@ async function removeWorktreeFromRpc(
   context: RpcContext
 ): Promise<Record<string, unknown>> {
   const { runtime } = context
+  if (runtime.ownsRecipeWorkspaceRemoval?.(params)) {
+    return runtime.removeRecipeWorkspace(params)
+  }
   let resolvedHostId = resolvePairedCallerHostId(
     () => runtime.listRepos(),
     params.worktree,
@@ -35,13 +42,12 @@ async function removeWorktreeFromRpc(
   const gcExaminedPath = params.gcExaminedPath
   const gcExaminedBranch = params.gcExaminedBranch
   const gcExaminedHead = params.gcExaminedHead
-  const result = await runtime.removeManagedWorktree(params.worktree, {
+  const gcOptions = {
     force: params.force === true,
     runHooks: params.runHooks === true,
     allowUnverifiedPtyStop: params.allowUnverifiedPtyStop === true,
     allowFailedArchiveHook: params.allowFailedArchiveHook === true,
     ...(resolvedHostId ? { hostId: resolvedHostId } : {}),
-    ...(readsWorktreeRemovalMarker(context) ? { waitForBackgroundRemoval: true } : {}),
     ...(gcExaminedPath && gcExaminedBranch && gcExaminedHead
       ? {
           gcAcceptance: {
@@ -64,9 +70,29 @@ async function removeWorktreeFromRpc(
           }
         }
       : {})
-  })
+  }
+  const result = await queueWorkspaceDelete(
+    runtime,
+    params.worktree,
+    resolvedHostId,
+    params,
+    (removal) => {
+      const options = {
+        ...removal,
+        ...gcOptions,
+        waitForBackgroundRemoval: waitsForWorktreeRemoval(context, params)
+      }
+      return params.approvedNestedWorktrees
+        ? runtime.removeManagedWorktreeWithNested(
+            params.worktree,
+            params.approvedNestedWorktrees,
+            options
+          )
+        : runtime.removeManagedWorktree(params.worktree, options)
+    }
+  )
   return {
-    removed: true,
+    removed: result.removing !== true,
     ...result,
     ...(repoId ? { catalogVersion: getLocalWorktreeCatalogVersion(repoId) } : {})
   }

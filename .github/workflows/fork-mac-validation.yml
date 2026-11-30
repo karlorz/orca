@@ -66,10 +66,12 @@ jobs:
     if: github.repository == 'karlorz/orca'
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/node-server-tests.yml
     with:
       ref: ${{ needs.admit.outputs.source_sha }}
       build_template: true
+      fork_desktop_tag: ${{ inputs.build_label }}
       validation_source_sha: ${{ needs.admit.outputs.source_sha }}
 
   validate-mac:

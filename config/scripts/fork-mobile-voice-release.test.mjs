@@ -159,7 +159,7 @@ describe('fork voice electron-builder config gate', () => {
         expect(config.forceCodeSigning).toBe(false)
         expect(config.mac.hardenedRuntime).toBe(false)
         expect(config.mac.notarize).toBe(false)
-        expect(config.mac.signIgnore).toContain('/Contents/Helpers/Orca Terminal Host\\.app(/|$)')
+        expect(config.mac.signIgnore).toContain('/Contents/Helpers/Orca Agents\\.app(/|$)')
         expect(config.mac.extendInfo).toMatchObject({
           NSSpeechRecognitionUsageDescription: 'Orca uses speech recognition for dictation.',
           NSDesktopFolderUsageDescription: expect.any(String),
@@ -463,18 +463,18 @@ describe('fork mobile voice release workflow safety contract', () => {
     expect(upstream.jobs['android-build'].if).toBe("github.repository == 'stablyai/orca'")
   })
 
-  it('patches RN 0.83 codegen so screens 4.27 ComponentRef commands can generate Android schema', () => {
+  it('patches current React Native codegen to accept ComponentRef commands', () => {
     const workspace = parse(readFileSync(join(projectDir, 'mobile/pnpm-workspace.yaml'), 'utf8'))
-    const patchPath = workspace.patchedDependencies['@react-native/codegen@0.83.10']
-    expect(patchPath).toBe('patches/@react-native__codegen@0.83.10.patch')
+    const patchPath = workspace.patchedDependencies['@react-native/codegen@0.88.1']
+    expect(patchPath).toBe('patches/@react-native__codegen@0.88.1.patch')
     const patch = readFileSync(join(projectDir, 'mobile', patchPath), 'utf8')
-    expect(patch).toContain("['ElementRef', 'ComponentRef']")
+    expect(patch).toContain("firstParam.id.id.name === 'ComponentRef'")
     expect(patch).toContain('React.ComponentRef<>')
     const lockfile = readFileSync(join(projectDir, 'mobile/pnpm-lock.yaml'), 'utf8')
     expect(lockfile).toMatch(
-      /patchedDependencies:\n(?:  .+\n)*  '@react-native\/codegen@0\.83\.10': [0-9a-f]{64}\n/
+      /patchedDependencies:\n(?:  .+\n)*  '@react-native\/codegen@0\.88\.1': [0-9a-f]{64}\n/
     )
-    expect(lockfile).toMatch(/'@react-native\/codegen@0\.83\.10\(patch_hash=[0-9a-f]{64}\)/)
+    expect(lockfile).toMatch(/'@react-native\/codegen@0\.88\.1\(patch_hash=[0-9a-f]{64}\)/)
   })
 
   it('keeps the mobile lockfile in sync with package.json and workspace patches', () => {

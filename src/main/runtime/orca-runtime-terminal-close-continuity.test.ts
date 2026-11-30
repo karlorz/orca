@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/layout-owner-switch'
-import { makePaneKey } from '../../shared/stable-pane-id'
-import { registerBoundPty } from './bind-first-pane.test-fixture'
-import {
-  resetAgentLaunchPanesForTests,
-  trackRunningAgentLaunchPane
-} from '../agent-launch/agent-launch-pane-attachment'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
+import { registerBoundPty } from './terminal/layout/bind-first-pane.test-fixture'
+import { trackRunningAgentLaunchPane } from '../agent-launch/agent-launch-pane-attachment'
 import {
   CANARY_INCARNATION_ID,
   CANARY_LEAF_ID,
@@ -699,16 +696,20 @@ describe('terminal close and handle incarnation continuity', () => {
   })
 
   it('rejects a preallocated-handle waiter when its PTY is invalidated during reload', async () => {
-    const harness = createHarness()
+    const harness = createHarness({ registerPtyBacked: true })
     const preallocated = 'term_preallocated-reload-invalidation'
     harness.runtime.registerPreAllocatedHandleForPty(PTY_ID, preallocated)
     harness.syncFixtureGraph()
     harness.runtime.onPtyData(PTY_ID, '\x1b]0;\u280b Working on task\x07output\n', 100)
     const waiting = harness.runtime.waitForTerminal(preallocated, {
+      outlivesRenderer: true,
       condition: 'tui-idle',
       timeoutMs: 100
     })
 
+    await vi.waitFor(() =>
+      expect(harness.runtime['terminalWaiters'].forPty(PTY_ID)).toHaveLength(1)
+    )
     harness.runtime.markRendererReloading(1)
     harness.runtime['invalidateAllHandlesForPty'](PTY_ID)
 
@@ -716,16 +717,21 @@ describe('terminal close and handle incarnation continuity', () => {
   })
 })
 
+const launches: ReturnType<typeof trackRunningAgentLaunchPane>[] = []
 function launchIn(leafId: string) {
-  return trackRunningAgentLaunchPane({
+  const launch = trackRunningAgentLaunchPane({
     worktreeId: WORKTREE_ID,
     paneKey: makePaneKey(TAB_ID, leafId)
   })
+  launches.push(launch)
+  return launch
 }
 
 describe("a pane close main starts (a phone's, the CLI's)", () => {
   afterEach(() => {
-    resetAgentLaunchPanesForTests()
+    for (const launch of launches.splice(0)) {
+      launch.finish({ kind: 'proceed' })
+    }
   })
 
   it('stops a launch still running in that pane, and only that one', async () => {

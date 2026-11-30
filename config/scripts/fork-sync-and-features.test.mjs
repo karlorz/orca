@@ -216,9 +216,9 @@ describe('fork-features registry', () => {
     expect(entry.status).toBe('landed')
     expect(entry.paths).toEqual([
       'src/main/runtime/mobile-cloud-relay',
-      'src/main/ipc/orca-profiles.ts',
+      'src/main/ipc/profiles/orca-profiles.ts',
       'src/preload/api',
-      'src/renderer/src/components/settings/MobilePairingConnectionOptions.tsx'
+      'src/renderer/src/components/mobile/pairing/MobilePairingConnectionOptions.tsx'
     ])
     expect(entry.wiki).toBe('projects/orca/work/2026-09-16-own-auth-multiuser-password')
   })

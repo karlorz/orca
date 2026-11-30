@@ -7,8 +7,8 @@ import type {
   RefreshCurrentOrcaProfileAuthResult,
   SelectOrcaProfileOrgResult,
   SignOutCurrentOrcaProfileResult
-} from '../../../../shared/orca-profiles'
-import { createTestStore } from './store-test-helpers'
+} from '../../../../shared/orca-profiles/orca-profiles'
+import { createTestStore } from '../testing/app-store-test-fixture'
 
 const { toastErrorMock, toastSuccessMock } = vi.hoisted(() => ({
   toastErrorMock: vi.fn(),

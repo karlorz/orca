@@ -59,7 +59,8 @@ describe('closing a terminal after observing its physical exit', () => {
   })
 
   it('refuses a terminal replaced while its previous incarnation was stopping', async () => {
-    await expect(runObservedExitControl('replacement')).rejects.toThrow('terminal_handle_stale')
+    const result = await runObservedExitControl('replacement')
+    expect(result).toMatchObject({ stopped: false, fallbackKills: 0, verdict: null })
   })
 
   it.each(['unverified', 'legacy-unstamped', 'throw-after-exit'] as const)(

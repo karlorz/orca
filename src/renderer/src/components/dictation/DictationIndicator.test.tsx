@@ -4,12 +4,13 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DictationState } from '../../../../shared/speech-types'
+import type { DictationState } from '../../../../shared/speech/speech-types'
 import { DICTATION_CONTROL_EVENT, type DictationControlAction } from './dictation-control-events'
 
 const storeState = {
   dictationState: 'listening' as DictationState,
   partialTranscript: '',
+  liveText: { committed: '', tentative: '', speechPending: false },
   dictationMeter: {
     level: 0,
     isSpeaking: false,
@@ -41,7 +42,23 @@ vi.mock('@/components/ui/tooltip', () => ({
     createPortal(<div data-testid="tooltip-content">{children}</div>, document.body)
 }))
 
-import { DictationIndicator } from './DictationIndicator'
+import { DictationIndicator as Indicator } from './DictationIndicator'
+
+function DictationIndicator() {
+  return (
+    <Indicator
+      captureLive
+      anchor={null}
+      failure={null}
+      queued={null}
+      cleanup={{ cleaning: false, notice: null, dismissNotice: () => {} }}
+      setup={null}
+      onSetupClose={() => {}}
+    />
+  )
+}
+
+vi.mock('./speech-model-update-check', () => ({ loadSpeechCatalog: async () => [] }))
 
 function setUserAgent(userAgent: string): void {
   Object.defineProperty(navigator, 'userAgent', { configurable: true, value: userAgent })
@@ -52,6 +69,7 @@ const originalUserAgent = navigator.userAgent
 beforeEach(() => {
   storeState.dictationState = 'listening'
   storeState.partialTranscript = ''
+  storeState.liveText = { committed: '', tentative: '', speechPending: false }
   storeState.dictationMeter = {
     level: 0,
     isSpeaking: false,
@@ -75,7 +93,7 @@ describe('DictationIndicator', () => {
     document.addEventListener(DICTATION_CONTROL_EVENT, listener)
 
     render(<DictationIndicator />)
-    fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
 
     document.removeEventListener(DICTATION_CONTROL_EVENT, listener)
     expect(actions).toEqual(['stop'])
@@ -83,7 +101,7 @@ describe('DictationIndicator', () => {
 
   it('keeps focus on the dictation target when the stop button is pressed', () => {
     render(<DictationIndicator />)
-    const stopButton = screen.getByRole('button', { name: 'Stop dictation' })
+    const stopButton = screen.getByRole('button', { name: 'Finish' })
 
     expect(fireEvent.mouseDown(stopButton)).toBe(false)
   })
@@ -91,8 +109,10 @@ describe('DictationIndicator', () => {
   it('shows the assigned shortcut in the stop button tooltip in toggle mode', () => {
     render(<DictationIndicator />)
 
-    const tooltip = screen.getByTestId('tooltip-content')
-    expect(tooltip.textContent).toContain('Stop dictation')
+    const tooltip = screen
+      .getAllByTestId('tooltip-content')
+      .find((tooltip) => tooltip.textContent?.includes('Finish'))!
+    expect(tooltip.textContent).toContain('Finish')
     expect(tooltip.textContent).toContain('⌘')
     expect(tooltip.textContent).toContain('E')
   })
@@ -101,7 +121,7 @@ describe('DictationIndicator', () => {
     const { container } = render(<DictationIndicator />)
     const pill = container.firstChild as HTMLElement
 
-    expect(pill.textContent).toContain('Listening')
+    expect(pill.textContent).toContain('Listening…')
     expect(pill.textContent).not.toContain('⌘')
   })
 
@@ -109,16 +129,20 @@ describe('DictationIndicator', () => {
     storeState.settings = { voice: { dictationMode: 'hold' } }
     render(<DictationIndicator />)
 
-    expect(screen.getByRole('button', { name: 'Stop dictation' })).toBeTruthy()
-    expect(screen.getByTestId('tooltip-content').textContent).not.toContain('⌘')
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeTruthy()
+    expect(
+      screen
+        .getAllByTestId('tooltip-content')
+        .find((tooltip) => tooltip.textContent?.includes('Finish'))!.textContent
+    ).not.toContain('⌘')
   })
 
   it('hides the stop control once the session is already stopping', () => {
     storeState.dictationState = 'stopping'
     render(<DictationIndicator />)
 
-    expect(screen.getByText('Processing…', { selector: '[aria-hidden="true"]' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Stop dictation' })).toBeNull()
+    expect(screen.getByText('Finishing…', { selector: '[aria-hidden="true"]' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull()
   })
 
   it('renders nothing while idle', () => {
@@ -136,8 +160,7 @@ describe('DictationIndicator', () => {
     }
     render(<DictationIndicator />)
 
-    expect(screen.getByText('Speaking')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('Listening')
+    expect(screen.getByRole('status').textContent).toBe('Listening…')
     expect(screen.getByTestId('dictation-grapes').children).toHaveLength(9)
   })
 
@@ -149,24 +172,25 @@ describe('DictationIndicator', () => {
     }
     const { container } = render(<DictationIndicator />)
 
-    expect(screen.getByText('Too loud', { selector: '[aria-hidden="true"]' })).toBeTruthy()
-    expect((container.firstChild as HTMLElement).className).toContain('text-destructive')
+    expect(screen.getByRole('status').textContent).toBe('Too loud')
+    expect(container.querySelector('[data-testid="dictation-grapes"]')?.className).toContain(
+      'text-destructive'
+    )
   })
 
   it('keeps streaming transcript separate from the listening state', () => {
-    storeState.partialTranscript = 'A polished voice visualizer'
+    storeState.liveText.tentative = 'A polished voice visualizer'
     render(<DictationIndicator />)
 
-    expect(screen.getByText('Listening', { selector: '[aria-hidden="true"]' })).toBeTruthy()
     expect(screen.getByText('A polished voice visualizer')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('Listening')
+    expect(screen.getByRole('status').textContent).toBe('Listening…')
   })
 
   it('hides the transcript row when live insertion leaves partialTranscript empty', () => {
     storeState.partialTranscript = ''
     const { container } = render(<DictationIndicator />)
-    expect(screen.getByText('Listening', { selector: '[aria-hidden="true"]' })).toBeTruthy()
+    expect(screen.getByText('Listening…', { selector: '[aria-hidden="true"]' })).toBeTruthy()
     expect(container.querySelector('p')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Stop dictation' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeTruthy()
   })
 })

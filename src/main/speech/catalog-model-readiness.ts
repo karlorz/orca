@@ -1,4 +1,4 @@
-import type { SpeechModelManifest, SpeechModelState } from '../../shared/speech-types'
+import type { SpeechModelManifest, SpeechModelState } from '../../shared/speech/speech-types'
 
 export function readinessForCatalogModel(
   manifest: SpeechModelManifest,

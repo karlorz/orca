@@ -3,7 +3,7 @@ import {
   buildAgentFeatureSkillInstallArgs,
   buildAgentFeatureSkillInstallCommand,
   SKILLS_CLI_VERSION
-} from './agent-feature-install-commands'
+} from './skills/installation/agent-feature-install-commands'
 
 const sourceCommit = '0123456789abcdef0123456789abcdef01234567'
 const source = `https://github.com/karlorz/orca/tree/${sourceCommit}`

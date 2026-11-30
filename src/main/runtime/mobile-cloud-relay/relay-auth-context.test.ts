@@ -1,29 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OrcaCloudAuthConfig } from '../../orca-profiles/profile-cloud-auth-config'
+import type { OrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { ActiveOrcaProfileState } from '../../orca-profiles/profile-index-store'
-import type { OrcaCloudSession } from '../../orca-profiles/profile-cloud-session-store'
+import type { OrcaCloudSession } from '../../orca-profiles/cloud-session/profile-cloud-session-store'
 
 const fakes = vi.hoisted(() => ({
-  ensureActiveOrcaProfile: vi.fn(),
+  readActiveOrcaProfile: vi.fn(),
   readFreshOrcaCloudSession: vi.fn(),
   forceRefreshOrcaCloudSession: vi.fn(),
   readOrcaCloudSession: vi.fn()
 }))
 
-vi.mock('../../orca-profiles/profile-index-store', () => ({
-  ensureActiveOrcaProfile: fakes.ensureActiveOrcaProfile
+vi.mock('../../orca-profiles/active-profile-reader', () => ({
+  readActiveOrcaProfile: fakes.readActiveOrcaProfile
 }))
 
-vi.mock('../../orca-profiles/profile-cloud-session-refresh', () => ({
+vi.mock('../../orca-profiles/cloud-session/profile-cloud-session-refresh', () => ({
   readFreshOrcaCloudSession: fakes.readFreshOrcaCloudSession,
   forceRefreshOrcaCloudSession: fakes.forceRefreshOrcaCloudSession
 }))
 
-vi.mock('../../orca-profiles/profile-cloud-session-store', () => ({
+vi.mock('../../orca-profiles/cloud-session/profile-cloud-session-store', () => ({
   readOrcaCloudSession: fakes.readOrcaCloudSession
 }))
 
-import { readRelayAuthContext } from './relay-auth-context'
+import { readRelayAuthContext } from './authentication/relay-auth-context'
 
 const authConfig = {
   relayDirectorUrl: 'https://relay.example.test',
@@ -61,8 +61,8 @@ const sampleActiveProfile: ActiveOrcaProfileState = {
 const sampleSession: OrcaCloudSession = {
   accessToken: 'access-token-1',
   refreshToken: 'refresh-token-1',
-  expiresAt: Date.now() + 3_600_000,
-  capabilities: { flags: { 'relay.use': true }, refreshedAt: Date.now() }
+  expiresAt: Date.parse('2026-11-30T00:00:00Z') + 3_600_000,
+  capabilities: { flags: { 'relay.use': true }, refreshedAt: Date.parse('2026-11-30T00:00:00Z') }
 }
 
 describe('readRelayAuthContext', () => {
@@ -71,7 +71,7 @@ describe('readRelayAuthContext', () => {
   })
 
   it('uses lazy readFresh by default', async () => {
-    fakes.ensureActiveOrcaProfile.mockReturnValue(sampleActiveProfile)
+    fakes.readActiveOrcaProfile.mockReturnValue(sampleActiveProfile)
     fakes.readFreshOrcaCloudSession.mockResolvedValue({
       status: 'found',
       session: sampleSession
@@ -97,18 +97,24 @@ describe('readRelayAuthContext', () => {
   })
 
   it('uses forceRefreshOrcaCloudSession when forceRefresh is true', async () => {
-    fakes.ensureActiveOrcaProfile.mockReturnValue(sampleActiveProfile)
+    fakes.readActiveOrcaProfile.mockReturnValue(sampleActiveProfile)
     const storedSession: OrcaCloudSession = {
       accessToken: 'old-access-token',
       refreshToken: 'refresh-token-1',
-      expiresAt: Date.now() + 60_000, // <= 120s leftover
-      capabilities: { flags: { 'relay.use': true }, refreshedAt: Date.now() }
+      expiresAt: Date.parse('2026-11-30T00:00:00Z') + 60_000, // <= 120s leftover
+      capabilities: {
+        flags: { 'relay.use': true },
+        refreshedAt: Date.parse('2026-11-30T00:00:00Z')
+      }
     }
     const refreshedSession: OrcaCloudSession = {
       accessToken: 'rotated-access-token',
       refreshToken: 'refresh-token-2',
-      expiresAt: Date.now() + 3_600_000, // full TTL
-      capabilities: { flags: { 'relay.use': true }, refreshedAt: Date.now() }
+      expiresAt: Date.parse('2026-11-30T00:00:00Z') + 3_600_000, // full TTL
+      capabilities: {
+        flags: { 'relay.use': true },
+        refreshedAt: Date.parse('2026-11-30T00:00:00Z')
+      }
     }
     fakes.readOrcaCloudSession.mockReturnValue({
       status: 'found',
@@ -141,7 +147,7 @@ describe('readRelayAuthContext', () => {
   })
 
   it('returns null when forceRefresh finds no stored session', async () => {
-    fakes.ensureActiveOrcaProfile.mockReturnValue(sampleActiveProfile)
+    fakes.readActiveOrcaProfile.mockReturnValue(sampleActiveProfile)
     fakes.readOrcaCloudSession.mockReturnValue({ status: 'missing' })
 
     const context = await readRelayAuthContext(authConfig, userDataPath, { forceRefresh: true })
@@ -151,7 +157,7 @@ describe('readRelayAuthContext', () => {
   })
 
   it('returns null when forceRefresh returns reconnect-required', async () => {
-    fakes.ensureActiveOrcaProfile.mockReturnValue(sampleActiveProfile)
+    fakes.readActiveOrcaProfile.mockReturnValue(sampleActiveProfile)
     fakes.readOrcaCloudSession.mockReturnValue({
       status: 'found',
       session: sampleSession

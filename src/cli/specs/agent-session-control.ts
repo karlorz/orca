@@ -1,4 +1,5 @@
-import { GLOBAL_FLAGS, type CommandSpec } from '../args'
+import type { CommandSpec } from '../discovery/command-spec'
+import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 export const AGENT_SESSION_CONTROL_COMMAND_SPECS: CommandSpec[] = [
   ['control-target', 'Resolve an existing managed Grok session without starting one'],

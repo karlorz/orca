@@ -1,8 +1,8 @@
 import { AGENT_SESSION_BOUND_CONTROL_CAPABILITY } from '../../../../shared/agent-session-bound-control'
 import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY } from '../../../../shared/protocol-version'
-import { agentSessionRefusalError } from '../../../../shared/agent-session-wire-refusals'
+import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { RpcContext } from '../core'
-import { requireStructuredCapability } from './structured-agent-session-gate'
+import { requireStructuredCapability } from './structured-sessions/creation/structured-agent-session-gate'
 
 export function requireBoundControlCapability(ctx: RpcContext): void {
   requireStructuredCapability(ctx)

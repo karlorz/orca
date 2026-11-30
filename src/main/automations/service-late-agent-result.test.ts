@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
-import { installFakeAppEnvironment } from '../../../config/scripts/vitest-host-ports-setup'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import { AgentHookServer } from '../agent-hooks/server'
 import { AutomationService } from './service'
 import { createAutomationAgentResultSource } from './automation-run-agent-result-source'
 import * as discoveryApi from '../../shared/agent-hook-listener/grok-result-discovery'
-import { makePaneKey } from '../../shared/stable-pane-id'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 
 const state = { dir: '' }
 const paneKey = makePaneKey('tab-1', '11111111-1111-4111-8111-111111111111')
@@ -40,7 +40,8 @@ describe('durable late automation result', () => {
     async (status) => {
       vi.resetModules()
       installFakeAppEnvironment({ getPath: () => state.dir })
-      const { Store, initDataPath } = await import('../persistence')
+      const { Store } = await import('../persistence/loading-store/store')
+      const { initDataPath } = await import('../persistence/loading-store/user-data-path')
       initDataPath()
       const store = await createSqliteTestStore(Store, {
         dataFile: join(state.dir, 'orca-data.json')
@@ -61,9 +62,13 @@ describe('durable late automation result', () => {
         workspaceId: 'wt-1',
         timezone: 'UTC',
         rrule: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0',
-        dtstart: Date.now()
+        dtstart: Date.parse('2026-11-30T00:00:00Z')
       })
-      const run = store.createAutomationRun(automation, Date.now(), 'manual')
+      const run = store.createAutomationRun(
+        automation,
+        Date.parse('2026-11-30T00:00:00Z'),
+        'manual'
+      )
       let releaseDiscovery: () => void = () => {}
       const discovery = new Promise<void>((resolve) => {
         releaseDiscovery = resolve
@@ -151,14 +156,13 @@ describe('durable late automation result', () => {
           outputSnapshot: {
             format: 'plain_text',
             content: 'Intermediate output',
-            capturedAt: Date.now(),
+            capturedAt: Date.parse('2026-11-30T00:00:00Z'),
             truncated: false
           }
         })
         const usage = read().usage
         await post({ hookEventName: 'SessionEnd', sessionId, promptId: 'p-1', cwd })
         await post({ hookEventName: 'Stop', reason: 'shutdown', sessionId, promptId: 'p-1', cwd })
-        await new Promise((resolve) => setTimeout(resolve, 300))
         publish.mockClear()
         writeFileSync(
           join(sessionDir, 'chat_history.jsonl'),

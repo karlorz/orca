@@ -26,12 +26,23 @@ describe('classifyReleaseTrain', () => {
     expect(classifyReleaseTrain('agent-state-rules-engine-1-next')).toBe('ignore')
     expect(classifyReleaseTrain('v1.4.190-0')).toBe('ignore')
     expect(classifyReleaseTrain('mobile-android-v0.0.44')).toBe('mobile')
+    expect(classifyReleaseTrain('android-v0.0.71')).toBe('mobile')
+    expect(classifyReleaseTrain('android-v0.0.71-0')).toBe('ignore')
     expect(classifyReleaseTrain('mobile-android-v0.0.44-2')).toBe('ignore')
     expect(classifyReleaseTrain('fork-voice-v0.0.45.4')).toBe('ignore')
   })
 })
 
 describe('selectLatestTrains', () => {
+  it('selects the newest published train across both upstream Android tag styles', () => {
+    const trains = selectLatestTrains([
+      release('mobile-android-v0.0.65', { publishedAt: '2026-11-15T01:00:00Z' }),
+      release('android-v0.0.71', { publishedAt: '2026-11-25T01:00:00Z', prerelease: true }),
+      release('android-v0.0.72', { publishedAt: '2026-11-26T01:00:00Z', draft: true })
+    ])
+    expect(trains.mobile.tag).toBe('android-v0.0.71')
+    expect(trains.mobile.prerelease).toBe(true)
+  })
   it('picks newest published desktop and mobile including prereleases, skipping drafts', () => {
     const trains = selectLatestTrains([
       release('v1.4.187', { publishedAt: '2026-08-21T07:44:44Z' }),

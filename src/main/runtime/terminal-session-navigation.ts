@@ -5,7 +5,7 @@ import {
   type GrokSessionObservation,
   type GrokSessionTerminalOwner
 } from '../../shared/grok-session-binding'
-import type { TerminalRevealIdentity } from '../../shared/terminal-reveal-identity'
+import type { TerminalRevealIdentity } from '../../shared/workspace-layout/terminal-surfaces/terminal-reveal-identity'
 
 export type TerminalSessionNavigationAuthority = {
   observations(): readonly GrokSessionObservation[]

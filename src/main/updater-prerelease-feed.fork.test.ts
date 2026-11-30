@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installNetRequestFetchAdapter } from './updater-net-request.fixture'
 import {
   KARLORZ_FORK_RELEASE_FEED,
   STABLYAI_RELEASE_FEED,
@@ -9,12 +10,13 @@ import {
 
 const ORIGINAL_PLATFORM = process.platform
 
-const { netFetchMock } = vi.hoisted(() => ({
+const { netFetchMock, netRequestMock } = vi.hoisted(() => ({
+  netRequestMock: vi.fn(),
   netFetchMock: vi.fn()
 }))
 
 vi.mock('electron', () => ({
-  net: { fetch: netFetchMock }
+  net: { fetch: netFetchMock, request: netRequestMock }
 }))
 
 function buildAtomFeed(tags: string[], owner = 'karlorz'): string {
@@ -55,7 +57,7 @@ function respondWithForkAtom(
     }
 
     const manifestMatch = url.match(
-      /https:\/\/github\.com\/karlorz\/orca\/releases\/download\/([^/]+)\/latest(?:-[a-z]+)?\.yml$/
+      /https:\/\/github\.com\/karlorz\/orca\/releases\/download\/([^/]+)\/latest(?:-[a-z0-9]+)*\.yml$/
     )
     if (manifestMatch) {
       const tag = decodeURIComponent(manifestMatch[1])
@@ -123,6 +125,8 @@ describe('fetchNewerForkDesktopReleaseTag', () => {
   beforeEach(() => {
     vi.resetModules()
     netFetchMock.mockReset()
+    netRequestMock.mockReset()
+    installNetRequestFetchAdapter(netRequestMock, netFetchMock)
   })
 
   afterEach(() => {

@@ -6,12 +6,12 @@ import { StrictMode, useSyncExternalStore } from 'react'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MobileRelayStatusDetail } from '../../../../shared/mobile-relay-status'
+import type { MobileRelayStatusDetail } from '../../../../shared/remote-runtime/relay/mobile-relay-status'
 import type {
   OrcaCloudSignInProgress,
   OrcaProfileAuthStatus
-} from '../../../../shared/orca-profiles'
-import { MobilePairingConnectionOptions } from './MobilePairingConnectionOptions'
+} from '../../../../shared/orca-profiles/orca-profiles'
+import { MobilePairingConnectionOptions } from '../mobile/pairing/MobilePairingConnectionOptions'
 
 type MobileRelayStoreState = {
   orcaProfileAuthStatus: OrcaProfileAuthStatus | null
@@ -299,7 +299,7 @@ describe('MobilePairingConnectionOptions', () => {
 
     expect(screen.getByTestId('anywhere-sign-in-panel')).toBeVisible()
     expect(screen.getByText('Sign in again to refresh Orca Mobile Relay access.')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Sign in again for Relay' }))
+    await user.click(screen.getByRole('button', { name: 'Sign in again' }))
     expect(screen.getByRole('radio', { name: /Orca Relay/i })).toHaveAttribute(
       'aria-checked',
       'true'
@@ -410,7 +410,7 @@ describe('MobilePairingConnectionOptions', () => {
       </StrictMode>
     )
 
-    expect(await screen.findByRole('button', { name: 'Sign in again for Relay' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeVisible()
     expect(fetchAuthStatus).toHaveBeenCalledTimes(2)
   })
 })

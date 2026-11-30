@@ -14,7 +14,7 @@ import {
   requireHomeUpdateResponse,
   type HomeUpdateFetch
 } from './home-appimage-release-request'
-import { readFetchResponseTextWithinLimit } from '../shared/fetch-response-body'
+import { readFetchResponseTextWithinLimit } from '../shared/network/fetch-response-body'
 import { KARLORZ_FORK_RELEASE_FEED } from './updater-release-feeds'
 
 const DEFAULT_FETCH_TIMEOUT_MS = 15_000

@@ -14,6 +14,7 @@ type TimerGlobals = {
 }
 
 // DOM and Node timer overloads disagree; preserve their handles while tracking both shapes.
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the wrapper forwards native timer calls and preserves their DOM or Node handles.
 const timerGlobals = globalThis as unknown as TimerGlobals
 
 const armedTimeouts = new Set<RealTimerHandle>()

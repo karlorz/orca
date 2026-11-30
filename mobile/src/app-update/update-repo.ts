@@ -1,4 +1,4 @@
-import { KARLORZ_FORK_REPO } from '../../../src/shared/release-channel'
+import { KARLORZ_FORK_REPO } from '../../../src/shared/updater/release-channel'
 
 /** The repo the Android updater reads when neither the build nor a developer says otherwise. */
 export const DEFAULT_MOBILE_UPDATE_REPO = KARLORZ_FORK_REPO

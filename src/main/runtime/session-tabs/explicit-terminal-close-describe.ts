@@ -1,19 +1,19 @@
-import type { RuntimeTerminalClose } from '../../../shared/runtime-types'
-import type { PtyLivenessVerdict } from '../../../shared/pty-liveness-verdict'
-import type { WorkspaceSessionState } from '../../../shared/workspace-session-state-types'
-import type { ExplicitCloseStop } from './explicit-terminal-close-pty-stops'
+import type { RuntimeTerminalClose } from '../../../shared/terminal/runtime/runtime-terminal-contracts'
+import type { PtyLivenessVerdict } from '../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
+import type { WorkspaceSessionState } from '../../../shared/workspace-session/workspace-session-state-types'
+import type { ExplicitCloseStop } from './terminal-retirement/explicit-terminal-close-pty-stops'
 import {
   closePairedHostLeafFirst,
   isTerminalTabPinnedInSession
-} from './paired-host-terminal-close'
+} from './terminal-retirement/paired-host-terminal-close'
 import type { LayoutApplyReply } from '../../../shared/workspace-layout/workspace-layout-command-types'
-import type { WindowLayoutCommand } from '../runtime-layout-apply'
+import type { WindowLayoutCommand } from '../terminal/layout/runtime-layout-apply'
 import {
   capturePtyIncarnationIds,
   finishGuardedPtyStop,
   type TerminalGcCloseStopOptions
 } from '../rpc/methods/terminal/terminal-gc-close-stop-fence'
-import { closeMainOwnedPaneByHandle, type MainHandleCloseHost } from './main-handle-close'
+import { closeMainOwnedPaneByHandle, type MainHandleCloseHost } from './layout/main-handle-close'
 import type { SurfacesOwner } from '../terminal/surface/main-terminal-surfaces'
 
 export function describeExplicitTerminalClose(

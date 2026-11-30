@@ -4,7 +4,7 @@ import {
   allowsPlaintextOrcaCloudSession,
   getOrcaCloudAuthConfig,
   isOrcaCloudDevAuthEnabled
-} from './profile-cloud-auth-config'
+} from './cloud-auth/profile-cloud-auth-config'
 
 vi.mock('electron', () => ({
   app: {
@@ -38,6 +38,7 @@ describe('Orca cloud auth config', () => {
         orgEndpoint: 'https://orca-cloud.example/v1/desktop/auth/org',
         logoutEndpoint: 'https://orca-cloud.example/v1/desktop/auth/logout',
         relayTokenEndpoint: 'https://orca-cloud.example/v1/desktop/auth/relay-token',
+        connectorTokenEndpoint: 'https://orca-cloud.example/v1/desktop/auth/connector-token',
         relayDirectorUrl: 'https://relay.onorca.dev',
         clientId: 'desktop-client',
         scope: 'openid profile email offline_access'
@@ -66,6 +67,7 @@ describe('Orca cloud auth config', () => {
         orgEndpoint: 'https://orca-auth.karldigi.dev/v1/desktop/auth/org',
         logoutEndpoint: 'https://orca-auth.karldigi.dev/v1/desktop/auth/logout',
         relayTokenEndpoint: 'https://orca-auth.karldigi.dev/v1/desktop/auth/relay-token',
+        connectorTokenEndpoint: 'https://orca-auth.karldigi.dev/v1/desktop/auth/connector-token',
         relayDirectorUrl: 'https://orca-relay.karldigi.dev',
         clientId: 'orca-desktop',
         scope: 'openid profile email offline_access'
@@ -94,6 +96,7 @@ describe('Orca cloud auth config', () => {
         orgEndpoint: 'https://login.onorca.dev/v1/desktop/auth/org',
         logoutEndpoint: 'https://login.onorca.dev/v1/desktop/auth/logout',
         relayTokenEndpoint: 'https://login.onorca.dev/v1/desktop/auth/relay-token',
+        connectorTokenEndpoint: 'https://login.onorca.dev/v1/desktop/auth/connector-token',
         relayDirectorUrl: 'https://relay.onorca.dev',
         clientId: 'orca-desktop',
         scope: 'openid profile email offline_access'
@@ -122,6 +125,7 @@ describe('Orca cloud auth config', () => {
         orgEndpoint: 'https://auth.sg01.example/v1/desktop/auth/org',
         logoutEndpoint: 'https://auth.sg01.example/v1/desktop/auth/logout',
         relayTokenEndpoint: 'https://auth.sg01.example/v1/desktop/auth/relay-token',
+        connectorTokenEndpoint: 'https://auth.sg01.example/v1/desktop/auth/connector-token',
         relayDirectorUrl: 'https://relay.sg01.example',
         clientId: 'orca-desktop',
         scope: 'openid profile email offline_access'

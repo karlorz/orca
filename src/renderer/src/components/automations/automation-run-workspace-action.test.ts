@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session-resume'
+import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { AutomationRun } from '../../../../shared/automations-types'
-import { singlePaneLayoutSnapshot } from '@/store/slices/terminal-helpers'
-import { createAutomationRunWorkspaceAction } from './automation-run-workspace-action'
-import type { AutomationsPageActionContext } from './automations-page-action-context'
+import { singlePaneLayoutSnapshot } from '@/store/terminals/layout/terminal-single-pane-layout'
+import { createAutomationRunWorkspaceAction } from './runs/automation-run-workspace-action'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
+import { resolveAutomationRunOpenTarget } from './runs/automation-run-open-target'
+import { getAutomationRunViewState } from './runs/automation-run-view-state'
+import type { AppState } from '@/store/types'
 
 type LaunchOptions = { onSessionLaunched?: (tabId: string) => void }
 
@@ -11,7 +14,7 @@ const launchSleepingAgentSession = vi.hoisted(() =>
   vi.fn((_record: SleepingAgentSessionRecord, _options?: LaunchOptions) => true)
 )
 
-vi.mock('@/lib/sleeping-agent-session-launch', () => ({
+vi.mock('@/lib/agent-session/resume/sleeping-agent-session-launch', () => ({
   launchSleepingAgentSession
 }))
 
@@ -19,27 +22,30 @@ const leafId = '11111111-1111-4111-8111-111111111111'
 const paneKey = `tab-1:${leafId}`
 const worktreeId = 'wt-downloads'
 
-const mocks = vi.hoisted(() => ({
-  activateAndRevealWorktree: vi.fn(() => true),
-  toastMessage: vi.fn(),
-  toastError: vi.fn(),
-  setActiveTab: vi.fn(),
-  setActiveTabType: vi.fn(),
-  setTabLayout: vi.fn(),
-  setTabCustomTitle: vi.fn(),
-  createTab: vi.fn(() => ({ id: 'tab-1' })),
-  setState: vi.fn(),
-  captureSleepingAgentSessionsByWorktree: vi.fn(),
-  agentStatusByPaneKey: {} as Record<string, { providerSession?: { key: string; id: string } }>,
-  pendingStartupByTabId: {},
-  automaticAgentResumeClaimsByTabId: {},
-  terminalLayoutsByTabId: {} as Record<string, ReturnType<typeof singlePaneLayoutSnapshot>>,
-  ptyIdsByTabId: {} as Record<string, string[]>,
-  tabsByWorktree: {} as Record<string, { id: string; worktreeId: string }[]>,
-  sleepingAgentSessionsByPaneKey: {} as Record<string, SleepingAgentSessionRecord>
-}))
+const mocks = vi.hoisted(() => {
+  const pendingStartupByTabId: AppState['pendingStartupByTabId'] = {}
+  return {
+    activateAndRevealWorktree: vi.fn(() => true),
+    toastMessage: vi.fn(),
+    toastError: vi.fn(),
+    setActiveTab: vi.fn(),
+    setActiveTabType: vi.fn(),
+    setTabLayout: vi.fn(),
+    setTabCustomTitle: vi.fn(),
+    createTab: vi.fn(() => ({ id: 'tab-1' })),
+    setState: vi.fn(),
+    captureSleepingAgentSessionsByWorktree: vi.fn(),
+    agentStatusByPaneKey: new Map(),
+    pendingStartupByTabId,
+    automaticAgentResumeClaimsByTabId: {},
+    terminalLayoutsByTabId: {} as Record<string, ReturnType<typeof singlePaneLayoutSnapshot>>,
+    ptyIdsByTabId: {} as Record<string, string[]>,
+    tabsByWorktree: {} as Record<string, { id: string; worktreeId: string }[]>,
+    sleepingAgentSessionsByPaneKey: {} as Record<string, SleepingAgentSessionRecord>
+  }
+})
 
-vi.mock('@/lib/worktree-activation', () => ({
+vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorktree: mocks.activateAndRevealWorktree
 }))
 
@@ -123,12 +129,30 @@ function makeSleepingRecord(): SleepingAgentSessionRecord {
 
 function openRun(run: AutomationRun = makeRun()): void {
   const action = createAutomationRunWorkspaceAction({
-    store: {
-      repoForRow: () => ({ id: 'repo-1' }),
-      worktreeForRow: () => ({ id: worktreeId, displayName: 'Downloads' })
-    },
-    list: { selectedRow: { automation: { agentId: 'claude' } } }
-  } as unknown as AutomationsPageActionContext)
+    list: {
+      runTargetFor: (targetRun) => {
+        const terminalTarget = resolveAutomationRunOpenTarget({
+          run: targetRun,
+          terminalTabExists: !!mocks.tabsByWorktree[worktreeId]?.some((tab) => tab.id === 'tab-1'),
+          currentLayout: mocks.terminalLayoutsByTabId['tab-1'],
+          livePtyIds: mocks.ptyIdsByTabId['tab-1'] ?? []
+        })
+        return {
+          worktree: makeWorktree({ id: worktreeId, repoId: 'repo-1', hostId: 'local' }),
+          catalogAuthority: null,
+          workspaceCatalogHostId: 'local',
+          ownerEnvironmentId: null,
+          expectedPairingRevision: undefined,
+          terminalTarget,
+          viewState: getAutomationRunViewState({
+            run: targetRun,
+            workspaceExists: true,
+            terminalTargetExists: !!terminalTarget
+          })
+        }
+      }
+    }
+  })
   action(run)
 }
 
@@ -147,7 +171,7 @@ describe('automation run workspace action', () => {
     mocks.sleepingAgentSessionsByPaneKey = {
       [paneKey]: makeSleepingRecord()
     }
-    mocks.agentStatusByPaneKey = {}
+    mocks.agentStatusByPaneKey = new Map()
     mocks.pendingStartupByTabId = {}
     mocks.automaticAgentResumeClaimsByTabId = {}
     launchSleepingAgentSession.mockImplementation((_, options) => {
@@ -183,7 +207,10 @@ describe('automation run workspace action', () => {
 
     openRun()
 
-    expect(mocks.activateAndRevealWorktree).toHaveBeenCalledWith(worktreeId)
+    expect(mocks.activateAndRevealWorktree).toHaveBeenCalledWith(
+      worktreeId,
+      expect.objectContaining({ executionHostId: 'local' })
+    )
     expect(launchSleepingAgentSession).toHaveBeenCalledWith(
       sleepingRecord,
       expect.objectContaining({ onSessionLaunched: expect.any(Function) })
@@ -221,15 +248,7 @@ describe('automation run workspace action', () => {
   it('does not synthesize a sleeping Antigravity session while PTY identity remains', () => {
     mocks.tabsByWorktree = { [worktreeId]: [] }
     mocks.sleepingAgentSessionsByPaneKey = {}
-    const action = createAutomationRunWorkspaceAction({
-      store: {
-        repoForRow: () => ({ id: 'repo-1' }),
-        worktreeForRow: () => ({ id: worktreeId, displayName: 'Downloads' })
-      },
-      list: { selectedRow: { automation: { agentId: 'antigravity' } } }
-    } as unknown as AutomationsPageActionContext)
-
-    action(makeRun({ terminalPtyId: 'pty-1', providerSessionId: 'agy-conv' }))
+    openRun(makeRun({ terminalPtyId: 'pty-1', providerSessionId: 'agy-conv' }))
 
     expect(launchSleepingAgentSession).not.toHaveBeenCalled()
     expect(mocks.setState).not.toHaveBeenCalled()
@@ -239,15 +258,7 @@ describe('automation run workspace action', () => {
   it('does not synthesize a Pi resume without a transcript path', () => {
     mocks.tabsByWorktree = { [worktreeId]: [] }
     mocks.sleepingAgentSessionsByPaneKey = {}
-    const action = createAutomationRunWorkspaceAction({
-      store: {
-        repoForRow: () => ({ id: 'repo-1' }),
-        worktreeForRow: () => ({ id: worktreeId, displayName: 'Downloads' })
-      },
-      list: { selectedRow: { automation: { agentId: 'pi' } } }
-    } as unknown as AutomationsPageActionContext)
-
-    action(makeRun({ providerSessionId: 'pi-session' }))
+    openRun(makeRun({ providerSessionId: 'pi-session' }))
 
     expect(mocks.createTab).not.toHaveBeenCalled()
     expect(mocks.toastMessage).toHaveBeenCalled()
@@ -271,6 +282,14 @@ describe('automation run workspace action', () => {
         providerSession: sleepingRecord.providerSession
       }
     }
+    mocks.sleepingAgentSessionsByPaneKey = {}
+    mocks.pendingStartupByTabId = {
+      'tab-2': {
+        launchAgent: 'claude',
+        resumeProviderSession: sleepingRecord.providerSession,
+        resumeSource: { cancelled: false, record: sleepingRecord }
+      }
+    }
     openRun()
 
     expect(launchSleepingAgentSession).toHaveBeenCalledTimes(1)
@@ -284,9 +303,19 @@ describe('automation run workspace action', () => {
 
     openRun()
 
-    expect(mocks.activateAndRevealWorktree).toHaveBeenCalledWith(worktreeId)
+    expect(mocks.activateAndRevealWorktree).toHaveBeenCalledWith(
+      worktreeId,
+      expect.objectContaining({ executionHostId: 'local' })
+    )
     expect(mocks.createTab).not.toHaveBeenCalled()
     expect(mocks.setActiveTab).not.toHaveBeenCalled()
+    expect(mocks.toastMessage).toHaveBeenCalled()
+  })
+
+  it('does not resume a newer conversation that reused the recorded pane', () => {
+    mocks.tabsByWorktree = { [worktreeId]: [] }
+    openRun(makeRun({ providerSessionId: 'older-session' }))
+    expect(launchSleepingAgentSession).not.toHaveBeenCalled()
     expect(mocks.toastMessage).toHaveBeenCalled()
   })
 })

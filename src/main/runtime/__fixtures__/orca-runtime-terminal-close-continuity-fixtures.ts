@@ -1,8 +1,16 @@
-import { withDurableRuntimeStore } from '../runtime-durable-store-fixture'
-import { vi, type Mock } from 'vitest'
-import { makePaneKey } from '../../../shared/stable-pane-id'
-import type { WorkspaceSessionState } from '../../../shared/workspace-session-state-types'
-import type { RuntimeTerminalListResult } from '../../../shared/runtime-types'
+import type {
+  CloseContinuityHarness,
+  CloseContinuityOptions
+} from './orca-runtime-terminal-close-continuity-contract'
+export type { CloseContinuityHarness } from './orca-runtime-terminal-close-continuity-contract'
+import { afterEach, vi } from 'vitest'
+import { setRuntimeDesktopSurface } from '../construction/runtime-desktop-surface'
+import { bindPaneFirst } from '../terminal/layout/bind-first-pane.test-fixture'
+afterEach(() => setRuntimeDesktopSurface(null))
+import { withDurableRuntimeStore } from '../construction/test-context/runtime-durable-store-fixture'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import type { WorkspaceSessionState } from '../../../shared/workspace-session/workspace-session-state-types'
+import type { RuntimeTerminalListResult } from '../../../shared/terminal/runtime/runtime-terminal-contracts'
 import { OrcaRuntimeService } from '../orca-runtime'
 import { withMainLayout } from './main-layout-close-fixture'
 import {
@@ -48,42 +56,7 @@ export {
   makeSession
 } from './orca-runtime-terminal-close-continuity-state-fixture'
 
-export type CloseContinuityHarness = {
-  runtime: OrcaRuntimeService
-  acknowledged: ReturnType<typeof makeDeferred>
-  closeTerminal: Mock<(...args: unknown[]) => unknown>
-  closeTerminalPane: Mock<(...args: unknown[]) => unknown>
-  closeTerminalTab: Mock<(...args: unknown[]) => unknown>
-  flushOrThrow: Mock<() => void>
-  kill: Mock<(ptyId: string) => boolean>
-  stopAndWait: Mock<(ptyId: string, ...args: unknown[]) => Promise<boolean | void>>
-  syncCanaryGraph: () => void
-  syncEmptyGraph: () => void
-  syncFixtureGraph: () => void
-  syncFixtureTabWithoutLeaf: () => void
-  syncSplitFixtureGraph: () => void
-  getSession: () => WorkspaceSessionState
-  editSession: (edit: (session: WorkspaceSessionState) => WorkspaceSessionState) => void
-  makeSessionUnavailable: () => void
-  removeVictimFromInventory: () => void
-  retirePersistedTab: () => void
-  setCloseTerminalTabAction: (action: () => void | Promise<void>) => void
-  rejectTerminalTabClose: (error: Error) => void
-  rejectPersistenceFlush: (error: Error) => void
-  setVerifiedStopResult: (result: boolean | Error) => void
-  setStopAndWaitAction: (action: (stoppingPtyId: string) => void | Promise<void>) => void
-  replaceIncarnation: (next: string) => void
-  replacePersistedIncarnation: (next: string) => void
-}
-
-function createHarness(
-  options: {
-    ptyId?: string
-    publishMobileSurface?: boolean
-    registerPtyBacked?: boolean
-    includeCanary?: boolean
-  } = {}
-): CloseContinuityHarness {
+function createHarness(options: CloseContinuityOptions = {}): CloseContinuityHarness {
   const ptyId = options.ptyId ?? PTY_ID
   let session = makeSession(ptyId, options.includeCanary)
   let sessionAvailable = true
@@ -160,7 +133,18 @@ function createHarness(
       : []),
     ...(options.includeCanary ? [canaryProcess] : [])
   ])
+  setRuntimeDesktopSurface({
+    showNotification: () => false,
+    hasWindow: () => true,
+    hasLiveRenderer: () => true,
+    sendToWindow: () => true,
+    requestRenderer: () => Promise.reject(new Error('unexpected renderer request'))
+  })
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the close fixture supplies all store operations exercised below; unavailable sessions are intentional.
   const runtime = new OrcaRuntimeService(store as never)
+  const syncWindowGraph = runtime.syncWindowGraph.bind(runtime)
+  runtime.syncWindowGraph = (windowId, graph, options) =>
+    syncWindowGraph(windowId, graph, { includeAgentSenders: false, ...options })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: these close paths call only the listed notifier methods.
   runtime.setNotifier({ closeTerminal, closeTerminalPane, closeTerminalTab } as never)
   runtime.setPtyController({
@@ -187,12 +171,26 @@ function createHarness(
   })
 
   if (options.registerPtyBacked) {
+    bindPaneFirst(runtime, {
+      worktreeId: WORKTREE_ID,
+      ptyId,
+      tabId: TAB_ID,
+      leafId: LEAF_ID,
+      incarnationId: INCARNATION_ID
+    })
     runtime.registerPty(ptyId, WORKTREE_ID, null, {
       tabId: TAB_ID,
       leafId: LEAF_ID,
       incarnationId: INCARNATION_ID
     })
     if (options.includeCanary) {
+      bindPaneFirst(runtime, {
+        worktreeId: WORKTREE_ID,
+        ptyId: CANARY_PTY_ID,
+        tabId: CANARY_TAB_ID,
+        leafId: CANARY_LEAF_ID,
+        incarnationId: CANARY_INCARNATION_ID
+      })
       runtime.registerPty(CANARY_PTY_ID, WORKTREE_ID, null, {
         tabId: CANARY_TAB_ID,
         leafId: CANARY_LEAF_ID,

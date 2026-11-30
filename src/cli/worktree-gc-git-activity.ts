@@ -1,6 +1,6 @@
 import { lstat, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { parseGitdirMarkerPayload } from '../shared/gitdir-marker-payload'
+import { parseGitdirMarkerPayload } from '../shared/git/metadata/gitdir-marker-payload'
 
 async function mtimeMs(target: string): Promise<number | null> {
   try {

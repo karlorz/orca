@@ -1,25 +1,26 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraft } from './authoring/AutomationEditorDialog'
 import {
   AutomationCustomCronPanel,
   getCronFieldValues,
   getCronScheduleStatusLabel
-} from './AutomationCustomCronPanel'
+} from './authoring/AutomationCustomCronPanel'
 import {
   AUTOMATION_SCHEDULE_PRESET_OPTIONS,
   getAutomationSchedulePresetLabel,
   getSchedulePresetDraft
-} from './AutomationSchedulePicker'
-import { formatUiAutomationSchedule } from './automation-schedule-label'
-import { isValidAutomationCronSchedule } from '../../../../shared/automation-schedule-parsing'
+} from './authoring/AutomationSchedulePicker'
+import { formatUiAutomationSchedule } from './details/automation-schedule-label'
+import { isValidAutomationCronSchedule } from '../../../../shared/automations/scheduling/automation-schedule-parsing'
 import { i18n } from '@/i18n/i18n'
 
 const BASE_DRAFT: AutomationDraft = {
   name: '',
   prompt: '',
   agentId: 'codex',
+  bot: null,
   model: '',
   agentFlags: '',
   extraAgentArgs: '',
@@ -52,7 +53,9 @@ describe('AutomationSchedulePicker', () => {
     ['es', ['Cada hora', 'Diario', 'Días laborables', 'Semanal', 'Cron personalizado']]
   ])('translates every cadence option in %s', async (locale, labels) => {
     await i18n.changeLanguage(locale)
-    expect(AUTOMATION_SCHEDULE_PRESET_OPTIONS.map(getAutomationSchedulePresetLabel)).toEqual(labels)
+    expect(
+      AUTOMATION_SCHEDULE_PRESET_OPTIONS.map((option) => getAutomationSchedulePresetLabel(option))
+    ).toEqual(labels)
   })
 
   it.each([

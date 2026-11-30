@@ -1,11 +1,12 @@
 import { vi, type Mock } from 'vitest'
-import { isForkDesktopVersion } from '../shared/release-channel'
+import { isForkDesktopVersion } from '../shared/updater/release-channel'
 
 type UpdaterSpy = Mock<(...args: unknown[]) => unknown>
 
 export type PrereleaseFeedMockFactory = {
   fetchNewerReleaseTagsWithReadiness: (...args: unknown[]) => Promise<unknown>
   fetchNewerForkDesktopReleaseTag: (...args: unknown[]) => Promise<unknown>
+  fetchLatestStableReleaseTag: () => Promise<string | null>
   getReleaseDownloadUrl: (tag: string) => string
   getReleaseDownloadUrlForFeed: (
     feed: { releaseDownloadBase?: string } | null | undefined,
@@ -31,7 +32,8 @@ const KARLORZ_FORK_RELEASE_FEED = {
 }
 
 export function createPrereleaseFeedMockFactory(
-  fetchNewerReleaseTagsMock: UpdaterSpy
+  fetchNewerReleaseTagsMock: UpdaterSpy,
+  latestStable: () => string | null = () => 'v1.0.51'
 ): PrereleaseFeedMockFactory {
   return {
     STABLYAI_RELEASE_FEED,
@@ -45,12 +47,13 @@ export function createPrereleaseFeedMockFactory(
         : result
     },
     fetchNewerForkDesktopReleaseTag: vi.fn(async () => null),
+    fetchLatestStableReleaseTag: async () => latestStable(),
     getReleaseDownloadUrl: (tag: string) =>
       `https://github.com/stablyai/orca/releases/download/${tag}`,
     getReleaseDownloadUrlForFeed: (
       feed: { releaseDownloadBase?: string } | null | undefined,
       tag: string
     ) =>
-      `${(feed as { releaseDownloadBase?: string })?.releaseDownloadBase ?? 'https://github.com/stablyai/orca/releases/download'}/${tag}`
+      `${feed?.releaseDownloadBase ?? 'https://github.com/stablyai/orca/releases/download'}/${tag}`
   }
 }

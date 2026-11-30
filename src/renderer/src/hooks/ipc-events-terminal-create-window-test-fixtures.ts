@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
-import type { SleepingAgentLaunchConfig } from '../../../shared/agent-session-resume'
-import type { TuiAgent } from '../../../shared/tui-agent'
+import type { SleepingAgentLaunchConfig } from '../../../shared/agent-session/lifecycle/resume/sleeping-agent-launch-config'
+import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 
 type ListenerRef = { current: unknown }
 
@@ -30,6 +30,7 @@ export function buildTerminalCreateWindow(args: {
         onRemoteBranchConflict: () => () => {}
       },
       ui: {
+        onLaunchRecipe: () => () => {},
         onStateChanged: () => () => {},
         onOpenSettings: () => () => {},
         consumePendingOpenSettings: () => Promise.resolve(false),

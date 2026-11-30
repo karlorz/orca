@@ -4,23 +4,21 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Alert } from 'react-native'
 import type * as ReactNative from 'react-native'
-import { RpcClientProvider } from '../transport/client-context.web'
-import {
-  createFakeBridgePortPair,
-  type BridgePortPair
-} from '../mobile-web-shell/bridge/bridge-port-pair-test-harness'
-import { MobileSourceCopyButton } from './MobileSourceCopyButton'
-import { colors } from '../theme/mobile-theme'
+import { RpcClientProvider } from '../transport/connection/client-context.web'
+import { createFakeBridgePortPair } from '../mobile-web-shell/bridge/test-support/bridge-port-pair-test-harness'
+import type { BridgePortPair } from '../mobile-web-shell/bridge/test-support/bridge-port-pair-contract'
+import { MobileSourceCopyButton } from './code-presentation/MobileSourceCopyButton'
+import { getMobilePalette } from '../theme/mobile-theme'
 
 vi.mock('react-native', () => vi.importActual<typeof ReactNative>('react-native-web'))
-vi.mock('../platform/clipboard', () => import('../platform/clipboard.web'))
+vi.mock('../platform/clipboard/clipboard', () => import('../platform/clipboard/clipboard.web'))
 vi.mock('lucide-react-native', () => ({
   Copy: ({ size, color }: { size: number; color: string }) =>
     createElement('svg', { 'data-icon': 'copy', width: size, height: size, stroke: color }),
   Check: ({ size, color }: { size: number; color: string }) =>
     createElement('svg', { 'data-icon': 'check', width: size, height: size, stroke: color })
 }))
-vi.mock('../transport/host-client-hooks', () => ({
+vi.mock('../transport/connection/host-client-hooks', () => ({
   useDisconnectHostClient: () => () => {},
   useForceReconnect: () => null,
   useForgetHostClient: () => () => {},
@@ -64,7 +62,7 @@ describe('source Copy feedback in the paired web page', () => {
   }
 
   function expectFailure() {
-    expectIcon('copy', colors.statusRed)
+    expectIcon('copy', getMobilePalette().statusRed)
     expect(button().getAttribute('aria-label')).toBe("Couldn't copy")
     expect(button().getAttribute('aria-valuetext')).toBe("Couldn't copy")
   }
@@ -107,15 +105,15 @@ describe('source Copy feedback in the paired web page', () => {
     vi.useFakeTimers()
     const initialClass = button().className
     expect(button().getAttribute('aria-label')).toBe('Copy source')
-    expectIcon('copy', colors.textMuted)
+    expectIcon('copy', getMobilePalette().textMuted)
     await press()
-    expectIcon('check', colors.statusGreen)
+    expectIcon('check', getMobilePalette().statusGreen)
     expect(button().getAttribute('aria-valuetext')).toBe('Copied')
     expect(button().className).toBe(initialClass)
     await act(async () => {
       vi.advanceTimersByTime(1500)
     })
-    expectIcon('copy', colors.textMuted)
+    expectIcon('copy', getMobilePalette().textMuted)
     expect(button().className).toBe(initialClass)
   })
 
@@ -139,7 +137,7 @@ describe('source Copy feedback in the paired web page', () => {
       })
       expect(pair.rpc.requests).toEqual([])
       await press()
-      expectIcon('check', colors.statusGreen)
+      expectIcon('check', getMobilePalette().statusGreen)
       expect(button().getAttribute('aria-label')).toBe('Copy source')
       expect(write).toHaveBeenCalledTimes(2)
     }
@@ -177,7 +175,7 @@ describe('source Copy feedback in the paired web page', () => {
     await act(async () => {
       vi.advanceTimersByTime(1500)
     })
-    expectIcon('copy', colors.textMuted)
+    expectIcon('copy', getMobilePalette().textMuted)
   })
 
   it('keeps the latest failure visible across continued streaming until expiry', async () => {
@@ -193,7 +191,7 @@ describe('source Copy feedback in the paired web page', () => {
     await act(async () => {
       vi.advanceTimersByTime(1500)
     })
-    expectIcon('copy', colors.textMuted)
+    expectIcon('copy', getMobilePalette().textMuted)
     expect(vi.getTimerCount()).toBe(0)
   })
 
@@ -242,7 +240,7 @@ describe('source Copy feedback in the paired web page', () => {
       pending.finish(true)
       await pair.flush()
     })
-    expectIcon('copy', colors.textMuted)
+    expectIcon('copy', getMobilePalette().textMuted)
     expect(vi.getTimerCount()).toBe(0)
   })
 

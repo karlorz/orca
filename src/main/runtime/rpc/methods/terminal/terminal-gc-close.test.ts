@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { ptyIncarnationById } from '../../../../ipc/pty/provider/ownership-state'
 import { stopAndWaitPtyFromRuntimeController } from '../../../../ipc/pty/runtime/kill'
 import type { PtyRuntimeControllerDeps } from '../../../../ipc/pty/runtime/controller-deps'
@@ -9,8 +9,8 @@ import type {
   RuntimeTerminalListResult,
   RuntimeTerminalRead,
   RuntimeTerminalSummary
-} from '../../../../../shared/runtime-types'
-import { TerminalHandle } from '../../../../../shared/rpc-contract/terminal-unary-params'
+} from '../../../../../shared/terminal/runtime/runtime-terminal-contracts'
+import { TerminalHandle } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
 import { OrcaRuntimeWithCloseTerminal } from '../../../session-tabs/explicit-terminal-close'
 import { TERMINAL_LIFECYCLE_METHODS } from './terminal-lifecycle-methods'
 import type { TerminalGcCloseRuntime } from './terminal-gc-close'
@@ -176,7 +176,9 @@ function realCloseHost(state: {
     killed,
     ptysById,
     getRuntimeId: () => 'runtime-test',
-    tabs: new Set(['tab-1']),
+    terminalIdentity: { tabs: new Map([['tab-1', {}]]) },
+    closeMainOwnedTerminal: async () => null,
+    paneOfPty: (pty: { tabId: string; paneKey?: string }) => pty,
     notifier: {
       closeTerminalTab: async () => {
         state.onTabClose?.()
@@ -271,7 +273,12 @@ function realCloseHost(state: {
 }
 
 describe('terminal.close GC idle fence', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW_MS)
+  })
   afterEach(() => {
+    vi.useRealTimers()
     ptyIncarnationById.delete('pty-1')
   })
 

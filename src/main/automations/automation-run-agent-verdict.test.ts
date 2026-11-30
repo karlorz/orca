@@ -1,8 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AutomationRun } from '../../shared/automations-types'
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-types'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { readAutomationRunAgentCompletion } from './automation-run-agent-verdict'
-import { createRuntimeAutomationRunTerminalObserver } from './runtime-terminal-run-observer'
+import { createRuntimeAutomationRunTerminalObserver } from './observation/runtime-terminal-run-observer'
+
+const NOW = Date.parse('2026-11-30T00:00:00Z')
+
+beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(NOW)
+})
+afterEach(() => vi.restoreAllMocks())
 
 function makeRun(): AutomationRun {
   return {
@@ -22,9 +29,9 @@ function makeRun(): AutomationRun {
     precheckResult: null,
     usage: null,
     error: null,
-    startedAt: Date.now() - 100,
-    dispatchedAt: Date.now() - 50,
-    createdAt: Date.now() - 200
+    startedAt: NOW - 100,
+    dispatchedAt: NOW - 50,
+    createdAt: NOW - 200
   }
 }
 function makeRow(overrides: Partial<AgentStatusIpcPayload> = {}): AgentStatusIpcPayload {
@@ -36,9 +43,13 @@ function makeRow(overrides: Partial<AgentStatusIpcPayload> = {}): AgentStatusIpc
     state: 'done',
     agentType: 'grok',
     prompt: 'Review',
-    receivedAt: Date.now(),
-    stateStartedAt: Date.now(),
-    mainAgent: { state: 'done', outcome: 'failure', stateStartedAt: Date.now() },
+    receivedAt: NOW,
+    stateStartedAt: NOW,
+    mainAgent: {
+      state: 'done',
+      outcome: 'failure',
+      stateStartedAt: NOW
+    },
     ...overrides
   }
 }
@@ -54,13 +65,16 @@ describe('owning host automation verdict', () => {
   it.each([
     { restoredUnconfirmed: true },
     { providerSessionOnly: true },
-    { sessionBoundary: true, mainAgent: { state: 'done', stateStartedAt: Date.now() } },
+    {
+      sessionBoundary: true,
+      mainAgent: { state: 'done', stateStartedAt: NOW }
+    },
     { terminalHandle: 'other-handle' },
     { worktreeId: 'other-workspace' },
     { paneKey: 'other-pane', terminalHandle: undefined },
     { evidenceObservedAt: 1 },
     { mainAgent: { state: 'done', outcome: 'failure', stateStartedAt: 1 } },
-    { mainAgent: { state: 'working', stateStartedAt: Date.now() } }
+    { mainAgent: { state: 'working', stateStartedAt: NOW } }
   ] satisfies Partial<AgentStatusIpcPayload>[])(
     'does not spend unrelated or stale evidence: %j',
     (overrides) => {
@@ -86,32 +100,33 @@ describe('owning host automation verdict', () => {
     ).toBe('dispatch_failed')
   })
 
-  it.each([false, true])(
-    'makes satisfied terminal idle fail with recorded failure (idle evidence %s)',
-    async (withEvidence) => {
-      const waitForTerminal = vi
-        .fn()
-        .mockRejectedValueOnce(new Error('timeout'))
-        .mockResolvedValueOnce({ satisfied: true })
-      const readStatus = vi.fn(() => [makeRow()])
-      const observer = createRuntimeAutomationRunTerminalObserver(
-        {
-          getTerminalHandleForPaneKey: () => 'handle',
-          waitForTerminal,
-          readTerminal: async () => ({ tail: ['Final provider refusal'] })
-        },
-        withEvidence
-          ? { getAgentStatusRowsForPane: readStatus, agentCommandsForRun: () => ['grok'] }
-          : readStatus,
-        withEvidence ? readStatus : undefined
-      )
-      const result = await observer.observeCompletion('handle', {
-        signal: new AbortController().signal,
-        run: makeRun()
-      })
-      expect(readStatus).toHaveBeenCalledWith('tab:leaf')
-      expect(result.status).toBe('dispatch_failed')
-      expect(result.outputSnapshot?.content).toBe('Final provider refusal')
-    }
-  )
+  it('makes satisfied terminal idle fail with recorded failure', async () => {
+    const waitForTerminal = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce({ satisfied: true })
+    const readStatus = vi.fn(() => [makeRow()])
+    const observer = createRuntimeAutomationRunTerminalObserver(
+      {
+        getTerminalHandleForPaneKey: () => 'handle',
+        canOpenRunTerminals: () => true,
+        waitForTerminal,
+        readTerminal: async () => ({ tail: ['Final provider refusal'] })
+      },
+      {
+        getAgentStatusRowsForPane: readStatus,
+        getAcceptedReply: () => undefined,
+        subscribeStatusChanges: () => () => {},
+        agentCommandsForRun: () => ['grok'],
+        readCompletion: (run, handle) => readAutomationRunAgentCompletion(run, handle, readStatus())
+      }
+    )
+    const result = await observer.observeCompletion('handle', {
+      signal: new AbortController().signal,
+      run: makeRun()
+    })
+    expect(readStatus).toHaveBeenCalledWith('tab:leaf')
+    expect(result.status).toBe('dispatch_failed')
+    expect(result.outputSnapshot?.content).toBe('Final provider refusal')
+  })
 })

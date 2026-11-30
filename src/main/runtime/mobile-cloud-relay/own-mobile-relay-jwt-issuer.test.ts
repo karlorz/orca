@@ -9,9 +9,9 @@ import { describe, expect, it } from 'vitest'
 // Excluded from config/tsconfig.node.json because the cloud package's
 // transitive type graph (zod v3, @orca-cloud/relay-contract dist) is not part
 // of the root typecheck; vitest transforms it dependency-light at runtime.
-import { createRelayTokenVerifier } from '../../../../cloud/apps/relay/src/relay-token-verifier'
+import { createRelayTokenVerifier } from '../../../../cloud/apps/relay/src/authentication/relay-token-verifier'
 import type { RelayConfig } from '../../../../cloud/apps/relay/src/config'
-import { deriveRelayHostId } from './relay-http-client'
+import { deriveRelayHostId } from './director/relay-http-client'
 import { listenOwnMobileRelay } from './own-mobile-relay-http'
 import {
   createRelayTokenSigningKey,

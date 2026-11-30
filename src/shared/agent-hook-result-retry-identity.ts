@@ -1,5 +1,5 @@
 import type { AgentHookEventPayload } from './agent-hook-listener/listener-event'
-import { isSameAgentProcess } from './agent-process-presence'
+import { isSameAgentProcess } from './agent-status/process/agent-process-presence'
 
 type RetryRow = AgentHookEventPayload & { turnStartedAt?: number }
 
@@ -36,5 +36,24 @@ export function agentHookResultRetryMatchesTurn(original: RetryRow, current: Ret
     current.hookEventName !== 'UserPromptSubmit' &&
     (original.payload.mainAgent?.state ?? original.payload.state) === 'done' &&
     (current.payload.mainAgent?.state ?? current.payload.state) === 'done'
+  )
+}
+
+export function agentHookResultRetryAdmitted(
+  original: RetryRow,
+  current: RetryRow | undefined,
+  requireExactOriginal: boolean,
+  resultPending: boolean
+): current is RetryRow {
+  return (
+    !!current &&
+    (!requireExactOriginal || agentHookResultRetryMatchesTurn(original, current)) &&
+    current.payload.agentType === original.payload.agentType &&
+    current.payload.prompt === original.payload.prompt &&
+    !(
+      current.payload.lastAssistantMessage &&
+      current.payload.lastAssistantMessageIsToolOutput !== true &&
+      !resultPending
+    )
   )
 }

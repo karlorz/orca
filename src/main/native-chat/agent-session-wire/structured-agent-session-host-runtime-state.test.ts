@@ -5,16 +5,17 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import {
   AGENT_SESSION_RECORD_SCHEMA_VERSION,
   type AgentSessionRecord
-} from '../../../shared/agent-session-record'
-import type { AgentSessionRecordStore } from '../../runtime/agent-session-record-store'
+} from '../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionRecordStore } from '../../runtime/agent-session/records/agent-session-record-store'
 import {
   closeTestJournalHostDatabases,
   openTestJournalHostDatabase
-} from '../agent-session-journal/journal-host-database-test-support'
-import { StructuredAgentSessionHostRuntimeState } from './structured-agent-session-host-runtime-state'
-import type { StructuredAgentSessionHostDeps } from './structured-agent-session-host-types'
-import { recordingStructuredAgentSessionLogger } from './structured-agent-session-logger-test-support'
-import { createStructuredAgentSessionLogger } from './structured-agent-session-logger'
+} from '../agent-session-journal/store-lifecycle/journal-host-database-test-support'
+import { StructuredAgentSessionHostRuntimeState } from './host/structured-agent-session-host-runtime-state'
+import { StructuredAgentRegistry } from './providers/structured-agent-registry'
+import type { StructuredAgentSessionHostDeps } from './host/structured-agent-session-host-types'
+import { recordingStructuredAgentSessionLogger } from './host/testing/structured-agent-session-logger.test-fixture'
+import { createStructuredAgentSessionLogger } from './host/structured-agent-session-logger'
 
 const NOW = 1_800_000_000_000
 
@@ -62,16 +63,20 @@ function runtimeState(
   record: AgentSessionRecord | null,
   probeOwner: NonNullable<StructuredAgentSessionHostDeps['probeOwner']>
 ) {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the runtime state reads only store, probeOwner and optional deps; the rest of the host's deps are unused here.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: owner probes read only getRecord; no record mutation is exercised.
+  const store = { getRecord: () => record } as unknown as AgentSessionRecordStore
   const deps = {
-    store: { getRecord: () => record } as unknown as AgentSessionRecordStore,
+    store,
     adapter: {},
+    agents: new StructuredAgentRegistry([]),
     journalDatabase: openTestJournalHostDatabase(stateDirectory),
     claimKeyId: 'key-1',
     probeOwner,
     logger: createStructuredAgentSessionLogger()
-  } as StructuredAgentSessionHostDeps
-  return new StructuredAgentSessionHostRuntimeState(deps, new Map())
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: owner probes and construction use only the supplied dependencies; no provider session is started.
+  const hostDeps = deps as unknown as StructuredAgentSessionHostDeps
+  return new StructuredAgentSessionHostRuntimeState(hostDeps, new Map())
 }
 
 function liveRecord(): AgentSessionRecord {
@@ -137,10 +142,11 @@ describe('host runtime-state owner probe', () => {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the lease renewal under test reads only listRecords and getRecord from the store.
     const deps = {
       store: {
-        listRecords: () => [record],
+        listLeaseHolders: () => [record],
         getRecord: () => record
       },
       adapter: {},
+      agents: new StructuredAgentRegistry([]),
       journalDatabase: openTestJournalHostDatabase(stateDirectory),
       claimKeyId: 'key-1',
       probeOwner,
@@ -148,9 +154,9 @@ describe('host runtime-state owner probe', () => {
     } as unknown as StructuredAgentSessionHostDeps
     const state = new StructuredAgentSessionHostRuntimeState(deps, new Map(), onEventSinkFailure)
 
-    await (
-      state as unknown as { leaseRenewer: { renewNow: () => Promise<void> } }
-    ).leaseRenewer.renewNow()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: runtime state owns this lease renewer; the test triggers its timer operation directly.
+    const renewingState = state as unknown as { leaseRenewer: { renewNow: () => Promise<void> } }
+    await renewingState.leaseRenewer.renewNow()
 
     expect(log.entries).toContainEqual(
       expect.objectContaining({

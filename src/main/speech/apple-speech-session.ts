@@ -1,20 +1,25 @@
-import { existsSync } from 'node:fs'
+import { access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { spawnProcess } from '@orca/process-host'
-import type { ChildProcessHandle } from '@orca/process-host/process-spec'
+import type { ChildProcess } from 'node:child_process'
 import { resampleToRate } from './stt-audio-resample'
 import type { SttEventSink } from './stt-service'
 
 const HELPER_EXECUTABLE = 'orca-speech'
 const HELPER_SAMPLE_RATE = 16000
 
-export function resolveAppleSpeechHelperPath(): string | null {
+export async function resolveAppleSpeechHelperPath(): Promise<string | null> {
   if (process.platform !== 'darwin') {
     return null
   }
   // Check next to Electron binary or in release build location
   const candidateNextToExec = join(dirname(process.execPath), HELPER_EXECUTABLE)
-  if (existsSync(candidateNextToExec)) {
+  if (
+    await access(candidateNextToExec).then(
+      () => true,
+      () => false
+    )
+  ) {
     return candidateNextToExec
   }
   // Check build output in repo
@@ -23,7 +28,12 @@ export function resolveAppleSpeechHelperPath(): string | null {
     '../../../native/speech-macos/.build/release',
     HELPER_EXECUTABLE
   )
-  if (existsSync(repoCandidate)) {
+  if (
+    await access(repoCandidate).then(
+      () => true,
+      () => false
+    )
+  ) {
     return repoCandidate
   }
   return null
@@ -40,7 +50,7 @@ export type AppleSpeechSessionOptions = {
 export const DEFAULT_STOP_FLUSH_TIMEOUT_MS = 2500
 
 export class AppleSpeechSession {
-  private child: ChildProcessHandle | null = null
+  private child: ChildProcess | null = null
   private stdoutBuffer = ''
   private stopped = false
   private closed = false
@@ -55,7 +65,10 @@ export class AppleSpeechSession {
   ) {}
 
   async start(): Promise<void> {
-    const helperPath = this.options.helperPath ?? resolveAppleSpeechHelperPath()
+    const helperPath = this.options.helperPath ?? (await resolveAppleSpeechHelperPath())
+    if (this.stopped) {
+      return
+    }
     if (!helperPath) {
       throw new Error(`Apple speech helper executable not found: ${HELPER_EXECUTABLE}`)
     }
@@ -150,7 +163,7 @@ export class AppleSpeechSession {
     this.sink({ type: 'stopped' })
   }
 
-  private waitForStopFlush(child: ChildProcessHandle, timeoutMs: number): Promise<void> {
+  private waitForStopFlush(child: ChildProcess, timeoutMs: number): Promise<void> {
     return new Promise((resolve) => {
       let settled = false
       const finish = (): void => {

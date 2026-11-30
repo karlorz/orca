@@ -8,10 +8,10 @@ import {
 
 const wellKnown = wellKnownOrcaUserDataPaths('linux', '/home/x', {})
 
-describe('sibling-profile runtime warning', () => {
-  it('warns when the other well-known profile has metadata and a live pid', () => {
+describe('sibling-profile runtime warning', async () => {
+  it('warns when the other well-known profile has metadata and a live pid', async () => {
     const warn = vi.fn()
-    warnIfSiblingProfileRuntimeLive({
+    await warnIfSiblingProfileRuntimeLive({
       thisUserDataPath: wellKnown.electron,
       wellKnown,
       readMetadata: (path) =>
@@ -28,9 +28,9 @@ describe('sibling-profile runtime warning', () => {
     expect(warn.mock.calls[0]?.[0]).not.toContain('orca://')
   })
 
-  it('stays silent when the sibling has no metadata', () => {
+  it('stays silent when the sibling has no metadata', async () => {
     const warn = vi.fn()
-    warnIfSiblingProfileRuntimeLive({
+    await warnIfSiblingProfileRuntimeLive({
       thisUserDataPath: wellKnown.electron,
       wellKnown,
       readMetadata: () => null,
@@ -39,9 +39,9 @@ describe('sibling-profile runtime warning', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('stays silent when sibling metadata remains after the pid exits', () => {
+  it('stays silent when sibling metadata remains after the pid exits', async () => {
     const warn = vi.fn()
-    warnIfSiblingProfileRuntimeLive({
+    await warnIfSiblingProfileRuntimeLive({
       thisUserDataPath: wellKnown.electron,
       wellKnown,
       readMetadata: () => ({
@@ -57,9 +57,9 @@ describe('sibling-profile runtime warning', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('stays silent when this path is not a well-known profile', () => {
+  it('stays silent when this path is not a well-known profile', async () => {
     const warn = vi.fn()
-    warnIfSiblingProfileRuntimeLive({
+    await warnIfSiblingProfileRuntimeLive({
       thisUserDataPath: join('/tmp', 'scratch'),
       wellKnown,
       readMetadata: () => ({
@@ -74,7 +74,7 @@ describe('sibling-profile runtime warning', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('formats a warning without a pairing URL', () => {
+  it('formats a warning without a pairing URL', async () => {
     expect(
       formatSiblingProfileRuntimeWarning({
         siblingPath: '/root/.orca',

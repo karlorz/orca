@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { parseArgs, validateCommandAndFlags } from '../args'
+import { parseArgs, validateCommandAndFlags } from '../arguments/args'
 import { COMMAND_SPECS } from '../specs'
 import { SERVE_COMMAND_SPECS } from '../specs/serve'
-import { getOptionalServePort } from './serve-port-flag'
+import { getOptionalServePort } from './commands/serve-port-flag'
 import { applyLegacyServeCliFlagAliases, LEGACY_SERVE_CLI_FLAGS } from './serve-cli-flag-aliases'
-import { RuntimeClient } from '../runtime-client'
-import type * as RuntimeClientModule from '../runtime-client'
+import { RuntimeClient } from './client'
+import type * as RuntimeLaunchModule from './launch'
 
 const serveOrcaAppMock = vi.hoisted(() => vi.fn(async () => 0))
 
-vi.mock('../runtime-client', async (importOriginal) => {
-  const actual = await importOriginal<typeof RuntimeClientModule>()
+vi.mock('./launch', async (importOriginal) => {
+  const actual = await importOriginal<typeof RuntimeLaunchModule>()
   return { ...actual, serveOrcaApp: serveOrcaAppMock }
 })
 
-import { CORE_HANDLERS } from '../handlers/core'
+import { CORE_HANDLERS } from './commands/cli-lifecycle-handlers'
 
 function parseServe(argv: string[]) {
   const parsed = parseArgs(argv, undefined, COMMAND_SPECS)

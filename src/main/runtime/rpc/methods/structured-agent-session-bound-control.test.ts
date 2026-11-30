@@ -5,9 +5,9 @@ import {
   call,
   clearStructuredHostStub,
   hostCalls,
-  installStructuredHostStub,
-  sendParams
-} from './structured-agent-session-rpc.test-fixture'
+  installStructuredHostStub
+} from './structured-sessions/protocol/structured-agent-session-rpc.test-fixture'
+import { sendParams } from './structured-sessions/protocol/structured-agent-session-rpc-client.test-fixture'
 
 beforeEach(() => {
   installStructuredHostStub()

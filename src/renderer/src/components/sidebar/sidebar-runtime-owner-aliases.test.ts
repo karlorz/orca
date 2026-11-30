@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { planSidebarRows } from '../../../../shared/sidebar-list/sidebar-row-plan'
 import { collapseRuntimeOwnerWorktrees } from '../../../../shared/sidebar-list/runtime-owner-worktrees'
-import { makeWorktree, TEST_REPO } from '../../store/slices/worktrees-slice-test-fixtures'
+import { makeWorktree } from '../../store/slices/worktrees/worktree.test-fixture'
+import { TEST_REPO } from '../../store/repos/repo.test-fixture'
 import type { Worktree } from '../../../../shared/worktree/types'
 
 const WT = 'repo1::/root/projects/company-coord'
@@ -22,6 +23,7 @@ function row(environmentId: string, id = WT) {
 function plan(worktrees: Worktree[]) {
   return planSidebarRows({
     groupBy: 'repo',
+    sortBy: 'recent',
     runtimeEnvironments: environments,
     worktrees,
     repoMap: new Map([['repo1', TEST_REPO]]),

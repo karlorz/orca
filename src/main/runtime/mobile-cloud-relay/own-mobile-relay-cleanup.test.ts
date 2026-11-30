@@ -55,6 +55,59 @@ describe('own-mobile-relay cleanup scheduler', () => {
     }
   })
 
+  it('backs off empty or failed cleanup and never overlaps an in-flight batch', async () => {
+    vi.useFakeTimers()
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    let resolveBatch:
+      | ((value: {
+          expiredSessionsDeleted: number
+          expiredGrantsDeleted: number
+          expiredDevicesDeleted: number
+        }) => void)
+      | undefined
+    const cleanupExpired = vi.fn(
+      () =>
+        new Promise<{
+          expiredSessionsDeleted: number
+          expiredGrantsDeleted: number
+          expiredDevicesDeleted: number
+        }>((resolve) => {
+          resolveBatch = resolve
+        })
+    )
+    const scheduler = createOwnMobileRelayCleanupScheduler({
+      securityState: { cleanupExpired },
+      intervalMs: 100
+    })
+    try {
+      scheduler.start()
+      scheduler.start()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(cleanupExpired).toHaveBeenCalledTimes(1)
+      resolveBatch?.({
+        expiredSessionsDeleted: 0,
+        expiredGrantsDeleted: 0,
+        expiredDevicesDeleted: 0
+      })
+      await vi.advanceTimersByTimeAsync(199)
+      expect(cleanupExpired).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(cleanupExpired).toHaveBeenCalledTimes(2)
+      scheduler.stop()
+      resolveBatch?.({
+        expiredSessionsDeleted: 0,
+        expiredGrantsDeleted: 0,
+        expiredDevicesDeleted: 0
+      })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(cleanupExpired).toHaveBeenCalledTimes(2)
+    } finally {
+      scheduler.stop()
+      stderr.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
   it('logs cleanup failure as a non-secret operation failure without throwing or crashing', async () => {
     vi.useFakeTimers()
     const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
@@ -100,6 +153,7 @@ describe('own-mobile-relay cleanup scheduler', () => {
       }
     }
 
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const server = await listenOwnMobileRelay({
       operator: TEST_OPERATOR,
       securityState: state,
@@ -114,8 +168,11 @@ describe('own-mobile-relay cleanup scheduler', () => {
     }
 
     const countAtClose = cleanupCount
-    // Give event loop some ticks to make sure no post-close cleanup runs
-    await new Promise((r) => setTimeout(r, 50))
-    expect(cleanupCount).toBe(countAtClose)
+    try {
+      await vi.advanceTimersByTimeAsync(RELAY_CLEANUP_INTERVAL_MS * 12)
+      expect(cleanupCount).toBe(countAtClose)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

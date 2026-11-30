@@ -3,10 +3,10 @@ import { useAppStore } from '@/store'
 import {
   assertEditorFileOperationCurrent,
   captureEditorFileOperationProvenance,
-  getEditorFileOperationContext,
   OWNER_CHANGED_MESSAGE
-} from './editor-file-operation-owner'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/constants'
+} from './editor/file-operations/editor-file-operation-provenance'
+import { getEditorFileOperationContext } from './editor/file-operations/editor-file-operation-owner'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 
 const worktreeId = 'repo::/remote/repo'
 
@@ -284,7 +284,12 @@ describe('editor file operation owner', () => {
     beforeEach(() => {
       useAppStore.setState({
         folderWorkspaces: [
-          { id: folderWorkspaceId, projectGroupId: 'group-1', connectionId: null } as never
+          {
+            id: folderWorkspaceId,
+            projectGroupId: 'group-1',
+            connectionId: null,
+            folderPath: '/workspace/folder'
+          } as never
         ],
         projectGroups: [{ id: 'group-1', connectionId: null, executionHostId: null } as never],
         restoredRuntimeHostIdByWorkspaceSessionKey: {}

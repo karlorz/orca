@@ -1,7 +1,7 @@
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../shared/layout-owner-switch'
-import type { RuntimeTerminalClose } from '../../../shared/runtime-types'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../shared/workspace-layout/layout-owner-switch'
+import type { RuntimeTerminalClose } from '../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type { LayoutApplyReply } from '../../../shared/workspace-layout/workspace-layout-command-types'
-import type { WindowLayoutCommand } from '../runtime-layout-apply'
+import type { WindowLayoutCommand } from '../terminal/layout/runtime-layout-apply'
 import type { TerminalGcCloseStopOptions } from '../rpc/methods/terminal/terminal-gc-close-stop-fence'
 import {
   closeMainOwnedTerminalHandle,
@@ -11,7 +11,7 @@ import {
 import {
   OrcaRuntimeWithExplicitCloseTabPtyStops,
   type ExplicitCloseStop
-} from './explicit-terminal-close-pty-stops'
+} from './terminal-retirement/explicit-terminal-close-pty-stops'
 
 export abstract class OrcaRuntimeWithOwnedTerminalClose extends OrcaRuntimeWithExplicitCloseTabPtyStops {
   abstract applyLayoutCommand(command: WindowLayoutCommand): Promise<LayoutApplyReply>

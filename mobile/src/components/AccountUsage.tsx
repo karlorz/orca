@@ -1,5 +1,7 @@
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native'
-import { colors, spacing, typography } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { View, Text, ActivityIndicator } from 'react-native'
+import { spacing, typography } from '../theme/mobile-theme'
 import { getUsageWindowResetLabel, type UsageWindowRow } from './account-usage-state'
 
 // Re-export pure account-usage-state selectors/types to keep imports stable and tests free of RN.
@@ -50,6 +52,8 @@ export function UsageBar({
   labelWidth?: number
   resetText?: string | null
 }) {
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   // Round+clamp so width/color/label share one value (desktop parity); a
   // non-finite value counts as no data so the bar never renders `width: "NaN%"`.
   const used =
@@ -117,6 +121,7 @@ export function UsageWindowBars({
   fetching?: boolean
   now?: number
 }) {
+  const styles = useThemedStyles(stylesSheet)
   if (windows.length === 0) {
     return <UsageBar label="—" usedPercent={null} unavailable={!fetching} loading={fetching} />
   }
@@ -140,7 +145,7 @@ export function UsageWindowBars({
   )
 }
 
-const styles = StyleSheet.create({
+const stylesSheet = themedStyleSheet((colors) => ({
   windowRow: {
     flexDirection: 'row',
     alignItems: 'center'
@@ -185,4 +190,4 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginLeft: 22 + spacing.xs
   }
-})
+}))

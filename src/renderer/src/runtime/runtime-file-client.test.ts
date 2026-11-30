@@ -1,13 +1,16 @@
+import { readRuntimeDirectory } from './files/reads/runtime-directory-read'
 import { describe, expect, it } from 'vitest'
 import {
   deleteRuntimePath,
-  readRuntimeDirectory,
   renameRuntimePath,
   writeRuntimeFile
-} from './runtime-file-mutation-client'
-import { getRuntimeFileReadScope } from './runtime-file-routing'
-import { readRuntimeFileContent, readRuntimeFilePreview } from './runtime-file-read-client'
-import type { RuntimeReadableFileContent } from './runtime-file-client-types'
+} from './files/mutations/runtime-file-mutation-client'
+import { getRuntimeFileReadScope } from './files/runtime-file-routing'
+import {
+  readRuntimeFileContent,
+  readRuntimeFilePreview
+} from './files/reads/runtime-file-read-client'
+import type { RuntimeReadableFileContent } from './files/runtime-file-client-types'
 import {
   fsReadFile,
   fsWriteFile,
@@ -16,7 +19,7 @@ import {
   runtimeEnvironmentCall,
   installRuntimeFileClientEnvironment,
   type RuntimeRpcRequest
-} from './runtime-file-client-test-harness'
+} from './files/runtime-file-client-test-harness'
 
 installRuntimeFileClientEnvironment()
 
@@ -184,7 +187,13 @@ describe('runtime file client', () => {
     expect(runtimeEnvironmentCall).not.toHaveBeenCalled()
   })
 
-  it('rejects remote-owned text reads that are not worktree-relative', async () => {
+  it('requires a host grant for an absolute file outside the worktree', async () => {
+    runtimeEnvironmentCall.mockResolvedValue({
+      id: 'grant-refused',
+      ok: true,
+      result: { exists: true },
+      _meta: { runtimeId: 'remote-runtime' }
+    })
     await expect(
       readRuntimeFileContent({
         target: { kind: 'environment' as const, environmentId: 'env-1' },
@@ -192,7 +201,11 @@ describe('runtime file client', () => {
         relativePath: '/tmp/scratch.md',
         worktreeId: 'wt-1'
       })
-    ).rejects.toThrow('Remote file is outside the owning runtime worktree')
+    ).rejects.toThrow('The host no longer grants /tmp/scratch.md')
+    expect(runtimeEnvironmentCall).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'files.resolveTerminalPath' })
+    )
+    runtimeEnvironmentCall.mockClear()
 
     await expect(
       readRuntimeFileContent({
@@ -240,18 +253,25 @@ describe('runtime file client', () => {
     ).rejects.toThrow('Update the server to open it')
   })
 
-  it('opens a remote PDF through files.readPreview without files.read', async () => {
-    runtimeEnvironmentCall.mockResolvedValue({
-      id: 'rpc-preview',
-      ok: true,
-      result: {
-        content: 'JVBERi0=',
-        isBinary: true,
-        isImage: true,
-        mimeType: 'application/pdf'
-      },
-      _meta: { runtimeId: 'remote-runtime' }
-    })
+  it('opens a remote PDF after its host classifies it as binary', async () => {
+    runtimeEnvironmentCall
+      .mockResolvedValueOnce({
+        id: 'binary-refusal',
+        ok: false,
+        error: { code: 'runtime_error', message: 'binary_file' },
+        _meta: { runtimeId: 'remote-runtime' }
+      })
+      .mockResolvedValue({
+        id: 'rpc-preview',
+        ok: true,
+        result: {
+          content: 'JVBERi0=',
+          isBinary: true,
+          isImage: true,
+          mimeType: 'application/pdf'
+        },
+        _meta: { runtimeId: 'remote-runtime' }
+      })
 
     await expect(
       readRuntimeFileContent({
@@ -273,23 +293,30 @@ describe('runtime file client', () => {
       params: { worktree: 'id:wt-1', relativePath: 'doc.pdf' },
       timeoutMs: 15_000
     })
-    expect(runtimeEnvironmentCall).not.toHaveBeenCalledWith(
+    expect(runtimeEnvironmentCall).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'files.read' })
     )
   })
 
   it('opens a remote jpeg through files.readPreview', async () => {
-    runtimeEnvironmentCall.mockResolvedValue({
-      id: 'rpc-preview',
-      ok: true,
-      result: {
-        content: 'iVBORw0KGgo=',
-        isBinary: true,
-        isImage: true,
-        mimeType: 'image/jpeg'
-      },
-      _meta: { runtimeId: 'remote-runtime' }
-    })
+    runtimeEnvironmentCall
+      .mockResolvedValueOnce({
+        id: 'binary-refusal',
+        ok: false,
+        error: { code: 'runtime_error', message: 'binary_file' },
+        _meta: { runtimeId: 'remote-runtime' }
+      })
+      .mockResolvedValue({
+        id: 'rpc-preview',
+        ok: true,
+        result: {
+          content: 'iVBORw0KGgo=',
+          isBinary: true,
+          isImage: true,
+          mimeType: 'image/jpeg'
+        },
+        _meta: { runtimeId: 'remote-runtime' }
+      })
 
     await expect(
       readRuntimeFileContent({
@@ -318,7 +345,7 @@ describe('runtime file client', () => {
           ? args.params.worktree
           : undefined
       if (
-        args.method === 'files.readPreview' &&
+        args.method === 'files.read' &&
         typeof worktree === 'string' &&
         worktree.startsWith('id:')
       ) {
@@ -326,6 +353,14 @@ describe('runtime file client', () => {
           id: 'rpc-id',
           ok: false,
           error: { code: 'selector_not_found', message: 'selector_not_found' },
+          _meta: { runtimeId: 'remote-runtime' }
+        })
+      }
+      if (args.method === 'files.read') {
+        return Promise.resolve({
+          id: 'binary-refusal',
+          ok: false,
+          error: { code: 'runtime_error', message: 'binary_file' },
           _meta: { runtimeId: 'remote-runtime' }
         })
       }

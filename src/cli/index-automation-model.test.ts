@@ -18,7 +18,7 @@ const {
   spawnMock: vi.fn()
 }))
 
-vi.mock('./runtime-client', async () => {
+vi.mock('./runtime/client', async () => {
   const { createRuntimeClientModuleMock } = await import('./index-test-harness.js')
   return createRuntimeClientModuleMock({
     callMock,
@@ -28,11 +28,22 @@ vi.mock('./runtime-client', async () => {
   })
 })
 
-vi.mock('./runtime/environments', () => ({
+vi.mock('./runtime/pairing/environments', () => ({
   addEnvironmentFromPairingCode: addEnvironmentFromPairingCodeMock,
   listEnvironments: listEnvironmentsMock,
   removeEnvironment: vi.fn(),
   resolveEnvironment: vi.fn()
+}))
+
+vi.mock('../shared/remote-runtime/host-store/runtime-environment-store', async (original) => ({
+  ...(await original<object>()),
+  listEnvironments: listEnvironmentsMock,
+  resolveEnvironment: vi.fn(async (_path: string, selector: string) => {
+    const rows = await listEnvironmentsMock()
+    return rows.find(
+      (row: { id: string; name: string }) => row.id === selector || row.name === selector
+    )
+  })
 }))
 
 vi.mock('child_process', async () => {
@@ -76,12 +87,13 @@ describe('orca cli automation model flag', () => {
     queueFixtures(
       callMock,
       worktreeListFixture([buildWorktree('/tmp/repo/feature', 'feature/foo', 'abc', 'repo-1')]),
+      okFixture('req_folders', { folderWorkspaces: [] }),
       ...workspaceDestinationFixtures(),
       okFixture('req_create', { automation: { id: 'auto-1', name: 'Grok sweep' } }),
       okFixture('req_edit_owner', { automation: { id: 'auto-1', name: 'Grok sweep' } }),
       okFixture('req_edit', { automation: { id: 'auto-1', name: 'Grok sweep' } })
     )
-    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
 
     await main(
       [
@@ -120,7 +132,7 @@ describe('orca cli automation model flag', () => {
       '/tmp/repo'
     )
 
-    expect(callsFor('automation.create').at(-1)?.[1]).toEqual(
+    expect(callsFor('automation.create').at(-1)?.[1], JSON.stringify(log.mock.calls)).toEqual(
       expect.objectContaining({
         agentId: 'grok',
         model: 'deepseek-v4-flash',
@@ -139,6 +151,7 @@ describe('orca cli automation model flag', () => {
     queueFixtures(
       callMock,
       worktreeListFixture([buildWorktree('/tmp/repo/feature', 'feature/foo', 'abc', 'repo-1')]),
+      okFixture('req_folders', { folderWorkspaces: [] }),
       ...workspaceDestinationFixtures()
     )
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})

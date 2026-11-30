@@ -1,12 +1,12 @@
-import { makeWorktree } from '../store/slices/worktrees-slice-test-fixtures'
+import { makeWorktree } from '../store/slices/worktrees/worktree.test-fixture'
 import { describe, expect, it, vi } from 'vitest'
-import { resolveOwner } from './resolve-owner'
+import { resolveOwner } from './workspace/ownership/resolve-owner'
 import {
   resolveWorktreeOperationRouteResult,
   resolveWorktreeOperationRouteResultForHost,
   type WorktreeOperationRouteState
-} from './worktree-operation-route'
-import { getFileExplorerOperationOwnerFromState } from '../components/right-sidebar/file-explorer-operation-owner'
+} from './workspace/ownership/worktree-operation-route'
+import { getFileExplorerOperationOwnerFromState } from '../components/right-sidebar/file-explorer/navigation/file-explorer-operation-owner'
 import { canonicalRuntimeOwnerKey } from '../../../shared/runtime-environment-owner'
 
 vi.mock('@/store', () => ({ useAppStore: { getState: vi.fn() } }))

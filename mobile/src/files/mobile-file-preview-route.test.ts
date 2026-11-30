@@ -1,20 +1,24 @@
 import { describe, expect, it } from 'vitest'
+import { translate } from '../i18n/mobile-i18n'
 import {
   displayNameFromPreviewPath,
   mobileFilePreviewShellParams,
   normalizeMobileFilePreviewRouteParams
-} from './mobile-file-preview-route'
+} from './preview/mobile-file-preview-route'
 
 describe('mobile-file-preview-route', () => {
   it('normalizes valid route params without changing encoded-sensitive path characters', () => {
     const relativePath = 'docs/a #b?c%25 d\\note.md'
-    const route = normalizeMobileFilePreviewRouteParams({
-      hostId: 'host-1',
-      worktreeId: 'wt-1',
-      relativePath,
-      name: 'note.md',
-      worktreeName: 'Orca'
-    })
+    const route = normalizeMobileFilePreviewRouteParams(
+      {
+        hostId: 'host-1',
+        worktreeId: 'wt-1',
+        relativePath,
+        name: 'note.md',
+        worktreeName: 'Orca'
+      },
+      translate
+    )
 
     expect(route).toEqual({
       ok: true,
@@ -32,13 +36,16 @@ describe('mobile-file-preview-route', () => {
   })
 
   it('normalizes worktree preview line and column params', () => {
-    const route = normalizeMobileFilePreviewRouteParams({
-      hostId: 'host-1',
-      worktreeId: 'wt-1',
-      relativePath: 'src/app.ts',
-      line: '120',
-      column: '7'
-    })
+    const route = normalizeMobileFilePreviewRouteParams(
+      {
+        hostId: 'host-1',
+        worktreeId: 'wt-1',
+        relativePath: 'src/app.ts',
+        line: '120',
+        column: '7'
+      },
+      translate
+    )
 
     expect(route).toEqual({
       ok: true,
@@ -56,20 +63,23 @@ describe('mobile-file-preview-route', () => {
   })
 
   it('normalizes terminal artifact params without requiring a relative path', () => {
-    const route = normalizeMobileFilePreviewRouteParams({
-      hostId: 'host-1',
-      worktreeId: 'wt-1',
-      source: 'terminalArtifact',
-      absolutePath: '/tmp/result.json',
-      grantId: 'grant-1',
-      terminal: 'term-1',
-      pathText: 'result.json',
-      cwd: '/tmp/run',
-      nativeChatTab: 'tab-1',
-      nativeChatSession: 'session-1',
-      line: '12',
-      column: '3'
-    })
+    const route = normalizeMobileFilePreviewRouteParams(
+      {
+        hostId: 'host-1',
+        worktreeId: 'wt-1',
+        source: 'terminalArtifact',
+        absolutePath: '/tmp/result.json',
+        grantId: 'grant-1',
+        terminal: 'term-1',
+        pathText: 'result.json',
+        cwd: '/tmp/run',
+        nativeChatTab: 'tab-1',
+        nativeChatSession: 'session-1',
+        line: '12',
+        column: '3'
+      },
+      translate
+    )
 
     expect(route).toEqual({
       ok: true,
@@ -91,23 +101,31 @@ describe('mobile-file-preview-route', () => {
   })
 
   it('rejects missing, empty, or array-valued required params', () => {
-    expect(normalizeMobileFilePreviewRouteParams({ hostId: 'h', worktreeId: 'w' })).toEqual({
+    expect(
+      normalizeMobileFilePreviewRouteParams({ hostId: 'h', worktreeId: 'w' }, translate)
+    ).toEqual({
       ok: false,
       message: 'Unable to load preview'
     })
     expect(
-      normalizeMobileFilePreviewRouteParams({
-        hostId: 'h',
-        worktreeId: 'w',
-        relativePath: ''
-      })
+      normalizeMobileFilePreviewRouteParams(
+        {
+          hostId: 'h',
+          worktreeId: 'w',
+          relativePath: ''
+        },
+        translate
+      )
     ).toEqual({ ok: false, message: 'Unable to load preview' })
     expect(
-      normalizeMobileFilePreviewRouteParams({
-        hostId: 'h',
-        worktreeId: 'w',
-        relativePath: ['a.ts', 'b.ts']
-      })
+      normalizeMobileFilePreviewRouteParams(
+        {
+          hostId: 'h',
+          worktreeId: 'w',
+          relativePath: ['a.ts', 'b.ts']
+        },
+        translate
+      )
     ).toEqual({ ok: false, message: 'Unable to load preview' })
   })
 
@@ -126,11 +144,14 @@ describe('mobile-file-preview-route', () => {
   it('leaves an absent param out rather than sending it empty', () => {
     // Use the real normalizer, which emits optional keys as undefined; a hand-written literal would miss this case.
     // Omit absent params: the page distinguishes missing line (open at top) from line:"" (scroll nowhere).
-    const route = normalizeMobileFilePreviewRouteParams({
-      hostId: 'host-1',
-      worktreeId: 'wt-1',
-      relativePath: 'readme.md'
-    })
+    const route = normalizeMobileFilePreviewRouteParams(
+      {
+        hostId: 'host-1',
+        worktreeId: 'wt-1',
+        relativePath: 'readme.md'
+      },
+      translate
+    )
     if (!route.ok) {
       throw new Error(route.message)
     }

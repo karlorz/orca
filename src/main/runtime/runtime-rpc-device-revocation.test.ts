@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from './orca-runtime'
-import { OrcaRuntimeRpcServer } from './runtime-rpc'
-import { parsePairingCode } from '../../shared/pairing'
-import { generateKeyPair } from '../../shared/e2ee-crypto'
-import { waitFor } from './runtime-rpc-test-harness'
+import { OrcaRuntimeRpcServer } from './rpc/server/runtime-rpc'
+import { parsePairingCode } from '../../shared/remote-runtime/pairing/pairing'
+import { generateKeyPair } from '../../shared/remote-runtime/e2ee/node/e2ee-crypto'
+import { waitFor } from './rpc/server/runtime-rpc-test-harness'
 import {
   connectWs,
   nextWsMessage,
@@ -15,23 +15,7 @@ import {
   authenticateMobileWsSession,
   createEncryptedWsResponseReader,
   sendEncryptedWsRequest
-} from './runtime-rpc-mobile-ws-test-harness'
-
-vi.mock('../git/worktree', () => {
-  const worktrees = [
-    {
-      path: '/tmp/worktree-a',
-      head: 'abc',
-      branch: 'feature/foo',
-      isBare: false,
-      isMainWorktree: false
-    }
-  ]
-  return {
-    listWorktrees: vi.fn().mockResolvedValue(worktrees),
-    listWorktreesStrict: vi.fn().mockResolvedValue(worktrees)
-  }
-})
+} from './rpc/server/testing/mobile-websocket.test-fixture'
 
 describe('OrcaRuntimeRpcServer', () => {
   it('cleans up pre-auth E2EE WebSocket state when the socket closes', async () => {

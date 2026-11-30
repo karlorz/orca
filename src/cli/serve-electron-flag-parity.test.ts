@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeServeModeArgv } from '../main/startup/serve-mode-argv'
-import { BOOLEAN_FLAGS } from './args'
+import { normalizeServeModeArgv } from '../main/startup/serve-launch/serve-mode-argv'
+import { CLI_BOOLEAN_FLAGS as BOOLEAN_FLAGS } from '../shared/cli/cli-argument-boundary'
 import { SERVE_COMMAND_SPECS } from './specs/serve'
 
 // The main tsconfig cannot import CLI specs, so test the duplicated serve flag lists from here.
