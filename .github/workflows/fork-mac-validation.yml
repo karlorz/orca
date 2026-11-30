@@ -71,6 +71,7 @@ jobs:
     with:
       ref: ${{ needs.admit.outputs.source_sha }}
       build_template: true
+      fork_desktop_tag: ${{ inputs.build_label }}
       validation_source_sha: ${{ needs.admit.outputs.source_sha }}
 
   validate-mac:

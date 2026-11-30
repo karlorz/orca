@@ -37,6 +37,10 @@ on:
         description: Upload each lane's release slot and merge them into the orcad-template artifact
         type: boolean
         default: false
+      fork_desktop_tag:
+        description: Optional reviewed fork build label for publication-disabled validation
+        type: string
+        default: ''
       validation_source_sha:
         description: Optional admitted source identity for fork Mac validation
         type: string
@@ -740,12 +744,12 @@ jobs:
           path: out/mobile-web
       - name: Build the orcad template
         env:
-          FORK_DESKTOP_TAG: ${{ github.ref_name }}
+          FORK_DESKTOP_TAG: ${{ inputs.fork_desktop_tag || github.ref_name }}
         run: pnpm build:orcad-template
       - name: Require fork-tag templates to stamp the desktop version
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: inputs.fork_desktop_tag != '' || startsWith(github.ref, 'refs/tags/v')
         env:
-          FORK_DESKTOP_TAG: ${{ github.ref_name }}
+          FORK_DESKTOP_TAG: ${{ inputs.fork_desktop_tag || github.ref_name }}
         run: node config/scripts/orcad-template-app-version.mjs --assert-file out/orcad-template/out/package.json
       - name: Bind validation template to exact source and run
         if: inputs.validation_source_sha != ''
