@@ -41,7 +41,7 @@
 1 test-no-real-time-wait:tests/e2e/golden-core-flows.spec.ts
 2 test-no-real-time-wait:tests/e2e/layout/workspace-oracle/workspace-layout-oracle-markers.ts
 2 test-no-real-time-wait:tests/e2e/layout/workspace-oracle/workspace-layout-oracle.ts
-6 test-no-real-time-wait:tests/e2e/orchestration-idle-mail-delivery.spec.ts
+5 test-no-real-time-wait:tests/e2e/orchestration-idle-mail-delivery.spec.ts
 1 test-no-real-time-wait:tests/e2e/remote/paired-runtime/client-hosts/orca-serve-cli-host.ts
 1 test-no-real-time-wait:tests/e2e/remote/paired-runtime/client-hosts/paired-client-window-reveal.ts
 1 test-no-real-time-wait:tests/e2e/remote/paired-runtime/client-hosts/paired-electron-client.ts

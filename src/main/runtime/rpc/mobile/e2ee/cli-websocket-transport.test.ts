@@ -1,25 +1,25 @@
-import { AGENT_SESSION_BOUND_CONTROL_CAPABILITY } from '../../shared/agent-session-bound-control'
-import { SKILL_INSTALL_RESULT_V2_CAPABILITY } from '../../shared/skills/capabilities/skill-install-capability'
-import { AGENT_LAUNCH_RUNTIME_CAPABILITY } from '../../shared/agent-launch/contracts/agent-launch-runtime-capability'
+import { AGENT_SESSION_BOUND_CONTROL_CAPABILITY } from '../../../../../shared/agent-session-bound-control'
+import { SKILL_INSTALL_RESULT_V2_CAPABILITY } from '../../../../../shared/skills/capabilities/skill-install-capability'
+import { AGENT_LAUNCH_RUNTIME_CAPABILITY } from '../../../../../shared/agent-launch/contracts/agent-launch-runtime-capability'
 import { createServer, type Server } from 'node:http'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { WebSocketServer } from 'ws'
-import { encodePairingOffer } from '../../shared/remote-runtime/pairing/pairing'
-import type { PairingOffer } from '../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
-import type { RuntimeStatus } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { encodePairingOffer } from '../../../../../shared/remote-runtime/pairing/pairing'
+import type { PairingOffer } from '../../../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
   generateKeyPair,
   publicKeyToBase64
-} from '../../shared/remote-runtime/e2ee/node/e2ee-crypto'
-import { E2EEChannel } from '../../main/runtime/rpc/mobile/e2ee/e2ee-channel'
-import { useInlineEnvironmentStoreForCli } from '../../shared/remote-runtime/host-store/runtime-environment-store-execution'
-import { RuntimeClient } from './client'
-import { launchOrcaApp } from './launch'
-import { addEnvironmentFromPairingCode } from './pairing/environments'
-import { RuntimeClientError } from './connection/types'
+} from '../../../../../shared/remote-runtime/e2ee/node/e2ee-crypto'
+import { E2EEChannel } from './e2ee-channel'
+import { useInlineEnvironmentStoreForCli } from '../../../../../shared/remote-runtime/host-store/runtime-environment-store-execution'
+import { RuntimeClient } from '../../../../../cli/runtime/client'
+import { launchOrcaApp } from '../../../../../cli/runtime/launch'
+import { addEnvironmentFromPairingCode } from '../../../../../cli/runtime/pairing/environments'
+import { RuntimeClientError } from '../../../../../cli/runtime/connection/types'
 import {
   AGENT_SESSION_BACKGROUND_TASK_ROW_STOP_CAPABILITY,
   AGENT_SESSION_TURN_ITEM_CAPABILITY,
@@ -34,14 +34,14 @@ import {
   WORKTREE_GITHUB_PR_SUPPRESSION_RUNTIME_CAPABILITY,
   WORKTREE_VISIBILITY_DEFAULTS_RUNTIME_CAPABILITY,
   WORKTREE_VISIBILITY_SOURCE_DEFAULTS_RUNTIME_CAPABILITY
-} from '../../shared/protocol-version'
+} from '../../../../../shared/protocol-version'
 import {
   TERMINAL_QUICK_COMMAND_LARGE_LISTS_RUNTIME_CAPABILITY,
   TERMINAL_QUICK_COMMAND_LONG_PROMPTS_RUNTIME_CAPABILITY
-} from '../../shared/terminal/quick-commands/terminal-quick-command-capabilities'
-import { AGENT_SESSION_BACKGROUND_TASK_CHILD_VIEWS_CAPABILITY } from '../../shared/agent-session/background-tasks/agent-session-background-task-child-views-capability'
+} from '../../../../../shared/terminal/quick-commands/terminal-quick-command-capabilities'
+import { AGENT_SESSION_BACKGROUND_TASK_CHILD_VIEWS_CAPABILITY } from '../../../../../shared/agent-session/background-tasks/agent-session-background-task-child-views-capability'
 
-vi.mock('./launch', () => ({
+vi.mock('../../../../../cli/runtime/launch', () => ({
   launchOrcaApp: vi.fn()
 }))
 

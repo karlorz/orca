@@ -185,6 +185,10 @@ describe('Electron Vite output contract', () => {
       electronBuilderConfig.asarUnpack
     ).createFilter()
     for (const name of CLI_MAIN_ENTRY_NAMES) {
+      // The account keychain entry is used by Electron, which can load it inside asar.
+      if (name === 'claude-accounts/runtime-auth/keychain') {
+        continue
+      }
       expect(input[name]).toBe(nodePath.resolve('src', 'main', `${name}.ts`))
       expect(
         matcher(join(appRoot, 'out', 'main', `${name}.js`), { isDirectory: () => false })

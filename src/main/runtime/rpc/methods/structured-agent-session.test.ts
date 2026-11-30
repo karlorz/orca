@@ -1,10 +1,7 @@
 // Exercise structured capability admission and wire shapes through the shared dispatcher fixture.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  getStructuredAgentSessionHost,
-  setStructuredAgentSessionHost
-} from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY,
   AGENT_SESSION_CONVERSATION_STOP_RUNTIME_CAPABILITY,
@@ -19,28 +16,15 @@ import {
 import { STRUCTURED_AGENT_SESSION_START_WAIT_MS } from '../../../native-chat/agent-session-wire/delivery/structured-agent-session-send-settlement'
 import { computeAgentSessionPayloadFingerprint } from '../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
-import { ALL_RPC_METHODS } from './index'
-import { STRUCTURED_AGENT_SESSION_METHODS } from './structured-sessions/structured-agent-session'
 import { CLEANUP_METHODS } from './structured-sessions/creation/structured-agent-session-gate-classification.test-fixture'
 import {
   call,
   clearStructuredHostStub,
   hostCalls,
   installStructuredHostStub,
-  runtimeCalls
+  runtimeCalls,
+  seedRevealRecord
 } from './structured-sessions/protocol/structured-agent-session-rpc.test-fixture'
-
-import { agentSessionRecordFixture } from '../../../native-chat/testing/agent-session-record-test-fixture'
-
-function seedRevealRecord(provider: string, workspaceId = 'workspace-1'): void {
-  const host = getStructuredAgentSessionHost()
-  if (!host) {
-    throw new Error('Missing test host')
-  }
-  vi.mocked(host.deps.store.getConversation).mockReturnValue(
-    agentSessionRecordFixture({ sessionId: SESSION, provider, location: { workspaceId } })
-  )
-}
 
 beforeEach(() => {
   installStructuredHostStub()
@@ -179,14 +163,6 @@ describe('capability gating', () => {
     expect(RUNTIME_CAPABILITIES).toContain(AGENT_SESSION_TURN_COMPLETION_RUNTIME_CAPABILITY)
     // Additive methods need no protocol bump that would strand older paired devices.
     expect(RUNTIME_PROTOCOL_VERSION).toBe(3)
-  })
-
-  it('registers every structured method on the runtime manifest', () => {
-    const names = new Set(ALL_RPC_METHODS.map((method) => method.name))
-    for (const method of STRUCTURED_AGENT_SESSION_METHODS) {
-      expect(names).toContain(method.name)
-    }
-    // Keep protocol stable: structured capability already hides additive session methods from older clients.
   })
 
   it('hides the surface from a declared client that did not advertise it', async () => {

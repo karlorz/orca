@@ -1,3 +1,5 @@
+import { agentSessionConversationView } from '../../../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import { agentSessionRecordFixture } from '../../../../../native-chat/testing/agent-session-record-test-fixture'
 import { statusFeed, prepareStatusFeed } from './structured-agent-session-rpc-status.test-fixture'
 
 import {
@@ -30,6 +32,18 @@ function reset(record: Record<string, ReturnType<typeof vi.fn>>): void {
   for (const key of Object.keys(record)) {
     delete record[key]
   }
+}
+
+export function seedRevealRecord(provider: string, workspaceId = 'workspace-1'): void {
+  const host = getStructuredAgentSessionHost()
+  if (!host) {
+    throw new Error('Missing test host')
+  }
+  vi.mocked(host.deps.store.getConversation).mockReturnValue(
+    agentSessionConversationView(
+      agentSessionRecordFixture({ sessionId: SESSION, provider, location: { workspaceId } })
+    )
+  )
 }
 
 export function hostStub(): StructuredAgentSessionHost {

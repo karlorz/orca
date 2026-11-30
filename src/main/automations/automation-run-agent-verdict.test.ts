@@ -4,6 +4,8 @@ import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/
 import { readAutomationRunAgentCompletion } from './automation-run-agent-verdict'
 import { createRuntimeAutomationRunTerminalObserver } from './observation/runtime-terminal-run-observer'
 
+const NOW = Date.now()
+
 function makeRun(): AutomationRun {
   return {
     id: 'run',
@@ -22,9 +24,9 @@ function makeRun(): AutomationRun {
     precheckResult: null,
     usage: null,
     error: null,
-    startedAt: Date.parse('2026-11-30T00:00:00Z') - 100,
-    dispatchedAt: Date.parse('2026-11-30T00:00:00Z') - 50,
-    createdAt: Date.parse('2026-11-30T00:00:00Z') - 200
+    startedAt: NOW - 100,
+    dispatchedAt: NOW - 50,
+    createdAt: NOW - 200
   }
 }
 function makeRow(overrides: Partial<AgentStatusIpcPayload> = {}): AgentStatusIpcPayload {
@@ -36,12 +38,12 @@ function makeRow(overrides: Partial<AgentStatusIpcPayload> = {}): AgentStatusIpc
     state: 'done',
     agentType: 'grok',
     prompt: 'Review',
-    receivedAt: Date.parse('2026-11-30T00:00:00Z'),
-    stateStartedAt: Date.parse('2026-11-30T00:00:00Z'),
+    receivedAt: NOW,
+    stateStartedAt: NOW,
     mainAgent: {
       state: 'done',
       outcome: 'failure',
-      stateStartedAt: Date.parse('2026-11-30T00:00:00Z')
+      stateStartedAt: NOW
     },
     ...overrides
   }
@@ -60,14 +62,14 @@ describe('owning host automation verdict', () => {
     { providerSessionOnly: true },
     {
       sessionBoundary: true,
-      mainAgent: { state: 'done', stateStartedAt: Date.parse('2026-11-30T00:00:00Z') }
+      mainAgent: { state: 'done', stateStartedAt: NOW }
     },
     { terminalHandle: 'other-handle' },
     { worktreeId: 'other-workspace' },
     { paneKey: 'other-pane', terminalHandle: undefined },
     { evidenceObservedAt: 1 },
     { mainAgent: { state: 'done', outcome: 'failure', stateStartedAt: 1 } },
-    { mainAgent: { state: 'working', stateStartedAt: Date.parse('2026-11-30T00:00:00Z') } }
+    { mainAgent: { state: 'working', stateStartedAt: NOW } }
   ] satisfies Partial<AgentStatusIpcPayload>[])(
     'does not spend unrelated or stale evidence: %j',
     (overrides) => {
