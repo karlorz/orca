@@ -1,17 +1,18 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type {
   SerializeFuzzCase,
   SerializeFuzzStep
 } from './emulation/testing/serialize-grid-replay-case'
 import {
   loadOldSerializer,
-  NEW_SERIALIZER,
+  loadNewSerializer,
   runSerializeFuzzCase,
   verdicts,
-  type Verdict
+  type Verdict,
+  type NamedSerializer
 } from './emulation/testing/serialize-grid-roundtrip'
 
 // Replay captured PTY streams with synthetic resizes and random snapshot boundaries.
@@ -120,7 +121,10 @@ describe('serialize round trip over captured PTY transcripts', () => {
     ...FIXTURE_DIRS.flatMap(readTranscripts),
     ...(EXTRA_DIR ? readTranscripts(EXTRA_DIR) : [])
   ]
-  const serializers = [loadOldSerializer(OLD_ADDON_PATH), NEW_SERIALIZER]
+  let serializers: NamedSerializer[]
+  beforeAll(async () => {
+    serializers = await Promise.all([loadOldSerializer(OLD_ADDON_PATH), loadNewSerializer()])
+  })
 
   it.each(transcripts.map((t) => [t.name, t] as const))(
     '%s: no I1 byte diff and no I3 regression under resize schedules',

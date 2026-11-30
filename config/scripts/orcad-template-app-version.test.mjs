@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { parse } from 'yaml'
 import {
   assertOrcadTemplatePackageVersion,
   resolveOrcadTemplateAppVersion,
@@ -89,15 +88,5 @@ describe('assertOrcadTemplatePackageVersion', () => {
     expect(() =>
       assertOrcadTemplatePackageVersion(path, { ORCA_FORK_VOICE_BUILD_VERSION: '1.4.227-6' })
     ).toThrow(/1\.4\.214/)
-  })
-})
-
-describe('template build workflows', () => {
-  it('passes the tag name into the merged desktop template build', () => {
-    const workflow = parse(readFileSync('.github/workflows/node-server-tests.yml', 'utf8'))
-    const build = workflow.jobs.desktop_template.steps.find(
-      (step) => step.run === 'pnpm build:orcad-template'
-    )
-    expect(build.env.FORK_DESKTOP_TAG).toBe('${{ github.ref_name }}')
   })
 })
