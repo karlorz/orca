@@ -22,6 +22,9 @@ prove that these features still work.
   relay's `ORCA_RELAY_KEY_EXPIRY_DISABLED` option remains opt-in; it must not bypass
   JWT expiry, invite expiry, revocation, or retired credential versions.
 - Preserve self-hosted push configuration and the fork's image workflows.
+- Check upgrades against a restored SQLite database, including assignment inventory
+  queries. Fresh database creation and HTTP health probes do not prove that existing
+  relay state has migrated; keep the SQLite schema migration regression test.
 - Recheck desktop restart, silent refresh, expired outer-credential recovery,
   phone reconnect, device revoke, and LAN-only pairing independently.
 - Mobile relay hosting does not establish self-hosted Bots connector support.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { RELAY_CELL_CONNECTION_HARD_CAP } from '@orca-cloud/relay-contract/admission-budgets'
 import {
   loadRelayConfig,
-  RELAY_CELL_CONNECTION_HARD_CAP,
   RELAY_DATABASE_POOL_MAX,
   RELAY_DIRECTOR_DATABASE_POOL_MAX,
   RELAY_MAX_CELL_CAPACITY_REQUESTS,
@@ -12,7 +12,7 @@ import {
   RELAY_MAX_READINESS_GRACE_MS,
   RELAY_READINESS_JWKS_GRACE_MS,
   RELAY_READINESS_SQL_GRACE_MS
-} from './relay-readiness.js'
+} from './process-lifecycle/relay-readiness.js'
 
 function cellEnvironment(capacity: number): NodeJS.ProcessEnv {
   return {
