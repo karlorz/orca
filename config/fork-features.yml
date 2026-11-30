@@ -231,7 +231,6 @@ features:
       - config/electron-builder.config.cjs
       - config/scripts/fork-desktop-build-version.mjs
       - config/scripts/fork-next-desktop-tag.mjs
-      - config/scripts/ci-dependency-download-cache.test.mjs
       - config/scripts/verify-fork-desktop-release-artifacts.mjs
       - config/scripts/desktop-distribution/runtime-verification/verify-packaged-daemon-entry.cjs
   - id: fork-desktop-orcad-template

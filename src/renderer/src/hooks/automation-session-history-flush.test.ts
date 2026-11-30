@@ -4,7 +4,7 @@ import {
   waitForAutomationSessionHistoryFlush
 } from './automation-session-history-flush'
 
-const agentStatusByPaneKey: Record<string, { agentType?: string }> = {}
+const agentStatusByPaneKey = new Map<string, { agentType?: string }>()
 
 vi.mock('@/store', () => ({
   useAppStore: {
@@ -15,9 +15,7 @@ vi.mock('@/store', () => ({
 describe('automation session history flush', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    for (const key of Object.keys(agentStatusByPaneKey)) {
-      delete agentStatusByPaneKey[key]
-    }
+    agentStatusByPaneKey.clear()
   })
 
   afterEach(() => {
@@ -25,13 +23,13 @@ describe('automation session history flush', () => {
   })
 
   it('does not delay Grok or unknown agents', async () => {
-    agentStatusByPaneKey['pane'] = { agentType: 'grok' }
+    agentStatusByPaneKey.set('pane', { agentType: 'grok' })
     const pending = waitForAutomationSessionHistoryFlush('pane')
     await expect(pending).resolves.toBeUndefined()
   })
 
   it('waits after Claude done so jsonl can flush before closeTab', async () => {
-    agentStatusByPaneKey['pane'] = { agentType: 'claude' }
+    agentStatusByPaneKey.set('pane', { agentType: 'claude' })
     let settled = false
     const pending = waitForAutomationSessionHistoryFlush('pane').then(() => {
       settled = true

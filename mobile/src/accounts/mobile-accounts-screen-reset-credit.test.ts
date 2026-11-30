@@ -41,8 +41,8 @@ vi.mock('../transport/connection/client-context-connection-metrics', () => ({
   })
 }))
 vi.mock('../components/nav-bar/NavBar', () => ({
-  NavBar: ({ leading, trailing }: { leading?: unknown; trailing?: unknown }) =>
-    createElement('View', null, leading as ReactNode, trailing as ReactNode)
+  NavBar: ({ leading, trailing }: { leading?: ReactNode; trailing?: ReactNode }) =>
+    createElement('View', null, leading, trailing)
 }))
 vi.mock('../components/nav-bar/NavBarButton', () => ({
   NavBarButton: ({

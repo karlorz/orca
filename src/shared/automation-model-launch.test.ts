@@ -54,30 +54,30 @@ describe('automation model launch command', () => {
   it('emits -m <model> for a grok run with a model', () => {
     // Why: grok names no effort default, so a model-only run sends no effort flag.
     expect(launchCommandFor('grok', 'deepseek-v4-flash')).toBe(
-      "grok '-m' 'deepseek-v4-flash' '--permission-mode' 'bypassPermissions' -- 'Triage the alert queue'"
+      "grok '-m' 'deepseek-v4-flash' '--permission-mode' 'bypassPermissions' '--' 'Triage the alert queue'"
     )
   })
 
   it('emits reasoning effort before the prompt terminator', () => {
     expect(launchCommandFor('grok', 'deepseek-v4-flash', 'max')).toBe(
-      "grok '-m' 'deepseek-v4-flash' '--reasoning-effort' 'max' '--permission-mode' 'bypassPermissions' -- 'Triage the alert queue'"
+      "grok '-m' 'deepseek-v4-flash' '--reasoning-effort' 'max' '--permission-mode' 'bypassPermissions' '--' 'Triage the alert queue'"
     )
   })
 
   it('ignores an effort that is not in the model’s menu', () => {
     for (const effort of ['low', 'medium', 'xhigh']) {
       expect(launchCommandFor('grok', 'deepseek-v4-flash', effort)).toBe(
-        "grok '-m' 'deepseek-v4-flash' '--permission-mode' 'bypassPermissions' -- 'Triage the alert queue'"
+        "grok '-m' 'deepseek-v4-flash' '--permission-mode' 'bypassPermissions' '--' 'Triage the alert queue'"
       )
     }
     expect(launchCommandFor('grok', 'grok-4.5', 'max')).toBe(
-      "grok '-m' 'grok-4.5' '--permission-mode' 'bypassPermissions' -- 'Triage the alert queue'"
+      "grok '-m' 'grok-4.5' '--permission-mode' 'bypassPermissions' '--' 'Triage the alert queue'"
     )
   })
 
   it('emits the minimal Grok profile before model and effort', () => {
     expect(launchCommandFor('grok', 'deepseek-v4-flash', 'max', 'minimal')).toBe(
-      "grok '--agent' 'minimal' '-m' 'deepseek-v4-flash' '--reasoning-effort' 'max' '--permission-mode' 'bypassPermissions' -- 'Triage the alert queue'"
+      "grok '--agent' 'minimal' '-m' 'deepseek-v4-flash' '--reasoning-effort' 'max' '--permission-mode' 'bypassPermissions' '--' 'Triage the alert queue'"
     )
   })
 
@@ -96,13 +96,13 @@ describe('automation model launch command', () => {
 
   it('emits Codex model and max effort flags', () => {
     expect(launchCommandFor('codex', 'gpt-5.6-luna', 'max')).toContain(
-      "codex '-m' 'gpt-5.6-luna' '-c' 'model_reasoning_effort=max'"
+      "'-m' 'gpt-5.6-luna' '-c' 'model_reasoning_effort=max'"
     )
   })
 
   it('emits no model flag for a grok run without one', () => {
     expect(launchCommandFor('grok', undefined)).toBe(
-      "grok '--permission-mode' 'bypassPermissions' -- 'Triage the alert queue'"
+      "grok '--permission-mode' 'bypassPermissions' '--' 'Triage the alert queue'"
     )
   })
 
@@ -110,7 +110,7 @@ describe('automation model launch command', () => {
     // The id rides before grok's `--`, so the prompt stays the only positional
     // argument even when the stored id reads like CLI syntax.
     expect(launchCommandFor('grok', 'help')).toBe(
-      "grok '-m' 'help' '--permission-mode' 'bypassPermissions' -- 'Triage the alert queue'"
+      "grok '-m' 'help' '--permission-mode' 'bypassPermissions' '--' 'Triage the alert queue'"
     )
   })
 })

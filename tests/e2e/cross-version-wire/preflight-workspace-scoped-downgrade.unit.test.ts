@@ -50,25 +50,25 @@ const wire = vi.hoisted(() => {
   return state
 })
 
-vi.mock('@/runtime/runtime-rpc-client', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>()
-  return {
-    ...actual,
-    runtimeEnvironmentSupportsCapability: async (_environmentId: string, capability: string) =>
-      wire.host?.capabilities.includes(capability) ?? false,
-    getRuntimeEnvironmentStatus: async () => ({
-      hostPlatform: 'win32',
-      capabilities: wire.host?.capabilities ?? []
-    }),
-    callRuntimeRpc: async (_target: unknown, method: string, params?: unknown) => {
-      const hostSaw = wire.host?.parse(method, params)
-      wire.sent.push({ method, params, hostSaw })
-      const scoped = typeof hostSaw === 'object' && hostSaw !== null && 'worktreeId' in hostSaw
-      const agents = scoped ? ['claude', 'codex'] : ['claude']
-      return method === 'preflight.refreshAgents' ? { agents } : agents
-    }
+vi.mock('@/runtime/rpc/compatibility/runtime-capability-proof', () => ({
+  runtimeEnvironmentSupportsCapability: async (_environmentId: string, capability: string) =>
+    wire.host?.capabilities.includes(capability) ?? false
+}))
+vi.mock('@/runtime/rpc/compatibility/runtime-compatibility-probe', () => ({
+  getRuntimeEnvironmentStatus: async () => ({
+    hostPlatform: 'win32',
+    capabilities: wire.host?.capabilities ?? []
+  })
+}))
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
+  callRuntimeRpc: async (_target: unknown, method: string, params?: unknown) => {
+    const hostSaw = wire.host?.parse(method, params)
+    wire.sent.push({ method, params, hostSaw })
+    const scoped = typeof hostSaw === 'object' && hostSaw !== null && 'worktreeId' in hostSaw
+    const agents = scoped ? ['claude', 'codex'] : ['claude']
+    return method === 'preflight.refreshAgents' ? { agents } : agents
   }
-})
+}))
 
 // @ts-expect-error -- minimal window.api stub for the store under test
 globalThis.window = { api: {} }

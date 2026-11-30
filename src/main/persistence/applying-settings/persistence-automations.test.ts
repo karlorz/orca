@@ -160,21 +160,17 @@ describe('Store', () => {
     expect(automation.model).toBe('deepseek-v4-flash')
 
     // Launch choices persist under launchPreferences; `model` is a read-time projection.
-    const persisted = readDataFile() as {
-      automations: { launchPreferences?: { model?: string | null } }[]
-    }
+    const persisted = readDataFile()
     expect(
-      persisted.automations.find((entry) => entry.launchPreferences?.model)?.launchPreferences
+      persisted.automations?.find((entry) => entry.launchPreferences?.model)?.launchPreferences
         ?.model
     ).toBe('deepseek-v4-flash')
 
     // A cleared model is the "agent default" case and must not persist the old id.
     const cleared = store.updateAutomation(automation.id, { model: null })
     expect(cleared.model ?? null).toBeNull()
-    const afterClear = readDataFile() as {
-      automations: { launchPreferences?: { model?: string | null } }[]
-    }
-    expect(afterClear.automations[0]?.launchPreferences?.model ?? null).toBeNull()
+    const afterClear = readDataFile()
+    expect(afterClear.automations?.[0]?.launchPreferences?.model ?? null).toBeNull()
   })
 
   it('persists session reuse only for existing-workspace automations', async () => {

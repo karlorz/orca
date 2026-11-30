@@ -8,7 +8,9 @@ const fakes = vi.hoisted(() => ({
   brokers: [] as { live: boolean; onBadOuterCredential: (() => void) | null }[]
 }))
 
-vi.mock('./relay-auth-context', () => ({ readRelayAuthContext: fakes.readRelayAuthContext }))
+vi.mock('./authentication/relay-auth-context', () => ({
+  readRelayAuthContext: fakes.readRelayAuthContext
+}))
 
 vi.mock('./session-lifecycle/relay-session-broker', () => {
   class RelaySessionBroker {

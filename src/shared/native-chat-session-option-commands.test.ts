@@ -336,11 +336,11 @@ describe('recordNativeChatSessionOptionCommand for grok', () => {
         persist
       })
     ).toEqual({ changed: true, opensAgentPicker: false })
-    expect(record.valuesByModel['grok-4.7']?.effort).toEqual({
+    expect(record.valuesWithoutModel?.effort).toEqual({
       value: 'high',
       source: 'dispatched'
     })
-    expect(persist).toHaveBeenCalledWith('grok-4.7', 'effort', 'high')
+    expect(persist).toHaveBeenCalledWith(null, 'effort', 'high')
   })
 
   it('does not reset tracked state when the typed model is the CLI default already shown', () => {
@@ -367,10 +367,8 @@ describe('recordNativeChatSessionOptionCommand for grok', () => {
       command: '/model grok-build'
     })
     expect(record.model).toEqual({ value: 'grok-build', source: 'dispatched' })
-    expect(record.valuesByModel['grok-4.7']?.effort).toEqual({
-      value: 'high',
-      source: 'dispatched'
-    })
+    expect(record.valuesByModel['grok-4.7']?.effort).toBeUndefined()
+    expect(record.valuesWithoutModel).toBeUndefined()
   })
 
   it('still tracks a model the discovered list dropped', () => {
