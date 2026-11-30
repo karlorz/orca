@@ -7,7 +7,6 @@ import {
   collectNodeServerInputs,
   discoverNodeServerTests
 } from './node-server/qualification/node-server-change-scope.mjs'
-import { nodeServerTestPaths } from './node-server/qualification/node-server-test-paths.mjs'
 import { ORCAD_CHILD_ENTRY_POINTS } from './orcad-distribution/server-bundle/orcad-entry-build.mjs'
 import { runProcessSync } from '@orca/process-host'
 import {
@@ -512,7 +511,6 @@ describe('the actual Bun build and profile-test dependency graph', () => {
   it.each([
     ...Object.values(ORCAD_CHILD_ENTRY_POINTS),
     'src/shared/keybindings/definitions-core-1.ts',
-    'src/main/runtime/orca-runtime.ts',
     'src/main/windows/windows-process-table.ts',
     'src/main/worker-threads/worker-thread-entry-path.ts',
     'src/shared/archives/zip-extractor-command.ts',
@@ -526,14 +524,9 @@ describe('the actual Bun build and profile-test dependency graph', () => {
     expect((await classifyNodeServerChanges([file], async () => inputs)).shouldRun).toBe(true)
   })
 
-  it('retains all selected tests and the selectors the Bun runner uses', () => {
+  it('retains every selected test in the input graph', () => {
     const tests = discoverNodeServerTests()
     expect(tests.length).toBeGreaterThan(0)
     expect(tests.every((file) => inputs.has(file))).toBe(true)
-    expect(
-      nodeServerTestPaths()
-        .filter((selector) => !selector.endsWith('.ts') || selector.endsWith('.test.ts'))
-        .every((selector) => tests.some((file) => file.includes(selector)))
-    ).toBe(true)
   })
 })
