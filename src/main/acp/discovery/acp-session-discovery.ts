@@ -3,11 +3,13 @@ import type { ProviderProcessCloseResult } from '../../provider-process/provider
 import type { AtRestCommandScan } from '../../native-chat/agent-session-wire/options/at-rest-command-catalog'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { AcpDialect } from '../acp-dialects/acp-dialect'
+import type { AvailableCommand } from '../generated/acp-protocol.generated'
 import { AcpStructuredOptions } from '../options/acp-structured-options'
 
 export type AcpDiscoveryConnection = Pick<
   AcpAgentConnection,
   | 'initialize'
+  | 'requestSessionFreeExtension'
   | 'start'
   | 'deleteSession'
   | 'subscribe'
@@ -74,7 +76,8 @@ export function runAcpSessionDiscovery<T>(
 }
 
 /** Reads the commands a throwaway session reports, deleting it when the agent can; an agent that
- *  cannot is asked only when its caller disposes of the session (`disposableStorage`). */
+ *  cannot is asked only when its caller disposes of the session (`disposableStorage`). An agent
+ *  with a session-free catalog (`sessionFree`) is asked that instead and starts no session. */
 export async function readAcpSessionCommands(input: {
   connection: AcpDiscoveryConnection
   dialect: AcpDialect
@@ -83,6 +86,10 @@ export async function readAcpSessionCommands(input: {
   signal: AbortSignal
   check: () => void
   disposableStorage: boolean
+  sessionFree?: (
+    connection: Pick<AcpDiscoveryConnection, 'requestSessionFreeExtension'>,
+    cwd: string
+  ) => Promise<readonly AvailableCommand[]>
   /** The session this scan started, for a caller that disposes of it. */
   onSession?: (sessionId: string) => void
   logger?: StructuredAgentSessionLogger
@@ -120,6 +127,13 @@ export async function readAcpSessionCommands(input: {
     input.onInitialize?.(initialized)
     options.adoptInitialize(initialized)
     check()
+    if (input.sessionFree) {
+      options.adoptCommands(
+        await awaitAcpDiscovery(input.sessionFree(connection, input.cwd), signal)
+      )
+      check()
+      return { commands: options.readCommands(), fromAgent: true }
+    }
     const deletes = Boolean(initialized.agentCapabilities?.sessionCapabilities?.delete)
     if (!deletes && !input.disposableStorage) {
       return { commands: undefined, fromAgent: false }

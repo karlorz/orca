@@ -7,6 +7,7 @@ import { openCodeAcpAccountBinding } from '../../opencode/accounts/opencode-stru
 import { scrubOpenCodeAcpEnvironment } from '../../opencode/acp/opencode-acp-environment'
 import { compareAppVersions } from '../../../shared/app-lifecycle/identity/app-version'
 import { readGrokModelCatalog } from '../acp-dialects/grok-model-catalog'
+import { readGrokCommandCatalog } from '../acp-dialects/grok-command-catalog'
 import {
   OPENCODE_MODEL_LISTING_ARGS,
   parseOpenCodeModelListing
@@ -74,6 +75,7 @@ const GROK_LAUNCH_SPEC: AcpLaunchSpec = {
     read: readGrokModelCatalog,
     listingNamesConfiguredModel: false
   },
+  sessionFreeCommands: readGrokCommandCatalog,
   skillRoots: loadGrokSkillRoots,
   instructions: deliverGrokInstructions,
   compaction: true,

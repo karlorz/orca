@@ -193,7 +193,7 @@ function createAcpAdapter(
         dataDirectory: deps.stateDirectory
       },
       // A throwaway session in the chat's folder reports the commands that chat gets.
-      ...(acpListsCommandsAtRest(spec.modelDiscovery)
+      ...(acpListsCommandsAtRest(spec)
         ? {
             atRestCommands: new AcpAtRestCommandCatalog(spec, {
               ...deps.acpLaunchCommand,

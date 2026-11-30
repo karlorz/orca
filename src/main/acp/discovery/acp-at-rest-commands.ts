@@ -166,11 +166,13 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
               throw new Error('ACP command discovery unavailable')
             }
             const listing = acpModelListingForRelease(launchSpec.modelDiscovery, version.version)
+            const sessionFree = launchSpec.sessionFreeCommands
             // Releases that list without a session (OpenCode 1.x) report commands only in chats.
-            if (listing?.kind !== 'session') {
+            if (!sessionFree && listing?.kind !== 'session') {
               answer({ commands: undefined, fromAgent: false })
               return
             }
+            const sessionListing = listing?.kind === 'session' ? listing : undefined
             const location = launchSpec.skillRoots
               ? await awaitAcpDiscovery(
                   (deps.resolveVisualsSkill ?? resolveNativeChatVisualsSkillLocation)(),
@@ -195,20 +197,16 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
             const auth = invocation.antigravityChatAuth
             gate = await enterAcpListingAccount(launchSpec, launch.env, auth, signal, check)
             const gated = gate.signal
-            discardSessions = acpListingSessionDiscard(
-              spec.agent,
-              listing,
-              accountHome,
-              cwd,
-              launch
-            )
+            discardSessions = sessionListing
+              ? acpListingSessionDiscard(spec.agent, sessionListing, accountHome, cwd, launch)
+              : null
             let folderArgs: string[] = []
-            if (listing.sessionFolderArgs) {
+            if (sessionListing?.sessionFolderArgs) {
               folder = await acpRunFolder(
                 join(deps.dataDirectory, 'acp-command-sessions', spec.agent),
                 deps.logger
               )
-              folderArgs = listing.sessionFolderArgs(folder.path)
+              folderArgs = sessionListing.sessionFolderArgs(folder.path)
               check()
             }
             const connection = gate.retain(
@@ -232,6 +230,7 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
               readAcpSessionCommands({
                 connection,
                 dialect: launchSpec.dialect,
+                sessionFree,
                 onInitialize: (initialized) => observeAcpForkSupport(spec.agent, initialized),
                 cwd,
                 signal: gated,

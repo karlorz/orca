@@ -265,7 +265,19 @@ function grokBuiltinCommands(initialized: unknown): (command: AvailableCommand) 
     names.has(command.name) && !OTHER_ORIGIN_META.some((key) => command._meta?.[key] !== undefined)
 }
 
+const skillMetaSchema = lazyZodSchema(() =>
+  z.looseObject({ path: z.string().min(1), workflowSource: z.undefined().optional() })
+)
+
+// A skill row names its SKILL.md; built-ins and workflows carry no path.
+function grokSkillPath(command: AvailableCommand): string | null {
+  const meta = skillMetaSchema.safeParse(command._meta)
+  return meta.success ? meta.data.path : null
+}
+
 export const GROK_ACP_DIALECT: AcpDialect = {
+  skillDescription: (command) => (grokSkillPath(command) === null ? null : command.description),
+  skillPath: grokSkillPath,
   subagentStop: grokSubagentStop,
   backgroundTaskStop: grokBackgroundTaskStop,
   injectedPromptIdentity: true,
