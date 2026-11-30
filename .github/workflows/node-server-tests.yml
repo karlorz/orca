@@ -93,8 +93,16 @@ jobs:
         env:
           PUSH_BASE: ${{ github.event.before }}
           EVENT_NAME: ${{ github.event_name }}
+          BUILD_TEMPLATE: ${{ inputs.build_template }}
           ALLOW_TEST_ONLY_NATIVE_SKIP: ${{ github.event_name == 'pull_request' && !inputs.build_template && inputs.ref == '' }}
         run: |
+          # A shipped template needs every target even when the caller changed only release metadata.
+          if [ "$BUILD_TEMPLATE" = true ]; then
+            echo 'should_run=true' >> "$GITHUB_OUTPUT"
+            echo 'qualification=true' >> "$GITHUB_OUTPUT"
+            echo 'native_compatibility=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$EVENT_NAME" = push ]; then
             # Compare the entire push, including multi-commit pushes and removed files.
             if git fetch --no-tags --depth=1 origin "$PUSH_BASE" &&
