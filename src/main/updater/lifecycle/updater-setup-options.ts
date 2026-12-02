@@ -1,4 +1,5 @@
 import type { BrowserWindow } from 'electron'
+import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
 import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { TeamUpdatePolicy } from '../releases/updater-release-policy'
 
@@ -20,6 +21,7 @@ export type UpdaterSetupOptions = {
   onTeamUpdatePolicyChanged?: (listener: () => void) => void
   teamRestart?: TeamRestartOptions
   getUpdateDelayDays?: () => number
+  getAutomaticUpdateMode?: () => AutomaticUpdateMode
   getAutomaticUpdates?: () => boolean
   installMode?: UpdateInstallMode
   onBeforeQuitFailure?: PreQuitCleanupFailureMode

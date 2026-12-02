@@ -333,10 +333,10 @@ function forEachStoredRow(
 ): number {
   let maxSeq = 0
   for (const { key, seq, value } of db
-    .prepare('SELECT key, seq, value FROM rows ORDER BY seq')
+    .prepare('SELECT CAST(key AS BLOB) AS key, seq, value FROM rows ORDER BY seq')
     .iterate()) {
-    if (typeof key === 'string' && typeof seq === 'number' && typeof value === 'string') {
-      visit(key, seq, value)
+    if (key instanceof Uint8Array && typeof seq === 'number' && typeof value === 'string') {
+      visit(Buffer.from(key).toString('utf8'), seq, value)
       maxSeq = Math.max(maxSeq, seq)
     }
   }

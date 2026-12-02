@@ -15,6 +15,9 @@ export type AutomationServiceOptions = {
   terminalLauncher?: Launch.AutomationTerminalLauncher
   botDispatcher?: Launch.AutomationBotLauncher
   onRunRefused?: (automation: Automation, error: string) => void
+  /** A run that never started its agent: a launch step timed out or a restart stranded it. One
+   *  notice per automation, so repeated failures update it instead of stacking. */
+  onRunNotLaunched?: (automation: Automation) => void
   chatDispatcher?: Launch.AutomationLauncher
   agentResultSource?: Parameters<typeof createAutomationRunResultCapture>[0]
   terminalObserver?: AutomationRunTerminalObserver

@@ -366,7 +366,7 @@ export default function VoiceSettingsScreen({
                 key="mode"
                 title={t('settings.voiceSettingsScreen.mode', 'Mode')}
                 value={modes.find((option) => option.value === mode)?.label}
-                navigates
+                picker
                 testID="voice-mode"
                 onPress={() => setModePickerOpen(true)}
               />
@@ -391,7 +391,7 @@ export default function VoiceSettingsScreen({
                 key="model"
                 title={t('settings.voiceSettingsScreen.model', 'Model')}
                 value={selectedModelLabel}
-                navigates
+                picker
                 testID="voice-model-picker"
                 disabled={useMacSpeech}
                 onPress={() => setModelDrawerOpen(true)}

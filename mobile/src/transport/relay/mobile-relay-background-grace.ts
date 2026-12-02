@@ -57,7 +57,7 @@ export class MobileRelayBackgroundGraceTimer {
 
 type Clearable = { clear(): void }
 type DirectProbe = Clearable & { schedule(delayMs?: number): void }
-type DirectGrace = Clearable & { arm(): void }
+type DirectGrace = Clearable & { arm(): void; stop(): void }
 
 export class MobileRelayBackgroundGrace {
   private unsubscribeRetain: (() => void) | null = null
@@ -72,7 +72,8 @@ export class MobileRelayBackgroundGrace {
     private readonly relayReconnect: RelayReconnectController,
     private readonly leaseRotation: Clearable,
     private readonly directProbe: DirectProbe,
-    private readonly directGrace: DirectGrace
+    private readonly directGrace: DirectGrace,
+    private readonly onForegroundReturn: () => void = () => {}
   ) {
     this.timer = new MobileRelayBackgroundGraceTimer(dependencies, () => this.suspendRelay())
   }
@@ -120,6 +121,9 @@ export class MobileRelayBackgroundGrace {
       this.relayReconnect.handleForeground(this.logical, wasForeground)
       this.directProbe.schedule(0)
       this.directGrace.arm()
+      if (!wasForeground) {
+        this.onForegroundReturn()
+      }
     } else if (wasForeground) {
       this.background()
     }
@@ -132,7 +136,7 @@ export class MobileRelayBackgroundGrace {
     this.directProbe.clear()
     this.relayReconnect.clear()
     this.leaseRotation.clear()
-    this.directGrace.clear()
+    this.directGrace.stop()
     this.logical.setRecoveryPath(null)
   }
 

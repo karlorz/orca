@@ -3,7 +3,7 @@ import type { UpdaterSetupOptions } from './updater-setup-options'
 export type { UpdaterSetupOptions } from './updater-setup-options'
 import { resolveAppImageGenerationOfExecutable } from '../../../shared/desktop-distribution/appimage/appimage-cache-identity'
 import { resolveEnsureManagedHomeAppImage } from '../../linux-home-update-policy'
-import { app, powerMonitor } from 'electron'
+import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { ReleaseBuildListOptions } from '../releases/updater-release-build-cache'
@@ -29,7 +29,7 @@ import {
 import { createUpdaterDiagnosticLogger } from '../linux-package/linux-package-install-diagnostic'
 import { registerAutoUpdaterHandlers } from '../updater-events'
 import { KARLORZ_FORK_RELEASE_FEED, selectReleaseFeed } from '../../updater-prerelease-feed'
-import { AUTO_UPDATE_CHECK_INTERVAL_MS, TEAM_POLICY_CHECK_RETRY_MS } from './updater-state'
+import { AUTO_UPDATE_CHECK_INTERVAL_MS } from './updater-state'
 import { UpdaterSetupConfiguration } from './updater-setup-configuration'
 import { sameTeamUpdateRestartScope } from './team-update-restart-record'
 import { configureMacShipItScheduling } from '../mac-install/macos-shipit-scheduling'
@@ -163,8 +163,11 @@ export class UpdaterSetup extends UpdaterSetupConfiguration {
             },
             restart: async () => relaunchHomeAppImage(homeImage)
           })
-          void this.homeAppImageUpdater.check()
-          this.scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
+          this.autoUpdaterInitialized = true
+          if (this.areBackgroundUpdateChecksEnabled()) {
+            void this.homeAppImageUpdater.check()
+            this.scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
+          }
         })
         .catch((error) => this.sendErrorStatus(String(error), true))
       return
@@ -225,10 +228,7 @@ export class UpdaterSetup extends UpdaterSetupConfiguration {
       if (!checkNeeded || this.invalidateTeamRestart()) {
         return
       }
-      this.teamPolicyCheckPending = true
-      if (!this.runBackgroundUpdateCheck()) {
-        this.scheduleAutomaticUpdateCheck(TEAM_POLICY_CHECK_RETRY_MS)
-      }
+      this.applyTeamPolicyUpdateChange(next)
     })
 
     registerAutoUpdaterHandlers({
@@ -296,40 +296,11 @@ export class UpdaterSetup extends UpdaterSetupConfiguration {
       }
     })
 
-    void this.checkForUpdateNudge()
-    this.scheduleUpdateNudgeCheck()
-
-    const checkDailyOnWake = () => {
-      void this.checkForUpdateNudge()
-      if (
-        this.backgroundCheckLaunchPending ||
-        this.currentStatus.state === 'checking' ||
-        this.currentStatus.state === 'downloading'
-      ) {
-        return
-      }
-      const lastCheck = this._getLastUpdateCheckAt?.() ?? null
-      const msSince = lastCheck === null ? Number.POSITIVE_INFINITY : Date.now() - lastCheck
-      if (msSince >= AUTO_UPDATE_CHECK_INTERVAL_MS) {
-        this.runBackgroundUpdateCheck()
-        this.scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
-      }
-    }
-    powerMonitor.on('resume', checkDailyOnWake)
-    app.on('browser-window-focus', checkDailyOnWake)
-
-    const lastUpdateCheckAt = opts?.getLastUpdateCheckAt?.() ?? null
-    const msSinceLastCheck =
-      lastUpdateCheckAt === null ? Number.POSITIVE_INFINITY : Date.now() - lastUpdateCheckAt
-    if (
-      msSinceLastCheck >= AUTO_UPDATE_CHECK_INTERVAL_MS ||
-      previousPolicy?.forceUpdates ||
-      requiredMinimumVersion(previousPolicy, app.getVersion())
-    ) {
-      this.runBackgroundUpdateCheck()
-      this.scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
-    } else {
-      this.scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS - msSinceLastCheck)
-    }
+    this.startAutomaticUpdateMonitors({
+      lastUpdateCheckAt: opts?.getLastUpdateCheckAt?.() ?? null,
+      forceImmediate: Boolean(
+        previousPolicy?.forceUpdates || requiredMinimumVersion(previousPolicy, app.getVersion())
+      )
+    })
   }
 }

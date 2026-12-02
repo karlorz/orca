@@ -52,6 +52,22 @@ function restore(cache: KeyedJsonRowCache): unknown {
 }
 
 describe('keyed JSON row cache', () => {
+  it('restores complete NUL-separated row keys through a reopened connection', () => {
+    const { path } = paths()
+    const writer = new KeyedJsonRowCache(path, { schemaVersion: 1 })
+    writer.write([row('entry\0pane-a', 'first'), row('entry\0pane-b', 'second')])
+    writer.close()
+    const reader = new KeyedJsonRowCache(path, { schemaVersion: 1 })
+    try {
+      expect(reader.load(parseLegacy)).toMatchObject({
+        kind: 'rows',
+        rows: [row('entry\0pane-a', 'first'), row('entry\0pane-b', 'second')]
+      })
+    } finally {
+      reader.close()
+    }
+  })
+
   it('saves exactly its own rows after another connection committed in between', () => {
     const { path } = paths()
     const first = new KeyedJsonRowCache(path, { schemaVersion: 1 })

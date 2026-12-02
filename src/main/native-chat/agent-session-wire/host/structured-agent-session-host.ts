@@ -75,8 +75,7 @@ export class StructuredAgentSessionHost {
       this.clientDelivery.subscribers,
       (sessionId) => this.lifetime.conversation(sessionId),
       this.clientDelivery.readCurrentWork,
-      this.clientDelivery.readChildWork,
-      this.clientDelivery.childWorkIncomplete
+      this.clientDelivery
     )
     this.runtimeState = new StructuredAgentSessionHostRuntimeState(
       deps,
@@ -88,14 +87,12 @@ export class StructuredAgentSessionHost {
     )
     this.conversationDelivery = conversation.createStructuredAgentSessionConversationDelivery({
       deps,
-      acquireAborts: this.runtimeState.acquireAborts,
+      runtimeState: this.runtimeState,
       sessions: this.sessions,
       serialize: (sessionId, task) => this.serialize(sessionId, task),
       // Quit drains tracked starts before eviction so their children are stopped.
       trackStart: (start) => this.tasks.trackAttach(start),
       startProviderChild: (id, startedFor) => claimAgent(this.attachContext(), id, startedFor),
-      deliveryOrder: this.runtimeState.deliveryOrder,
-      startFlights: this.runtimeState.startFlights,
       readiness: (id, child) => this.runtimeState.startupAttempts.readiness(id, child),
       stopAgent: (id, ending) => this.lifetime.stopAgent(id, ending),
       clientDelivery: this.clientDelivery
@@ -225,7 +222,7 @@ export class StructuredAgentSessionHost {
   /** Quit stops delivery and queued-card handover. */
   stopDelivery = () => {
     this.sessions.endPublications()
-    ;[this.conversationDelivery, this.queued.drain].forEach((d) => d.dispose())
+    ;[this.conversationDelivery, this.queued.drain, this.background].forEach((d) => d.dispose())
     this.usageLimitContinue.dispose()
   }
 
@@ -324,6 +321,7 @@ export class StructuredAgentSessionHost {
   settleLateDispatch = this.mutations.settleLateDispatch
   publishWorkChanged: (sessionId: string) => void = this.clientDelivery.publishGenerationEnded
   publishBackgroundTasks = (sessionId: string): void => this.background.publish(sessionId)
+  commandDetail: Background['commandDetail'] = (...a) => this.background.commandDetail(...a)
 
   publishChildWorkEvidence = this.clientDelivery.publishChildWork
   unsubscribe = (id: string, key: string): void => this.clientDelivery.subscribers.close(id, key)

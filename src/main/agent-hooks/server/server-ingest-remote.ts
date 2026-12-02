@@ -1,6 +1,5 @@
 import { remoteAutomationAssistantResult } from './server-remote-automation-result'
 import { normalizeHostTurnRevision } from '../../../shared/agent-hook-listener/transport/agent-hook-interrupt-reconciliation'
-import { readAgentProcessPresence } from '../../../shared/agent-status/process/agent-process-presence'
 import { trackEmptyPaneKeyHook } from './server-transport-rules'
 import { normalizeAgentStatusPayload } from '../../../shared/agent-status/contracts/agent-status-types'
 import { restoreShedStatusFields } from '../../../shared/agent-hook-listener/transport/agent-hook-relay'
@@ -96,23 +95,18 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
       return
     }
     let tabId = paneKey !== physicalPaneKey ? parsedPaneKey.tabId : reportedTabId
+    const { hostTurnEnd, claudeSettledRequests, ...envelopeFields } =
+      remoteEnvelope.normalizeRemoteEnvelopeFields(envelope)
     const {
       hookEventName,
       source,
       providerPromptId,
-      grokPromptBoundary,
       opensTurn,
-      hostTurnEnd,
       compactTrigger,
       worktreeId,
-      promptInteractionKey,
-      toolUseId,
-      claudeSettledRequests,
-      toolAgentId,
-      teammateName,
-      toolAgentType,
-      providerSession
-    } = remoteEnvelope.normalizeRemoteEnvelopeFields(envelope)
+      providerSession,
+      agentPresence
+    } = envelopeFields
     if (envelope.statusUnavailable === true && envelope.payload === null) {
       const previous = this.state.lastStatusByPaneKey.get(paneKey)
       if (
@@ -151,7 +145,7 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
     )
     if (
       envelope.providerSessionOnly === true &&
-      !readAgentProcessPresence(envelope.agentPresence)?.ended &&
+      !agentPresence?.ended &&
       !isValidPiProviderSessionOnly(providerSession, normalizedPayload.agentType)
     ) {
       return
@@ -160,6 +154,17 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
     const effectiveSource =
       source ??
       (envelope.source === undefined && validatedPayload.agentType === 'omp' ? 'omp' : undefined)
+    const remoteRootProof = this.relaySessions.rootProof(
+      trimmedConnectionId,
+      physicalPaneKey,
+      envelope.agentPresence
+    )
+    const retainedLaunchTokenHash = envelope.launchToken?.trim()
+      ? undefined
+      : this.retainedOwnerLaunchTokenHash(paneKey, {
+          worktreeId,
+          connectionId: trimmedConnectionId
+        })
     const statusDisposition = this.getAgentStatusDisposition(paneKey, {
       source: effectiveSource,
       rawSource: envelope.source,
@@ -168,12 +173,9 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
       hasExplicitPrompt: envelope.hasExplicitPrompt === true,
       opensTurn,
       launchToken: envelope.launchToken,
-      retainedLaunchTokenHash: envelope.launchToken?.trim()
-        ? undefined
-        : this.retainedOwnerLaunchTokenHash(paneKey, {
-            worktreeId,
-            connectionId: trimmedConnectionId
-          })
+      // Relays strip unproven processes, so a missing process is not proof the host is rootless.
+      processRooted: remoteRootProof.rooted === true,
+      retainedLaunchTokenHash
     })
     if (statusDisposition === 'suppress') {
       return
@@ -248,9 +250,11 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
       expectedEnv: this.env
     })
     const event: IncomingAgentHookEvent = {
+      ...envelopeFields,
+      ...hostTurnEnd,
+      ...remoteRootProof,
+      ...(claudeSettledRequests ? { claudeSettledRequests } : {}),
       paneKey,
-      agentPresence: readAgentProcessPresence(envelope.agentPresence),
-      ...this.relaySessions.rootProof(trimmedConnectionId, physicalPaneKey, envelope.agentPresence),
       source: effectiveSource,
       ...(restartedAuthority?.authorityRestartId
         ? { authorityRestartId: restartedAuthority.authorityRestartId }
@@ -258,30 +262,16 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
       hostTurnRevision: normalizeHostTurnRevision(envelope.hostTurnRevision),
       launchToken: statusDisposition === 'restart' ? undefined : envelope.launchToken,
       tabId,
-      worktreeId,
       connectionId: trimmedConnectionId,
       hasExplicitPrompt: envelope.hasExplicitPrompt === true ? true : undefined,
-      promptInteractionKey,
-      hookEventName,
-      providerPromptId,
       automationAssistantResult: remoteAutomationAssistantResult(
         envelope,
         effectiveSource,
         providerPromptId,
         normalizedPayload
       ),
-      grokPromptBoundary,
-      opensTurn,
-      compactTrigger,
-      toolUseId,
-      ...(claudeSettledRequests ? { claudeSettledRequests } : {}),
-      toolAgentId,
-      teammateName,
-      toolAgentType,
-      providerSession,
       providerSessionOnly: envelope.providerSessionOnly === true ? true : undefined,
       isReplay: envelope.isReplay === true ? true : undefined,
-      ...hostTurnEnd,
       claudeRunningNonAgentTask:
         typeof envelope.claudeRunningNonAgentTask === 'boolean'
           ? envelope.claudeRunningNonAgentTask
@@ -294,18 +284,19 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
       payload: normalizedPayload
     }
     this.recordCurrentAuthorityObservation(event)
+    const tasks = this.state.claudeRunningNonAgentTasksByPaneKey
     this.applyNormalizedStatus(
       event,
-      applyClaudeBackgroundWork
-        ? () => {
-            if (envelope.claudeRunningNonAgentTask) {
-              // The relay's own row names the commands; this host only gates on the fact.
-              this.state.claudeRunningNonAgentTasksByPaneKey.set(paneKey, [])
-            } else {
-              this.state.claudeRunningNonAgentTasksByPaneKey.delete(paneKey)
-            }
+      () => {
+        if (applyClaudeBackgroundWork) {
+          if (envelope.claudeRunningNonAgentTask) {
+            tasks.set(paneKey, [])
+          } else {
+            tasks.delete(paneKey)
           }
-        : undefined,
+        }
+        this.observeRemoteModelWaitHook(event)
+      },
       'hook',
       typeof age === 'number' ? Math.max(0, Date.now() - age) : undefined
     )

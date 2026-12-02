@@ -5,6 +5,7 @@ import type { RelayReconnectController } from './mobile-relay-reconnect-controll
 import { relayDialCandidates } from './mobile-relay-credential-selection'
 import type { StableLogicalRpcClient } from '../connection/stable-logical-rpc-client'
 import type { ConnectionState } from '../connection/connection-state'
+import { suspendRelayIfStillConnected } from '../connection/mobile-relay-replacement'
 
 export function onActiveFailure(
   logical: StableLogicalRpcClient,
@@ -40,4 +41,18 @@ export function reportActiveRelayFailure(
 ): void {
   onActiveFailure(logical, controller, state, bundle)
   logRelayDialFailure(log, controller.handleStateFailure(logical, state), 'active-session')
+}
+
+/** Books a failed dial, clears a credential-blocked path, and optionally retires a suspect session. */
+export function recordFailedDial(
+  logical: StableLogicalRpcClient,
+  controller: RelayReconnectController,
+  dialed: { error: Error | null; evidence?: Error },
+  options: { scheduleRetry: boolean; suspendActive: boolean }
+): void {
+  controller.registerFailure(dialed.error, options.scheduleRetry, dialed)
+  clearIfCredentialBlocked(logical, controller)
+  if (options.suspendActive) {
+    suspendRelayIfStillConnected(controller, logical)
+  }
 }

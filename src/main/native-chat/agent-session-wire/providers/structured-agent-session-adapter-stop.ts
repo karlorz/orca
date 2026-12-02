@@ -66,6 +66,14 @@ export type StructuredAgentSessionAdapterStop = {
     resolveLiveTurnId?: () => Promise<string | null>
     beforeCancel?: () => void
   }): Promise<AgentSessionCancelOutcome>
+  /** Whether the adapter supports turn-only interruption without closing the provider process. */
+  supportsTurnInterrupt?(sessionId: string, agent?: string): boolean
+  /** Interrupt only the running turn, keeping queued prompts, pending input and the provider process. */
+  interruptTurn?(input: {
+    sessionId: string
+    turnId: string
+    fence: number
+  }): Promise<AgentSessionCancelOutcome>
   /** Wait for in-flight work or grace expiry measured from interrupt issuance. */
   awaitStoppedRequestEnd?(sessionId: string, stoppedAt: number): Promise<void>
   /** Undefined routes through cancelTurn with the prompt. */

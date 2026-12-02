@@ -26,6 +26,9 @@ vi.mock('./updater/releases/updater-changelog', () => moduleFactories.updaterCha
 vi.mock('./updater/nudges/nudge-campaign', () => moduleFactories.updaterNudge())
 vi.mock('./updater/update-install-exit-watchdog', () => moduleFactories.updateInstallExitWatchdog())
 vi.mock('./updater/releases/updater-prerelease-feed', () => moduleFactories.updaterPrereleaseFeed())
+vi.mock('./updater/releases/updater-latest-stable-release', () => ({
+  fetchLatestStableReleaseTag: moduleFactories.updaterPrereleaseFeed().fetchLatestStableReleaseTag
+}))
 vi.mock('./local-builds/local-build-switch', () => moduleFactories.localBuildSwitch())
 vi.mock('./local-builds/local-build-feed-server', () => moduleFactories.localBuildFeedServer())
 

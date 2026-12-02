@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
 import { MainConfigFactory } from 'electron-vite'
-import { resolveConfig } from 'vite'
+import { resolveConfig, type Rollup } from 'vite'
 import {
   BOOTSTRAP_FATAL_LOG_ENV_VAR,
   BOOTSTRAP_FATAL_LOG_FILE_NAME,
@@ -144,7 +144,21 @@ describe('Electron Vite output contract', () => {
 
     expect(output.format).toBe('cjs')
     expect(output.entryFileNames).toBe('[name].js')
-    expect(output.chunkFileNames).toBe('chunks/[name]-[hash].js')
+    if (typeof output.chunkFileNames !== 'function') {
+      throw new Error('Expected main-process chunk names to distinguish the Node runtime')
+    }
+    const chunk: Rollup.PreRenderedChunk = {
+      name: 'worker',
+      exports: [],
+      facadeModuleId: null,
+      isDynamicEntry: false,
+      isEntry: false,
+      moduleIds: []
+    }
+    expect(output.chunkFileNames(chunk)).toBe('chunks/[name]-[hash].js')
+    expect(output.chunkFileNames({ ...chunk, name: 'rolldown-runtime' })).toBe(
+      'chunks/node-rolldown-runtime-[hash].js'
+    )
 
     const build = electronViteConfig.main?.build
     const input = build?.rollupOptions?.input

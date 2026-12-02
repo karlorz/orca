@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentHookServer } from '../agent-hooks/server'
 import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 import type { AutomationRun } from '../../shared/automations-types'
@@ -14,7 +14,17 @@ const sessionId = '019e37f4-5135-7b63-a4ab-6d13aa6bf532'
 const promptId = 'report-prompt'
 const content = `Synthetic report 😀\n${'complete report row\n'.repeat(1000)}`.trim()
 
-afterEach(() => vi.unstubAllEnvs())
+const now = 1_700_000_000_000
+
+beforeEach(() => {
+  vi.stubEnv('GROK_HOME', undefined)
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  vi.setSystemTime(now)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
 
 describe('automation report flush before terminal retirement', () => {
   it.each(
@@ -80,7 +90,7 @@ describe('automation report flush before terminal retirement', () => {
           id: 'run',
           automationId: 'automation',
           title: 'Report flush',
-          scheduledFor: Date.now(),
+          scheduledFor: now,
           status: 'dispatched',
           trigger: 'manual',
           workspaceId: 'workspace',
@@ -93,9 +103,9 @@ describe('automation report flush before terminal retirement', () => {
           precheckResult: null,
           usage: null,
           error: null,
-          startedAt: Date.now() - 10,
-          dispatchedAt: Date.now() - 10,
-          createdAt: Date.now() - 10,
+          startedAt: now - 10,
+          dispatchedAt: now - 10,
+          createdAt: now - 10,
           providerSessionId: sessionId
         }
         await post({ hookEventName: 'UserPromptSubmit', prompt: 'report', promptId })
@@ -132,7 +142,7 @@ describe('automation report flush before terminal retirement', () => {
           retired = true
           return result
         })
-        await new Promise((resolve) => setTimeout(resolve, 70))
+        await vi.advanceTimersByTimeAsync(70)
         expect(retired).toBe(false)
         writeFileSync(
           updates,
@@ -144,6 +154,7 @@ describe('automation report flush before terminal retirement', () => {
             .map((row) => JSON.stringify(row))
             .join('\n')}\n`
         )
+        await vi.waitFor(() => expect(retired).toBe(true), { interval: 10 })
         const completed = await finalization
         expect(retired).toBe(true)
         expect(completed.outputSnapshot).toMatchObject({

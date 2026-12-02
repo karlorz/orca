@@ -3,6 +3,7 @@
  * launch next to upstream's allowlisted `extraAgentArgs`. Asserts both what the launch hands the
  * runtime and the argv the host would spawn from it.
  */
+import { createAutomationLaunchGate } from './launch/automation-launch-gate'
 import { describe, expect, it, vi } from 'vitest'
 import { launchHeadlessAutomationAgent } from './headless-automation-agent-launch'
 import {
@@ -69,7 +70,8 @@ function launch(runtime: ReturnType<typeof harness>, overrides: Record<string, u
       run: RUN,
       runs: [],
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the repo is read.
-      target: TARGET as never
+      target: TARGET as never,
+      gate: createAutomationLaunchGate(() => true)
     }
   )
 }

@@ -3,7 +3,7 @@ import { DirectReturnProbe } from '../relay/mobile-direct-return-probe'
 import { RelayReconnectController } from '../relay/mobile-relay-reconnect-controller'
 import { RelayLeaseRotationTimer } from '../relay/mobile-relay-lease-rotation-timer'
 import { MobileEndpointHysteresis } from './mobile-endpoint-hysteresis'
-import { liveRelayLeaseExpiry, suspendRelayIfStillConnected } from './mobile-relay-replacement'
+import { liveRelayLeaseExpiry } from './mobile-relay-replacement'
 import { selectDialableRelayCredentials } from '../relay/mobile-relay-credential-selection'
 import {
   createRelayRecoveryLog,
@@ -15,6 +15,7 @@ import { MobileEndpointNudgeRouter } from './mobile-endpoint-nudge-router'
 import { MobileRelayDirectGraceTimer } from '../relay/mobile-relay-direct-grace-timer'
 import { MobileRelaySessionEstablisher } from '../relay/mobile-relay-session-establisher'
 import * as recoveryPresentation from '../relay/mobile-relay-recovery-presentation'
+import { handleEndpointState, type EndpointStateContext } from './mobile-endpoint-state-handling'
 import type { StableLogicalRpcClient } from './stable-logical-rpc-client'
 import type { ForegroundNudgeReason } from './connection-state'
 import type { MobileRelayEndpoint } from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
@@ -31,6 +32,7 @@ export class MobileEndpointSupervisor {
   private replaceQueuedBehindRecovery = false
   private readonly nudgeRouter: MobileEndpointNudgeRouter
   private relayRotationPending = false
+  private lastDemandAt = Number.NEGATIVE_INFINITY
   private unsubscribeState: (() => void) | null = null
   private readonly hysteresis: MobileEndpointHysteresis
   private readonly relayReconnect: RelayReconnectController
@@ -52,7 +54,12 @@ export class MobileEndpointSupervisor {
   ) {
     this.hysteresis = new MobileEndpointHysteresis(dependencies.now())
     this.logRelay = createRelayRecoveryLog(dependencies.now, dependencies.onLog)
-    this.relayReconnect = new RelayReconnectController(dependencies, this.recoverRelay.bind(this))
+    this.relayReconnect = new RelayReconnectController(
+      dependencies,
+      this.recoverRelay.bind(this),
+      () =>
+        this.logRelay('retry paused until a screen opens this host, app resume, or network change')
+    )
     this.relayReconnect.reportRecoveryTo(logical)
     this.nudgeRouter = new MobileEndpointNudgeRouter({
       logical,
@@ -63,6 +70,7 @@ export class MobileEndpointSupervisor {
       setForeground: (foreground) => this.setForeground(foreground),
       scheduleDirectProbe: () => this.directProbe.schedule(0),
       readLocalNetwork: dependencies.readLocalNetwork,
+      onNetworkChange: () => void this.directGrace.refreshLastGoodPath(),
       onLocalNetworkArrival: () => this.directProbe.arrive()
     })
     this.leaseRotation = new RelayLeaseRotationTimer(dependencies, () => {
@@ -148,7 +156,8 @@ export class MobileEndpointSupervisor {
       this.relayReconnect,
       this.leaseRotation,
       this.directProbe,
-      this.directGrace
+      this.directGrace,
+      () => this.nudgeRouter.onForegroundReturn()
     )
     this.backgroundGrace.watchHostConnectionRetainRuntime()
   }
@@ -163,41 +172,11 @@ export class MobileEndpointSupervisor {
       this.logRelay('credential bundle unavailable at start; recovery will re-read')
     }
     this.unsubscribeState = this.logical.onStateChange((state) => {
-      if (state === 'connected') {
-        this.directGrace.onConnected()
-        if (this.logical.getActivePath() !== 'relay') {
-          // A direct win answers any race intent deferred by cooldown; replaying it would replace a healthy LAN.
-          this.pendingReplace = false
-          void this.credentialRotator.rotateIfNeeded(this.relayReconnect.resetForDirectConnection())
-        }
-        this.directProbe.schedule()
-      } else if (!this.backgroundGrace.isForeground()) {
-        if (this.backgroundGrace.isRetainingHostConnection()) {
-          recoveryPresentation.reportActiveRelayFailure(
-            this.logical,
-            this.relayReconnect,
-            state,
-            this.bundle,
-            this.logRelay
-          )
-        } else {
-          this.backgroundGrace.handleStateFailure()
-        }
-      } else {
-        // Why: the direct client enters reconnecting after its first failed
-        // dial and may never publish disconnected while its retry loop lives.
-        recoveryPresentation.reportActiveRelayFailure(
-          this.logical,
-          this.relayReconnect,
-          state,
-          this.bundle,
-          this.logRelay
-        )
-        // Redials keep direct in connecting, which unforced recovery waits out; one timer per outage races them.
-        if (this.logical.getActivePath() !== 'relay') {
-          this.directGrace.arm()
-        }
+      if (state === 'connected' && this.logical.getActivePath() !== 'relay') {
+        // A direct win answers any race intent deferred by cooldown; replaying it would replace a healthy LAN.
+        this.pendingReplace = false
       }
+      handleEndpointState(this.stateContext(), state)
     })
     void this.directGrace.loadLastGoodPath()
     if (this.relayReconnect.needsRecovery(this.logical.getState())) {
@@ -222,6 +201,19 @@ export class MobileEndpointSupervisor {
 
   nudge = (reason: ForegroundNudgeReason): void => this.nudgeRouter.nudge(reason)
 
+  setHeld = (held: boolean): void => this.relayReconnect.setHeld(held)
+
+  demand = (): void => {
+    const now = this.dependencies.now()
+    // Row-level hooks remount on scroll; one demand per base backoff keeps that from spinning dials.
+    if (!this.isActive() || now - this.lastDemandAt < 5_000) {
+      return
+    }
+    if (this.relayReconnect.handleDemand(this.logical)) {
+      this.lastDemandAt = now
+    }
+  }
+
   stop(): void {
     this.stopped = true
     this.replaceQueuedBehindRecovery = false
@@ -230,6 +222,17 @@ export class MobileEndpointSupervisor {
     this.unsubscribeState = null
     this.backgroundGrace.stop()
   }
+
+  private stateContext = (): EndpointStateContext => ({
+    logical: this.logical,
+    relayReconnect: this.relayReconnect,
+    backgroundGrace: this.backgroundGrace,
+    directGrace: this.directGrace,
+    directProbe: this.directProbe,
+    credentialRotator: this.credentialRotator,
+    bundle: this.bundle,
+    logRelay: this.logRelay
+  })
 
   private isActive = (): boolean => !this.stopped && this.backgroundGrace.isActive()
 
@@ -278,10 +281,8 @@ export class MobileEndpointSupervisor {
         // Distinguish expired credentials from missing keychain data in diagnostics.
         relayDiagnosticLog.logRelayCredentialUnavailable(this.logRelay, selection.bundle !== null)
         this.relayReconnect.armCredentialReprobe()
-        if (ownsRecovery) {
-          // Preserve session/intent until credentials return; reprobe will replace without breaking the live session.
-          this.pendingReplace = true
-        }
+        // Preserve session/intent until credentials return; reprobe will replace without breaking the live session.
+        this.pendingReplace ||= ownsRecovery
         return
       }
       const recoveryNeeded =
@@ -306,11 +307,10 @@ export class MobileEndpointSupervisor {
       }
       // Record a dial completing after cleanup without recreating foreground timers.
       const scheduleRetry = (!forceReplacement || ownsRecovery) && this.isActive()
-      this.relayReconnect.registerFailure(dialed.error, scheduleRetry, dialed)
-      recoveryPresentation.clearIfCredentialBlocked(this.logical, this.relayReconnect)
-      if (ownsRecovery) {
-        suspendRelayIfStillConnected(this.relayReconnect, this.logical)
-      }
+      recoveryPresentation.recordFailedDial(this.logical, this.relayReconnect, dialed, {
+        scheduleRetry,
+        suspendActive: ownsRecovery
+      })
     } finally {
       this.operationInFlight = false
       if (forceReplacement && this.relayRotationPending && this.isActive()) {

@@ -54,7 +54,7 @@ export function normalizeHookPayload(
     state.claudeUnconfirmedRestoredStatusPaneKeys.delete(stampedPaneKey)
   }
   const sessions = readPaneSessionContext(state, source, envelope, eventName)
-  const { providerSession, statusAdmissionSession } = sessions
+  const { providerSession, statusAdmissionSession, antigravityTranscriptOrigin } = sessions
   // Before prompt and tool caches: a helper's turn must not reset the root turn's caches either.
   const helper = routeJcodeHelperHook(state, source, envelope, options.bindingStatusByPaneKey)
   if (helper !== undefined) {
@@ -223,19 +223,19 @@ export function normalizeHookPayload(
   if (!turnOrder) {
     return null
   }
-  const promptText = extractedPrompt.text
   const dispatched = normalizeProviderEvent({
     state,
     source,
     eventName: turnOrder.eventName,
     opensTurn: turnOrder.opensTurn,
-    promptText,
+    promptText: extractedPrompt.text,
     paneKey,
     hookPayload: turnOrder.hookPayload,
     envelope: record,
     extractedPrompt,
     previousOpenCodeMainAgent: options.previousOpenCodeMainAgent,
-    hasProviderSession: providerSession !== null
+    hasProviderSession: providerSession !== null,
+    antigravityTranscriptOrigin
   })
   const { providerSessionOnly } = dispatched
   // A transcript session_start carries resume identity while idle; receivers discard the placeholder row.
@@ -270,7 +270,7 @@ export function normalizeHookPayload(
     ...(restoredUnconfirmed ? { restoredUnconfirmed: true } : {}),
     hasExplicitPrompt:
       source === 'amp'
-        ? hasExplicitAmpPrompt(eventName, promptText, hookPayloadRecord)
+        ? hasExplicitAmpPrompt(eventName, extractedPrompt.text, hookPayloadRecord)
           ? true
           : undefined
         : hasExplicitUserPrompt(

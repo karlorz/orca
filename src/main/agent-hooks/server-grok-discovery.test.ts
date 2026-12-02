@@ -9,6 +9,7 @@ import { AgentHookServer } from './server'
 const PANE_KEY = makePaneKey('tab-1', '11111111-1111-4111-8111-111111111111')
 
 beforeEach(() => {
+  vi.stubEnv('GROK_HOME', undefined)
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
 })
 

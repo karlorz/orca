@@ -216,7 +216,7 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerClaude
       (!isGrokAutomationResultPending(original) &&
         ((original.payload.lastAssistantMessage &&
           original.payload.lastAssistantMessageIsToolOutput !== true) ||
-          !hasPendingAgentResultText(source, body)))
+          !hasPendingAgentResultText(source, body, original.payload.state)))
     ) {
       return
     }

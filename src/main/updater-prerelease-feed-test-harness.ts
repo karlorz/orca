@@ -6,7 +6,7 @@ type UpdaterSpy = Mock<(...args: unknown[]) => unknown>
 export type PrereleaseFeedMockFactory = {
   fetchNewerReleaseTagsWithReadiness: (...args: unknown[]) => Promise<unknown>
   fetchNewerForkDesktopReleaseTag: (...args: unknown[]) => Promise<unknown>
-  fetchLatestStableReleaseTag: () => Promise<string | null>
+  fetchLatestStableReleaseTag: () => Promise<{ tag: string | null }>
   getReleaseDownloadUrl: (tag: string) => string
   getReleaseDownloadUrlForFeed: (
     feed: { releaseDownloadBase?: string } | null | undefined,
@@ -47,7 +47,7 @@ export function createPrereleaseFeedMockFactory(
         : result
     },
     fetchNewerForkDesktopReleaseTag: vi.fn(async () => null),
-    fetchLatestStableReleaseTag: async () => latestStable(),
+    fetchLatestStableReleaseTag: async () => ({ tag: latestStable() }),
     getReleaseDownloadUrl: (tag: string) =>
       `https://github.com/stablyai/orca/releases/download/${tag}`,
     getReleaseDownloadUrlForFeed: (
