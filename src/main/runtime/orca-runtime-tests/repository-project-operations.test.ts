@@ -563,9 +563,12 @@ describe('OrcaRuntimeService', () => {
       getProjectHostSetups: () =>
         projectHostSetupProjectionFromRepos(repos as never).setups as never
     }
-    spawnSpy.mockImplementation(async () => {
-      mkdirSync(clonePath, { recursive: true })
-      execFileSync('git', ['init'], { cwd: clonePath, stdio: 'ignore' })
+    spawnSpy.mockImplementation(async (args: string[]) => {
+      if (args[0] === 'clone') {
+        mkdirSync(clonePath, { recursive: true })
+        execFileSync('git', ['init'], { cwd: clonePath, stdio: 'ignore' })
+      }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this fixture only needs a successful gitExec result.
       return { stdout: '', stderr: '' } as never
     })
     const runtime = new OrcaRuntimeService(runtimeStore as never)
