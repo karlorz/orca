@@ -20,6 +20,11 @@ vi.hoisted(() => {
   Object.assign(globalThis, { __DEV__: false })
 })
 vi.mock('react-native', () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: async () => false,
+    addEventListener: () => ({ remove() {} }),
+    announceForAccessibility: vi.fn()
+  },
   ActivityIndicator: 'ActivityIndicator',
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
   Pressable: 'Pressable',
@@ -181,6 +186,9 @@ const AVAILABLE_SNAPSHOT = {
       },
       weekly: null,
       rateLimitResetCredits: { availableCount: 1, nextExpiresAt: null },
+      usageMetadata: {
+        readingAccount: { accountId: 'codex-1', runtime: 'host', wslDistro: null }
+      },
       updatedAt: 100,
       error: null,
       status: 'ok'
@@ -559,3 +567,5 @@ describe('accounts route Codex reset credit', () => {
     act(() => renderer.unmount())
   })
 })
+
+vi.mock('react-native-reanimated', () => import('../test-support/reanimated-host'))

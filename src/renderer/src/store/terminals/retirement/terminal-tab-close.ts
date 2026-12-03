@@ -9,11 +9,8 @@ import { pushClosedTerminalTabSnapshot } from '../tabs/recently-closed-terminal-
 import { pushRecentlyClosedTabKind } from '../../slices/tabs/recently-closed-tabs'
 // Use store-free registry to avoid reentering slice creation through terminal-parked-tab-watchers.
 import { retireParkedTerminalTab } from '@/components/terminal-pane/parking/output-watchers/terminal-parked-watcher-registry'
-import {
-  buildTerminalTabRetirementPlan,
-  markClosedTabSessionsForExplicitResume,
-  removeSleepingAgentSessionsForTab
-} from './terminal-tab-retirement'
+import { buildTerminalTabRetirementPlan } from './terminal-tab-retirement'
+import { retireSleepingSessionsForClosedTab } from './terminal-tab-sleeping-sessions'
 import { captureSleepingSessionsBeforeUserTabClose } from '../terminal-tab-close-sleeping-preserve'
 import type { TerminalSlice, TerminalStoreGet, TerminalStoreSet } from '../terminal-state'
 import { startTerminalTabProviderRetirement } from './terminal-tab-close-providers'
@@ -170,10 +167,7 @@ export function createTerminalTabCloseActions(
             tabId
           )
           const nextSleepingAgentSessionsByPaneKey = retiresSession
-            ? removeSleepingAgentSessionsForTab(
-                markClosedTabSessionsForExplicitResume(s.sleepingAgentSessionsByPaneKey, tabId),
-                tabId
-              )
+            ? retireSleepingSessionsForClosedTab(s.sleepingAgentSessionsByPaneKey, tabId)
             : s.sleepingAgentSessionsByPaneKey
           const nextPendingStartupByTabId = omitAddressedByTabId(s.pendingStartupByTabId)
           const nextAutomaticAgentResumeClaimsByTabId = omitByTabId(
@@ -230,6 +224,9 @@ export function createTerminalTabCloseActions(
             deferredSshSessionIdsByTabId: nextDeferredSshSessionIdsByTabId,
             pendingReconnectPtyIdByTabId: nextPendingReconnectPtyIdByTabId,
             runtimePaneTitlesByTabId: nextRuntimePaneTitlesByTabId,
+            runtimePaneTitleAuthoritativeRevisionByTabId: omitByTabId(
+              s.runtimePaneTitleAuthoritativeRevisionByTabId
+            ),
             ...(nextUnverifiedPtyLossTabIds !== s.unverifiedPtyLossTabIds
               ? { unverifiedPtyLossTabIds: nextUnverifiedPtyLossTabIds }
               : {}),

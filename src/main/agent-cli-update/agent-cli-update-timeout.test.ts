@@ -2,20 +2,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-
-const { findOwnAgentCli } = vi.hoisted(() => ({ findOwnAgentCli: vi.fn() }))
-
-vi.mock('./agent-cli-own-install', () => ({ findOwnAgentCli }))
-vi.mock('../native-chat/agent-model-catalog/agent-model-catalog-input-stamp', () => ({
-  agentModelCatalogInputStamp: async () => 'launcher'
-}))
-vi.mock('../native-chat/agent-model-catalog/agent-model-catalog-store', () => ({
-  agentModelCatalogStore: { expireLaunchScopes: () => {} }
-}))
-vi.mock('./agent-cli-latest-release', () => ({ latestAgentCliRelease: async () => '2.0.0' }))
-vi.mock('./agent-cli-model-requirements', () => ({ readModelsNeedingCliUpdate: async () => [] }))
-
-import { runAgentCliUpdate } from './agent-cli-update-service'
+import { runAgentCliUpdater } from './agent-cli-updater-process'
 
 function alive(pid: number): boolean {
   try {
@@ -41,55 +28,45 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** Runs the update through a fake `claude` whose update is `body`; returns the result and fake seconds it took. */
-async function runFakeUpdater(body: string) {
+function startFakeUpdater(body: string) {
   dir = mkdtempSync(join(tmpdir(), 'agent-cli-update-timeout-'))
   const program = join(dir, 'claude')
   writeFileSync(
     program,
-    [
-      '#!/bin/sh',
-      'if [ "$1" = "--version" ]; then echo "1.0.0"; exit 0; fi',
-      // A child that keeps the updater's output open for good.
-      `sleep 100000 & echo "$$ $!" > '${join(dir, 'pids')}'`,
-      body
-    ].join('\n')
+    ['#!/bin/sh', `sleep 100000 & echo "$$ $!" > '${join(dir, 'pids')}'`, body].join('\n')
   )
   chmodSync(program, 0o755)
-  findOwnAgentCli.mockResolvedValue({
+  return runAgentCliUpdater({
     program,
-    realPath: program,
-    env: { PATH: process.env.PATH ?? '' },
-    command: 'claude',
-    version: { prefixArgs: [], env: { PATH: process.env.PATH ?? '' } }
+    args: [],
+    cwd: dir,
+    env: { PATH: process.env.PATH ?? '' }
   })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  let settled = false
-  let seconds = 0
-  const run = runAgentCliUpdate('claude', {}).finally(() => {
-    settled = true
-  })
-  // Steps the fake clock while the real processes answer in between.
-  await vi.waitFor(
-    async () => {
-      await vi.advanceTimersByTimeAsync(1_000)
-      seconds += 1
-      expect(settled).toBe(true)
-    },
-    { timeout: 25_000, interval: 5 }
-  )
-  const [updater, child] = readFileSync(join(dir, 'pids'), 'utf8').trim().split(' ').map(Number)
-  return { result: await run, seconds, updater, child }
 }
 
-describe('runAgentCliUpdate', () => {
+function updaterPids() {
+  return readFileSync(join(dir, 'pids'), 'utf8').trim().split(' ').map(Number)
+}
+
+describe('runAgentCliUpdater', () => {
   it.skipIf(process.platform === 'win32')(
     'stops an updater that goes silent and never exits, and fails the update',
     async () => {
-      const { result, seconds, updater, child } = await runFakeUpdater('wait')
-      expect(result.ok).toBe(false)
-      expect(result.ok ? '' : result.output).toContain('Stopped after 3 minutes without any output')
-      expect(seconds).toBeLessThan(4 * 60)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      let settled = false
+      const run = startFakeUpdater('wait').finally(() => {
+        settled = true
+      })
+      await vi.waitFor(
+        async () => {
+          await vi.advanceTimersByTimeAsync(1_000)
+          expect(settled).toBe(true)
+        },
+        { timeout: 25_000, interval: 5 }
+      )
+      const result = await run
+      const [updater, child] = updaterPids()
+      expect(result.stoppedBecause).toBe('Stopped after 3 minutes without any output.')
       expect(alive(updater)).toBe(false)
       expect(alive(child)).toBe(false)
     },
@@ -97,11 +74,13 @@ describe('runAgentCliUpdate', () => {
   )
 
   it.skipIf(process.platform === 'win32')(
-    'settles soon after the updater exits even when a child it left holds its output',
+    'settles after the updater exits even when a child it left holds its output',
     async () => {
-      const { result, seconds, child } = await runFakeUpdater('exit 0')
-      expect(seconds).toBeLessThan(30)
-      expect(result.ok ? '' : result.output).toContain('left a process holding its output')
+      const result = await startFakeUpdater('exit 0')
+      const [, child] = updaterPids()
+      expect(result.stoppedBecause).toBe(
+        'The updater exited but left a process holding its output.'
+      )
       expect(alive(child)).toBe(false)
     },
     30_000

@@ -1,5 +1,5 @@
+import { recordFailedAutomationLaunch } from './dispatch/record-failed-automation-launch'
 import { createAutomationRunResultCapture } from './automation-run-result-capture'
-import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
 import type { AutomationServiceOptions } from './automation-service-options'
 import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
 import type { Store } from '../persistence/loading-store/store'
@@ -21,6 +21,11 @@ import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-seri
 import { createCoalescingKeyedRunner } from '../../shared/concurrency/coalescing-keyed-runner'
 import { clearAutomationDispatchTokens } from './ownership/dispatch-tokens'
 import { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
+import {
+  holdRestartCatchUp,
+  settleRestartCatchUp,
+  type RestartCatchUp
+} from './dispatch/automation-restart-catch-up'
 import { createAutomationRunWriter, type AutomationRunWriter } from './run-history/run-writer'
 import { reportAutomationScheduleDrift } from './dispatch/schedule-drift-report'
 import {
@@ -59,6 +64,9 @@ export class AutomationService {
   private readonly terminalLauncher: Launch.AutomationTerminalLauncher | null
   private readonly botDispatcher: Launch.AutomationBotLauncher | null
   private readonly onRunRefused: ((automation: Automation, error: string) => void) | null
+  private readonly onRunNotLaunched: ((automation: Automation) => void) | null
+  /** Settled by the first admitted pass: held rows rerun within Grace, stranded owners hear of it. */
+  private restartCatchUp: RestartCatchUp | null = null
   private readonly chatDispatcher: Launch.AutomationLauncher | null
   private readonly automationLanes = new Map<string, Promise<void>>()
   /** Shares this service's lanes and tick; `drain` closes unused completed run terminals. */
@@ -84,6 +92,7 @@ export class AutomationService {
     this.terminalLauncher = opts.terminalLauncher ?? null
     this.botDispatcher = opts.botDispatcher ?? null
     this.onRunRefused = opts.onRunRefused ?? null
+    this.onRunNotLaunched = opts.onRunNotLaunched ?? null
     this.chatDispatcher = opts.chatDispatcher ?? null
     this.publish = opts.onAutomationsChanged ?? null
     this.runs = createAutomationRunWriter(store, this.publish)
@@ -114,8 +123,10 @@ export class AutomationService {
       void this.evaluateDueRuns()
       void this.runTerminalRetention?.sweep()
     }, this.tickMs)
+    const { reconciled, catchUp } = holdRestartCatchUp(this.store, Boolean(this.completionWatcher))
+    this.restartCatchUp = catchUp
     // Settles unclaimed pending rows before catch-up could claim one again.
-    this.completionWatcher?.reconcileRetainedRuns(this.store.listAutomationRuns())
+    this.completionWatcher?.reconcileRetainedRuns(reconciled)
     reportAutomationScheduleDrift(this.store.listAutomations())
     if (this.availableLauncher()) {
       void this.evaluateDueRuns()
@@ -159,21 +170,18 @@ export class AutomationService {
       await afterCreate?.()
       await this.requestDispatch(automation, run, target, generation)
     })()
-      .catch((error: unknown) => this.recordFailedLaunch(run, generation, error))
+      .catch((error: unknown) =>
+        recordFailedAutomationLaunch({
+          store: this.store,
+          run,
+          error,
+          active: !this.stopped && generation === this.dispatchGeneration,
+          markDispatchResult: (result) => this.markDispatchResult(result)
+        })
+      )
       .catch((writeError: unknown) =>
         console.error('[automations] could not record a failed launch', writeError)
       )
-  }
-
-  /** Only an unlaunched run of this generation fails; a flush error after launch is not a launch failure. */
-  private async recordFailedLaunch(run: AutomationRun, generation: number, error: unknown) {
-    const current = this.store.listAutomationRuns(run.automationId).find((r) => r.id === run.id)
-    const unlaunched = current?.status === 'pending' || current?.status === 'dispatching'
-    const active = !this.stopped && generation === this.dispatchGeneration
-    if (unlaunched && active && !(error instanceof AutomationDispatchCancelledError)) {
-      const message = error instanceof Error ? error.message : String(error)
-      await this.markDispatchResult({ runId: run.id, status: 'dispatch_failed', error: message })
-    }
   }
 
   /** One run per source event; null when the automation no longer takes it (removed, paused, trigger gone). */
@@ -183,13 +191,9 @@ export class AutomationService {
 
   async recordRefusedRun(automationId: string): Promise<void> {
     const automation = this.store.listAutomations().find((entry) => entry.id === automationId)
+    const { store, runs, allowRemoteHostScheduling } = this
     if (automation) {
-      await recordRefusedAutomationRun({
-        store: this.store,
-        runs: this.runs,
-        automation,
-        allowRemoteHostScheduling: this.allowRemoteHostScheduling
-      })
+      await recordRefusedAutomationRun({ store, runs, automation, allowRemoteHostScheduling })
     }
   }
 
@@ -201,7 +205,11 @@ export class AutomationService {
   }
 
   async markDispatchResult(result: AutomationDispatchResult): Promise<AutomationRun> {
-    let run = await this.runs.updateRun(result)
+    const outcome = await this.runs.commitRun(result)
+    let run = outcome.run
+    if (!outcome.committed) {
+      return run
+    }
     clearAutomationDispatchTokens(run.automationId, run.id)
     if (!isFinalAutomationRunStatus(run.status)) {
       if (run.status === 'dispatched') {
@@ -216,13 +224,8 @@ export class AutomationService {
     if (run.usage) {
       return run
     }
-    return await writeAutomationRunUsage({
-      store: this.store,
-      runs: this.runs,
-      run,
-      claudeUsage: this.claudeUsage,
-      codexUsage: this.codexUsage
-    })
+    const { store, runs, claudeUsage, codexUsage } = this
+    return await writeAutomationRunUsage({ store, runs, run, claudeUsage, codexUsage })
   }
 
   /** A tick during a pass queues one more pass at that tick's time; later ticks replace it, so a pass spanning two or more ticks catches up only the newest one. */
@@ -237,13 +240,18 @@ export class AutomationService {
       if (this.availableLauncher()) {
         this.completionWatcher?.markTerminalSurfaceReady()
       }
-      await runDueAutomations({
+      const pass = {
         ctx: this.triggerRunContext(this.wakeGate.takeDelayMs(now, this.tickMs)),
         now,
         isActive: () => !this.stopped && generation === this.dispatchGeneration,
-        captureTarget: (listed) =>
-          captureLegacyRunTarget(this.store, listed, this.allowRemoteHostScheduling)
-      })
+        captureTarget: (listed: Automation) =>
+          captureLegacyRunTarget(this.store, listed, this.allowRemoteHostScheduling),
+        alert: (automation: Automation) => this.onRunNotLaunched?.(automation)
+      }
+      const catchUp = this.restartCatchUp
+      this.restartCatchUp = null
+      await settleRestartCatchUp(catchUp, pass)
+      await runDueAutomations(pass)
     }).catch((error: unknown) => console.error('[automations] scheduler pass failed', error))
   }
 
@@ -255,13 +263,14 @@ export class AutomationService {
       runs: this.runs,
       wakeGateDelayMs,
       inLane: (automationId, operation) => this.runInAutomationLane(automationId, operation),
-      describeRefusal: (target) => {
-        const canDispatch = canDispatchTo(
-          { repo: Boolean(this.availableLauncher()), bot: Boolean(this.botDispatcher) },
-          target
-        )
-        return describeScheduledTickRefusal(this.store, { target, canDispatch })
-      },
+      describeRefusal: (target) =>
+        describeScheduledTickRefusal(this.store, {
+          target,
+          canDispatch: canDispatchTo(
+            { repo: Boolean(this.availableLauncher()), bot: Boolean(this.botDispatcher) },
+            target
+          )
+        }),
       resolveTarget: (automation) => this.resolveTarget(automation),
       dispatch: (automation, run, target) =>
         this.requestDispatch(automation, run, target, generation),
@@ -306,6 +315,7 @@ export class AutomationService {
             this.allowRemoteHostScheduling || this.availableLauncher() ? this.chatDispatcher : null,
           resolveTarget: (current) => this.resolveTarget(current),
           ...(this.onRunRefused ? { onRunRefused: this.onRunRefused } : {}),
+          onLaunchTimedOut: () => this.onRunNotLaunched?.(automation),
           runPrecheck: () => this.runPrecheck(automation.id, run.id),
           markDispatchResult: (result) => this.markDispatchResult(result),
           watchRun: (dispatched) => this.completionWatcher?.watch(dispatched)

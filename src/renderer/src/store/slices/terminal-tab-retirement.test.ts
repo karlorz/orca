@@ -7,10 +7,12 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 import {
   buildTerminalTabRetirementPlan,
   buildTerminalTabRetirementPlans,
-  isTerminalTabPresent,
+  isTerminalTabPresent
+} from '../terminals/retirement/terminal-tab-retirement'
+import {
   markClosedTabSessionsForExplicitResume,
   removeSleepingAgentSessionsForTab
-} from '../terminals/retirement/terminal-tab-retirement'
+} from '../terminals/retirement/terminal-tab-sleeping-sessions'
 
 type RetirementState = Parameters<typeof buildTerminalTabRetirementPlan>[0]
 

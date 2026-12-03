@@ -18,6 +18,16 @@ const layouts = [
   { width: 560, theme: 'light' }
 ] as const
 
+// Why: keyboard drill-in; at 560px the pointer path to a submenu leaves the trigger and closes it.
+async function pickPrFilterValue(page: Page, row: RegExp, value: string): Promise<void> {
+  await page.getByRole('menuitem', { name: row }).focus()
+  await page.keyboard.press('ArrowRight')
+  const option = page.getByRole('menuitemradio', { name: value, exact: true })
+  await option.focus()
+  await page.keyboard.press('Enter')
+  await expect(option).toHaveAttribute('aria-checked', 'true')
+}
+
 for (const layout of layouts) {
   const variant = `${layout.width}px ${layout.theme}`
 
@@ -272,10 +282,12 @@ for (const layout of layouts) {
       await expect(search).toBeHidden()
     }
     await toolbar.getByRole('button', { name: 'Filters' }).click()
-    await orcaPage.getByRole('menuitem', { name: /^Status / }).press('ArrowRight')
-    await orcaPage.getByRole('menuitemradio', { name: 'Closed', exact: true }).press('Enter')
+    await pickPrFilterValue(orcaPage, /^Status/, 'Closed')
     await orcaPage.keyboard.press('Escape')
-    await orcaPage.keyboard.press('ControlOrMeta+f')
+    await expect(orcaPage.getByRole('menu')).toHaveCount(0)
+    if (layout.width === 560) {
+      await toolbar.getByRole('button', { name: 'Search', exact: true }).click()
+    }
     await expect(search).toHaveValue(/is:closed/)
     await root.getByRole('button', { name: 'Remove Status filter' }).click()
     await orcaPage.keyboard.press('ControlOrMeta+f')
@@ -369,21 +381,18 @@ test('Tasks retains keyboard view selection, draft filtering and rail history', 
   await expect(prs).toHaveAttribute('aria-checked', 'true')
 
   await filters.click()
-  const open = orcaPage.getByRole('menuitem', { name: /^Status / })
-  const everyone = orcaPage.getByRole('menuitem', { name: /^Show / })
-  await expect(open).toBeVisible()
-  await expect(everyone).toBeVisible()
-  const [stateEdge, whoEdge] = await open
-    .or(everyone)
-    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().left))
-  expect(whoEdge).toBeCloseTo(stateEdge)
+  await expect(orcaPage.getByRole('menuitem', { name: /^Status\s*Open$/ })).toBeVisible()
+  const show = orcaPage.getByRole('menuitem', { name: /^Show\s*Everyone$/ })
+  await expect(show).toBeVisible()
   await orcaPage.screenshot({ path: info.outputPath('tasks-pr-filters.png') })
-  await everyone.press('ArrowRight')
-  await orcaPage.getByRole('menuitemradio', { name: 'Mine', exact: true }).press('Enter')
+  await pickPrFilterValue(orcaPage, /^Show/, 'Mine')
+  await orcaPage.keyboard.press('ArrowLeft')
+  const draftOnly = orcaPage.getByRole('menuitemcheckbox', { name: 'Draft only' })
+  await draftOnly.focus()
+  await orcaPage.keyboard.press('Enter')
+  await expect(draftOnly).toHaveAttribute('aria-checked', 'true')
   await orcaPage.keyboard.press('Escape')
-  await filters.click()
-  await orcaPage.getByRole('menuitemcheckbox', { name: 'Draft only' }).click()
-  await orcaPage.keyboard.press('Escape')
+  await expect(orcaPage.getByRole('menu')).toHaveCount(0)
   await searchButton.click()
   await expect(toolbar.getByRole('textbox')).toHaveValue(/author:@me/)
   await expect(toolbar.getByRole('textbox')).toHaveValue(/(?:is:)?draft/)

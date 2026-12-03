@@ -263,10 +263,7 @@ describe('codex structured launch resolution', () => {
       'auto',
       { approvalPolicy: 'on-request', sandbox: 'workspace-write', approvalsReviewer: 'auto_review' }
     ],
-    [
-      'full-access',
-      { approvalPolicy: 'never', sandbox: 'danger-full-access', approvalsReviewer: 'user' }
-    ]
+    ['full-access', { approvalPolicy: 'never', sandbox: 'danger-full-access' }]
   ] as const)('opens a %s chat with its thread policy', async (permissionMode, policy) => {
     const launch = await resolverFor(record())({
       identity: IDENTITY,

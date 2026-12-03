@@ -280,6 +280,8 @@ export const GROK_ACP_DIALECT: AcpDialect = {
   skillPath: grokSkillPath,
   subagentStop: grokSubagentStop,
   backgroundTaskStop: grokBackgroundTaskStop,
+  // Grok queues its own task-completed turn when a background task finishes.
+  wakesOnBackgroundExit: true,
   injectedPromptIdentity: true,
   toolName: (update) => {
     const parsed = toolMetaSchema.safeParse(update._meta)

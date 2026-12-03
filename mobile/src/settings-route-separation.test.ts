@@ -222,3 +222,5 @@ describe('Root Settings -> Voice and Plugins separation', () => {
     expect(labels).not.toContain('Pet Speech')
   })
 })
+
+vi.mock('react-native-reanimated', () => import('./test-support/reanimated-host'))

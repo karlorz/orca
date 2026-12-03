@@ -10,6 +10,11 @@ vi.hoisted(() => {
   Object.assign(globalThis, { __DEV__: false })
 })
 vi.mock('react-native', () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: async () => false,
+    addEventListener: () => ({ remove() {} }),
+    announceForAccessibility: vi.fn()
+  },
   View: 'View',
   Text: 'Text',
   Pressable: 'Pressable',
@@ -32,7 +37,11 @@ vi.mock('react-native-safe-area-context', () => ({
 vi.mock('expo-router', () => ({
   useFocusEffect: (callback: () => void) => useEffect(callback, [callback])
 }))
-vi.mock('lucide-react-native', () => ({ ChevronLeft: 'Icon', ChevronRight: 'Icon' }))
+vi.mock('lucide-react-native', () => ({
+  ChevronLeft: 'Icon',
+  ChevronRight: 'Icon',
+  ChevronsUpDown: 'Icon'
+}))
 vi.mock('../components/bottom-drawer/BottomDrawer', () => ({ BottomDrawer: () => null }))
 vi.mock('../components/controls/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
 vi.mock('../components/list/SwipeRowActions', () => ({ SwipeRowActions: 'SwipeRowActions' }))
@@ -263,3 +272,10 @@ describe('shared settings screen state', () => {
     expect(JSON.stringify(renderer.toJSON())).toContain('Could not load notification settings')
   })
 })
+
+vi.mock('react-native-reanimated', () => import('../test-support/reanimated-host'))
+
+vi.mock('expo-localization', () => ({
+  getLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }],
+  useLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }]
+}))

@@ -77,7 +77,7 @@ describe('rpc wrappers', () => {
     }
     const client = clientWith([ok(setup)])
     await expect(fetchDictationSetup(client)).resolves.toEqual(setup)
-    expect(client.calls[0]).toEqual({ method: 'speech.models.list', params: null })
+    expect(client.calls[0]).toEqual({ method: 'speech.models.list', params: { locale: 'en-US' } })
   })
 
   it('retries the idempotent setup read once after logical-client cutover', async () => {
@@ -96,8 +96,8 @@ describe('rpc wrappers', () => {
 
     await expect(fetchDictationSetup({ sendRequest })).resolves.toEqual(setup)
     expect(sendRequest).toHaveBeenCalledTimes(2)
-    expect(sendRequest).toHaveBeenNthCalledWith(1, 'speech.models.list', null)
-    expect(sendRequest).toHaveBeenNthCalledWith(2, 'speech.models.list', null)
+    expect(sendRequest).toHaveBeenNthCalledWith(1, 'speech.models.list', { locale: 'en-US' })
+    expect(sendRequest).toHaveBeenNthCalledWith(2, 'speech.models.list', { locale: 'en-US' })
   })
 
   it('does not retry unrelated setup-read failures', async () => {
@@ -124,7 +124,10 @@ describe('rpc wrappers', () => {
     }
     const client = clientWith([ok(setup)])
     await expect(deleteDictationModel(client, 'm1')).resolves.toEqual(setup)
-    expect(client.calls[0]).toEqual({ method: 'speech.models.delete', params: { modelId: 'm1' } })
+    expect(client.calls[0]).toEqual({
+      method: 'speech.models.delete',
+      params: { modelId: 'm1', locale: 'en-US' }
+    })
   })
 
   it('sets config', async () => {
@@ -142,7 +145,7 @@ describe('rpc wrappers', () => {
     )
     expect(client.calls[0]).toEqual({
       method: 'speech.dictation.setup',
-      params: { enabled: true, modelId: 'm1' }
+      params: { enabled: true, modelId: 'm1', locale: 'en-US' }
     })
   })
 
@@ -163,7 +166,7 @@ describe('rpc wrappers', () => {
     await expect(setDictationConfig(client, { useMacSpeech: true })).resolves.toEqual(setup)
     expect(client.calls[0]).toEqual({
       method: 'speech.dictation.setup',
-      params: { useMacSpeech: true, modelId: MAC_SYSTEM_SPEECH_MODEL_ID }
+      params: { useMacSpeech: true, modelId: MAC_SYSTEM_SPEECH_MODEL_ID, locale: 'en-US' }
     })
   })
 
@@ -337,3 +340,8 @@ describe('state helpers', () => {
     ).toBe(false)
   })
 })
+
+vi.mock('expo-localization', () => ({
+  getLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }],
+  useLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }]
+}))

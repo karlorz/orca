@@ -33,15 +33,10 @@ import {
   sendPreparation,
   structuredAgentSessionSendBlock
 } from './structured-agent-session-send-preparation'
-import {
-  cancelPlan,
-  sendPlan,
-  setOptionPlan,
-  type MutationPlan
-} from './structured-agent-session-mutation-plans'
+import { cancelPlan, sendPlan, setOptionPlan } from './structured-agent-session-mutation-plans'
 import { promptPlan } from './structured-agent-session-prompt-plan'
 import { noteBackgroundStopRequested } from '../termination/background-stop-requests'
-import { agentSessionMutationAdmitsNow } from './structured-agent-session-mutation-admits-now'
+import { abortProviderWaitForStop } from './structured-agent-session-stop-wait-abort'
 import {
   admitStructuredAgentSessionSend,
   type StructuredSendAdmissionParams
@@ -80,8 +75,13 @@ export function sendStructuredAgentSessionTurn(
     beforePromptWrite?: () => void
     expectedControlTarget?: AgentSessionControlTarget
     beforeRun?: () => void | Promise<void>
+    /** The journal has the message: called as soon as its admission commits. */
+    admitted?: () => void
   } & Parameters<typeof sendTellingAdmitted>[2] &
-    Pick<StructuredSendAdmissionParams, 'expectedContinuationLaunch'>,
+    Pick<
+      StructuredSendAdmissionParams,
+      'expectedContinuationLaunch' | 'expectedEpoch' | 'admitting'
+    >,
   arrival?: Parameters<typeof sendPreparation>[2]
 ): Promise<AgentSessionMutationResult<AgentSessionSendResult>> {
   const plan = sendPlan(params)
@@ -112,7 +112,9 @@ export function sendStructuredAgentSessionTurn(
             const sent = await sendTellingAdmitted(context.deps, record, params, ctx, () =>
               admitStructuredAgentSessionSend(context, ctx, params)
             )
-            if (!sent.ok) {
+            if (sent.ok) {
+              params.admitted?.()
+            } else {
               forgetNativeChatPrompt(ctx.journal, params.envelope.clientOperationId)
             }
             return sent
@@ -197,28 +199,6 @@ export function cancelStructuredAgentSessionTurn(
         )
       : stop().then(({ outcome }) => outcome)
   )
-}
-
-/** Abort unnamed Stop’s startup waits immediately; named stale turns must leave newer starts alone. */
-function abortProviderWaitForStop(
-  context: StructuredAgentSessionMutationContext,
-  caller: StructuredAgentSessionCaller,
-  envelope: AgentSessionMutationEnvelope,
-  plan: MutationPlan<AgentSessionCancelResult>
-): { reached: boolean; handedOver: boolean } | null {
-  const { store } = context.deps
-  if (
-    !agentSessionMutationAdmitsNow({
-      store,
-      callerKey: caller.callerKey,
-      envelope,
-      plan,
-      now: context.now
-    })
-  ) {
-    return null
-  }
-  return context.acquireAborts.abort(envelope.sessionId, 'stopped while starting')
 }
 
 export function respondToStructuredAgentSessionPrompt(

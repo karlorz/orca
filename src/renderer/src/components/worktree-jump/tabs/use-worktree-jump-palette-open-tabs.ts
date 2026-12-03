@@ -29,6 +29,7 @@ import {
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePaletteLiveTitleUpdates } from './use-palette-live-title-updates'
 
 const EMPTY_BROWSER_PAGE_ENTRIES: SearchableBrowserPage[] = []
 const EMPTY_SIMULATOR_TAB_ENTRIES: SearchableSimulatorTab[] = []
@@ -73,6 +74,7 @@ export function useWorktreeJumpPaletteOpenTabs({
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
   const chatNames = useStructuredChatTabNames()
+  const liveTitleUpdates = usePaletteLiveTitleUpdates(paletteStatusInputsActive)
   const browserPageEntries = useMemo<SearchableBrowserPage[]>(() => {
     if (!paletteStatusInputsActive) {
       return EMPTY_BROWSER_PAGE_ENTRIES
@@ -165,32 +167,35 @@ export function useWorktreeJumpPaletteOpenTabs({
     if (!buildWorkspaceTabEntries) {
       return EMPTY_WORKSPACE_TAB_ENTRIES
     }
-    return buildWorkspaceTabEntries({
-      worktrees: browserSortedWorktrees,
-      ownershipWorktrees: workspaces,
-      repoMap,
-      repoMapByHostIdentity: repoByHostIdentity,
-      worktreeOrder,
-      unifiedTabsByWorktree,
-      tabsByWorktree,
-      openFiles,
-      agentStatusByPaneKey,
-      sleepingAgentSessionsByPaneKey,
-      activeGroupIdByWorktree,
-      groupsByWorktree,
-      activeWorktreeId,
-      activeWorkspaceExecutionHostId,
-      activeTabType,
-      activeTabId,
-      activeTabIdByWorktree,
-      activeFileId,
-      activeFileIdByWorktree,
-      activeTabTypeByWorktree,
-      generatedTitlesEnabled: settings?.tabAutoGenerateTitle === true,
-      chatNames,
-      terminalLayoutsByTabId,
-      paneForegroundAgentByPaneKey
-    })
+    return buildWorkspaceTabEntries(
+      {
+        worktrees: browserSortedWorktrees,
+        ownershipWorktrees: workspaces,
+        repoMap,
+        repoMapByHostIdentity: repoByHostIdentity,
+        worktreeOrder,
+        unifiedTabsByWorktree,
+        tabsByWorktree,
+        openFiles,
+        agentStatusByPaneKey,
+        sleepingAgentSessionsByPaneKey,
+        activeGroupIdByWorktree,
+        groupsByWorktree,
+        activeWorktreeId,
+        activeWorkspaceExecutionHostId,
+        activeTabType,
+        activeTabId,
+        activeTabIdByWorktree,
+        activeFileId,
+        activeFileIdByWorktree,
+        activeTabTypeByWorktree,
+        generatedTitlesEnabled: settings?.tabAutoGenerateTitle === true,
+        chatNames,
+        terminalLayoutsByTabId,
+        paneForegroundAgentByPaneKey
+      },
+      liveTitleUpdates.dirtyWorktrees
+    )
   }, [
     buildWorkspaceTabEntries,
     activeFileId,
@@ -216,7 +221,8 @@ export function useWorktreeJumpPaletteOpenTabs({
     tabsByWorktree,
     terminalLayoutsByTabId,
     unifiedTabsByWorktree,
-    worktreeOrder
+    worktreeOrder,
+    liveTitleUpdates.dirtyWorktrees
   ])
   const workspaceTabMatches = useMemo(
     () =>

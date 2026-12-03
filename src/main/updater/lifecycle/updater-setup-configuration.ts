@@ -5,6 +5,16 @@ import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 
 export abstract class UpdaterSetupConfiguration extends UpdaterDownloadInstall {
   applyAutomaticUpdatesSetting(): void {
+    if (!this.areBackgroundUpdateChecksEnabled()) {
+      this.clearAutomaticUpdateTimers()
+      return
+    }
+    if (this.autoUpdaterInitialized) {
+      this.armAutomaticUpdateSchedules()
+    }
+    if (!this.isAutomaticDownloadAndInstallEnabled()) {
+      return
+    }
     if (this.currentStatus.state === 'downloaded' && !this.currentStatus.installing) {
       this.publishDownloadStatus(this.currentStatus)
     } else {
@@ -31,6 +41,7 @@ export abstract class UpdaterSetupConfiguration extends UpdaterDownloadInstall {
     this.getTeamUpdatePolicy = opts?.getTeamUpdatePolicy ?? null
     this.teamRestartOptions = opts?.teamRestart
     this.getUpdateDelayDays = opts?.getUpdateDelayDays ?? null
+    this.getAutomaticUpdateMode = opts?.getAutomaticUpdateMode ?? null
     this.getAutomaticUpdates = opts?.getAutomaticUpdates ?? null
     this.updateInstallMode = opts?.installMode ?? 'interactive'
     this.lastInstallDeferralVersion = { download: null, install: null }

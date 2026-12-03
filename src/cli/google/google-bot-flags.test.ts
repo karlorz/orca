@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { GOOGLE_BOT_ACCOUNTS_RUNTIME_CAPABILITY } from '../../shared/google/google-connect-types'
 import type { HandlerContext } from '../dispatch/dispatch'
@@ -44,6 +44,12 @@ function run(
 }
 
 describe('orca google bot', () => {
+  beforeEach(() => {
+    vi.stubEnv('ORCA_BOT_TOOLS_TOKEN', undefined)
+    vi.stubEnv('ORCA_AGENT_SESSION_ID', undefined)
+  })
+  afterEach(() => vi.unstubAllEnvs())
+
   it('sends --accounts as a list with Google on, and --on/--off without one', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     const accounts = run({ accounts: ' Me@Work.com,me@gmail.com,me@work.com ' })

@@ -6,7 +6,6 @@ import {
   nativeWindowsMarkerMissing,
   usesNativeWindowsRemoval
 } from '../../../git/worktrees/removal/windows-worktree-removal'
-import { pruneGitWorktrees } from '../../../git/worktrees/removal/worktree-prune-guard'
 import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
 import type { ArchiveHookOverride } from '../../../../shared/worktree/removal/archive-hook-removal-gate'
 import { gateWorktreeRemovalOnArchiveHook } from '../../../workspaces/removal/worktree-archive-hook-gate'
@@ -38,6 +37,7 @@ import {
   waitForPendingWorktreeRemoval,
   waitForWorktreeRemovalAcceptance
 } from '../../../workspaces/removal/worktree-background-removal'
+import { dropMissingRegistration, trackTrashedCheckout } from './runtime-trashed-checkout-tracker'
 import { runSerializedWorktreeRemovalAcceptance } from '../../../workspaces/removal/worktree-removal-acceptance-queue'
 
 /** Runs after the previous same-repo removal was accepted; see runSerializedWorktreeRemovalAcceptance. */
@@ -136,12 +136,10 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
     try {
       if (args.gcAcceptance) {
         await assertRegisteredGcWorktreeRemoval({
-          examined: args.gcAcceptance.examined,
+          ...args.gcAcceptance,
           repoPath: repo.path,
           localOptions,
-          hasLocalOptions: args.hasLocalOptions,
-          readAttached: args.gcAcceptance.readAttached,
-          readProcessCwds: args.gcAcceptance.readProcessCwds
+          hasLocalOptions: args.hasLocalOptions
         })
       }
       await args.stopPtys()
@@ -172,7 +170,7 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
         guard.markerOptions
       )
     if (!background) {
-      const result = await runFinish()
+      const { result } = await runFinish()
       args.publish()
       return { ...result, ...acceptedFields }
     }
@@ -188,8 +186,10 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
         force: args.force
       },
       run: async (stopSignal) => {
-        const result = await runFinish(stopSignal)
-        args.onRemoved()
+        const { result, notifyRemoved } = await runFinish(stopSignal)
+        if (notifyRemoved) {
+          args.onRemoved()
+        }
         return result
       },
       publish: () => args.publish(),
@@ -222,7 +222,7 @@ export async function finishRuntimeLocalWorktreeRemoval(
   checkoutDeleteSignal?: AbortSignal,
   beforeCheckoutDelete?: () => Promise<void>,
   markerOptions: { expectedMarker?: string; forbidAnyMarker?: boolean } = {}
-): Promise<RemoveWorktreeResult> {
+): Promise<{ result: RemoveWorktreeResult; notifyRemoved: boolean }> {
   const { repo, localOptions } = args
   const canonicalPath = refreshed.path
   const native = usesNativeWindowsRemoval(canonicalPath, localOptions)
@@ -230,6 +230,7 @@ export async function finishRuntimeLocalWorktreeRemoval(
     markerOptions.expectedMarker !== undefined || markerOptions.forbidAnyMarker === true
   let removalResult: RemoveWorktreeResult | undefined
   let completed = false
+  let skipPurge = false
   try {
     try {
       removalResult = args.preserveBranchHead(
@@ -248,6 +249,13 @@ export async function finishRuntimeLocalWorktreeRemoval(
       if (error instanceof CheckoutIdentityRefusal || native) {
         throw error
       }
+      const { onTrashed, checkReplacedAfterTrash } = trackTrashedCheckout({
+        worktreeId: args.target.id,
+        repoPath: repo.path,
+        worktreePath: canonicalPath,
+        localOptions,
+        signal: checkoutDeleteSignal
+      })
       const recovered = await recoverPartialLocalWorktreeRemoval({
         error,
         force: args.force,
@@ -258,6 +266,7 @@ export async function finishRuntimeLocalWorktreeRemoval(
         deleteBranch: args.deleteBranch,
         closeWatcher: args.closeWatchers,
         signal: checkoutDeleteSignal,
+        onTrashed,
         ...markerOptions,
         ...(!hasInlineGuard && beforeCheckoutDelete
           ? { beforeLeftoverDelete: beforeCheckoutDelete }
@@ -265,6 +274,7 @@ export async function finishRuntimeLocalWorktreeRemoval(
       })
       if (recovered) {
         removalResult = recovered
+        skipPurge = await checkReplacedAfterTrash()
         completed = true
       } else if (isOrphanedWorktreeError(error)) {
         await beforeCheckoutDelete?.()
@@ -274,13 +284,17 @@ export async function finishRuntimeLocalWorktreeRemoval(
           localOptions,
           args.closeWatchers,
           checkoutDeleteSignal,
-          markerOptions
+          markerOptions,
+          onTrashed
         )
-        await pruneGitWorktrees({ cwd: repo.path, ...localOptions }).catch(() => {})
-        await cleanupRemovedWorktreePushTarget(args)
-        await args.finishRemoval(undefined, false, refreshed.head)
+        await dropMissingRegistration(repo.path, canonicalPath, localOptions)
+        skipPurge = await checkReplacedAfterTrash()
+        if (!skipPurge) {
+          await cleanupRemovedWorktreePushTarget(args)
+          await args.finishRemoval(undefined, false, refreshed.head)
+        }
         completed = true
-        return {}
+        return { result: {}, notifyRemoved: !skipPurge }
       } else {
         throw new Error(formatWorktreeRemovalError(error, canonicalPath, args.force))
       }
@@ -288,14 +302,17 @@ export async function finishRuntimeLocalWorktreeRemoval(
     // Removal overtakes earlier scans; invalidate their catalogs.
     runWorktreeChangeInvalidators(repo.id)
     completed = true
-    try {
-      await cleanupRemovedWorktreePushTarget(args)
-    } finally {
-      // Awaited so the removal result lands only after the host-state purge (and
-      // the Codex pretrust deletion inside it) has finished.
-      await args.finishRemoval(removalResult, true, refreshed.head)
+    if (!skipPurge) {
+      try {
+        await cleanupRemovedWorktreePushTarget(args)
+      } finally {
+        // Awaited so the removal result lands only after the host-state purge (and
+        // the Codex pretrust deletion inside it) has finished.
+        await args.finishRemoval(removalResult, true, refreshed.head)
+      }
     }
-    return removalResult ?? {}
+    // Omit preservedBranch when skipPurge skipped saving its cleanup target so force-delete is not offered.
+    return { result: skipPurge ? {} : (removalResult ?? {}), notifyRemoved: !skipPurge }
   } finally {
     await gate.finish(completed)
   }

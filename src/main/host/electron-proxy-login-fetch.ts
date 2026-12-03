@@ -158,14 +158,20 @@ export function fetchWithProxyLogin(
         rejectOnce(new TypeError('Electron response is not a readable stream'))
         return
       }
-      const bodyless = NULL_BODY_STATUSES.includes(response.statusCode) || request.method === 'HEAD'
-      resolveOnce(
-        new Response(bodyless ? null : toWebBody(response), {
-          headers: headersFromElectron(response.headers),
-          status: response.statusCode,
-          statusText: response.statusMessage
-        })
-      )
+      try {
+        const bodyless =
+          NULL_BODY_STATUSES.includes(response.statusCode) || request.method === 'HEAD'
+        resolveOnce(
+          new Response(bodyless ? null : toWebBody(response), {
+            headers: headersFromElectron(response.headers),
+            status: response.statusCode,
+            statusText: response.statusMessage
+          })
+        )
+      } catch (error) {
+        native.abort()
+        rejectOnce(error)
+      }
     })
     native.on('error', rejectOnce)
     if (request.mode && (request.mode !== 'cors' || origin)) {

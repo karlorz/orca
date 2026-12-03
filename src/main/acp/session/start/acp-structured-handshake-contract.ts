@@ -27,4 +27,6 @@ export type AcpHandshakeInput = {
   }
   onSettled: AcpStructuredTurnsDeps['settle']
   onSessionLost: AcpStructuredTurnsDeps['sessionLost']
+  poisoned?: { has: (id: string) => boolean; clear: (id: string) => void }
+  onCancelTimeout?: AcpStructuredTurnsDeps['onCancelTimeout']
 }

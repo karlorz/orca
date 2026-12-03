@@ -9,6 +9,7 @@ import type { SidebarLineageParentIdentities } from './lineage/worktree-lineage-
 import type { WorkspaceStatusDefinition, Worktree } from '../worktree/types'
 import type { ExecutionHostId } from '../execution-host/execution-host'
 import type { HiddenProjects } from '../project/catalog/hidden-projects'
+import { shouldHideEmptyRepoGroups } from './sections/hide-empty-repo-groups'
 import { ALL_GROUP_KEY, PINNED_GROUP_KEY } from './sections/group-keys'
 import { appendOrderedGroups, type SectionAppendContext } from './sections/group-sections'
 
@@ -307,6 +308,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
       orderedGroups,
       projectGroups,
       folderWorkspaces: renderableFolderWorkspaces,
+      hideEmptyGroups: shouldHideEmptyRepoGroups(inputs),
       projectOrderBy,
       repoOrder
     })

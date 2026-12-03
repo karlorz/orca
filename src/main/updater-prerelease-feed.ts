@@ -105,7 +105,7 @@ export async function fetchNewerForkDesktopReleaseTag(
 export {
   fetchNewerReleaseTag,
   fetchNewerReleaseTags,
-  fetchNewerReleaseTagsWithReadiness,
-  fetchLatestStableReleaseTag
+  fetchNewerReleaseTagsWithReadiness
 } from './updater/releases/updater-prerelease-feed'
+export { fetchLatestStableReleaseTag } from './updater/releases/updater-latest-stable-release'
 export type { FetchNewerReleaseTagsResult } from './updater/releases/updater-prerelease-feed'

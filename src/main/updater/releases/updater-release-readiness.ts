@@ -1,5 +1,6 @@
 import { net } from 'electron'
 import { parse } from 'yaml'
+import { readManifestDaemonProtocolVersion } from '../../../shared/updater/daemon-protocol-downgrade'
 import { WINDOWS_ARM64_UPDATE_CHANNEL } from '../../../shared/updater/release-channel'
 import { isWindowsArm64 } from '../../windows-arm64'
 import { STABLYAI_RELEASE_FEED, type ReleaseFeedConfig } from '../../updater-release-feeds'
@@ -40,7 +41,11 @@ function isManifestObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function readManifest(manifestText: string): { names: string[]; manifestVersion: string | null } {
+function readManifest(manifestText: string): {
+  names: string[]
+  manifestVersion: string | null
+  daemonProtocolVersion: number | null
+} {
   const parsed: unknown = parse(manifestText)
   const manifest = isManifestObject(parsed) ? parsed : {}
   const names = new Set<string>()
@@ -58,11 +63,17 @@ function readManifest(manifestText: string): { names: string[]; manifestVersion:
   }
   return {
     names: [...names],
-    manifestVersion: typeof manifest.version === 'string' ? manifest.version.trim() || null : null
+    manifestVersion: typeof manifest.version === 'string' ? manifest.version.trim() || null : null,
+    daemonProtocolVersion: readManifestDaemonProtocolVersion(manifest)
   }
 }
 
 export type ReleaseReadiness = 'ready' | 'not-ready' | 'unavailable'
+
+export type PlatformManifestStatus = {
+  readiness: ReleaseReadiness
+  daemonProtocolVersion: number | null
+}
 
 type ReleaseHeadResponse = { statusCode: number; redirectUrl?: string }
 
@@ -138,6 +149,15 @@ async function getReleaseAssetReadiness(
 export type ManifestReadinessResult = {
   readiness: ReleaseReadiness
   manifestVersion?: string | null
+  daemonProtocolVersion?: number | null
+}
+
+export async function getPlatformManifestStatus(tag: string): Promise<PlatformManifestStatus> {
+  const result = await readPlatformManifestReadiness(tag)
+  return {
+    readiness: result.readiness,
+    daemonProtocolVersion: result.daemonProtocolVersion ?? null
+  }
 }
 
 export async function getPlatformManifestReadiness(tag: string): Promise<ReleaseReadiness> {
@@ -165,9 +185,9 @@ export async function readPlatformManifestReadiness(
     } catch {
       return { readiness: 'not-ready' }
     }
-    const { names, manifestVersion } = manifest
+    const { names, manifestVersion, daemonProtocolVersion } = manifest
     if (names.length === 0) {
-      return { readiness: 'not-ready', manifestVersion }
+      return { readiness: 'not-ready', manifestVersion, daemonProtocolVersion }
     }
     const assetResults = await Promise.all(
       names.map((assetName) => getReleaseAssetReadiness(tag, assetName, feed))
@@ -177,7 +197,7 @@ export async function readPlatformManifestReadiness(
       : assetResults.includes('unavailable')
         ? 'unavailable'
         : 'ready'
-    return { readiness, manifestVersion }
+    return { readiness, manifestVersion, daemonProtocolVersion }
   } catch {
     return { readiness: 'unavailable' }
   }

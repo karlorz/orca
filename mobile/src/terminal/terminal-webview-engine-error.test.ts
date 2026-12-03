@@ -12,6 +12,11 @@ const nativeWebViewMethods = vi.hoisted(() => ({
 }))
 
 vi.mock('react-native', () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: async () => false,
+    addEventListener: () => ({ remove() {} }),
+    announceForAccessibility: vi.fn()
+  },
   AppState: { currentState: 'active' },
   Platform: { OS: 'ios' },
   Pressable: 'Pressable',
@@ -299,3 +304,5 @@ describe('TerminalWebView engine errors', () => {
     ])
   })
 })
+
+vi.mock('react-native-reanimated', () => import('../test-support/reanimated-host'))

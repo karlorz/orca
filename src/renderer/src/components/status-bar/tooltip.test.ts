@@ -174,7 +174,7 @@ describe('provider usage error copy', () => {
 
     expect(getProviderUsageStatusLabel(kimi)).toBe('Run Kimi to refresh')
     expect(getProviderUsageErrorMessage(kimi)).toBe(
-      'Run kimi in a terminal on the computer running Orca and wait for it to start, then retry usage.'
+      'Kimi session expired — run kimi on the computer running Orca, then retry usage.'
     )
   })
 

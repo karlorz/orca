@@ -9,7 +9,7 @@ import {
   collectReleasedLeafIds,
   hydrateWorkspaceTerminalRows
 } from './terminal-session-row-hydration'
-import { removeSleepingAgentSessionsForTab } from '../retirement/terminal-tab-retirement'
+import { removeSleepingAgentSessionsForTab } from '../retirement/terminal-tab-sleeping-sessions'
 
 export type WorkspaceTerminalRowPlan = {
   canonicalTabIdBySubsumedTabId: Map<string, string>
