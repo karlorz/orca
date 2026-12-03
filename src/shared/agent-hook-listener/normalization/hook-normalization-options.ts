@@ -3,6 +3,7 @@ import type { AgentHookEventPayload } from '../listener-event'
 
 export type HookNormalizationOptions = {
   deferCompactOwnershipToClient?: boolean
+  deferRowRestatementToClient?: boolean
   previousOpenCodeMainAgent?: AgentMainAgentStatus
   bindingStatusByPaneKey?: ReadonlyMap<string, AgentHookEventPayload>
   /** Spool replay restates recorded evidence; it never advances turn identity. */

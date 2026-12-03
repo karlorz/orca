@@ -25,8 +25,7 @@ import { AgentHookServerClaudeStatusLineModel } from './server-claude-statusline
 import { OPENCODE_STARTUP_PROMPT_CLAIM_PATH } from '../../../shared/agent-launch/startup/opencode-startup-prompt'
 import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
 
-import type { HookServerStartOptions, NormalizedLocalHook } from './server-types'
-import { withPrefetchedRolloutReads } from '../../../shared/agent-hook-listener/providers/codex/codex-rollout-prefetch-scope'
+import type { HookServerStartOptions } from './server-types'
 
 export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStatusLineModel {
   private readonly startup = new AgentHookStartup()
@@ -57,6 +56,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     this.token = randomUUID()
     this.endpointFileWritten = false
     this.closeStatusSnapshotWriter()
+    this.heldIngress = options?.holdIngress ? () => openIngress() : null
     if (this.statusHooksEnabled) {
       await this.initializeStatusHookOwner()
     }
@@ -114,8 +114,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
           const { durable, observed, ...reply } = this.claudeAgentViews.receive(body, {
             sameMachine: this.claudeViewMayGoQuiet(body)
           })
-          // Acknowledged only once saved, so a quit before the save cannot strand an idle Claude;
-          // without the flag the mod registers again and keeps checking in.
+          // Acknowledge after saving so a quit cannot strand an idle Claude.
           const saved = (durable || observed) && (await this.claudeAgentViews.saved())
           res.writeHead(200, { 'content-type': 'application/json' })
           res.end(JSON.stringify(saved ? { ...reply, durable, observed } : reply))
@@ -161,21 +160,18 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
         }
         await this.checkHookOwner(source, aliasedBody)
         await prefetchGrokHookResult(source, aliasedBody, undefined, this.state)
-        // Why: rollout reads stay off the main thread; a slow open on Windows froze the window (#43539).
-        const prefetch =
-          source === 'codex'
-            ? await this.codexRolloutPrefetcher.prefetch(this.state, aliasedBody)
-            : undefined
-        let toolCallOwner: NormalizedLocalHook['event'] = null
+        const prefetcher = this.hookTranscriptPrefetch
+        const prefetch = await prefetcher.prefetchLive(this.state, source, aliasedBody)
+        let toolCallOwner: ReturnType<AgentHookServerLifecycle['ingestLocalHook']> = null
         try {
           if (!isStatusCurrent()) {
             res.writeHead(204)
             res.end()
             return
           }
-          toolCallOwner = withPrefetchedRolloutReads(prefetch?.reads, () =>
-            this.ingestLocalHook(source, aliasedBody)
-          )
+          toolCallOwner = prefetch
+            ? prefetch.run(() => this.ingestLocalHook(source, aliasedBody))
+            : this.ingestLocalHook(source, aliasedBody)
         } finally {
           prefetch?.release()
         }
@@ -200,37 +196,50 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
         res.end()
       }
     }
-    // Node ignores handler promises; handleRequest catches request errors internally.
-    this.server = createServer((req, res) => {
-      void handleRequest(req, res)
-    })
-    const server = this.server
-    try {
-      await listenForAgentHooks(
-        server,
-        0,
-        isCurrent,
-        () => {
-          const address = server.address()
-          if (address && typeof address === 'object') {
-            this.port = address.port
-          }
-          this.activateClaudeHelperObservations()
-          this.maybeWriteEndpointFile()
-          this.scheduleReplayTranscriptPolls()
-        },
-        (error) => console.error('[agent-hooks] server error', error)
-      )
-    } catch (error) {
-      this.rollbackTransportStart()
-      throw error
+    // Held, there is no server object yet, and the owner was loaded without draining the offline hook spool.
+    const openIngress = async (): Promise<void> => {
+      await (options?.holdIngress && this.statusHooksEnabled && this.initializeStatusHookOwner())
+      if (!isCurrent()) {
+        return
+      }
+      // Node ignores handler promises; handleRequest catches request errors internally.
+      const server = (this.server = createServer((req, res) => void handleRequest(req, res)))
+      try {
+        await listenForAgentHooks(
+          server,
+          0,
+          isCurrent,
+          () => {
+            const address = server.address()
+            if (address && typeof address === 'object') {
+              this.port = address.port
+            }
+            this.activateClaudeHelperObservations()
+            this.maybeWriteEndpointFile()
+            this.scheduleReplayTranscriptPolls()
+          },
+          (error) => console.error('[agent-hooks] server error', error)
+        )
+      } catch (error) {
+        this.rollbackTransportStart()
+        throw error
+      }
+      if (isCurrent() && this.statusHooksEnabled) {
+        this.startOpenCodeBinderLoop()
+      }
     }
-    if (isCurrent() && this.statusHooksEnabled) {
-      this.startOpenCodeBinderLoop()
-    }
+    await (this.heldIngress ? undefined : openIngress())
+  }
+
+  /** Opens the listener, endpoint file and replay polls a `holdIngress` start left closed. Only once that `start` has resolved. */
+  async openHeldIngress(): Promise<void> {
+    const open = this.heldIngress
+    this.heldIngress = null
+    await open?.()
   }
 
   private rollbackTransportStart(): void {
+    this.heldIngress = null
     this.replayTranscriptPolls.clear()
     this.server?.close()
     this.server = null

@@ -258,6 +258,7 @@ export class StructuredAgentSessionHost {
   send = this.boundControls.send
 
   queuedMessageSend = this.queued.queuedMessageSend
+  queuedMessagesSendAll = this.queued.queuedMessagesSendAll
   queuedMessageDelete = this.queued.queuedMessageDelete
   queuedMessageMove = this.queued.queuedMessageMove
   queuedMessagesResume = this.queued.queuedMessagesResume

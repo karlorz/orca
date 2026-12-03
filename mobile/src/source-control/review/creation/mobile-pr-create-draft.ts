@@ -5,8 +5,8 @@ import { refusedRpcMessageOrFallback } from '../../../transport/rpc/rpc-refusal-
 import type { UnvalidatedRpcRequestPort } from '../../../transport/rpc/unvalidated-rpc-request-port'
 import { resolveCreateReviewSeedFromCommits } from '../../../../../src/shared/source-control/hosted-review/hosted-review-create-seed'
 import {
-  normalizeCreateReviewBaseSearchResults,
-  normalizeHostedReviewBaseRef
+  hostedReviewBaseForGeneration,
+  normalizeCreateReviewBaseSearchResults
 } from '../../../../../src/shared/source-control/hosted-review/hosted-review-refs'
 import { TEXT_GENERATION_CLIENT_TIMEOUT_MS } from '../../../../../src/shared/text-generation/text-generation-client-timeout'
 import type { HostedReviewProvider } from '../../../../../src/shared/source-control/hosted-review/hosted-review-contracts'
@@ -72,12 +72,11 @@ export async function loadMobilePrCreateDraft(
     },
     commits
   })
-  // The host's default can be remote-qualified (origin/main); the API and the picker use branch names.
   return {
     prefill,
     title: seed.title,
     body: seed.body,
-    base: normalizeHostedReviewBaseRef(prefill.base)
+    base: prefill.base
   }
 }
 
@@ -99,7 +98,7 @@ export async function generateMobilePrFields(
     client,
     {
       worktree: `id:${worktreeId}`,
-      base: input.base,
+      base: hostedReviewBaseForGeneration(input.base),
       title: input.title,
       body: input.body,
       draft: input.draft,

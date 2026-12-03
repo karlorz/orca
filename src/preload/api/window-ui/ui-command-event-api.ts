@@ -1,16 +1,11 @@
+import type { UiPersistedStateApi } from './ui-persisted-state-api'
 import type { SleepingMailUiApi } from './ui-sleeping-mail-api'
 import type {
   RuntimeEditorTabReveal,
   RuntimeFileOpenPosition
 } from '../../../shared/file-access/runtime-editor-file-open'
-import type { JiraQuickFilterState } from '../../../shared/jira/jira-quick-filters'
-import type {
-  JiraSavedFilterState,
-  JiraSavedFilterMutation
-} from '../../../shared/jira/jira-saved-filters'
 import type { BrowserTabCreateRequest } from '../../../shared/browser/workspaces/browser-tab-create-request'
 import type { MarkdownDocument } from '../../../shared/file-listing/file-document'
-import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-ui-state-types'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type {
   AgentLaunchTabPublishReply,
@@ -42,7 +37,6 @@ import type {
   WorktreeSetupLaunch,
   WorktreeStartupLaunch
 } from '../../../shared/worktree/creation/launch-types'
-import type { FeatureInteractionId } from '../../../shared/feature-education/interactions/feature-interaction-catalog'
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
 import type { BrowserFindSource } from '../../../shared/browser/guest-lifecycle/browser-find-source'
 import type {
@@ -80,16 +74,6 @@ import type {
 export type CloseActiveTabPayload = { sourceId: string }
 
 export type UiCommandEventApi = {
-  getJiraQuickFilters?: () => Promise<JiraQuickFilterState>
-  setJiraQuickFilters?: (state: JiraQuickFilterState) => Promise<JiraQuickFilterState>
-  getJiraSavedFilters?: () => Promise<JiraSavedFilterState>
-  mutateJiraSavedFilters?: (mutation: JiraSavedFilterMutation) => Promise<JiraSavedFilterState>
-  get: () => Promise<PersistedUIState>
-  set: (args: Partial<PersistedUIState>) => Promise<void>
-  /** Unlike web set, rejects transport failures so the diff writer retries unacknowledged patches. */
-  setWithAck?: (args: Partial<PersistedUIState>) => Promise<void>
-  recordFeatureInteraction: (id: FeatureInteractionId) => Promise<PersistedUIState>
-  onStateChanged: (callback: (ui: PersistedUIState) => void) => () => void
   onOpenSettings: (callback: () => void) => () => void
   consumePendingOpenSettings: () => Promise<boolean>
   /** Main confirmed Quit Completely; consume the request before acting. */
@@ -310,4 +294,5 @@ export type UiCommandEventApi = {
   respondProjectMovePause?: (response: ProjectMovePauseResponse) => void
   onTerminalZoom: (callback: (direction: 'in' | 'out' | 'reset') => void) => () => void
   onSystemResumed: (callback: () => void) => () => void
-} & SleepingMailUiApi
+} & SleepingMailUiApi &
+  UiPersistedStateApi

@@ -17,6 +17,11 @@ export async function attachOrcadRuntimeServices(args: {
   attachAccounts: () => void
 }): Promise<OrcadRelay> {
   const { runtime, store, registerCleanup } = args
+  const { agentHookServer } = await import('../../agent-hooks/server/agent-hook-server')
+  agentHookServer.setSessionTerminalOwnerResolver((paneKey) =>
+    runtime.getSessionTerminalOwner(paneKey)
+  )
+  registerCleanup(() => agentHookServer.setSessionTerminalOwnerResolver(() => null))
   // Agent detection answers RPC before release reclaim, and must count Orca's copies then too.
   const { provideManagedAgentDetection } =
     await import('../../runtime/rpc/methods/host-management/managed-copy-detection')

@@ -27,6 +27,7 @@ function plan(worktrees: Worktree[]) {
     runtimeEnvironments: environments,
     worktrees,
     repoMap: new Map([['repo1', TEST_REPO]]),
+    repos: [TEST_REPO],
     prGroupOf: () => 'in-progress',
     workspaceStatuses: [],
     projectOrderBy: 'manual',

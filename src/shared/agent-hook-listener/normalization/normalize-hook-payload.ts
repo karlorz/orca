@@ -27,6 +27,7 @@ import { readString } from '../tool-input-preview'
 import { readClaudeBatchSettledRequests } from '../claude-settled-permission-requests'
 import { hasSeparateHookSessionAdmission, readPaneSessionContext } from '../pane-provider-session'
 import { routeJcodeHelperHook } from '../providers/jcode/jcode-helper-permission-wait'
+import { readTurnlessPost } from './turnless-post-placeholder'
 import { orderClaudeHook } from '../providers/claude/lifecycle/claude-prompt-turn-order'
 /** Canonical transport-agnostic normalization entry shared by main and relay listeners. */
 
@@ -234,16 +235,13 @@ export function normalizeHookPayload(
     envelope: record,
     extractedPrompt,
     previousOpenCodeMainAgent: options.previousOpenCodeMainAgent,
-    hasProviderSession: providerSession !== null,
     antigravityTranscriptOrigin
   })
-  const { providerSessionOnly } = dispatched
-  // A transcript session_start carries resume identity while idle; receivers discard the placeholder row.
-  const transportPayload =
-    dispatched.payload ??
-    (providerSessionOnly
-      ? normalizeAgentStatusPayload({ state: 'done', prompt: '', agentType: source })
-      : null)
+  const turnlessPost = readTurnlessPost(source, eventName, hookPayloadRecord, {
+    hasProviderSession: providerSession !== null,
+    clientMayHoldRow: options.deferRowRestatementToClient === true && !previousStatus
+  })
+  const transportPayload = dispatched.payload ?? turnlessPost.placeholder
   const restoredUnconfirmed =
     source === 'claude' && state.claudeUnconfirmedRestoredStatusPaneKeys.delete(paneKey)
   if (!transportPayload) {
@@ -301,7 +299,7 @@ export function normalizeHookPayload(
     ...(claudeBatchSettledRequests ? { claudeSettledRequests: claudeBatchSettledRequests } : {}),
     ...(providerSession ? { providerSession } : {}),
     ...(statusAdmissionSession ? { statusAdmissionSession } : {}),
-    ...(providerSessionOnly ? { providerSessionOnly: true } : {}),
+    ...turnlessPost.markers,
     ...dispatched.hostTurnSignals,
     automationAssistantResult:
       source === 'grok' && (transportPayload.mainAgent?.state ?? transportPayload.state) === 'done'

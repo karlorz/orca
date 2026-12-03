@@ -79,7 +79,21 @@ vi.mock('../activation/orcad-activation-record-store', () => ({
   readOrcadActivationRecord: async () => ({ active: mocks.active.current })
 }))
 vi.mock('./orcad-managed-remote-stop', () => ({
-  readRemoteOrcadManagedStopTarget: async () => ({ state: 'ready', context: { version: '1.0.0' } })
+  readRemoteOrcadManagedStopTarget: async () => ({ state: 'ready', context: { version: '1.0.0' } }),
+  createOrcadManagedStopRequest: (
+    context: { version: string },
+    transactionId: string,
+    admissionDeadline?: number
+  ) =>
+    admissionDeadline === undefined
+      ? { ...context, transactionId, retireIdleDaemon: true, schemaVersion: 1 }
+      : {
+          ...context,
+          transactionId,
+          retireIdleDaemon: true,
+          schemaVersion: 2,
+          admissionDeadline
+        }
 }))
 vi.mock('./orcad-rollback-terminal-barrier', () => ({
   stopIncumbentBehindTerminalBarrier: mocks.stop

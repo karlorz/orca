@@ -91,6 +91,8 @@ function renderMenu(overrides: Record<string, unknown> = {}): string {
     canToggleNativeChat: false,
     isNativeChatView: false,
     onToggleNativeChat: vi.fn(),
+    canResumeInNewNativeChat: false,
+    onResumeInNewNativeChat: vi.fn(),
     onCopyAgentSessionContext: vi.fn(),
     quickCommandHosts: [
       { hostId: 'local' as const, label: 'Local Linux', repoCommands: [], globalCommands: [] }

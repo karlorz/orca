@@ -86,7 +86,8 @@ describe('updater fork feed selection', () => {
       expect(fetchNewerForkDesktopReleaseTagMock).toHaveBeenCalled()
       expect(autoUpdaterMock.setFeedURL).toHaveBeenLastCalledWith({
         provider: 'generic',
-        url: 'https://github.com/karlorz/orca/releases/download/v1.4.190-5'
+        url: 'https://github.com/karlorz/orca/releases/download/v1.4.190-5',
+        useMultipleRangeRequest: false
       })
       expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(1)
     })

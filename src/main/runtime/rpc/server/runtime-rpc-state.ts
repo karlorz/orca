@@ -1,5 +1,5 @@
-import { PetVoiceRelay } from '../../pet-voice-relay'
-import { PetVoiceSubscriptionTracker } from '../../pet-voice-subscription-tracker'
+import type { PetVoiceRelay } from '../../pet-voice-relay'
+import { attachRuntimePetVoice } from './runtime-rpc-pet-voice'
 import { randomBytes } from 'node:crypto'
 import type { RuntimeTransportMetadata } from '../../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import type { OrcaRuntimeService } from '../../orca-runtime'
@@ -78,6 +78,7 @@ export class RuntimeRpcState {
   protected readonly exposeNetworkByDefault: boolean
   protected readonly pinnedBindHost: string | null
   protected readonly serveNetworkSources: ServeNetworkSourceOptions | null
+  protected readonly onRemoteRuntimeClientReady: OrcaRuntimeRpcServerOptions['onRemoteRuntimeClientReady']
   protected webSocketSourceGuard: WebSocketSourceGuard | null = null
   protected readonly webClientRoot: string | undefined
   // Track actual WS bind host for pairing exposure transitions (STA-2370).
@@ -153,6 +154,8 @@ export class RuntimeRpcState {
   protected lastClientRequestAt = Date.now()
   // Set once an idle stop commits: from then on no client message is dispatched.
   protected idleStopFenced = false
+  /** An update candidate answers no client and names no runtime until its cutover commits. */
+  protected candidateFenced = false
 
   constructor({
     runtime,
@@ -166,10 +169,12 @@ export class RuntimeRpcState {
     exposeNetworkByDefault = false,
     pinnedBindHost,
     serveNetworkSources,
+    onRemoteRuntimeClientReady,
     webClientRoot,
     keepaliveIntervalMs = KEEPALIVE_INTERVAL_MS,
     longPollCap = LONG_POLL_CAP,
     metadataOwnershipPollMs = RUNTIME_METADATA_OWNERSHIP_POLL_MS,
+    fenceUntilCommitted = false,
     methods,
     petVoiceRelay
   }: OrcaRuntimeRpcServerOptions) {
@@ -188,12 +193,14 @@ export class RuntimeRpcState {
     this.pid = pid
     this.platform = platform
     this.enableWebSocket = enableWebSocket
+    this.candidateFenced = fenceUntilCommitted
     this.wsPort = wsPort
     this.preferPinnedWsPort = preferPinnedWsPort
     this.requirePinnedWsPort = requirePinnedWsPort
     this.exposeNetworkByDefault = exposeNetworkByDefault
     this.pinnedBindHost = pinnedBindHost ?? null
     this.serveNetworkSources = serveNetworkSources ?? null
+    this.onRemoteRuntimeClientReady = onRemoteRuntimeClientReady
     this.webClientRoot = webClientRoot
     this.keepaliveIntervalMs = keepaliveIntervalMs
     this.longPollCap = longPollCap
@@ -211,34 +218,25 @@ export class RuntimeRpcState {
     this.pushUnregisterOutbox = new PushUnregisterOutbox(userDataPath)
     this.authenticatedSourceRecorder = new AuthenticatedSourceRecorder(userDataPath)
     this.runtime.configureNotificationDismissalStore(userDataPath)
-    if (this.platform === 'darwin') {
-      this.petVoiceRelay =
-        petVoiceRelay ??
-        new PetVoiceRelay({
-          onSpeak: (event) => {
-            this.runtime.dispatchPetSpeak?.(event)
-          }
-        })
-    } else if (petVoiceRelay) {
-      this.petVoiceRelay = petVoiceRelay
+    this.petVoiceRelay = attachRuntimePetVoice(this.runtime, this.platform, petVoiceRelay)
+  }
+
+  protected noteRemoteRuntimeClientReady(socket: AuthenticatedMobileSocket): void {
+    const observer = this.onRemoteRuntimeClientReady
+    if (!observer) {
+      return
     }
-    if (this.petVoiceRelay) {
-      const relay = this.petVoiceRelay
-      this.runtime.setPetVoiceRelay?.(relay)
-      this.runtime.setPetSpeakAcceptedHandler?.(async (eventId) => {
-        return await relay.sendSpeakAccepted(eventId)
-      })
-      this.runtime.setPetSpeakCompleteHandler?.(async (eventId, outcome, reason) => {
-        await relay.sendSpeakComplete(eventId, outcome, reason)
-        return { completed: true }
-      })
-      const tracker = new PetVoiceSubscriptionTracker({
-        initialNotification: true,
-        onPresenceChange: (activeCount) => {
-          void relay.onVoiceSubscriptionPresenceChange(activeCount)
-        }
-      })
-      this.runtime.setPetVoiceSubscriptionTracker?.(tracker)
+    const {
+      device: { pairingReach },
+      transport
+    } = socket
+    if (
+      pairingReach !== 'this-computer' &&
+      (transport.transport === 'relay' ||
+        transport.offComputer ||
+        (pairingReach === 'network' && observer.includeForwardedPairings))
+    ) {
+      observer.notify()
     }
   }
 
@@ -250,7 +248,7 @@ export class RuntimeRpcState {
     reply: (response: string) => void,
     work: () => Promise<void>
   ): Promise<void> {
-    if (this.idleStopFenced) {
+    if (this.idleStopFenced || this.candidateFenced) {
       reply(JSON.stringify(this.idleStopRefusal(plaintext)))
       return Promise.resolve()
     }
@@ -264,7 +262,20 @@ export class RuntimeRpcState {
     return this.trackClientRequest(work)
   }
 
-  /** The answer to a message that arrived after an idle stop fenced admission; never dispatched. */
+  /** A fenced candidate accepts no connection: the handshake alone would start client-visible work. */
+  protected webSocketSourceGuardOption(): { sourceGuard?: WebSocketSourceGuard } {
+    const guard = this.webSocketSourceGuard
+    if (!this.candidateFenced) {
+      return guard ? { sourceGuard: guard } : {}
+    }
+    return {
+      sourceGuard: {
+        admit: (address) => !this.candidateFenced && (guard?.admit(address) ?? true)
+      }
+    }
+  }
+
+  /** The answer to a message that arrived while admission is fenced; never dispatched. */
   protected idleStopRefusal(rawMessage: string): RpcResponse {
     let id = 'unknown'
     try {
@@ -279,6 +290,15 @@ export class RuntimeRpcState {
         id = parsed.id
       }
     } catch {}
+    if (this.candidateFenced) {
+      // No runtime id: a client waiting on a restart must not read this build as the new server yet.
+      return errorResponse(
+        id,
+        { runtimeId: '' },
+        'runtime_unavailable',
+        'This server is still completing an update; retry shortly.'
+      )
+    }
     const meta = { runtimeId: this.runtime.getRuntimeId() }
     return errorResponse(id, meta, RUNTIME_IDLE_STOPPED_ERROR_CODE, RUNTIME_IDLE_STOPPED_MESSAGE)
   }

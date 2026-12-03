@@ -10,8 +10,7 @@ import { readGrokHomeEnvelope } from './grok-result-discovery'
 import { readFirstString } from './interactive-tool'
 import type { HookListenerState } from './listener-state'
 import type { ExtractedPromptText } from './prompt-fields'
-import { isNewTurnEvent, isProviderSessionOnlyEvent } from './provider-event-routing'
-import { readLastUserPromptFromTranscript } from './transcript-lines'
+import { isNewTurnEvent } from './provider-event-routing'
 import { readJcodeTurnPrompt } from './providers/jcode/jcode-turn-prompt'
 import type { AntigravityTranscriptOrigin } from './pane-provider-session'
 import { normalizeAntigravityEvent } from './providers/antigravity/antigravity-events'
@@ -38,7 +37,6 @@ import { normalizeJcodeEvent } from './providers/jcode/jcode-events'
 import { normalizeKiroEvent } from './providers/kiro/kiro-events'
 
 export type ProviderDispatchResult = {
-  providerSessionOnly: boolean
   payload: ParsedAgentStatusPayload | null
   resolvedPromptText: string
   promptInteractionKey?: string
@@ -61,7 +59,6 @@ export function normalizeProviderEvent(input: {
   envelope: Record<string, unknown>
   extractedPrompt: ExtractedPromptText
   previousOpenCodeMainAgent?: AgentMainAgentStatus
-  hasProviderSession?: boolean
   /** A new Claude prompt_id opened the turn on this event. */
   opensTurn?: boolean
   /** First-record transcript classification from readPaneSessionContext for Antigravity hooks. */
@@ -117,14 +114,6 @@ export function normalizeProviderEvent(input: {
       )
       break
     case 'antigravity':
-      if (isNewTurnEvent('antigravity', eventName)) {
-        resolvedPromptText =
-          promptText ||
-          readLastUserPromptFromTranscript(
-            readFirstString(hookPayload, ['transcriptPath', 'transcript_path'])
-          ) ||
-          ''
-      }
       payload = normalizeAntigravityEvent(
         state,
         eventName,
@@ -133,6 +122,9 @@ export function normalizeProviderEvent(input: {
         hookPayload,
         input.antigravityTranscriptOrigin
       )
+      if (payload && isNewTurnEvent('antigravity', eventName)) {
+        resolvedPromptText = promptText || payload.prompt
+      }
       break
     case 'amp':
       payload = normalizeAmpEvent(state, eventName, promptText, paneKey, hookPayload)
@@ -274,12 +266,6 @@ export function normalizeProviderEvent(input: {
     resolvedPromptText,
     promptInteractionKey,
     hasTranscriptPromptEvidence,
-    providerSessionOnly: isProviderSessionOnlyEvent(
-      source,
-      eventName,
-      hookPayload,
-      input.hasProviderSession === true
-    ),
     eventName,
     hostTurnSignals: readHostTurnSignals(source, hookPayload, promptInteractionKey),
     replyCandidate

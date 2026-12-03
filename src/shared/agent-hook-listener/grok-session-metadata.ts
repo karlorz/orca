@@ -1,10 +1,10 @@
-import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { readFirstString } from './interactive-tool'
+import { grokAgentHostProjectsDir } from './providers/grok/grok-agent-host-paths'
 import {
   GROK_SESSION_ID_MAX_LENGTH,
   isSafeGrokSessionId,
-  resolveGrokSessionsDir
+  resolveGrokHomeDir
 } from './providers/grok/grok-session-paths'
 import { GROK_HOME_ENVELOPE_MAX_LENGTH, GROK_SESSION_CWD_MAX_LENGTH } from './listener-limits'
 
@@ -36,6 +36,7 @@ type GrokSessionMetadata = {
   sessionId: string
   cwd?: string
   sessionsDir: string
+  agentHostProjectsDir: string
 }
 
 export function readGrokSessionMetadata(
@@ -56,8 +57,11 @@ export function readGrokSessionMetadata(
     GROK_SESSION_CWD_MAX_LENGTH
   )
   // Prefer effective per-PTY/remote Grok home; older scripts fall back to the runtime home.
-  const sessionsDir = grokHome
-    ? join(grokHome, 'sessions')
-    : resolveGrokSessionsDir(process.env, homedir())
-  return { sessionId, cwd, sessionsDir }
+  const effectiveGrokHome = grokHome || resolveGrokHomeDir()
+  return {
+    sessionId,
+    cwd,
+    sessionsDir: join(effectiveGrokHome, 'sessions'),
+    agentHostProjectsDir: grokAgentHostProjectsDir(effectiveGrokHome)
+  }
 }
