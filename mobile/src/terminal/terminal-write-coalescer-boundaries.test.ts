@@ -122,3 +122,5 @@ describe('terminal write coalescer boundaries', () => {
     ])
   })
 })
+
+vi.mock('react-native-reanimated', () => import('../test-support/reanimated-host'))

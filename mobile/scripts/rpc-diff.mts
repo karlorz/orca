@@ -13,6 +13,7 @@ import { appendFileSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { diffGoldenSets, formatChangeMarkdown, formatChangeText } from './rpc-diff-report.ts'
+import { repairHistoricalGolden } from './rpc-diff-historical-golden.ts'
 import {
   decodeGoldenFile,
   type DecodedGolden
@@ -66,7 +67,7 @@ async function readBase(base: string): Promise<Map<string, DecodedGolden>> {
     const body = batch.subarray(newline + 1, newline + 1 + size).toString()
     offset = newline + 1 + size + 1
     const id = goldenId(path)!
-    goldens.set(id, decodeGoldenFile(JSON.parse(body), id))
+    goldens.set(id, decodeGoldenFile(repairHistoricalGolden(JSON.parse(body), id), id))
   }
   return goldens
 }

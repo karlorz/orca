@@ -172,3 +172,8 @@ describe('VoiceModelList', () => {
     expect(textsCombined).not.toContain('MB')
   })
 })
+
+vi.mock('expo-localization', () => ({
+  getLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }],
+  useLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }]
+}))

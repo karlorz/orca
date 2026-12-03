@@ -81,19 +81,23 @@ export function MobileSessionOtherWorkspaces({
             const host = hostStackOf(navigation)
             const here = host.stack[host.current]
             const hostKey = here && stringParams(here).hostId
-            const below =
-              hostKey === undefined
-                ? -1
-                : host.stack.findLastIndex(
-                    (entry, index) =>
-                      index < host.current &&
-                      entry.name === HOST_SESSION_ROUTE &&
-                      showsSession(entry, {
-                        hostId: hostKey,
-                        worktreeId: row.worktreeId,
-                        executionHost: undefined
-                      })
-                  )
+            let below = -1
+            if (hostKey !== undefined) {
+              for (let index = host.current - 1; index >= 0; index -= 1) {
+                const entry = host.stack[index]
+                if (
+                  entry?.name === HOST_SESSION_ROUTE &&
+                  showsSession(entry, {
+                    hostId: hostKey,
+                    worktreeId: row.worktreeId,
+                    executionHost: undefined
+                  })
+                ) {
+                  below = index
+                  break
+                }
+              }
+            }
             const entry = host.stack[below]
             if (entry?.key && here?.key && host.key) {
               if (row.paneKey) {

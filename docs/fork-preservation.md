@@ -65,6 +65,17 @@ See [machine trust](reference/own-mobile-relay-key-expiry.md) and `CONTEXT.md`.
   reduce `versionCode`. Upstream's new Android application ID is not an ordinary
   in-place upgrade of the fork APK.
 
+## Mobile validation data delta
+
+The attended 2026-12 sync repairs three stale content addresses in
+`mobile/rpc-foundation/goldens/browser-pointer-click-fallback.json`, inherited
+unchanged from upstream `9bbe0828`: `002a5bcbde42` → `698022290be3`,
+`9855d4ec3415` → `53191d844baf`, and `d333a2a9fd72` → `29d72ecf7376`.
+Only pool keys and checkpoint references change; recorded values stay intact.
+The RPC diff reader repairs the exact historical file identified by its full
+canonical SHA-256 so comparisons against the immutable base remain possible.
+Working-tree goldens and every other historical payload keep strict validation.
+
 ## Integration gate
 
 1. Record the exact fork baseline and upstream target before merging.
