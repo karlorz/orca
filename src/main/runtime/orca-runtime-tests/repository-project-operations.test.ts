@@ -565,8 +565,12 @@ describe('OrcaRuntimeService', () => {
     }
     spawnSpy.mockImplementation(async (args: string[]) => {
       if (args[0] === 'clone') {
-        mkdirSync(clonePath, { recursive: true })
-        execFileSync('git', ['init'], { cwd: clonePath, stdio: 'ignore' })
+        const target = args.at(-1)
+        if (!target) {
+          throw new Error('clone fixture missing target path')
+        }
+        mkdirSync(target, { recursive: true })
+        execFileSync('git', ['init'], { cwd: target, stdio: 'ignore' })
       }
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this fixture only needs a successful gitExec result.
       return { stdout: '', stderr: '' } as never
