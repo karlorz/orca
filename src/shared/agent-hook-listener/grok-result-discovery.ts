@@ -11,9 +11,14 @@ export {
 import type { AgentHookSource } from './transport/agent-hook-relay'
 import {
   buildGrokChatHistoryPathCandidates,
+  findGrokChatHistoryBySessionId,
   getCachedGrokChatHistoryBySessionId,
   resolveGrokChatHistoryPathSync
 } from './providers/grok/grok-session-paths'
+import {
+  findGrokAgentHostTranscriptBySessionId,
+  getCachedGrokAgentHostTranscriptBySessionId
+} from './providers/grok/grok-agent-host-paths'
 import { parseAgentHookJson } from './request-body'
 import { readLastAssistantFromTranscriptOnce } from './transcript-reader'
 import { isGrokEvent } from './provider-event-names'
@@ -55,7 +60,9 @@ export function getGrokChatHistoryPath(
   if (resolved) {
     return resolved
   }
-  const cached = getCachedGrokChatHistoryBySessionId(metadata.sessionsDir, metadata.sessionId)
+  const cached =
+    getCachedGrokChatHistoryBySessionId(metadata.sessionsDir, metadata.sessionId) ??
+    getCachedGrokAgentHostTranscriptBySessionId(metadata.agentHostProjectsDir, metadata.sessionId)
   if (cached) {
     return cached
   }
@@ -175,10 +182,19 @@ export function prefetchGrokHookResult(
     activeTurn?.sessionId === metadata.sessionId
       ? { ...record, promptId: activeTurn.promptId }
       : record
-  return readGrokCompletedUpdateResult(
+  const transcriptLookup = findGrokChatHistoryBySessionId(
+    metadata.sessionsDir,
+    metadata.sessionId
+  ).then((legacy) =>
+    legacy
+      ? undefined
+      : findGrokAgentHostTranscriptBySessionId(metadata.agentHostProjectsDir, metadata.sessionId)
+  )
+  const completedResult = readGrokCompletedUpdateResult(
     recordForTurn,
     envelope ? readGrokHomeEnvelope(envelope) : undefined
-  ).then(() => undefined)
+  )
+  return Promise.all([completedResult, transcriptLookup]).then(() => undefined)
 }
 
 export function preparePendingGrokResultDiscovery(

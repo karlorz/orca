@@ -26,6 +26,10 @@ on:
         description: Also merge every lane's slot into the desktop orcad template artifact
         type: boolean
         default: false
+      standalone_bun:
+        description: Build standalone Bun zero-Node orcad slots instead of pinned Node
+        type: boolean
+        default: false
   # Release and dev builds qualify every platform for the template they ship.
   workflow_call:
     inputs:
@@ -51,6 +55,10 @@ on:
         default: false
       reuse_windows_prebuild_cache:
         description: Reuse the validated Windows node-pty prebuild cache on unsigned dev builds
+        type: boolean
+        default: false
+      standalone_bun:
+        description: Build standalone Bun zero-Node orcad slots instead of pinned Node
         type: boolean
         default: false
   # Requalify fresh builds daily; publish missing immutable Windows cache keys.
@@ -744,6 +752,7 @@ jobs:
           path: out/mobile-web
       - name: Build the orcad template
         env:
+          ORCA_ORCAD_STANDALONE_BUN: ${{ inputs.standalone_bun && '1' || '0' }}
           FORK_DESKTOP_TAG: ${{ inputs.fork_desktop_tag || github.ref_name }}
         run: pnpm build:orcad-template
       - name: Require fork-tag templates to stamp the desktop version

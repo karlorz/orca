@@ -24,6 +24,7 @@ export type AcpHandshakeInput = {
     clear: () => void
     /** The attach window is over: what the agent replayed in it, when it was kept. */
     finishLoad: () => AcpLoadHistoryFrame[] | null
+    setReadingPaused?: (paused: boolean) => void
   }
   onSettled: AcpStructuredTurnsDeps['settle']
   onSessionLost: AcpStructuredTurnsDeps['sessionLost']

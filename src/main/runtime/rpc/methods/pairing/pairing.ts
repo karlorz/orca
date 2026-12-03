@@ -39,6 +39,11 @@ import {
   PairingCreateCompatibleOfferParamsSchema,
   RUNTIME_PAIRING_OFFER_UNAVAILABLE_CODE
 } from '../../../../../shared/runtime-pairing-offer-contract'
+import {
+  PAIRING_LIST_DEVICES_METHOD,
+  PAIRING_REVOKE_DEVICE_METHOD,
+  PairingRevokeDeviceParamsSchema
+} from '../../../../../shared/remote-runtime/pairing/pairing-device-admin-contract'
 
 export const PAIRING_METHODS = [
   ...FORK_PAIRING_OFFER_METHODS,
@@ -61,15 +66,37 @@ export const PAIRING_METHODS = [
         }
         return ctx.pairing.createOffer(params)
       }
-      if (!ctx.pairingOffers) {
+      if (!ctx.pairingAdmin) {
         throw new Error('pairing_context_unavailable')
       }
       const { callerTerminalHandle, ...offer } = params
-      return await ctx.pairingOffers.create(
+      return await ctx.pairingAdmin.create(
         offer,
         pairedCreatorOfTerminal(callerTerminalHandle),
         pairedCreatorInstanceOfTerminal(callerTerminalHandle)
       )
+    }
+  }),
+  defineMethod({
+    name: PAIRING_LIST_DEVICES_METHOD,
+    permission: 'pairing-admin',
+    params: null,
+    handler: (_params, ctx) => {
+      if (!ctx.pairingAdmin) {
+        throw new Error('pairing_context_unavailable')
+      }
+      return ctx.pairingAdmin.listDevices()
+    }
+  }),
+  defineMethod({
+    name: PAIRING_REVOKE_DEVICE_METHOD,
+    permission: 'pairing-admin',
+    params: PairingRevokeDeviceParamsSchema,
+    handler: ({ deviceId }, ctx) => {
+      if (!ctx.pairingAdmin) {
+        throw new Error('pairing_context_unavailable')
+      }
+      return ctx.pairingAdmin.revokeDevice(deviceId)
     }
   }),
   defineMethod({

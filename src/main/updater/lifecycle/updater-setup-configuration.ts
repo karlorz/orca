@@ -25,7 +25,7 @@ export abstract class UpdaterSetupConfiguration extends UpdaterDownloadInstall {
   protected configureSetupOptions(
     mainWindow: BrowserWindow | null,
     opts: UpdaterSetupOptions | undefined,
-    serveHandoffFailure: string | null
+    serveHandoffFailure: { reason: string; targetVersion: string } | null
   ): void {
     // Keep direct-window callers compatible; desktop composition supplies the lifecycle getter.
     this.getMainWindow = opts?.getMainWindow ?? (mainWindow ? () => mainWindow : this.getMainWindow)
@@ -49,10 +49,16 @@ export abstract class UpdaterSetupConfiguration extends UpdaterDownloadInstall {
     if (serveHandoffFailure) {
       recordUpdaterLifecycle(
         'headless_serve_handoff_failed',
-        { reason: serveHandoffFailure },
+        { reason: serveHandoffFailure.reason },
         { level: 'warn', message: 'Supervised serve update did not complete' }
       )
-      this.sendErrorStatus(`The server update did not complete: ${serveHandoffFailure}`, true)
+      this.sendStatus({
+        state: 'error',
+        message: `The server update did not complete: ${serveHandoffFailure.reason}`,
+        failurePhase: 'install',
+        version: serveHandoffFailure.targetVersion,
+        userInitiated: true
+      })
     }
   }
 }

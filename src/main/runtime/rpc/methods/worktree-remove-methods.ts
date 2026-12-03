@@ -92,7 +92,7 @@ async function removeWorktreeFromRpc(
     }
   )
   return {
-    removed: result.removing !== true,
+    removed: result.removing !== true && result.replacementCheckoutAtPath !== true,
     ...result,
     ...(repoId ? { catalogVersion: getLocalWorktreeCatalogVersion(repoId) } : {})
   }

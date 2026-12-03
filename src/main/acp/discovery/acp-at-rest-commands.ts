@@ -29,10 +29,8 @@ import { acpListingSessionDiscard } from './acp-listing-session-discard'
 import { supportsAcpStructuredLocation } from '../session/acp-structured-location-support'
 import { checkAcpLaunchVersion } from '../launch/acp-launch-version'
 import { acpChatHomeNow } from '../launch/acp-launch-home-before-first-turn'
-import {
-  resolveAcpLaunchInvocation,
-  type AcpLaunchInvocationDeps
-} from '../launch/acp-structured-launch-resolution'
+import { acpProcessCwd, type AcpLaunchInvocationDeps } from '../launch/acp-launch-invocation'
+import { resolveAcpLaunchInvocation } from '../launch/acp-structured-launch-resolution'
 import {
   awaitAcpDiscovery,
   readAcpSessionCommands,
@@ -143,7 +141,7 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
             const launchSpec = invocation.spec
             const launch = {
               ...invocation,
-              cwd,
+              cwd: await acpProcessCwd({ spec: launchSpec, cwd, env: invocation.env }),
               env: { ...invocation.env },
               envToDelete: [
                 ...invocation.envToDelete,
@@ -195,18 +193,24 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
             // Like a model listing: no scan while the sign-in method changes, and the files a
             // start writes for the method saved now.
             const auth = invocation.antigravityChatAuth
-            gate = await enterAcpListingAccount(launchSpec, launch.env, auth, signal, check)
+            const { env } = launch
+            gate = await enterAcpListingAccount(launchSpec, env, auth, signal, check, accountHome)
             const gated = gate.signal
             discardSessions = sessionListing
               ? acpListingSessionDiscard(spec.agent, sessionListing, accountHome, cwd, launch)
               : null
-            let folderArgs: string[] = []
-            if (sessionListing?.sessionFolderArgs) {
-              folder = await acpRunFolder(
-                join(deps.dataDirectory, 'acp-command-sessions', spec.agent),
-                deps.logger
-              )
-              folderArgs = sessionListing.sessionFolderArgs(folder.path)
+            let args = [
+              ...launchSpec.args({ fullAccess: false, pluginDirs: skill?.pluginDirs ?? [] }),
+              ...(skill?.args ?? [])
+            ]
+            if (sessionListing?.argsInSessionFolder) {
+              folder = await (sessionListing.createSessionFolder?.(deps.dataDirectory) ??
+                acpRunFolder(
+                  join(deps.dataDirectory, 'acp-command-sessions', spec.agent),
+                  deps.logger
+                ))
+              args = await sessionListing.argsInSessionFolder(folder.path, args, launch.env)
+              gated.throwIfAborted()
               check()
             }
             const connection = gate.retain(
@@ -214,12 +218,7 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
                 {
                   ...launch,
                   env: { ...launch.env, ...skill?.env },
-                  args: [
-                    ...invocation.prefixArgs,
-                    ...launchSpec.args({ fullAccess: false, pluginDirs: skill?.pluginDirs ?? [] }),
-                    ...(skill?.args ?? []),
-                    ...folderArgs
-                  ]
+                  args: [...invocation.prefixArgs, ...args]
                 },
                 { clientInfo: acpClientInfo(launchSpec) }
               )
@@ -239,7 +238,7 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
                   check()
                 },
                 disposableStorage: folder !== undefined || discardSessions !== null,
-                onSession: (sessionId) => started.push(sessionId),
+                onSession: gate?.onSession(started),
                 auth: { spec: launchSpec, env: launch.env, antigravityChatAuth: auth },
                 logger: deps.logger
               })
