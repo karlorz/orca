@@ -25,6 +25,7 @@ function routerFixture(shouldRetain = () => false) {
     setForeground,
     scheduleDirectProbe,
     readLocalNetwork: async () => null,
+    onNetworkChange: vi.fn(),
     onLocalNetworkArrival: vi.fn()
   })
   return { handleActiveNudge, logical, router, scheduleDirectProbe, setForeground }

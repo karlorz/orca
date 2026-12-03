@@ -225,27 +225,30 @@ export function useMobileSessionBot(
   const [confirmingHomeChat, setConfirmingHomeChat] = useState(false)
 
   // Opens the chat the host made, armed before asking so a tab picked meanwhile wins over it.
-  const openBotChat = async (ask: () => Promise<string>) => {
-    const lock = `bot-chat:${Date.now().toString(36)}`
-    pendingSelectionRef.current = launchedSelection(lock, {}, null)
-    try {
-      const sessionId = await ask()
-      pendingSelectionRef.current = withLaunchReply(pendingSelectionRef.current, lock, {
-        sessionId
-      })
-      void fetchSessionTabs()
-    } catch (error) {
-      pendingSelectionRef.current = withoutUnansweredLaunch(pendingSelectionRef.current, lock)
-      triggerError()
-      // A refused chat says why in chat's words; other host errors are codes, not sentences for the owner.
-      const refusal = readAgentSessionErrorRefusal(error)
-      if (refusal) {
-        showToast(mobileAgentSessionRefusalText(refusal, t, hostUpdateLine), 2400)
-      } else {
-        showToast(t('bots.chatStartFailed', 'Couldn’t start the chat'), 1800)
+  const openBotChat = useCallback(
+    async (ask: () => Promise<string>) => {
+      const lock = `bot-chat:${Date.now().toString(36)}`
+      pendingSelectionRef.current = launchedSelection(lock, {}, null)
+      try {
+        const sessionId = await ask()
+        pendingSelectionRef.current = withLaunchReply(pendingSelectionRef.current, lock, {
+          sessionId
+        })
+        void fetchSessionTabs()
+      } catch (error) {
+        pendingSelectionRef.current = withoutUnansweredLaunch(pendingSelectionRef.current, lock)
+        triggerError()
+        // A refused chat says why in chat's words; other host errors are codes, not sentences for the owner.
+        const refusal = readAgentSessionErrorRefusal(error)
+        if (refusal) {
+          showToast(mobileAgentSessionRefusalText(refusal, t, hostUpdateLine), 2400)
+        } else {
+          showToast(t('bots.chatStartFailed', 'Couldn’t start the chat'), 1800)
+        }
       }
-    }
-  }
+    },
+    [fetchSessionTabs, pendingSelectionRef, showToast, t, hostUpdateLine]
+  )
 
   const startSideChat = (botId: string, agent: BotAgent | undefined) => {
     if (client) {
