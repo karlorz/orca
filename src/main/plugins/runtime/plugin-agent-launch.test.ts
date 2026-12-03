@@ -57,8 +57,8 @@ function launchFixture({ pauseBeforeSpawn = false, pauseBeforePrompt = false } =
       return { accepted: true }
     }
   }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fixture supplies the runtime methods reached by terminal launch.
   const callRuntime = pluginRuntimeRpc(
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fixture supplies the runtime methods reached by terminal launch.
     runtime as unknown as OrcaRuntimeService,
     AGENT_LAUNCH_METHODS
   )

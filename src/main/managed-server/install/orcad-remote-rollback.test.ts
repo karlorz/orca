@@ -47,10 +47,10 @@ vi.mock('../lifecycle/orcad-rollback-terminal-barrier', async (importOriginal) =
   }),
   stopIncumbentBehindTerminalBarrier: async (
     _options: unknown,
-    _id: string,
-    context: { version: string }
+    request: { version: string },
+    _stillFenced?: unknown
   ) => {
-    barrier.log?.push(`stop:${context.version}`)
+    barrier.log?.push(`stop:${request.version}`)
     if (barrier.state === 'withdrawn') {
       return { state: 'withdrawn', reason: 'The stop was cancelled before orcad acted on it.' }
     }

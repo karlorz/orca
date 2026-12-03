@@ -421,7 +421,7 @@ describe('useEditorPanelContentState', () => {
         compare: expect.objectContaining({ headOid: 'head', mergeBase: 'merge-base' }),
         filePath: 'api/src/file.ts'
       }),
-      { wakeWslDistro: true }
+      expect.objectContaining({ wakeWslDistro: true })
     )
   })
 

@@ -40,6 +40,7 @@ function makeAgentEntry(
         }
       : {})
   }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: inbox filter tests only read these thread fields.
   const thread = {
     paneKey: 'tab-1:leaf-1',
     paneTitle: overrides.paneTitle ?? 'PR 55196 stable QA lead',
@@ -72,7 +73,8 @@ function makeAgentEntry(
     read: overrides.read ?? false,
     ...(overrides.todo ? { todo: true } : {}),
     bot: overrides.botName
-      ? ({ id: 'bot-1', hostId: 'local', name: overrides.botName } as NonNullable<
+      ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: bot name is the only inbox field this fixture needs.
+        ({ id: 'bot-1', hostId: 'local', name: overrides.botName } as NonNullable<
           Extract<ActivityInboxEntry, { kind: 'agent' }>['bot']
         >)
       : null
@@ -108,6 +110,7 @@ describe('matchesActivityInboxStatusFilter', () => {
   })
 
   it('classifies bot items and access requests under attention', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: status filter only reads kind and bot/item identity.
     const itemEntry = {
       kind: 'item',
       key: 'item:1',
@@ -116,6 +119,7 @@ describe('matchesActivityInboxStatusFilter', () => {
       bot: { id: 'bot-1', hostId: 'local', name: 'Eng - Jeff Dean' },
       item: { uid: 'u1', number: 42, title: 'Review PR #42', lastActivityAt: 1_000 }
     } as unknown as ActivityInboxEntry
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: status filter only reads kind and access request identity.
     const accessEntry = {
       kind: 'access',
       key: 'access:1',
