@@ -173,7 +173,7 @@ export function parseListTree(
     if (stack.length === 1 && listKind(item) === 'ul') {
       item.text = unescapeBulletRuleText(item.text)
     }
-    stack[stack.length - 1]!.children.push(item)
+    stack.at(-1)!.children.push(item)
     stack.push(item)
     const blocks = listItemBlocks(lines, index, item)
     if (blocks) {

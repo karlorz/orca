@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_REPO_BADGE_COLOR } from '../../../shared/repository/appearance/repo-badge-color'
 import { projectHostSetupProjectionFromRepos } from '../../../shared/project/host-setup/project-host-setup-projection'
 import * as gitRunner from '../../git/command-runner/git-spawn'
+import * as gitExecFile from '../../git/command-runner/git-exec-file'
 import { RuntimeRepositoryCloneController } from '../repositories/runtime-repository-clone-controller'
 import { OrcaRuntimeService } from '../orca-runtime'
 import { partialRuntimeStore } from '../construction/test-context/runtime-store-partial-fixture'
@@ -540,7 +541,7 @@ describe('OrcaRuntimeService', () => {
   it('keeps project clone setup on the cloned host-qualified repo', async () => {
     const destination = await mkdtemp(join(tmpdir(), 'orca-runtime-project-clone-'))
     const clonePath = join(destination, 'orca')
-    const spawnSpy = vi.spyOn(gitRunner, 'gitSpawnAfterWindowsEnvironmentReady')
+    const spawnSpy = vi.spyOn(gitExecFile, 'gitExecFileAsync')
     const repos: Record<string, unknown>[] = []
     getRepoUpstreamMock.mockResolvedValue({ owner: 'stablyai', repo: 'orca' })
     const runtimeStore = {
@@ -562,15 +563,10 @@ describe('OrcaRuntimeService', () => {
       getProjectHostSetups: () =>
         projectHostSetupProjectionFromRepos(repos as never).setups as never
     }
-    spawnSpy.mockImplementation(() => {
-      const proc = new EventEmitter() as EventEmitter & { stderr: EventEmitter }
-      proc.stderr = new EventEmitter()
-      setImmediate(() => {
-        mkdirSync(clonePath, { recursive: true })
-        execFileSync('git', ['init'], { cwd: clonePath, stdio: 'ignore' })
-        proc.emit('close', 0, null)
-      })
-      return proc as never
+    spawnSpy.mockImplementation(async () => {
+      mkdirSync(clonePath, { recursive: true })
+      execFileSync('git', ['init'], { cwd: clonePath, stdio: 'ignore' })
+      return { stdout: '', stderr: '' } as never
     })
     const runtime = new OrcaRuntimeService(runtimeStore as never)
 
