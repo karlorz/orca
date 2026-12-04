@@ -1,10 +1,11 @@
 name: Publication-disabled exact-head Mac validation
+run-name: ${{ inputs.mobile_web_repro && format('mac-mobile-web-repro {0}', inputs.repro_correlation) || github.workflow }}
 
 on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Full 40-character parent-reviewed source SHA; fresh signing approval required
+        description: Full 40-character parent-reviewed source SHA; signing approval required unless mobile_web_repro
         type: string
         required: true
       workflow_sha:
@@ -24,6 +25,16 @@ on:
         type: string
         required: true
         default: v1.4.224-3
+      mobile_web_repro:
+        description: macos-15 mobile-web reproducibility diagnostic; skips signing, packaging, and secrets
+        type: boolean
+        required: false
+        default: false
+      repro_correlation:
+        description: Unique caller token for mobile_web_repro run-name recovery; unused by signing validation
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -34,7 +45,7 @@ concurrency:
 
 jobs:
   admit:
-    if: github.repository == 'karlorz/orca'
+    if: github.repository == 'karlorz/orca' && inputs.mobile_web_repro != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -63,7 +74,7 @@ jobs:
 
   orcad-template:
     needs: admit
-    if: github.repository == 'karlorz/orca'
+    if: github.repository == 'karlorz/orca' && inputs.mobile_web_repro != true
     permissions:
       contents: read
       actions: read
@@ -76,7 +87,7 @@ jobs:
 
   validate-mac:
     needs: [admit, orcad-template]
-    if: github.repository == 'karlorz/orca'
+    if: github.repository == 'karlorz/orca' && inputs.mobile_web_repro != true
     permissions:
       contents: read
     uses: ./.github/workflows/fork-mac-package.yml
@@ -90,3 +101,163 @@ jobs:
     secrets:
       ORCA_FORK_CSC_LINK: ${{ secrets.ORCA_FORK_CSC_LINK }}
       ORCA_FORK_CSC_KEY_PASSWORD: ${{ secrets.ORCA_FORK_CSC_KEY_PASSWORD }}
+
+  mobile-web-repro:
+    if: github.repository == 'karlorz/orca' && inputs.mobile_web_repro == true
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      CI: 'true'
+      NODE_OPTIONS: --max-old-space-size=4096
+      MOBILE_WEB_REPRO_EVIDENCE_DIR: ${{ runner.temp }}/mobile-web-repro-evidence
+      MOBILE_WEB_REPRO_CORRELATION: ${{ inputs.repro_correlation }}
+    steps:
+      - name: Require repro correlation
+        env:
+          REPRO_CORRELATION: ${{ inputs.repro_correlation }}
+        run: |
+          set -euo pipefail
+          [[ "$REPRO_CORRELATION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$ ]]
+
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact source checkout
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          BUILD_LABEL: ${{ inputs.build_label }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BUILD_LABEL" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+
+      - name: Checkout diagnostic workflow revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.workflow_sha }}
+          path: .repro-host
+          persist-credentials: false
+
+      # Source stays the immutable tag tree; only the verifier/evidence files come from --ref.
+      - name: Overlay diagnostic verifier onto source
+        env:
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          GITHUB_SHA_VALUE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$WORKFLOW_SHA" = "$GITHUB_SHA_VALUE"
+          test "$(git -C .repro-host rev-parse HEAD)" = "$WORKFLOW_SHA"
+          mkdir -p config/scripts/build/mobile-web-app
+          cp .repro-host/config/scripts/build/mobile-web-app/verify-mobile-web-app-bundle.mjs \
+            config/scripts/build/mobile-web-app/verify-mobile-web-app-bundle.mjs
+          cp .repro-host/config/scripts/build/mobile-web-app/mobile-web-repro-evidence.mjs \
+            config/scripts/build/mobile-web-app/mobile-web-repro-evidence.mjs
+          rm -rf .repro-host
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Widen CPU variants for mac x64 and arm64
+        run: pnpm install --frozen-lockfile --ignore-scripts --cpu=current,x64,arm64
+
+      - name: Record runner identity
+        run: |
+          set -euo pipefail
+          uname -a
+          node -p "process.version + ' ' + process.arch + ' ' + process.platform"
+
+      - name: Resolve fork build version
+        id: version
+        env:
+          FORK_DESKTOP_TAG: ${{ inputs.build_label }}
+          GITHUB_SHA: ${{ inputs.source_sha }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node config/scripts/fork-desktop-build-version.mjs
+
+      - name: Build app inputs
+        env:
+          ORCA_FORK_VOICE_BUILD: '1'
+          ORCA_FORK_VOICE_BUILD_VERSION: ${{ steps.version.outputs.version }}
+          ORCA_BUILD_COMMIT: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          pnpm run build:desktop
+
+      - name: Publish repro summary
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$MOBILE_WEB_REPRO_EVIDENCE_DIR"
+          if [[ -f "$evidence/summary.txt" ]]; then
+            {
+              echo '### Mobile web reproducibility evidence'
+              echo "Correlation: $MOBILE_WEB_REPRO_CORRELATION"
+              echo
+              echo '```'
+              cat "$evidence/summary.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload mobile-web repro evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mobile-web-repro-evidence-${{ inputs.repro_correlation }}
+          path: ${{ runner.temp }}/mobile-web-repro-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  mobile-web-repro-tests:
+    if: github.repository == 'karlorz/orca' && inputs.mobile_web_repro == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      CI: 'true'
+      MOBILE_WEB_REPRO_CORRELATION: ${{ inputs.repro_correlation }}
+    steps:
+      - name: Require repro correlation
+        env:
+          REPRO_CORRELATION: ${{ inputs.repro_correlation }}
+        run: |
+          set -euo pipefail
+          [[ "$REPRO_CORRELATION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$ ]]
+
+      - name: Checkout diagnostic workflow revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.workflow_sha }}
+          persist-credentials: false
+
+      - name: Verify diagnostic checkout
+        env:
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          GITHUB_SHA_VALUE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$WORKFLOW_SHA" = "$GITHUB_SHA_VALUE"
+          test "$(git rev-parse HEAD)" = "$WORKFLOW_SHA"
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Run focused mobile-web repro evidence and workflow tests
+        run: |
+          pnpm exec vitest run --config config/vitest.config.ts \
+            config/scripts/build/mobile-web-app/mobile-web-repro-evidence.test.mjs \
+            config/scripts/fork-mac-mobile-web-repro.test.mjs \
+            --maxWorkers=2

@@ -22,6 +22,10 @@ import {
   mobileWebBundleBrotliPath,
   sha256Hex
 } from './mobile-web-bundle-manifest.mjs'
+import {
+  resolveReproEvidenceDir,
+  writeMobileWebReproEvidence
+} from './mobile-web-repro-evidence.mjs'
 
 const projectDir = fileURLToPath(new URL('../../../..', import.meta.url))
 const manifestContract = join(
@@ -270,9 +274,29 @@ async function assertWithinIosMinimum(bundleDir, manifest, entryStaticAssets) {
 async function buildIntoScratch() {
   const scratch = await mkdtemp(join(tmpdir(), 'orca-mobile-web-app-verify-'))
   try {
-    return await buildMobileWebAppBundle({ outDir: join(scratch, 'mobile-web') })
-  } finally {
+    const built = await buildMobileWebAppBundle({ outDir: join(scratch, 'mobile-web') })
+    return { ...built, scratch }
+  } catch (error) {
     await rm(scratch, { recursive: true, force: true })
+    throw error
+  }
+}
+
+async function recordReproEvidence({ bundleDir, manifest, first, second }) {
+  const evidenceDir = resolveReproEvidenceDir()
+  try {
+    await writeMobileWebReproEvidence({
+      evidenceDir,
+      initialManifest: manifest,
+      firstManifest: first.manifest,
+      secondManifest: second.manifest,
+      initialDir: bundleDir,
+      firstDir: first.outDir,
+      secondDir: second.outDir
+    })
+    console.error(`[verify-mobile-web-app-bundle] wrote repro evidence to ${evidenceDir}`)
+  } catch (error) {
+    console.error(`[verify-mobile-web-app-bundle] evidence write failed: ${error.message}`)
   }
 }
 
@@ -284,15 +308,29 @@ export async function verifyMobileWebAppBundle({ bundleDir = defaultBundleDir } 
 
   const manifest = assertMobileWebBundleBuilt(bundleDir)
 
+  const scratches = []
   const first = await buildIntoScratch()
-  const second = await buildIntoScratch()
-  if (first.manifest.buildId !== second.manifest.buildId) {
-    fail(`buildId is not reproducible: ${first.manifest.buildId} then ${second.manifest.buildId}`)
-  }
-  if (first.manifest.buildId !== manifest.buildId) {
-    fail(
-      `${bundleDir} is stale: it carries buildId ${manifest.buildId}, a fresh build produces ${first.manifest.buildId}`
-    )
+  scratches.push(first.scratch)
+  let second
+  try {
+    second = await buildIntoScratch()
+    scratches.push(second.scratch)
+    const mismatched =
+      first.manifest.buildId !== second.manifest.buildId ||
+      first.manifest.buildId !== manifest.buildId
+    if (mismatched || process.env.MOBILE_WEB_REPRO_EVIDENCE_DIR) {
+      await recordReproEvidence({ bundleDir, manifest, first, second })
+    }
+    if (first.manifest.buildId !== second.manifest.buildId) {
+      fail(`buildId is not reproducible: ${first.manifest.buildId} then ${second.manifest.buildId}`)
+    }
+    if (first.manifest.buildId !== manifest.buildId) {
+      fail(
+        `${bundleDir} is stale: it carries buildId ${manifest.buildId}, a fresh build produces ${first.manifest.buildId}`
+      )
+    }
+  } finally {
+    await Promise.all(scratches.map((dir) => rm(dir, { recursive: true, force: true })))
   }
   // After the buildId check, so the fresh build's entry closure names these very bytes.
   await assertWithinIosMinimum(bundleDir, manifest, first.entryStaticAssets)
