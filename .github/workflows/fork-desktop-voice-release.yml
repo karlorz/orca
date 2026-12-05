@@ -65,6 +65,7 @@ jobs:
     with:
       source_sha: ${{ github.sha }}
       build_label: ${{ github.ref_name }}
+      runner: macos-26
     secrets:
       ORCA_FORK_CSC_LINK: ${{ secrets.ORCA_FORK_CSC_LINK }}
       ORCA_FORK_CSC_KEY_PASSWORD: ${{ secrets.ORCA_FORK_CSC_KEY_PASSWORD }}

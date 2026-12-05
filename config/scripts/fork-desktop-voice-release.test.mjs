@@ -59,6 +59,39 @@ describe('fork desktop voice release workflow', () => {
     expect(rawYaml).toMatch(/electron-builder[^\n]*--mac[^\n]*--publish never/)
   })
 
+  it('defaults packaging to macos-15, allowlists macos-26, and selects macos-26 for desktop release mac', () => {
+    const shared = readWorkflow(sharedWorkflowPath)
+    expect(shared.on.workflow_call.inputs.runner.default).toBe('macos-15')
+    expect(shared.jobs.package['runs-on']).toBe('${{ inputs.runner }}')
+    expect(shared.jobs.package.if).toContain("inputs.runner == 'macos-15'")
+    expect(shared.jobs.package.if).toContain("inputs.runner == 'macos-26'")
+    expect(shared.jobs.package.if).not.toContain('macos-26-xlarge')
+    expect(shared.jobs.package.if).not.toContain('macos-latest')
+    const releaseMac = readWorkflow(workflowPath).jobs['build-mac']
+    expect(releaseMac.with.runner).toBe('macos-26')
+    const allowlist = shared.jobs.package.steps.find(
+      (step) => step.name === 'Allowlist package runner'
+    )
+    expect(allowlist.run).toContain('macos-15|macos-26')
+  })
+
+  it('patches installed app-builder-lib from source on release and from trusted host on validation', () => {
+    const steps = readWorkflow(sharedWorkflowPath).jobs.package.steps
+    const production = steps.find(
+      (step) => step.name === 'Patch app-builder-lib keychain partition-list password from source'
+    )
+    const validation = steps.find(
+      (step) => step.name === 'Patch app-builder-lib keychain partition-list password'
+    )
+    expect(production.if).toBe('${{ !inputs.validation }}')
+    expect(production.run).toBe('node config/scripts/app-builder-lib-keychain-partition-list.mjs')
+    expect(production.run).not.toContain('.validation-host')
+    expect(validation.if).toBe('inputs.validation')
+    expect(validation.run).toBe(
+      'node .validation-host/config/scripts/app-builder-lib-keychain-partition-list.mjs'
+    )
+  })
+
   it('widens mac CPU variants before packaging so beforePack can ship darwin/x64 from arm64', () => {
     const workflow = readWorkflow(workflowPath)
     const isWiden = (step) =>
