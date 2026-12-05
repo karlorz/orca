@@ -1,8 +1,16 @@
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
-import type { PrepareNativeChatVisuals } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
-import type { AcpLaunchSpec } from './acp-launch-contract'
+import type {
+  NativeChatVisualsLaunch,
+  PrepareNativeChatVisuals
+} from '../../native-chat/conversation-files/native-chat-visuals-delivery'
+import { keptRunningProviderRelayPid } from '../../provider-relay/app-provider-relays'
+import {
+  observeKeptVisualsPluginDir,
+  type KeptVisualsPluginDir
+} from '../process/acp-kept-visuals-plugin-dir'
+import type { AcpKeptLaunch, AcpLaunchSpec } from './acp-launch-contract'
 import type { AcpSkillRootsLaunch } from './acp-skill-roots'
-import type { NativeChatSkillRoot } from '../../native-chat/native-chat-skill-roots'
+import type { LinkedSkills, NativeChatSkillRoot } from '../../native-chat/native-chat-skill-roots'
 
 export type AcpLaunchVisualsDeps = {
   prepareVisuals?: PrepareNativeChatVisuals
@@ -28,9 +36,44 @@ export function childEnvironmentView(
   return view
 }
 
+/** Only a folder with skills: these agents read it once, so a later link reaches them as a list. */
+export function acpVisualAndLinkedSkillRoots(
+  visuals: NativeChatVisualsLaunch | null,
+  linked: LinkedSkills
+): { roots: NativeChatSkillRoot[]; linkedRoot: NativeChatSkillRoot | null } {
+  const linkedRoot = linked.projects.length > 0 ? linked.root : null
+  return {
+    roots: [...(visuals ? [visuals.skill] : []), ...(linkedRoot ? [linkedRoot] : [])],
+    linkedRoot
+  }
+}
+
+function warnMissingVisuals(
+  deps: AcpLaunchVisualsDeps,
+  sessionId: string,
+  version: string | null,
+  message: string
+): void {
+  deps.logger?.warn(message, {
+    scope: 'nativeChatVisuals.acp',
+    sessionId,
+    version
+  })
+}
+
+function keptVisualsWarning(agent: string, presence: KeptVisualsPluginDir): string {
+  if (presence === 'absent') {
+    return `${agent} kept process has no visuals plugin-dir; it will attach on the next spawn`
+  }
+  if (presence === 'unreadable') {
+    return `${agent} kept visuals plugin-dir could not be read`
+  }
+  return `${agent} kept visuals plugin-dir capability could not be confirmed`
+}
+
 /** Loading failures leave the chat without visuals and its linked skills in its instructions. */
 export async function loadAcpSkillRoots(
-  spec: AcpLaunchSpec,
+  spec: Pick<AcpLaunchSpec, 'agent' | 'skillRoots'>,
   deps: AcpLaunchVisualsDeps,
   input: {
     sessionId: string
@@ -41,6 +84,9 @@ export async function loadAcpSkillRoots(
     env: Readonly<Record<string, string>>
     envToDelete: readonly string[]
     inherited: NodeJS.ProcessEnv
+    kept?: AcpKeptLaunch
+    keptPid?: number | null
+    readKeptCommandLine?: (pid: number) => Promise<string | undefined>
   }
 ): Promise<AcpSkillRootsLaunch | null> {
   const { skillRoots } = spec
@@ -54,11 +100,30 @@ export async function loadAcpSkillRoots(
       env: childEnvironmentView(input.env, input.inherited, input.envToDelete)
     })
     if (input.visualsRoot && !launch?.loaded.includes(input.visualsRoot)) {
-      deps.logger?.warn(`${spec.agent} cannot load the visuals skill; the chat has no visuals`, {
-        scope: 'nativeChatVisuals.acp',
-        sessionId: input.sessionId,
-        version: input.version
-      })
+      const observeKeptArgv = spec.agent === 'grok' && input.kept !== undefined
+      if (observeKeptArgv) {
+        const presence = await observeKeptVisualsPluginDir({
+          pluginDir: input.visualsRoot.pluginDir,
+          pid: input.keptPid ?? null,
+          ...(input.readKeptCommandLine ? { readCommandLine: input.readKeptCommandLine } : {})
+        })
+        if (presence === 'present') {
+          return launch
+        }
+        warnMissingVisuals(
+          deps,
+          input.sessionId,
+          input.version,
+          keptVisualsWarning(spec.agent, presence)
+        )
+      } else {
+        warnMissingVisuals(
+          deps,
+          input.sessionId,
+          input.version,
+          `${spec.agent} cannot load the visuals skill; the chat has no visuals`
+        )
+      }
     }
     return launch
   } catch (error) {
@@ -69,4 +134,47 @@ export async function loadAcpSkillRoots(
     })
     return null
   }
+}
+
+export type LoadLaunchAcpSkillRootsInput = {
+  spec: Pick<AcpLaunchSpec, 'agent' | 'skillRoots'>
+  deps: AcpLaunchVisualsDeps
+  sessionId: string
+  visuals: NativeChatVisualsLaunch | null
+  linked: LinkedSkills
+  version: string | null
+  env: Readonly<Record<string, string>>
+  envToDelete: readonly string[]
+  inheritedEnv: NodeJS.ProcessEnv | undefined
+  kept: AcpKeptLaunch | undefined
+  readKeptCommandLine?: (pid: number) => Promise<string | undefined>
+  lookupKeptPid?: (sessionId: string) => number | null
+}
+
+/** Skill folders for a launch after user overrides have chosen kept vs fresh. */
+export async function loadLaunchAcpSkillRoots(input: LoadLaunchAcpSkillRootsInput): Promise<{
+  skill: AcpSkillRootsLaunch | null
+  loaded: readonly NativeChatSkillRoot[]
+  skillLoaded: NativeChatVisualsLaunch | null
+  inherited: NodeJS.ProcessEnv
+  linkedRoot: NativeChatSkillRoot | null
+}> {
+  const inherited = input.inheritedEnv ?? process.env
+  const { roots, linkedRoot } = acpVisualAndLinkedSkillRoots(input.visuals, input.linked)
+  const lookupPid = input.lookupKeptPid ?? keptRunningProviderRelayPid
+  const skill = await loadAcpSkillRoots(input.spec, input.deps, {
+    sessionId: input.sessionId,
+    roots,
+    visualsRoot: input.visuals?.skill ?? null,
+    version: input.version,
+    env: input.env,
+    envToDelete: input.envToDelete,
+    inherited,
+    kept: input.kept,
+    keptPid: input.kept ? lookupPid(input.sessionId) : null,
+    ...(input.readKeptCommandLine ? { readKeptCommandLine: input.readKeptCommandLine } : {})
+  })
+  const loaded = skill?.loaded ?? []
+  const skillLoaded = input.visuals && loaded.includes(input.visuals.skill) ? input.visuals : null
+  return { skill, loaded, skillLoaded, inherited, linkedRoot }
 }
