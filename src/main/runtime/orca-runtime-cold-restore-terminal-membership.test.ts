@@ -504,7 +504,10 @@ describe('a surface the host retired stays retired when a restored sibling regis
     })
     expect(await listedSurfaces(runtime)).toContain(`tab-y::${RIGHT}:ready`)
 
-    await runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, 'tab-y', { reason: 'user' })
+    await runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, 'tab-y', {
+      person: 'owner',
+      reason: 'user'
+    })
     if (ORCA_LAYOUT_OWNER_IS_MAIN) {
       // Fork: a main-owned close stops through the incarnation-guarded stop loop, so its kill is
       // pinned to the incarnation the close was issued against.
@@ -542,7 +545,10 @@ describe('a surface the host retired stays retired when a restored sibling regis
     )
     expect(await listedSurfaces(runtime)).toContain('chat:')
 
-    await runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, 'chat', { reason: 'user' })
+    await runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, 'chat', {
+      person: 'owner',
+      reason: 'user'
+    })
     registerLeaf(runtime, LOCAL_HOST, 'left')
 
     expect(await listedSurfaces(runtime)).not.toContain('chat:')
@@ -586,6 +592,7 @@ async function runtimeWithUnpublishedPhoneCreate(): Promise<OrcaRuntimeService> 
   })
   publishRendererFrame(runtime, makeRendererFrame(LOCAL_HOST))
   await runtime.createMobileSessionTerminal(`id:${WORKTREE_ID}`, {
+    person: 'owner',
     activate: false,
     clientNavigationId: 'phone'
   })

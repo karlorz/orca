@@ -13,15 +13,11 @@ const {
   removeAllListenersMock,
   getPathMock,
   sendRemoteRuntimeRequestMock,
-  subscribeRemoteRuntimeRequestMock,
-  sendRemoteRuntimeConnectionRequestMock,
   sendRemoteRuntimeSharedControlRequestMock,
-  subscribeRemoteRuntimeSharedControlRequestMock,
   getRemoteRuntimeSharedControlDiagnosticsMock,
   reconnectRemoteRuntimeSharedControlConnectionMock,
   ensureRemoteRuntimeSharedControlConnectionMock,
   pauseRemoteRuntimeSharedControlRetryMock,
-  retryRemoteRuntimeSharedControlConnectionsNowMock,
   closeRemoteRuntimeRequestConnectionMock
 } = vi.hoisted(() => ({
   handleMock: vi.fn(),
@@ -30,15 +26,11 @@ const {
   removeAllListenersMock: vi.fn(),
   getPathMock: vi.fn(),
   sendRemoteRuntimeRequestMock: vi.fn(),
-  subscribeRemoteRuntimeRequestMock: vi.fn(),
-  sendRemoteRuntimeConnectionRequestMock: vi.fn(),
   sendRemoteRuntimeSharedControlRequestMock: vi.fn(),
-  subscribeRemoteRuntimeSharedControlRequestMock: vi.fn(),
   getRemoteRuntimeSharedControlDiagnosticsMock: vi.fn(),
   reconnectRemoteRuntimeSharedControlConnectionMock: vi.fn(),
   ensureRemoteRuntimeSharedControlConnectionMock: vi.fn(),
   pauseRemoteRuntimeSharedControlRetryMock: vi.fn(),
-  retryRemoteRuntimeSharedControlConnectionsNowMock: vi.fn(),
   closeRemoteRuntimeRequestConnectionMock: vi.fn()
 }))
 
@@ -60,17 +52,14 @@ vi.mock('../../../shared/remote-runtime/requests/remote-runtime-request-socket',
 vi.mock('./connections/runtime-environment-request-connections', async () => {
   const { withRuntimeStatusOwners } = await import('./runtime-environments-ipc-test-harness')
   return withRuntimeStatusOwners({
-    sendRemoteRuntimeConnectionRequest: sendRemoteRuntimeConnectionRequestMock,
     sendRemoteRuntimeSharedControlRequest: sendRemoteRuntimeSharedControlRequestMock,
-    subscribeRemoteRuntimeSharedControlRequest: subscribeRemoteRuntimeSharedControlRequestMock,
     getRemoteRuntimeSharedControlDiagnostics: getRemoteRuntimeSharedControlDiagnosticsMock,
     reconnectRemoteRuntimeSharedControlConnection:
       reconnectRemoteRuntimeSharedControlConnectionMock,
-    retryRemoteRuntimeSharedControlConnectionsNow:
-      retryRemoteRuntimeSharedControlConnectionsNowMock,
     ensureRemoteRuntimeSharedControlConnection: ensureRemoteRuntimeSharedControlConnectionMock,
     pauseRemoteRuntimeSharedControlRetry: pauseRemoteRuntimeSharedControlRetryMock,
-    closeRemoteRuntimeRequestConnection: closeRemoteRuntimeRequestConnectionMock
+    closeRemoteRuntimeRequestConnection: closeRemoteRuntimeRequestConnectionMock,
+    noteRemoteRuntimeHostCapabilities: vi.fn()
   })
 })
 
@@ -107,16 +96,12 @@ describe('registerRuntimeEnvironmentHandlers', () => {
     removeHandlerMock.mockReset()
     removeAllListenersMock.mockReset()
     sendRemoteRuntimeRequestMock.mockReset()
-    subscribeRemoteRuntimeRequestMock.mockReset()
-    sendRemoteRuntimeConnectionRequestMock.mockReset()
     sendRemoteRuntimeSharedControlRequestMock.mockReset()
-    subscribeRemoteRuntimeSharedControlRequestMock.mockReset()
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReset()
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue(null)
     reconnectRemoteRuntimeSharedControlConnectionMock.mockReset()
     ensureRemoteRuntimeSharedControlConnectionMock.mockReset()
     pauseRemoteRuntimeSharedControlRetryMock.mockReset()
-    retryRemoteRuntimeSharedControlConnectionsNowMock.mockReset()
     closeRemoteRuntimeRequestConnectionMock.mockReset()
   })
 
@@ -126,7 +111,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('checks a saved remote runtime and records the runtime id on success', async () => {
-    await registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never, () => null)
     sendRemoteRuntimeRequestMock.mockResolvedValue({
       id: 'rpc-1',
       ok: true,
@@ -185,7 +170,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('observes diagnostics without ensuring, refreshing, or marking the environment used', async () => {
-    await registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never, () => null)
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
       state: 'reconnecting',
       pendingRequestCount: 0,
@@ -226,7 +211,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('strips diagnostics from successful capability-less status results', async () => {
-    await registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never, () => null)
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
       state: 'reconnecting',
       pendingRequestCount: 0,
@@ -256,7 +241,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('attaches shared-control diagnostics to saved remote runtime status', async () => {
-    await registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never, () => null)
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
       state: 'reconnecting',
       pendingRequestCount: 1,
@@ -296,7 +281,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   })
 
   it('attaches shared-control diagnostics to failed saved remote runtime status', async () => {
-    await registerRuntimeEnvironmentHandlers(store as never)
+    await registerRuntimeEnvironmentHandlers(store as never, () => null)
     getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
       state: 'reconnecting',
       pendingRequestCount: 0,
@@ -336,7 +321,7 @@ describe('registerRuntimeEnvironmentHandlers', () => {
   it.each(['runtimeEnvironments:getStatus', 'runtimeEnvironments:connect'])(
     'preserves failure diagnostics and guidance on %s',
     async (channel) => {
-      await registerRuntimeEnvironmentHandlers(store as never)
+      await registerRuntimeEnvironmentHandlers(store as never, () => null)
       getRemoteRuntimeSharedControlDiagnosticsMock.mockReturnValue({
         state: 'reconnecting',
         pendingRequestCount: 0,

@@ -22,6 +22,9 @@ describe('a run answered together with another message', () => {
         noteToChat: async () => {
           throw new Error('unexpected note')
         },
+        homeOf: () => {
+          throw new Error('unexpected home')
+        },
         sendToChat: async () => {
           throw new Error('unexpected message')
         },

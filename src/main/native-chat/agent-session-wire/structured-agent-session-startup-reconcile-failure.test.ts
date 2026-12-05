@@ -82,7 +82,8 @@ async function relaunch(
         journalDatabase,
         records: await journalDatabase.installRecords(),
         hostId: 'local',
-        legacySessionTabIds: []
+        legacySessionTabIds: [],
+        teammateHomeBots: () => []
       })
     : await openTestAgentSessionRecordStore(relaunched)
   const leaseReconcileLogged = vi.fn()

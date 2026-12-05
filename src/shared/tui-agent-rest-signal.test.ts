@@ -53,7 +53,9 @@ const EXPECTED_REST_SIGNALS: Record<TuiAgent, TuiAgentRestSignal> = {
   'mistral-vibe': 'none',
   'qwen-code': 'none',
   rovo: 'none',
-  herdr: 'none'
+  herdr: 'none',
+  gemini: 'title',
+  reasonix: 'none'
 }
 
 describe('getTuiAgentRestSignal', () => {

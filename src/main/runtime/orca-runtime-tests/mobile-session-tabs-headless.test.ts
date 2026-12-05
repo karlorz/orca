@@ -502,6 +502,7 @@ describe('OrcaRuntimeService', () => {
     })
 
     const pending = runtime.closeMobileSessionTab(`id:${TEST_WORKTREE_ID}`, 'host-tab', {
+      person: 'owner',
       reason: 'user',
       clientNavigationId: 'device-a'
     })
@@ -593,6 +594,7 @@ describe('OrcaRuntimeService', () => {
     })
 
     const pending = runtime.closeMobileSessionTab(`id:${TEST_WORKTREE_ID}`, 'host-tab', {
+      person: 'owner',
       reason: 'user',
       clientNavigationId: 'device-a'
     })

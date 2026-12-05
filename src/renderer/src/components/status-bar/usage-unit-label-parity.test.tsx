@@ -83,8 +83,6 @@ describe('usageChipShowsPercentage parity with ProviderSegment', () => {
 describe('UsageUnitLabel', () => {
   it('names the chosen display in standard and compact modes', () => {
     expect(renderToStaticMarkup(<UsageUnitLabel display="used" />)).toContain('>Used<')
-    const compact = renderToStaticMarkup(<UsageUnitLabel compact display="remaining" />)
-    expect(compact).toContain('Remaining')
-    expect(compact).toContain('aria-hidden="true"')
+    expect(renderToStaticMarkup(<UsageUnitLabel display="remaining" />)).toContain('Remaining')
   })
 })

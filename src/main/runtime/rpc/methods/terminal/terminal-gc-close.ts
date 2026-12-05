@@ -128,6 +128,7 @@ export async function closeTerminalFromRpc(
 export const TERMINAL_GC_CLOSE_METHOD = defineMethod({
   name: 'terminal.gcClose',
   permission: 'workspace',
+  share: 'not-shared',
   params: TerminalClose,
   handler: async (params, context) => ({
     close: await withTerminalCloseAttribution(

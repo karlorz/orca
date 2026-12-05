@@ -325,6 +325,7 @@ describe('mobile close of one pane in a split tab', () => {
 
     await expect(
       harness.runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, `${TAB_ID}::${LEAF_ID}`, {
+        person: 'owner',
         reason: 'user'
       })
     ).resolves.toMatchObject({ closed: true })
@@ -356,7 +357,10 @@ describe('mobile close of a tab the desktop renderer lists', () => {
     }
 
     await expect(
-      harness.runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, TAB_ID, { reason: 'user' })
+      harness.runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, TAB_ID, {
+        person: 'owner',
+        reason: 'user'
+      })
     ).rejects.toThrow('terminal_tab_pinned')
 
     if (ORCA_LAYOUT_OWNER_IS_MAIN) {

@@ -73,7 +73,9 @@ const EXPECTED_LANES: Record<TuiAgent, LaunchedAgentReadinessLane> = {
   'qwen-code': 'tui-idle',
   rovo: 'tui-idle',
   jcode: 'tui-idle',
-  herdr: 'tui-idle'
+  herdr: 'tui-idle',
+  gemini: 'tui-idle',
+  reasonix: 'tui-idle'
 }
 
 const FIXTURES = join(__dirname, '__fixtures__')

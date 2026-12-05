@@ -10,6 +10,7 @@ export const TERMINAL_ORIGINATING_PANE_METHODS = [
   defineMethod({
     name: 'terminal.switchOrigin',
     permission: 'workspace',
+    share: 'not-shared',
     params: TerminalSwitchOrigin,
     handler: async (params, { runtime, clientKind, clientCapabilities, signal }) => {
       if (

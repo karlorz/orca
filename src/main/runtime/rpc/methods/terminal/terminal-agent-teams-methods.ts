@@ -7,6 +7,7 @@ export const TERMINAL_AGENT_TEAMS_METHODS = [
   defineMethod({
     name: 'agentTeams.tmuxCompat',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentTeamsTmuxCompat,
     handler: async (params, { runtime }) => ({
       tmux: await runtime.handleAgentTeamsTmuxCompat(params)
@@ -15,6 +16,7 @@ export const TERMINAL_AGENT_TEAMS_METHODS = [
   defineMethod({
     name: 'agentTeams.prepareLaunch',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentTeamsPrepareLaunch,
     handler: async (params, { runtime }) => ({
       launch: await runtime.prepareClaudeAgentTeamsLeader({

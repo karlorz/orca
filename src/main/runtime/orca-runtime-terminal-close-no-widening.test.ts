@@ -239,6 +239,7 @@ async function closePane(entry: Entry, harness: CloseContinuityHarness): Promise
     harness.syncEmptyGraph()
   }
   await harness.runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, `${TAB_ID}::${LEAF_ID}`, {
+    person: 'owner',
     reason: 'user'
   })
 }
@@ -335,6 +336,7 @@ describe("a close of a tab's last pane still closes the tab", () => {
     harness.syncEmptyGraph()
 
     await harness.runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, `${TAB_ID}::${LEAF_ID}`, {
+      person: 'owner',
       reason: 'user'
     })
 
@@ -356,6 +358,7 @@ describe("a close of a tab's last pane still closes the tab", () => {
       harness.editSession((session) => ({ ...session, terminalLayoutsByTabId: layouts() }))
 
       await harness.runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, `${TAB_ID}::${LEAF_ID}`, {
+        person: 'owner',
         reason: 'user'
       })
 

@@ -8,7 +8,7 @@ import {
   CLAUDE_SESSION_OPTION_CATALOG,
   CODEX_SESSION_OPTION_CATALOG
 } from './agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex'
-import { CURSOR_SESSION_OPTION_CATALOG } from './agent-session/options/catalog-providers/agent-session-option-catalog-cursor'
+import { CURSOR_SESSION_OPTION_CATALOG } from './agent-session/options/catalog-providers/agent-session-option-catalog-gemini-cursor'
 import { GROK_SESSION_OPTION_CATALOG } from './agent-session/options/catalog-providers/agent-session-option-catalog-grok'
 import { resolveAgentSessionOptionLaunch } from './agent-session/options/launch/agent-session-option-launch'
 import {

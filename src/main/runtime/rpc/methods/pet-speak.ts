@@ -74,6 +74,7 @@ export const PET_SPEAK_METHODS = [
   defineStreamingMethod({
     name: 'pet.speak.subscribe',
     permission: 'workspace',
+    share: 'not-shared',
     params: PetSpeakSubscribeParams,
     handler: async (params, { runtime, connectionId }, emit) => {
       await new Promise<void>((resolve) => {
@@ -156,6 +157,7 @@ export const PET_SPEAK_METHODS = [
   defineMethod({
     name: 'pet.speak.unsubscribe',
     permission: 'workspace',
+    share: 'not-shared',
     params: PetSpeakUnsubscribeParams,
     handler: async (params, { runtime, connectionId }) => {
       // Why: client-supplied unsubscribe must not tear down streams owned by other or newer connections.
@@ -169,6 +171,7 @@ export const PET_SPEAK_METHODS = [
   defineMethod({
     name: 'pet.speak.accepted',
     permission: 'workspace',
+    share: 'not-shared',
     params: PetSpeakAcceptedParams,
     handler: async (params, { runtime }) => {
       if (params.timestamps) {
@@ -187,6 +190,7 @@ export const PET_SPEAK_METHODS = [
   defineMethod({
     name: 'pet.speak.complete',
     permission: 'workspace',
+    share: 'not-shared',
     params: PetSpeakCompleteParams,
     handler: async (params, { runtime }) => {
       if (params.timestamps || params.reason) {
@@ -211,6 +215,7 @@ export const PET_SPEAK_METHODS = [
   defineMethod({
     name: 'pet.speak.status',
     permission: 'workspace',
+    share: 'not-shared',
     params: PetSpeakStatusParams,
     handler: async (params, { runtime, connectionId }) => {
       if (runtime.handlePetSpeechStatus) {

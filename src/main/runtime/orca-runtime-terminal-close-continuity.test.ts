@@ -180,7 +180,10 @@ describe('terminal close and handle incarnation continuity', () => {
       harness.syncEmptyGraph()
 
       await expect(
-        harness.runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, TAB_ID, { reason: 'user' })
+        harness.runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, TAB_ID, {
+          person: 'owner',
+          reason: 'user'
+        })
       ).resolves.toMatchObject({ closed: true })
 
       const after = await harness.runtime.listMobileSessionTabs(`id:${WORKTREE_ID}`)

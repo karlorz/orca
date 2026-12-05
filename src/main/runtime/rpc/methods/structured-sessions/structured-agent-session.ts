@@ -1,10 +1,9 @@
-import { AgentSessionControlTargetParams } from '../../../../../shared/agent-session-bound-control'
-import { requireBoundControlCapability } from '../structured-agent-session-bound-control-gate'
 import {
   SHARE_BY_ENVELOPE_SESSION,
   SHARE_BY_SESSION
 } from '../../../../../shared/bots/bot-share-rpc-methods'
 import { STRUCTURED_AGENT_SESSION_CANCEL_METHOD } from '../structured-agent-session-cancel-method'
+import { STRUCTURED_AGENT_SESSION_CONTROL_TARGET_METHOD } from '../structured-agent-session-control-target-method'
 import { STRUCTURED_AGENT_SESSION_MCP_METHODS } from './catalog/structured-agent-session-mcp'
 import { STRUCTURED_AGENT_SESSION_AUTO_REVIEW_METHODS } from './conversation/structured-agent-session-auto-review-approval'
 import { STRUCTURED_AGENT_SESSION_ACCOUNT_USAGE_METHODS } from './catalog/structured-agent-session-account-usage'
@@ -81,15 +80,7 @@ import * as queuedImages from './attachments/structured-agent-session-queued-ima
 import { projectReceiptDeviceHistory } from './subscriptions/structured-agent-session-receipt-devices'
 
 export const STRUCTURED_AGENT_SESSION_METHODS = [
-  defineMethod({
-    name: 'agentSession.controlTarget',
-    permission: 'workspace',
-    params: AgentSessionControlTargetParams,
-    handler: async (params, ctx) => {
-      requireBoundControlCapability(ctx)
-      return requireStructuredCleanupHost(ctx).controlTarget(params)
-    }
-  }),
+  STRUCTURED_AGENT_SESSION_CONTROL_TARGET_METHOD,
   defineMethod({
     name: 'agentSession.rewind',
     permission: 'workspace',
