@@ -69,6 +69,8 @@ describe('fork desktop voice release workflow', () => {
     expect(shared.jobs.package.if).not.toContain('macos-latest')
     const releaseMac = readWorkflow(workflowPath).jobs['build-mac']
     expect(releaseMac.with.runner).toBe('macos-26')
+    expect(releaseMac.with.source_patch_proof).toBeUndefined()
+    expect(shared.on.workflow_call.inputs.source_patch_proof.default).toBe(false)
     const allowlist = shared.jobs.package.steps.find(
       (step) => step.name === 'Allowlist package runner'
     )
@@ -83,13 +85,20 @@ describe('fork desktop voice release workflow', () => {
     const validation = steps.find(
       (step) => step.name === 'Patch app-builder-lib keychain partition-list password'
     )
-    expect(production.if).toBe('${{ !inputs.validation }}')
+    expect(production.if).toBe(
+      '${{ !inputs.validation || (inputs.validation && inputs.source_patch_proof) }}'
+    )
     expect(production.run).toBe('node config/scripts/app-builder-lib-keychain-partition-list.mjs')
     expect(production.run).not.toContain('.validation-host')
     expect(validation.if).toBe('inputs.validation')
-    expect(validation.run).toBe(
+    expect(validation.run).toContain(
       'node .validation-host/config/scripts/app-builder-lib-keychain-partition-list.mjs'
     )
+    expect(validation.run).toContain('SOURCE_PATCH_PROOF')
+    const jobIf = readWorkflow(sharedWorkflowPath).jobs.package.if
+    expect(jobIf).toContain("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')")
+    expect(jobIf).toContain("inputs.validation && github.event_name == 'workflow_dispatch'")
+    expect(jobIf).toContain('inputs.source_patch_proof != true')
   })
 
   it('widens mac CPU variants before packaging so beforePack can ship darwin/x64 from arm64', () => {

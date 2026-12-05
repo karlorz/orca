@@ -1,10 +1,11 @@
 name: Publication-disabled exact-head Mac validation
+run-name: ${{ inputs.mobile_web_repro && format('mac-mobile-web-repro {0}', inputs.repro_correlation) || inputs.source_patch_proof && format('mac-source-patch-proof {0}', inputs.repro_correlation) || inputs.package_runner == 'macos-26' && format('mac-package-validation macos-26 {0}', inputs.repro_correlation) || github.workflow }}
 
 on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Full 40-character parent-reviewed source SHA; fresh signing approval required
+        description: Full 40-character parent-reviewed source SHA; signing approval required unless mobile_web_repro
         type: string
         required: true
       workflow_sha:
@@ -24,6 +25,29 @@ on:
         type: string
         required: true
         default: v1.4.224-3
+      mobile_web_repro:
+        description: Reserved diagnostic flag; this isolated proof host refuses true
+        type: boolean
+        required: false
+        default: false
+      repro_correlation:
+        description: Unique caller token for run-name recovery; required for mobile_web_repro and macos-26 packaging
+        type: string
+        required: false
+        default: ''
+      package_runner:
+        description: Standard ARM64 GitHub-hosted image for packaging validation; macos-15 default
+        type: choice
+        required: false
+        default: macos-15
+        options:
+          - macos-15
+          - macos-26
+      source_patch_proof:
+        description: Proof-only; use the source-tree patcher under validation. Default keeps trusted-host patcher. Does not publish.
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -33,13 +57,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  reject-proof-with-repro:
+    if: github.repository == 'karlorz/orca' && (inputs.source_patch_proof != true || inputs.mobile_web_repro)
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Reject source_patch_proof with mobile-web repro
+        run: |
+          echo "source_patch_proof cannot run with mobile_web_repro; this isolated host requires proof=true" >&2
+          exit 1
+
   admit:
-    if: github.repository == 'karlorz/orca'
+    needs: proof-contracts
+    if: github.repository == 'karlorz/orca' && inputs.source_patch_proof && inputs.mobile_web_repro != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       source_sha: ${{ steps.admission.outputs.source_sha }}
     steps:
+      - name: Require correlation for macos-26 packaging
+        if: inputs.package_runner == 'macos-26'
+        env:
+          REPRO_CORRELATION: ${{ inputs.repro_correlation }}
+        run: |
+          set -euo pipefail
+          [[ "$REPRO_CORRELATION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$ ]]
+
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.workflow_sha }}
@@ -63,7 +106,7 @@ jobs:
 
   orcad-template:
     needs: admit
-    if: github.repository == 'karlorz/orca'
+    if: github.repository == 'karlorz/orca' && inputs.mobile_web_repro != true
     permissions:
       contents: read
       actions: read
@@ -76,7 +119,7 @@ jobs:
 
   validate-mac:
     needs: [admit, orcad-template]
-    if: github.repository == 'karlorz/orca'
+    if: github.repository == 'karlorz/orca' && inputs.mobile_web_repro != true
     permissions:
       contents: read
     uses: ./.github/workflows/fork-mac-package.yml
@@ -87,6 +130,53 @@ jobs:
       workflow_sha: ${{ inputs.workflow_sha }}
       source_pr: ${{ inputs.source_pr }}
       source_branch: ${{ inputs.source_branch }}
+      runner: ${{ inputs.package_runner }}
+      source_patch_proof: ${{ inputs.source_patch_proof }}
     secrets:
       ORCA_FORK_CSC_LINK: ${{ secrets.ORCA_FORK_CSC_LINK }}
       ORCA_FORK_CSC_KEY_PASSWORD: ${{ secrets.ORCA_FORK_CSC_KEY_PASSWORD }}
+
+  proof-contracts:
+    if: github.repository == 'karlorz/orca' && inputs.source_patch_proof && inputs.mobile_web_repro != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      CI: 'true'
+      MOBILE_WEB_REPRO_CORRELATION: ${{ inputs.repro_correlation }}
+    steps:
+      - name: Require repro correlation
+        env:
+          REPRO_CORRELATION: ${{ inputs.repro_correlation }}
+        run: |
+          set -euo pipefail
+          [[ "$REPRO_CORRELATION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$ ]]
+
+      - name: Checkout diagnostic workflow revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.workflow_sha }}
+          persist-credentials: false
+
+      - name: Verify diagnostic checkout
+        env:
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          GITHUB_SHA_VALUE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$WORKFLOW_SHA" = "$GITHUB_SHA_VALUE"
+          test "$(git rev-parse HEAD)" = "$WORKFLOW_SHA"
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Run focused proof admission and package contracts
+        run: |
+          pnpm exec vitest run --config config/vitest.config.ts \
+            config/scripts/fork-mac-source-patch-proof.test.mjs \
+            config/scripts/fork-desktop-voice-release.test.mjs \
+            config/scripts/fork-mac-validation-workflow.test.mjs \
+            config/scripts/app-builder-lib-keychain-partition-list.test.mjs \
+            --maxWorkers=2
