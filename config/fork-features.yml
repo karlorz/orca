@@ -819,3 +819,17 @@ features:
       - src/main/acp/discovery/acp-at-rest-commands.ts
       - src/main/acp/discovery/acp-session-discovery.ts
       - src/main/acp/discovery/acp-grok-session-free-commands.test.ts
+
+  - id: grok-chat-model-specific-reasoning-effort
+    title: Grok Chat Effort shows advertised or live tiers only; no generic Min–xHigh fallback
+    kind: product
+    status: landed
+    paths:
+      - src/main/acp/acp-dialects/grok-model-catalog.ts
+      - src/main/acp/acp-dialects/acp-dialect.ts
+      - src/shared/agent-session/options/catalog-providers/grok-seed-family.ts
+      - src/shared/agent-session/options/catalog-providers/agent-session-option-catalog-grok.ts
+      - src/shared/agent-session/options/agent-session-option-catalog.ts
+      - src/shared/agent-session/options/model-catalog/agent-model-catalog-ownership.ts
+      - src/shared/agent-launch/choices/agent-choice-layers.ts
+    wiki: projects/orca/work/2026-12-06-grok-chat-1to1-reasoning-effort

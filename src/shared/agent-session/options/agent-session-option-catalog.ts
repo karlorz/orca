@@ -22,6 +22,7 @@ import type {
   CatalogModel,
   CatalogOption
 } from './catalog-providers/agent-session-option-catalog-types'
+import { matchGrokSeedFamily } from './catalog-providers/grok-seed-family'
 import type { SessionOptionValue } from '../../native-chat/input/native-chat-session-options'
 
 const CATALOGS: AgentSessionOptionCatalogMap = {
@@ -44,7 +45,26 @@ export function findCatalogModel(
   catalog: AgentSessionOptionCatalog,
   modelId: string
 ): CatalogModel | undefined {
-  return catalog.models.find((model) => model.id === modelId)
+  const exact = catalog.models.find((model) => model.id === modelId)
+  if (exact) {
+    return exact
+  }
+  if (!catalog.matchDiscoveredSeedFamily) {
+    return undefined
+  }
+  const familyId = matchGrokSeedFamily(
+    catalog.models.map((model) => model.id),
+    modelId
+  )
+  if (!familyId || familyId === modelId) {
+    return undefined
+  }
+  const seed = catalog.models.find((model) => model.id === familyId)
+  if (!seed) {
+    return undefined
+  }
+  const { isDefault: _seeded, ...family } = seed
+  return { ...family, id: modelId }
 }
 
 export function findCatalogOption(
@@ -74,11 +94,18 @@ export function mergeCatalogModels(
 /** Discovery controls membership; retain seed option menus. Unseeded models inherit default-seed global CLI flags so their picker stays available. */
 export function mergeDiscoveredAuthoritativeModels(
   seed: readonly CatalogModel[],
-  discovered: readonly CatalogModel[]
+  discovered: readonly CatalogModel[],
+  matchDiscoveredSeedFamily = false
 ): CatalogModel[] {
   const inheritedOptions = (seed.find((model) => model.isDefault) ?? seed[0])?.options ?? []
   return discovered.map((disc) => {
-    const seedMatch = seed.find((model) => model.id === disc.id)
+    const familyId = matchDiscoveredSeedFamily
+      ? matchGrokSeedFamily(
+          seed.map((model) => model.id),
+          disc.id
+        )
+      : seed.find((model) => model.id === disc.id)?.id
+    const seedMatch = familyId ? seed.find((model) => model.id === familyId) : undefined
     const { isDefault: _seeded, ...merged } = seedMatch
       ? { ...seedMatch, ...disc, options: seedMatch.options }
       : { ...disc, options: inheritedOptions }
