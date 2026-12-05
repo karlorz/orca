@@ -72,6 +72,8 @@ export type AgentSessionOptionCatalog = {
   composeModelValue?: (modelId: string, values: Record<string, SessionOptionValue>) => string
   /** Discovery may retire seeded IDs that fatally fail launch; it controls membership while the seed retains option menus. */
   discoveredModelsAreAuthoritative?: true
+  /** Discovered ids that only add a context-size suffix keep that seed family's option menu. */
+  matchDiscoveredSeedFamily?: true
   /** Show isDefault as selected only when it proves the unflagged CLI model; persisting it also requires probe confirmation (adoptModelAsLaunchDefault). Known gap: user -m in agentArgs can override it while the picker still names the default; thread modelApply.removeAgentArgs to the surface to resolve this. */
   defaultModelIsCliDefault?: true
   /** For a host too old to say so itself: its model listing names the model the account is

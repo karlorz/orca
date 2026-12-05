@@ -2,6 +2,9 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { AgentSessionOptionChoice } from '../../../shared/agent-session/agent-session-wire'
 import type { AgentSessionModelOption } from '../../../shared/agent-session/options/model-catalog/agent-session-model-option'
+import { GROK_SESSION_OPTION_CATALOG } from '../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-grok'
+import { matchGrokSeedFamily } from '../../../shared/agent-session/options/catalog-providers/grok-seed-family'
+import type { AcpAdvertisedEfforts } from './acp-dialect'
 import {
   SessionModelStateSchema,
   type InitializeResponse,
@@ -18,8 +21,6 @@ const EFFORT_LABELS: Readonly<Record<string, string>> = {
   xhigh: 'X-High',
   max: 'Max'
 }
-// Fallback only for effort-capable models without an advertised menu.
-const BUILT_IN_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const
 
 const effortEntrySchema = lazyZodSchema(() =>
   z.union([
@@ -52,11 +53,9 @@ function capitalized(id: string): string {
 }
 
 /** Effort choices use Grok's config option IDs, not underlying sampling values. */
-export function grokModelEfforts(model: Pick<ModelInfo, '_meta'>): {
-  efforts: AgentSessionOptionChoice[]
-  defaultEffort?: string
-  declaredDefaultEffort?: string | null
-} {
+export function grokModelEfforts(
+  model: Pick<ModelInfo, '_meta'>
+): AcpAdvertisedEfforts | undefined {
   const meta = modelMetaSchema.safeParse(model._meta ?? {})
   if (!meta.success || meta.data.supportsReasoningEffort !== true) {
     return { efforts: [], declaredDefaultEffort: null }
@@ -93,10 +92,8 @@ export function grokModelEfforts(model: Pick<ModelInfo, '_meta'>): {
     }
   }
   if (efforts.length === 0) {
-    efforts.push(
-      ...BUILT_IN_EFFORTS.map((value) => ({ value, label: EFFORT_LABELS[value] ?? value }))
-    )
-    reportedDefaultEffort = efforts.find(({ value }) => value === meta.data.reasoningEffort)?.value
+    // Unknown to the live chat: seed overlay belongs only on the session-free listing.
+    return undefined
   }
   // An unmappable reported override leaves the default unknown, not the menu's recommendation.
   const declaredDefaultEffort =
@@ -108,6 +105,39 @@ export function grokModelEfforts(model: Pick<ModelInfo, '_meta'>): {
   }
 }
 
+function grokSeedFamilyAdvertisedEfforts(modelId: string): AcpAdvertisedEfforts | undefined {
+  const familyId = matchGrokSeedFamily(
+    GROK_SESSION_OPTION_CATALOG.models.map((model) => model.id),
+    modelId
+  )
+  if (!familyId) {
+    return undefined
+  }
+  const effort = GROK_SESSION_OPTION_CATALOG.models
+    .find((model) => model.id === familyId)
+    ?.options.find((option) => option.id === 'effort')
+  if (!effort || effort.kind.type !== 'select') {
+    return { efforts: [], declaredDefaultEffort: null }
+  }
+  return {
+    efforts: effort.kind.choices.map(({ value, label }) => ({ value, label })),
+    declaredDefaultEffort: null
+  }
+}
+
+function grokSessionFreeEfforts(
+  model: ModelInfo
+): Pick<
+  AgentSessionModelOption,
+  'efforts' | 'defaultEffort' | 'declaredDefaultEffort' | 'effortsKnown'
+> {
+  const advertised = grokModelEfforts(model)
+  if (advertised) {
+    return advertised
+  }
+  return grokSeedFamilyAdvertisedEfforts(model.modelId) ?? { efforts: [], effortsKnown: false }
+}
+
 /** Session-free currentModelId may differ from the model a chat runs; leave defaults to sessions. */
 export function grokModelCatalogFromState(state: SessionModelState): AgentSessionModelOption[] {
   return state.availableModels.map((model) => ({
@@ -115,7 +145,7 @@ export function grokModelCatalogFromState(state: SessionModelState): AgentSessio
     label: model.name,
     ...(model.description ? { description: model.description } : {}),
     isDefault: false,
-    ...grokModelEfforts(model)
+    ...grokSessionFreeEfforts(model)
   }))
 }
 

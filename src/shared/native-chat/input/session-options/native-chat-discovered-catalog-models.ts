@@ -62,6 +62,10 @@ export function mergeDiscoveredCatalogModels(
     return [...discovered]
   }
   return catalog.discoveredModelsAreAuthoritative
-    ? mergeDiscoveredAuthoritativeModels(catalog.models, discovered)
+    ? mergeDiscoveredAuthoritativeModels(
+        catalog.models,
+        discovered,
+        catalog.matchDiscoveredSeedFamily === true
+      )
     : mergeCatalogModels(catalog.models, discovered)
 }

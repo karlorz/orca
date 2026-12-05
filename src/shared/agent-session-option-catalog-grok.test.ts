@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  findCatalogModel,
   getAgentSessionOptionCatalog,
   mergeCatalogModels,
   mergeDiscoveredAuthoritativeModels
 } from './agent-session/options/agent-session-option-catalog'
+import { mergeDiscoveredCatalogModels } from './native-chat/input/session-options/native-chat-discovered-catalog-models'
 import type {
   CatalogModel,
   CatalogOption
@@ -120,9 +122,11 @@ describe('grok session option catalog', () => {
 
   it('treats a successful discovery as authoritative, unlike the other agents', () => {
     expect(GROK_SESSION_OPTION_CATALOG.discoveredModelsAreAuthoritative).toBe(true)
+    expect(GROK_SESSION_OPTION_CATALOG.matchDiscoveredSeedFamily).toBe(true)
     for (const agent of ['claude', 'codex', 'gemini', 'cursor'] as const) {
       expect(getAgentSessionOptionCatalog(agent)?.discoveredModelsAreAuthoritative).toBeUndefined()
     }
+    expect(getAgentSessionOptionCatalog('omp')?.matchDiscoveredSeedFamily).toBeUndefined()
   })
 })
 
@@ -451,5 +455,71 @@ describe('mergeDiscoveredAuthoritativeModels', () => {
     expect(
       mergeDiscoveredAuthoritativeModels(seed, discovered('grok-build')).map(({ id }) => id)
     ).toEqual(['grok-build'])
+  })
+
+  it('does not family-match unless the catalog opts in, so OMP keeps exact ids', () => {
+    const merged = mergeDiscoveredAuthoritativeModels(seed, discovered('kimi-k3-256k'))
+    expect(mergedEffortValues(merged[0])).toEqual(['low', 'medium', 'high', 'xhigh'])
+  })
+
+  it('gives kimi-k3-256k the kimi family menu when Grok discovery merges', () => {
+    const merged = mergeDiscoveredCatalogModels('grok', GROK_SESSION_OPTION_CATALOG, [
+      { id: 'kimi-k3-256k', label: 'kimi-k3-256k', options: [] },
+      { id: 'grok-build', label: 'grok-build', options: [] },
+      { id: 'kimi-k3-turbo', label: 'kimi-k3-turbo', options: [] },
+      { id: 'grok-4.5-256k', label: 'grok-4.5-256k', options: [] }
+    ])
+    expect(mergedEffortValues(merged.find((model) => model.id === 'kimi-k3-256k')!)).toEqual([
+      'high',
+      'max'
+    ])
+    expect(merged.find((model) => model.id === 'kimi-k3-256k')?.label).toBe('kimi-k3-256k')
+    expect(mergedEffortValues(merged.find((model) => model.id === 'grok-build')!)).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh'
+    ])
+    expect(mergedEffortValues(merged.find((model) => model.id === 'kimi-k3-turbo')!)).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh'
+    ])
+    expect(mergedEffortValues(merged.find((model) => model.id === 'grok-4.5-256k')!)).toEqual([
+      'low',
+      'medium',
+      'high'
+    ])
+  })
+})
+
+describe('findCatalogModel grok family', () => {
+  it('reuses the kimi seed menu for a context-size alias at launch', () => {
+    const model = findCatalogModel(GROK_SESSION_OPTION_CATALOG, 'kimi-k3-256k')
+    expect(model?.id).toBe('kimi-k3-256k')
+    expect(model?.isDefault).toBeUndefined()
+    expect(effortValues(model!.options[0])).toEqual(['high', 'max'])
+  })
+
+  it('leaves a non-size suffix on the widest unknown menu', () => {
+    expect(findCatalogModel(GROK_SESSION_OPTION_CATALOG, 'kimi-k3-turbo')).toBeUndefined()
+  })
+})
+
+describe('grok launch family menus', () => {
+  it('emits high for kimi-k3-256k and drops a tier that family rejects', () => {
+    expect(
+      resolveAgentSessionOptionLaunch('grok', { model: 'kimi-k3-256k', effort: 'high' })
+    ).toEqual({
+      args: ['-m', 'kimi-k3-256k', '--reasoning-effort', 'high'],
+      appliedValues: { model: 'kimi-k3-256k', effort: 'high' }
+    })
+    expect(
+      resolveAgentSessionOptionLaunch('grok', { model: 'kimi-k3-256k', effort: 'low' })
+    ).toEqual({
+      args: ['-m', 'kimi-k3-256k'],
+      appliedValues: { model: 'kimi-k3-256k' }
+    })
   })
 })
