@@ -151,19 +151,22 @@ function findPreservedTabOwner(
 /** A workspace sleep's record whose tab is gone: main has no pane to resume it in, so the window reopens it in a fresh tab (#22657). */
 export function isStrandedWorkspaceSleepRecord(
   record: SleepingAgentSessionRecord,
-  state: AppStoreState
+  state: AppStoreState,
+  getWorktreeTabIds?: () => ReadonlySet<string>
 ): boolean {
   const tabId = record.tabId ?? parsePaneKey(record.paneKey)?.tabId
   return (
     isWorkspaceSleepRecord(record) &&
     tabId !== undefined &&
+    !getWorktreeTabIds?.().has(tabId) &&
     !findPreservedTabOwner(state, record.worktreeId, tabId)
   )
 }
 
 export function recordPaneIsOwnedByPreservedPane(
   record: SleepingAgentSessionRecord,
-  state: AppStoreState
+  state: AppStoreState,
+  getWorktreeTabIds?: () => ReadonlySet<string>
 ): boolean {
   const worktreeTabs = state.tabsByWorktree[record.worktreeId] ?? []
   const stable = parsePaneKey(record.paneKey)
@@ -172,6 +175,9 @@ export function recordPaneIsOwnedByPreservedPane(
       return false
     }
     const tabId = record.tabId ?? stable.tabId
+    if (activationTreatsNoteAsFinished(record) && getWorktreeTabIds?.().has(tabId)) {
+      return hasMatchingStablePaneLayout(tabId, stable.leafId, state.terminalLayoutsByTabId)
+    }
     const owner = findPreservedTabOwner(state, record.worktreeId, tabId)
     if (
       !owner ||
@@ -227,8 +233,14 @@ export function recordPaneIsOwnedByPreservedPane(
   if (!tabId) {
     return false
   }
+  if (
+    (activationTreatsNoteAsFinished(record) || isPaneSpawnDeferred(record.paneKey)) &&
+    getWorktreeTabIds?.().has(tabId)
+  ) {
+    return true
+  }
   const tab = worktreeTabs.find((candidate) => candidate.id === tabId) ?? null
-  if (tab && isPaneSpawnDeferred(record.paneKey)) {
+  if (tab && (activationTreatsNoteAsFinished(record) || isPaneSpawnDeferred(record.paneKey))) {
     return true
   }
   const providerKeys = getLegacyProviderSessionKeysForTab(state, record.worktreeId, tabId)

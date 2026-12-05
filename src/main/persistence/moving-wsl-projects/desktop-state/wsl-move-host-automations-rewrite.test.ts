@@ -23,17 +23,6 @@ import {
   type WslMoveMovedAutomation
 } from './wsl-move-host-automations-rewrite'
 
-function rewriteContext(
-  cutover: WslMoveDesktopRewriteContext['cutover']
-): WslMoveDesktopRewriteContext {
-  return {
-    cutover,
-    rewritePath: { path: (value) => value },
-    destinationHostId: 'runtime:destination',
-    recordSeededHostWorkspaceIds: () => {}
-  }
-}
-
 let userDataPath: string
 beforeEach(() => {
   userDataPath = mkdtempSync(join(tmpdir(), 'wsl-move-host-automations-'))
@@ -64,7 +53,8 @@ describe('the host-automations rewrite step', () => {
       await undoReleased
       removeCommittedWslMoveCutover(userDataPath, 'move-1')
     })
-    const pass = store.run(rewriteContext(cutover))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the store reads only the cutover.
+    const pass = store.run({ cutover } as unknown as WslMoveDesktopRewriteContext)
     finishUndo()
     await Promise.all([undo, pass])
     expect(enable).not.toHaveBeenCalled()
@@ -88,7 +78,10 @@ describe('the host-automations rewrite step', () => {
       if (store?.side !== 'main') {
         throw new Error('expected a main-side store')
       }
-      const pass = Promise.resolve(store.run(rewriteContext(cutover)))
+      const pass = Promise.resolve(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the store reads only the cutover.
+        store.run({ cutover } as unknown as WslMoveDesktopRewriteContext)
+      )
       const outcome = pass.then(
         () => 'finished',
         (error: Error) => error.message
@@ -138,7 +131,10 @@ describe('the host-automations rewrite step', () => {
         throw new Error('expected a main-side store')
       }
 
-      const firstPass = Promise.resolve(store.run(rewriteContext(cutover))).then(
+      const firstPass = Promise.resolve(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the store reads only the cutover.
+        store.run({ cutover } as unknown as WslMoveDesktopRewriteContext)
+      ).then(
         () => 'finished',
         (error: Error) => error.message
       )
@@ -151,7 +147,8 @@ describe('the host-automations rewrite step', () => {
       expect(persisted?.reenabledAutomationIds).toEqual(['auto-1', 'auto-2'])
       expect(persisted ? wslMoveAutomationsPending(persisted) : []).toEqual(['auto-3'])
 
-      await store.run(rewriteContext(cutover))
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the store reads only the cutover.
+      await store.run({ cutover } as unknown as WslMoveDesktopRewriteContext)
       expect(seenBatches).toEqual([['auto-1', 'auto-2', 'auto-3'], ['auto-3']])
     } finally {
       vi.useRealTimers()

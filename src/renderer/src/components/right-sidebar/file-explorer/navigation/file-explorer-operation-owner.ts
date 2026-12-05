@@ -29,6 +29,7 @@ import {
 import '@/lib/workspace/ownership/connection-context'
 import { getConnectionIdFromState } from '@/lib/workspace/ownership/connection-owner-resolution'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
+import { physicalWorkspaceOf } from '../../../../../../shared/workspace/identity/person-workspace-key'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { FileExplorerOperationOwner } from '../tree/file-explorer-types'
 import { captureWorktreeOperationGenerationGuard } from '@/lib/workspace/ownership/worktree-operation-generation'
@@ -92,7 +93,7 @@ export function getFileExplorerOperationOwnerFromState(
   if (match.kind === 'ambiguous') {
     return { kind: 'unresolved' }
   }
-  if (parseWorkspaceKey(worktreeId)?.type !== 'folder') {
+  if (parseWorkspaceKey(physicalWorkspaceOf(worktreeId))?.type !== 'folder') {
     return match.kind === 'resolved'
       ? operationOwnerFromAuthority(match.owner)
       : { kind: 'unresolved' }

@@ -9,6 +9,7 @@ export const FORK_PAIRING_OFFER_METHODS = [
   defineMethod({
     name: MOBILE_PAIRING_CREATE_OFFER_METHOD,
     permission: 'pairing-admin',
+    share: 'not-shared',
     params: PairingCreateMobileOfferParamsSchema,
     handler: async (params, ctx) => {
       if (!ctx.mobilePairingOffers) {

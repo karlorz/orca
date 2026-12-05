@@ -4,6 +4,8 @@ import { ACCOUNT_COMMAND_SPECS } from './account'
 import { AUTH_COMMAND_SPECS } from './auth'
 import { BROWSER_ADVANCED_COMMAND_SPECS } from './browser-advanced'
 import { BROWSER_BASIC_COMMAND_SPECS } from './browser-basic'
+import { BROWSER_MOUSE_COMMAND_SPECS } from './browser-mouse'
+import { BROWSER_TAB_PROFILE_COMMAND_SPECS } from './browser-tab-profile'
 import { AUTOMATION_COMMAND_SPECS } from './automations'
 import { CORE_COMMAND_SPECS } from './core'
 import { UPDATE_COMMAND_SPECS } from './update'
@@ -63,7 +65,9 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...AUTOMATION_COMMAND_SPECS,
   ...WORKSPACE_CLEANUP_COMMAND_SPECS,
   ...BROWSER_BASIC_COMMAND_SPECS,
+  ...BROWSER_TAB_PROFILE_COMMAND_SPECS,
   ...BROWSER_ADVANCED_COMMAND_SPECS,
+  ...BROWSER_MOUSE_COMMAND_SPECS,
   ...ORCHESTRATION_COMMAND_SPECS.map(withFullRecordFlag),
   ...COMPUTER_COMMAND_SPECS,
   ...AGENT_HOOK_COMMAND_SPECS,

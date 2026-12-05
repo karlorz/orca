@@ -7,7 +7,7 @@ import {
   WorktreeRemove
 } from '../../../../shared/rpc-contract/workspaces/worktree-params'
 import { listLocalProcessCwds } from '../../../../shared/worktree-gc-process-cwd'
-import { defineMethod, type RpcContext } from '../core'
+import { notShared, defineMethod, type RpcContext } from '../core'
 import { resolvePairedCallerHostId } from './pairing/paired-caller-host-id'
 import { waitsForWorktreeRemoval } from '../workspace-client-views/worktree-removal-marker-projection'
 import type { z } from 'zod'
@@ -101,13 +101,13 @@ async function removeWorktreeFromRpc(
 export const WORKTREE_REMOVE_METHODS = [
   defineMethod({
     name: 'worktree.rm',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: WorktreeRemove,
     handler: async (params, context) => removeWorktreeFromRpc(params, context)
   }),
   defineMethod({
     name: 'worktree.gcRm',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: WorktreeGcRemove,
     handler: async (params, context) => removeWorktreeFromRpc(params, context)
   })

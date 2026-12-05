@@ -1,5 +1,5 @@
 // Cheap install facts only: nothing here may import the archive, staging or updater graph.
-import { access, constants, readFile, stat } from 'node:fs/promises'
+import { access, constants, readFile, realpath, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import {
   ORCAD_REMOTE_DIRNAME,
@@ -48,7 +48,7 @@ export async function probeOrcadRemoteStoreWritable(
   }
 }
 
-/** `standalone-bun` is a real install that only updates by hand; `none` is not a standalone install. */
+/** Base tarballs (`node-tarball`, `standalone-bun`) and `activated-slot` are eligible for supervised updates; `none` is not. */
 export type StandaloneOrcadInstallKind =
   | 'node-tarball'
   | 'activated-slot'
@@ -64,18 +64,17 @@ export async function classifyStandaloneOrcadInstall(
     const manifest = parseOrcadServerTarballManifest(
       await readFile(join(parentDir, 'VERSION'), 'utf8')
     )
-    if (manifest?.runtime === 'standalone-bun') {
-      return 'standalone-bun'
-    }
     if (manifest) {
       await stat(join(parentDir, 'bin', 'orca-ide'))
-      return 'node-tarball'
+      return manifest.runtime === 'standalone-bun' ? 'standalone-bun' : 'node-tarball'
     }
   } catch {
     // Not a base tarball; it may be a slot this profile activated.
   }
   const remoteRoot = resolve(join(userDataPath, ORCAD_REMOTE_DIRNAME))
-  if (parentDir !== remoteRoot) {
+  // The server resolves its own install root through links; the data root keeps its configured spelling.
+  const real = (path: string): Promise<string> => realpath(path).catch(() => path)
+  if ((await real(parentDir)) !== (await real(remoteRoot))) {
     return 'none'
   }
   // A first cutover boots the candidate before the activation record is committed.

@@ -35,11 +35,26 @@ function isActiveState(state: string | null | undefined): boolean {
 // RN 0.83 AppState.js constructs NativeEventEmitter(null) on Android, so the
 // native module never receives addListener and pause events never reach JS.
 // Bind the native emitter ourselves. That is what arms the 30s relay grace.
-export function subscribeAppVisibility(onActive: (active: boolean) => void): () => void {
-  onActive(isActiveState(AppState.currentState))
+export function subscribeAppVisibility(
+  onActive: (active: boolean, fromBackground?: boolean) => void
+): () => void {
+  let wasBackgrounded = AppState.currentState === 'background'
+  onActive(isActiveState(AppState.currentState), false)
+
+  const applyState = (state: string | null | undefined) => {
+    if (state === 'background') {
+      wasBackgrounded = true
+    }
+    const active = isActiveState(state)
+    const fromBackground = active && wasBackgrounded
+    if (active) {
+      wasBackgrounded = false
+    }
+    onActive(active, fromBackground)
+  }
 
   const publicSub = AppState.addEventListener('change', (state: AppStateStatus) => {
-    onActive(isActiveState(state))
+    applyState(state)
   })
 
   let nativeSub: { remove(): void } | undefined
@@ -49,7 +64,7 @@ export function subscribeAppVisibility(onActive: (active: boolean) => void): () 
     if (native) {
       const applyNative = (data: { app_state?: string } | string) => {
         const state = typeof data === 'string' ? data : data?.app_state
-        onActive(isActiveState(state))
+        applyState(state)
       }
       const emitter = new NativeEventEmitter(native)
       nativeSub = emitter.addListener('appStateDidChange', applyNative)

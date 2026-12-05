@@ -1,4 +1,4 @@
-import { OrcaRuntimeWithRelayHostNotices } from './construction/orca-runtime-relay-host-notices'
+import { OrcaRuntimeWithClosedTabReopen } from './session-tabs/reopen/closed-tab-reopen-runtime'
 import { notifyRuntimeListeners } from './events/runtime-listener-delivery'
 import { PetSpeakReplayBuffer, type ReplayablePetSpeakEvent } from './pet-speak-replay'
 import type { PetSpeakEvent, PetSpeakOutcome, PetVoiceRelay } from './pet-voice-relay'
@@ -6,7 +6,7 @@ import type { PetSpeakCancelReason } from './pet-speak-observability'
 import { PetSpeechDeviceRegistry, type PetSpeechDeviceStatus } from './pet-speech-status-registry'
 import type { PetVoiceSubscriptionTracker } from './pet-voice-subscription-tracker'
 
-export abstract class OrcaRuntimeWithPetSpeak extends OrcaRuntimeWithRelayHostNotices {
+export abstract class OrcaRuntimeWithPetSpeak extends OrcaRuntimeWithClosedTabReopen {
   private petSpeakListeners = new Set<(event: ReplayablePetSpeakEvent) => void>()
   private petVoiceSubscriptionTracker: PetVoiceSubscriptionTracker | null = null
   private readonly petSpeakReplay = new PetSpeakReplayBuffer()

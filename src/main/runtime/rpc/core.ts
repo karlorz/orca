@@ -33,6 +33,7 @@ import type { OrcadPeerDesktopsResult } from '../../../shared/remote-runtime/orc
 import type { RpcBinarySender } from './transports/rpc-binary-sender'
 import type { RpcCallerScope } from './callers/rpc-caller-scope'
 import type { RpcMethodPermission } from './callers/rpc-method-permission'
+import type { RpcMethodShare } from '../../../shared/bots/bot-share-rpc-methods'
 import type { OrcadFeatureRequirement } from './startup/orcad-readiness'
 import {
   runsOrchestrationAccessCheck,
@@ -140,6 +141,10 @@ export type RpcRequest = {
   expectedRuntimeSource?: unknown
   // Phone-supplied runtime target; validate at its point of use.
   executionHost?: unknown
+  // Untrusted: the binary channel this stream's frames ride (runtime-binary-channel.ts).
+  binaryChannel?: unknown
+  // What the stream on that channel would have declared on a socket of its own.
+  binaryChannelCapabilities?: unknown
 }
 
 export type LegacyCoordinatorAuthorityProof = Readonly<{
@@ -227,7 +232,11 @@ export type RpcContext = {
     list(
       reader?: RelayPhoneReader
     ): MobileRelayHostsListResult | Promise<MobileRelayHostsListResult>
-    worktrees(hostId: string, reader?: RelayPhoneReader): Promise<MobileRelayHostWorktreesResult>
+    worktrees(
+      hostId: string,
+      reader?: RelayPhoneReader,
+      options?: { coarseActivity: true }
+    ): Promise<MobileRelayHostWorktreesResult>
     releaseRowHolds?(connectionId: string): void
   }
   // Authenticated runtime devices see which other desktops share this server.
@@ -271,11 +280,17 @@ export type RpcTypedMethod<TName extends string, TSchema extends ZodType | null,
   readonly name: TName
   // Every new method must explicitly choose caller permissions.
   readonly permission: RpcMethodPermission
+  // And whether a shared agent's teammate may call it, and under which check.
+  readonly share: RpcMethodShare
   readonly params: TSchema
   // Startup phases this method needs; the dispatcher waits for them, bounded (orcad only).
   readonly requires?: OrcadFeatureRequirement<RpcParsedParams<TSchema>>
+  /** Set only by defineLayoutWriteMethod. */
+  readonly answersLayoutWrite?: true
   readonly handler: (params: RpcParsedParams<TSchema>, ctx: RpcContext) => TResult
 }
+
+export { notShared, sharedByBot } from './callers/rpc-method-share-decisions'
 
 export function defineMethod<TName extends string, TSchema extends ZodType | null, TResult>(
   spec: RpcTypedMethod<TName, TSchema, TResult>
@@ -287,6 +302,7 @@ export function defineMethod<TName extends string, TSchema extends ZodType | nul
 export type RpcTypedStreamingMethod<TName extends string, TSchema extends ZodType | null> = {
   readonly name: TName
   readonly permission: RpcMethodPermission
+  readonly share: RpcMethodShare
   readonly params: TSchema
   readonly requires?: OrcadFeatureRequirement<RpcParsedParams<TSchema>>
   readonly stream: true
@@ -306,16 +322,19 @@ export function defineStreamingMethod<TName extends string, TSchema extends ZodT
 type RpcMethodWithParams<P> = {
   readonly name: string
   readonly permission: RpcMethodPermission
+  readonly share: RpcMethodShare
   readonly params: ZodType | null
   readonly requires?: OrcadFeatureRequirement<P>
   // Set only by defineOrchestrationMethod, whose checked handler the registry requires.
   readonly orchestrationAccess?: OrchestrationMethodAccessDeclaration
+  readonly answersLayoutWrite?: true
   readonly handler: (params: P, ctx: RpcContext) => unknown
 }
 
 type RpcStreamingMethodWithParams<P> = {
   readonly name: string
   readonly permission: RpcMethodPermission
+  readonly share: RpcMethodShare
   readonly params: ZodType | null
   readonly requires?: OrcadFeatureRequirement<P>
   readonly orchestrationAccess?: OrchestrationMethodAccessDeclaration
@@ -349,13 +368,11 @@ export function eraseRpcMethods(
 }
 
 // Unsubscribes that must not retire a registration created after their dispatch began.
-export function isRegistrationFencedUnsubscribe(method: string): boolean {
-  return method === 'terminal.unsubscribe' || method === 'session.tabs.unsubscribe'
-}
+export const isRegistrationFencedUnsubscribe = (method: string): boolean =>
+  method === 'terminal.unsubscribe' || method === 'session.tabs.unsubscribe'
 
-export function isStreamingMethod(method: RpcAnyMethod): method is RpcStreamingMethod {
-  return 'stream' in method && method.stream === true
-}
+export const isStreamingMethod = (method: RpcAnyMethod): method is RpcStreamingMethod =>
+  'stream' in method && method.stream === true
 
 export type RpcRegistry = ReadonlyMap<string, RpcAnyMethod>
 
@@ -374,4 +391,4 @@ export function buildRegistry(methods: readonly RpcAnyMethodDeclaration[]): RpcR
   return registry
 }
 
-export { InvalidArgumentError, formatZodError } from './responses/rpc-argument-error'
+export { formatZodError, InvalidArgumentError } from './rpc-argument-errors'

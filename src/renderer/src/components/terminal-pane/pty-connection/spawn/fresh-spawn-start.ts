@@ -1,11 +1,10 @@
-import { releaseDeferredCwdFence } from './spawn-cwd-fence'
-export { releaseDeferredCwdFence } from './spawn-cwd-fence'
-import { declareSpawnSerializer, settleBoundSpawnSerializer } from './spawn-serializer-declaration'
 import { applyTerminalLaunchResult } from '../startup/terminal-launch-result-policy'
 import { armPaneOwnerRetry, isPaneOwnerRefusal } from '../host-ownership/pane-owner-recovery'
 import type { SpawnDeferralReason } from '../../../../../../shared/terminal/pty/admission/spawn-admission-contract'
+import { isRemoteRuntimePtyId } from '../../../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { useAppStore } from '@/store/index'
 import { hasWorktreeTeardownStarted } from '@/store/slices/worktrees/teardown/worktree-delete-state-types'
+import { hasPtySerializer } from '../../snapshots/pty-buffer-serializer'
 import { writeTerminalOutput } from '@/lib/pane-manager/terminal-output/pane-terminal-output-scheduler'
 
 import { settleSpawnThatLeftPaneUnbound } from './unbound-pane-spawn-recovery'
@@ -22,6 +21,10 @@ import type {
 
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
 import { findTerminalTabForPane } from '../terminal-tab-id'
+import { releaseDeferredCwdFence } from './deferred-spawn-release'
+import { mainRunsPaneStart } from './main-starts-pane'
+import { isClosedPaneRefusal } from '../../../../../../shared/workspace-layout/closed-pane-spawn-refusal'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 
 export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
   const startFreshSpawn = (
@@ -29,6 +32,11 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
     options: FreshSpawnOptions = {}
   ): Promise<string | null> => {
     const effectiveStartup = startupOverride === undefined ? session.paneStartup : startupOverride
+    if (ORCA_LAYOUT_OWNER_IS_MAIN && mainRunsPaneStart(session.cacheKey)) {
+      // Unreachable: a pane main starts only attaches. A start here would run its startup twice.
+      console.error('[terminal] refused a window start of a pane main starts', session.cacheKey)
+      return Promise.resolve(null)
+    }
     if (
       effectiveStartup?.resumeSource?.cancelled ||
       hasWorktreeTeardownStarted(
@@ -53,24 +61,36 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
       startupOverride && 'launchConfig' in startupOverride
         ? (startupOverride as ColdRestoreAgentResumeStartup)
         : null
-    const { preSignalPromise, clearPreSignaledSerializer } = declareSpawnSerializer(
-      session.runtimeEnvironmentId,
-      session.cacheKey
-    )
+    // Declare before spawn to suppress daemon seeding; ordered Electron IPC needs no await, and the captured generation later settles/clears ownership (docs/mobile-prefer-renderer-scrollback.md).
+    const preSignalPromise = session.runtimeEnvironmentId
+      ? Promise.resolve(null)
+      : window.api.pty.declarePendingPaneSerializer(session.cacheKey).catch(() => null)
+    const clearPreSignaledSerializer = (): void => {
+      // Slow serializer declarations must not block successor spawns; finish disposed pre-bind cleanup independently.
+      void preSignalPromise.then((gen) => {
+        if (typeof gen === 'number') {
+          void window.api.pty.clearPendingPaneSerializer(session.cacheKey, gen).catch(() => {})
+        }
+      })
+    }
 
     session.transportConnectInFlightSince = Date.now()
     session.pendingSpawnDeferral = null
     const visibleAtSpawn = session.deps.isVisibleRef.current === true
     let ownerRefused = false
+    let paneClosed = false
     const outputCallbacks = session.captureTransportOutputCallbacks(
       (message: string) => {
+        if (ORCA_LAYOUT_OWNER_IS_MAIN && isClosedPaneRefusal(message)) {
+          paneClosed = true
+          return
+        }
         ownerRefused ||= isPaneOwnerRefusal(message)
         session.reportError(message)
       },
       toProcessExitStartup(coldRestoreOverride ?? effectiveStartup),
       coldRestoreOverride ?? effectiveStartup
     )
-    let resumeSpawnRejected = false
     const spawnedRaw = session.transport.connect({
       url: '',
       cols: session.cols,
@@ -101,21 +121,7 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
         !session.disposed &&
         (findTerminalTabForPane(useAppStore.getState(), session.deps.worktreeId, session.deps.tabId)
           ?.generation ?? 0) === session.tabGeneration,
-      callbacks: {
-        ...outputCallbacks.callbacks,
-        onSpawnRejected: () => {
-          if (
-            !session.disposed &&
-            outputCallbacks.generation === session.transportStreamGeneration &&
-            session.deps.paneTransportsRef.current.get(session.pane.id) === session.transport
-          ) {
-            resumeSpawnRejected = session.deps.onQueuedResumeSpawnRejected?.() === true
-            if (resumeSpawnRejected) {
-              session.pendingStartupCommand = null
-            }
-          }
-        }
-      }
+      callbacks: outputCallbacks.callbacks
     })
 
     void Promise.resolve(spawnedRaw)
@@ -251,13 +257,23 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
           return null
         }
         const gen = await preSignalPromise
-        settleBoundSpawnSerializer(session, resolvedPtyId, gen)
+        // Bound PTYs own their serializer even after rejected declaration; generation only settles pending declaration state.
+        if (resolvedPtyId) {
+          if (!isRemoteRuntimePtyId(resolvedPtyId) || !hasPtySerializer(resolvedPtyId)) {
+            session.registerPaneSerializerFor(resolvedPtyId)
+          }
+          if (typeof gen === 'number') {
+            void window.api.pty.settlePaneSerializer(session.cacheKey, gen).catch(() => {})
+          }
+        }
         session.finishReattachLiveDataDeferral(Boolean(resolvedPtyId), outputCallbacks.generation)
         return resolvedPtyId
       })
       .catch(async (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error)
-        if (!ownerRefused && isPaneOwnerRefusal(message)) {
+        const refused =
+          isPaneOwnerRefusal(message) || (ORCA_LAYOUT_OWNER_IS_MAIN && isClosedPaneRefusal(message))
+        if (!ownerRefused && refused) {
           outputCallbacks.callbacks.onError(message)
         }
         releaseDeferredCwdFence(session)
@@ -292,17 +308,10 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
         ) {
           return
         }
-        if (ownerRefused) {
+        settleSpawnThatLeftPaneUnbound(session, { ownerRefused, paneClosed }, () => {
           const retry = () => session.startFreshSpawn(startupOverride, options)
           armPaneOwnerRetry(session, outputCallbacks.generation, retry, startupOverride)
-          session.settlePaneAttachAttempt?.('failed')
-          return
-        }
-        if (resumeSpawnRejected || session.deferredSpawn) {
-          // Why no remount: the host would defer the remount's restore again, in a loop.
-          return
-        }
-        settleSpawnThatLeftPaneUnbound(session)
+        })
       })
     })
     // Key concurrent spawns by tab and pane so a remount cannot adopt its sibling’s PTY.

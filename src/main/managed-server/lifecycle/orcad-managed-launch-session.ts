@@ -84,7 +84,11 @@ export async function restartManagedOrcadEnvironment(
       // Reject live terminals before waiting for the host lock.
       const census = await counts.countFirst()
       if (census.liveSessions !== 0) {
-        return { outcome: 'terminals-running', liveSessions: census.liveSessions }
+        return {
+          outcome: 'terminals-running',
+          liveSessions: census.liveSessions,
+          liveRelays: census.liveRelays
+        }
       }
       const slot = managedOrcadSlot(
         context,
@@ -94,7 +98,11 @@ export async function restartManagedOrcadEnvironment(
       )
       const stopped = await stopIdleOrcadForRestart(slot, counts)
       if (stopped.state === 'terminals-running') {
-        return { outcome: 'terminals-running', liveSessions: stopped.liveSessions }
+        return {
+          outcome: 'terminals-running',
+          liveSessions: stopped.liveSessions,
+          liveRelays: stopped.liveRelays
+        }
       }
       if (stopped.state === 'kept') {
         return { outcome: 'not-restarted', reason: stopped.reason }

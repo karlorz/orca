@@ -18,7 +18,7 @@ export class MobileEndpointNudgeRouter {
       isStopped: () => boolean
       isForeground: () => boolean
       shouldRetainHostConnection?: () => boolean
-      setForeground: (foreground: boolean) => void
+      setForeground: (foreground: boolean, fromBackground?: boolean) => void
       scheduleDirectProbe: () => void
       readLocalNetwork: () => Promise<string | null>
       onNetworkChange: () => void

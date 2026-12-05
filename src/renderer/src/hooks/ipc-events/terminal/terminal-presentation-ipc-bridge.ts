@@ -125,6 +125,18 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
             // so its spawn may attach instead of waiting out the whole launch.
             settleAgentLaunchPaneStart(tabId, leafId, ptyId)
           }
+          const startup = command
+            ? {
+                command,
+                ...(env ? { env } : {}),
+                ...(launchConfig ? { launchConfig } : {}),
+                ...(resumeProviderSession ? { resumeProviderSession } : {}),
+                ...(launchToken ? { launchToken } : {}),
+                ...(launchAgent ? { launchAgent } : {})
+              }
+            : undefined
+          // A new tab with no terminal yet takes its startup with it: its first start reads it at once.
+          const startsWithTab = !reusedTab && !ptyId
           const tab =
             reusedTab ??
             (ptyId
@@ -145,26 +157,26 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
                       }
                     : {}),
                   ...(cwd ? { startupCwd: cwd } : {}),
+                  ...(ORCA_LAYOUT_OWNER_IS_MAIN && afterTabId ? { afterTabId } : {}),
                   // Why: CLI-spawned PTYs bake the pane key into env; adopt the same tab id so hook-event attribution keeps working.
                   ...(tabId !== undefined ? { id: tabId } : {}),
                   ...(ORCA_LAYOUT_OWNER_IS_MAIN && leafId ? { initialLeafId: leafId } : {})
                 })
-              : store.createTab(
-                  worktreeId,
-                  targetGroupId,
-                  shellOverride,
-                  shouldActivate
-                    ? cwd
-                      ? { startupCwd: cwd }
-                      : undefined
-                    : {
-                        activate: false,
-                        recordInteraction: false,
-                        ...(cwd ? { startupCwd: cwd } : {})
-                      }
-                ))
-          if (afterTabId) {
-            insertTerminalTabAfterAnchor(worktreeId, tab.id, afterTabId)
+              : store.createTab(worktreeId, targetGroupId, shellOverride, {
+                  ...(shouldActivate ? {} : { activate: false, recordInteraction: false }),
+                  ...(cwd ? { startupCwd: cwd } : {}),
+                  ...(ORCA_LAYOUT_OWNER_IS_MAIN && afterTabId ? { afterTabId } : {}),
+                  ...(ORCA_LAYOUT_OWNER_IS_MAIN && startup ? { pendingStartup: startup } : {})
+                }))
+          if ((!ORCA_LAYOUT_OWNER_IS_MAIN || reusedTab) && afterTabId) {
+            const unifiedTabs = useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? []
+            const createdUnified = unifiedTabs.find((item) => item.entityId === tab.id)?.id
+            const anchorUnified = unifiedTabs.find(
+              (item) => item.id === afterTabId || item.entityId === afterTabId
+            )?.id
+            if (createdUnified && anchorUnified) {
+              insertUnifiedTabAfterAnchor(worktreeId, createdUnified, anchorUnified)
+            }
           }
           // Different reused IDs break the PTY’s baked-in paneKey attribution; warn in dev.
           if (tabId !== undefined && tab.id !== tabId) {
@@ -254,7 +266,8 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
                     store.terminalLayoutsByTabId?.[tab.id],
                     leafId,
                     ptyId,
-                    paneTitle
+                    paneTitle,
+                    { activateLeaf: shouldSurfaceOwner }
                   )
                 : null
               if (existingLayout) {
@@ -265,15 +278,8 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
               }
             }
           }
-          if (command) {
-            store.queueTabStartupCommand(tab.id, {
-              command,
-              ...(env ? { env } : {}),
-              ...(launchConfig ? { launchConfig } : {}),
-              ...(resumeProviderSession ? { resumeProviderSession } : {}),
-              ...(launchToken ? { launchToken } : {}),
-              ...(launchAgent ? { launchAgent } : {})
-            })
+          if (startup && (!ORCA_LAYOUT_OWNER_IS_MAIN || !startsWithTab)) {
+            store.queueTabStartupCommand(tab.id, startup)
           }
           if (ptyId && terminalPresentation === 'background') {
             requestBackgroundTerminalWorktreeMount({ worktreeId, tabIds: [tab.id] })
