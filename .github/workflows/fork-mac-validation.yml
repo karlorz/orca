@@ -279,4 +279,5 @@ jobs:
             config/scripts/fork-mac-mobile-web-repro.test.mjs \
             config/scripts/fork-desktop-voice-release.test.mjs \
             config/scripts/fork-mac-validation-workflow.test.mjs \
+            config/scripts/app-builder-lib-keychain-partition-list.test.mjs \
             --maxWorkers=2

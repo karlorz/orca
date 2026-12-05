@@ -90,6 +90,7 @@ describe('fork mac mobile-web repro diagnostic', () => {
     )
     expect(run.run).toContain('mobile-web-repro-evidence.test.mjs')
     expect(run.run).toContain('fork-mac-mobile-web-repro.test.mjs')
+    expect(run.run).toContain('app-builder-lib-keychain-partition-list.test.mjs')
     expect(run.run).toContain('pnpm exec vitest run')
     expect(run.run).not.toContain('pnpm test ')
     expect(run.run).not.toContain('||')
@@ -114,5 +115,10 @@ describe('fork mac mobile-web repro diagnostic', () => {
       (step) => step.name === 'Stage mac artifacts'
     )
     expect(stage.if).toBe('${{ !inputs.validation }}')
+    const patch = packageWorkflow.jobs.package.steps.find(
+      (step) => step.name === 'Patch app-builder-lib keychain partition-list password'
+    )
+    expect(patch.if).toBe('inputs.validation')
+    expect(patch.run).toContain('app-builder-lib-keychain-partition-list.mjs')
   })
 })

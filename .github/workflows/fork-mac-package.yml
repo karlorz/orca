@@ -93,6 +93,12 @@ jobs:
       - name: Widen CPU variants for mac x64 and arm64
         run: pnpm install --frozen-lockfile --ignore-scripts --cpu=current,x64,arm64
 
+      # Source tree stays the immutable tag; 26.15.3 uses CSC_KEY_PASSWORD for
+      # set-key-partition-list -k. macos-26 rejects that. Patch installed lib only.
+      - name: Patch app-builder-lib keychain partition-list password
+        if: inputs.validation
+        run: node .validation-host/config/scripts/app-builder-lib-keychain-partition-list.mjs
+
       - name: Resolve fork build version
         id: version
         env:
