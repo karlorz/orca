@@ -4,15 +4,13 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const CALL_FROM = 'return await importCerts(keychainFile, certPaths, cscPasswords);'
-const CALL_TO =
-  'return await importCerts(keychainFile, certPaths, cscPasswords, keychainPassword);'
+const CALL_TO = 'return await importCerts(keychainFile, certPaths, cscPasswords, keychainPassword);'
 const SIG_FROM = 'async function importCerts(keychainFile, paths, keyPasswords) {'
 const SIG_TO = 'async function importCerts(keychainFile, paths, keyPasswords, keychainPassword) {'
 const PARTITION_FROM =
   '["set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", password, keychainFile]'
 const PARTITION_TO =
-  '["set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", ' +
-  'keychainPassword, keychainFile]'
+  '["set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", keychainPassword, keychainFile]'
 const REPLACEMENTS = [
   [CALL_FROM, CALL_TO],
   [SIG_FROM, SIG_TO],
@@ -37,8 +35,7 @@ export function patchMacCodeSignSource(source) {
   const toCounts = REPLACEMENTS.map(([, to]) => countOccurrences(source, to))
   const unpatched =
     fromCounts.every((count) => count === 1) && toCounts.every((count) => count === 0)
-  const patched =
-    fromCounts.every((count) => count === 0) && toCounts.every((count) => count === 1)
+  const patched = fromCounts.every((count) => count === 0) && toCounts.every((count) => count === 1)
   if (patched) {
     return { source, alreadyPatched: true }
   }
