@@ -1025,6 +1025,7 @@ import {
   RestartResumableParams,
   RestartResumeParams,
   RevealParams,
+  RewindCheckpointParams,
   RewindParams,
   SendParams,
   SetOptionParams,
@@ -1054,32 +1055,6 @@ import { ContinueInterruptedParams } from './structured-agent-session/structured
 import { QueuedMessagesSendAllParams } from './structured-agent-session/structured-agent-session-core-params'
 import { ContinuationContextParams } from './structured-agent-session/structured-agent-session-identifiers'
 import { AgentSessionMcpParams } from './structured-agent-session/structured-agent-session-mcp-params'
-import {
-  AcknowledgeAttentionParams,
-  AgentsParams,
-  AvailabilityParams,
-  BackgroundCommandParams,
-  ConversationCommandParams,
-  FindParams,
-  HandoffStatusParams,
-  HistoryParams,
-  HoldParams,
-  ItemParams,
-  ModelCatalogParams,
-  RestartLaunchSettledParams,
-  RestartResumableParams,
-  RestartResumeParams,
-  RevealParams,
-  RewindCheckpointParams,
-  RewindParams,
-  SleepWorkspaceParams,
-  SubscribeTurnCompletionsParams,
-  SwitchProviderParams,
-  ThreadGoalParams,
-  ToolCallerParams,
-  UnsubscribeParams
-} from './structured-agent-session/structured-agent-session-params'
-import { RespondToQuestionParams } from './structured-agent-session/structured-agent-session-question-params'
 import {
   QueuedMessageEditHoldParams,
   QueuedMessageMoveParams,
