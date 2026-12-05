@@ -21,6 +21,10 @@ on:
       source_branch:
         type: string
         default: ''
+      runner:
+        description: Standard GitHub-hosted ARM64 macOS image; macos-15 default, macos-26 allowlisted
+        type: string
+        default: macos-15
     secrets:
       ORCA_FORK_CSC_LINK:
         required: true
@@ -34,16 +38,27 @@ jobs:
   package:
     if: >-
       github.repository == 'karlorz/orca' &&
+      (inputs.runner == 'macos-15' || inputs.runner == 'macos-26') &&
       ((!inputs.validation && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
       (inputs.validation && github.event_name == 'workflow_dispatch'))
-    # macos-15: computer-use-macos needs Swift tools 6.0 (macos-14 ships 5.10).
-    runs-on: macos-15
+    # macos-15 and macos-26 standard hosted labels are ARM64; computer-use-macos needs Swift 6.0+.
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       CI: 'true'
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
+      - name: Allowlist package runner
+        env:
+          PACKAGE_RUNNER: ${{ inputs.runner }}
+        run: |
+          set -euo pipefail
+          case "$PACKAGE_RUNNER" in
+            macos-15|macos-26) ;;
+            *) echo "unsupported package runner: $PACKAGE_RUNNER" >&2; exit 1 ;;
+          esac
+
       - name: Checkout
         uses: actions/checkout@v6
         with:
@@ -73,8 +88,8 @@ jobs:
 
       - uses: ./.github/actions/install-mobile-dependencies
 
-      # macos-15 is arm64; beforePack needs darwin/x64 natives too (same flag as
-      # official mac packaging). Keep the composite host-only for Linux/Windows.
+      # Standard hosted macos-15/macos-26 are arm64; beforePack needs darwin/x64 natives too
+      # (same flag as official mac packaging). Keep the composite host-only for Linux/Windows.
       - name: Widen CPU variants for mac x64 and arm64
         run: pnpm install --frozen-lockfile --ignore-scripts --cpu=current,x64,arm64
 
@@ -190,6 +205,7 @@ jobs:
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
           WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          PACKAGE_RUNNER: ${{ inputs.runner }}
           PACKAGE_RESULT: ${{ steps.package.outcome }}
           CLEANUP_RESULT: ${{ steps.cleanup.outcome }}
         run: |
@@ -197,11 +213,21 @@ jobs:
             echo '### Publication-disabled macOS validation'
             echo "Workflow SHA: $WORKFLOW_SHA"
             echo "Source SHA: $SOURCE_SHA"
+            echo "Runner: $PACKAGE_RUNNER"
             echo "Run: $GITHUB_RUN_ID / attempt $GITHUB_RUN_ATTEMPT"
             echo "Packaging and both-slice evidence: $PACKAGE_RESULT"
             echo "Temporary identity cleanup: $CLEANUP_RESULT"
             echo 'Success requires computed OK 42 on x64/Rosetta and arm64, helper signatures, both app authorities, and archive verification.'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload validation package log
+        if: always() && inputs.validation
+        uses: actions/upload-artifact@v7
+        with:
+          name: fork-mac-package-log-${{ inputs.runner }}
+          path: ${{ runner.temp }}/fork-mac-package.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Stage mac artifacts
         if: ${{ !inputs.validation }}

@@ -1,5 +1,5 @@
 name: Publication-disabled exact-head Mac validation
-run-name: ${{ inputs.mobile_web_repro && format('mac-mobile-web-repro {0}', inputs.repro_correlation) || github.workflow }}
+run-name: ${{ inputs.mobile_web_repro && format('mac-mobile-web-repro {0}', inputs.repro_correlation) || inputs.package_runner == 'macos-26' && format('mac-package-validation macos-26 {0}', inputs.repro_correlation) || github.workflow }}
 
 on:
   workflow_dispatch:
@@ -31,10 +31,18 @@ on:
         required: false
         default: false
       repro_correlation:
-        description: Unique caller token for mobile_web_repro run-name recovery; unused by signing validation
+        description: Unique caller token for run-name recovery; required for mobile_web_repro and macos-26 packaging
         type: string
         required: false
         default: ''
+      package_runner:
+        description: Standard ARM64 GitHub-hosted image for packaging validation; macos-15 default
+        type: choice
+        required: false
+        default: macos-15
+        options:
+          - macos-15
+          - macos-26
 
 permissions:
   contents: read
@@ -51,6 +59,14 @@ jobs:
     outputs:
       source_sha: ${{ steps.admission.outputs.source_sha }}
     steps:
+      - name: Require correlation for macos-26 packaging
+        if: inputs.package_runner == 'macos-26'
+        env:
+          REPRO_CORRELATION: ${{ inputs.repro_correlation }}
+        run: |
+          set -euo pipefail
+          [[ "$REPRO_CORRELATION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$ ]]
+
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.workflow_sha }}
@@ -98,6 +114,7 @@ jobs:
       workflow_sha: ${{ inputs.workflow_sha }}
       source_pr: ${{ inputs.source_pr }}
       source_branch: ${{ inputs.source_branch }}
+      runner: ${{ inputs.package_runner }}
     secrets:
       ORCA_FORK_CSC_LINK: ${{ secrets.ORCA_FORK_CSC_LINK }}
       ORCA_FORK_CSC_KEY_PASSWORD: ${{ secrets.ORCA_FORK_CSC_KEY_PASSWORD }}
@@ -220,7 +237,7 @@ jobs:
           retention-days: 14
 
   mobile-web-repro-tests:
-    if: github.repository == 'karlorz/orca' && inputs.mobile_web_repro == true
+    if: github.repository == 'karlorz/orca' && (inputs.mobile_web_repro == true || inputs.package_runner == 'macos-26')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -260,4 +277,6 @@ jobs:
           pnpm exec vitest run --config config/vitest.config.ts \
             config/scripts/build/mobile-web-app/mobile-web-repro-evidence.test.mjs \
             config/scripts/fork-mac-mobile-web-repro.test.mjs \
+            config/scripts/fork-desktop-voice-release.test.mjs \
+            config/scripts/fork-mac-validation-workflow.test.mjs \
             --maxWorkers=2

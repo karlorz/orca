@@ -59,6 +59,22 @@ describe('fork desktop voice release workflow', () => {
     expect(rawYaml).toMatch(/electron-builder[^\n]*--mac[^\n]*--publish never/)
   })
 
+  it('defaults packaging to macos-15 and allowlists macos-26 without larger labels', () => {
+    const shared = readWorkflow(sharedWorkflowPath)
+    expect(shared.on.workflow_call.inputs.runner.default).toBe('macos-15')
+    expect(shared.jobs.package['runs-on']).toBe('${{ inputs.runner }}')
+    expect(shared.jobs.package.if).toContain("inputs.runner == 'macos-15'")
+    expect(shared.jobs.package.if).toContain("inputs.runner == 'macos-26'")
+    expect(shared.jobs.package.if).not.toContain('macos-26-xlarge')
+    expect(shared.jobs.package.if).not.toContain('macos-latest')
+    const releaseMac = readWorkflow(workflowPath).jobs['build-mac']
+    expect(releaseMac.with.runner).toBeUndefined()
+    const allowlist = shared.jobs.package.steps.find(
+      (step) => step.name === 'Allowlist package runner'
+    )
+    expect(allowlist.run).toContain('macos-15|macos-26')
+  })
+
   it('widens mac CPU variants before packaging so beforePack can ship darwin/x64 from arm64', () => {
     const workflow = readWorkflow(workflowPath)
     const isWiden = (step) =>
