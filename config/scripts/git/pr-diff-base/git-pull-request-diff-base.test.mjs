@@ -51,7 +51,9 @@ describe('selectPullRequestDiffBase', () => {
   it('prefers an explicit base for push and manual runs', () => {
     expect(selectPullRequestDiffBase(PUSH_BEFORE, ['parent'], 'push')).toBe(PUSH_BEFORE)
     expect(selectPullRequestDiffBase(PUSH_BEFORE, [], 'push')).toBe(PUSH_BEFORE)
-    expect(selectPullRequestDiffBase(PUSH_BEFORE, ['parent'], 'workflow_dispatch')).toBe(PUSH_BEFORE)
+    expect(selectPullRequestDiffBase(PUSH_BEFORE, ['parent'], 'workflow_dispatch')).toBe(
+      PUSH_BEFORE
+    )
   })
 
   it('falls back to the first parent without a usable base', () => {

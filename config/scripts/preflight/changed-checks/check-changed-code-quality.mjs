@@ -163,10 +163,7 @@ export function collectAddedLineRanges(
   // PR checkout HEAD is the merge commit: first parent identifies base without shallow-clone missing payload ancestry.
   // Local branch tips still need merge-base to isolate their changes.
   const comparisonBase =
-    resolvePullRequestDiffBase(
-      root,
-      process.env.GITHUB_EVENT_NAME === 'push' ? requestedBase : null
-    ) ??
+    resolvePullRequestDiffBase(root, process.env.GITHUB_EVENT_NAME === 'push' ? requestedBase : null) ??
     runGit(root, ['merge-base', resolveBase(root, requestedBase), 'HEAD']).trim()
   const changedEntries = splitNullDelimited(
     runGit(root, ['diff', '--name-status', '--find-renames', '-z', comparisonBase, '--'])
