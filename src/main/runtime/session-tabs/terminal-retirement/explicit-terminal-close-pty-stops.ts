@@ -80,11 +80,16 @@ export abstract class OrcaRuntimeWithExplicitCloseTabPtyStops extends OrcaRuntim
     error: unknown,
     target: { worktreeId: string; tabId: string },
     owed: OwedPtyIncarnations,
-    addressedPtyId: string
+    addressedPtyId: string,
+    stop?: () => Promise<ExplicitCloseStop>
   ): Promise<never> {
     const refused = error instanceof Error && error.message === 'terminal_tab_pinned'
     if (!refused && !this.isTabPinnedInAnySession(target.worktreeId, target.tabId)) {
-      await this.stopExplicitlyClosedTabPtys([...owed.keys()], addressedPtyId, owed)
+      if (stop) {
+        await stop()
+      } else {
+        await this.stopExplicitlyClosedTabPtys([...owed.keys()], addressedPtyId, owed)
+      }
     }
     throw error
   }

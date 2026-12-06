@@ -3,8 +3,7 @@ import {
   closeMainOwnedTerminalHandle,
   type ExplicitMainOwnedCloseRuntime
 } from './explicit-terminal-close-describe'
-import { startedMainTerminalSurfaces } from '../terminal/surface/main-terminal-surfaces'
-import type * as MainTerminalSurfaces from '../terminal/surface/main-terminal-surfaces'
+import * as MainTerminalSurfaces from '../terminal/surface/main-terminal-surfaces'
 import type { LayoutApplyReply } from '../../../shared/workspace-layout/workspace-layout-command-types'
 
 vi.mock('../terminal/surface/main-terminal-surfaces', async (importOriginal) => {
@@ -15,6 +14,10 @@ vi.mock('../terminal/surface/main-terminal-surfaces', async (importOriginal) => 
   }
 })
 
+type StartedMainSurfaces = NonNullable<
+  ReturnType<typeof MainTerminalSurfaces.startedMainTerminalSurfaces>
+>
+
 const LAYOUT_APPLY_ACCEPTED: LayoutApplyReply = { ok: true, result: { refused: [] } }
 
 function asStartedMainSurfacesForClosePath(surfaces: {
@@ -22,9 +25,9 @@ function asStartedMainSurfacesForClosePath(surfaces: {
   ownsWorkspace: (worktreeId: string) => boolean
   findPaneForPty: (ptyId: string) => { worktreeId: string; tabId: string; leafId: string } | null
   panesOfTab: (tabId: string) => { leafId: string; ptyId: string | null }[]
-}): NonNullable<ReturnType<typeof startedMainTerminalSurfaces>> {
+}): StartedMainSurfaces {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: close-path double; closeMainOwnedPaneByHandle reads republish/ownsWorkspace/findPaneForPty/panesOfTab only.
-  return surfaces as NonNullable<ReturnType<typeof startedMainTerminalSurfaces>>
+  return surfaces as StartedMainSurfaces
 }
 
 describe('closeMainOwnedTerminalHandle incarnation fence', () => {
@@ -32,7 +35,7 @@ describe('closeMainOwnedTerminalHandle incarnation fence', () => {
     const ptys = new Map<string, { incarnationId: string; lastOutputAt: number | null }>([
       ['pty-a', { incarnationId: 'gen-1', lastOutputAt: null }]
     ])
-    vi.mocked(startedMainTerminalSurfaces).mockReturnValue(
+    vi.mocked(MainTerminalSurfaces.startedMainTerminalSurfaces).mockReturnValue(
       asStartedMainSurfacesForClosePath({
         republish: () => undefined,
         ownsWorkspace: () => true,
@@ -57,9 +60,9 @@ describe('closeMainOwnedTerminalHandle incarnation fence', () => {
       describeTerminalClose: () => ({ handle: 'term_1', tabId: 'tab-1', ptyKilled: true }),
       claudeAgentTeams: { removeTeamForLeaderHandle: () => undefined }
     }
-    await expect(
-      closeMainOwnedTerminalHandle({}, runtime, 'term_1', false)
-    ).rejects.toThrow('terminal_handle_stale')
+    await expect(closeMainOwnedTerminalHandle({}, runtime, 'term_1', false)).rejects.toThrow(
+      'terminal_handle_stale'
+    )
     expect(stopExplicitlyClosedTabPtys).not.toHaveBeenCalled()
   })
 })

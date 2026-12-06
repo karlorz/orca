@@ -43,6 +43,10 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
     handle: string,
     options?: TerminalGcCloseStopOptions
   ): Promise<RuntimeTerminalClose> {
+    const pty = this.getLivePtyForHandle(handle)
+    if (options?.expectedIncarnationId && pty?.pty.incarnationId !== options.expectedIncarnationId) {
+      throw new Error('terminal_handle_stale')
+    }
     // GC closes revalidate captured incarnations and idle state immediately before stopping.
     const finishStop = (
       ptyIds: readonly string[],
@@ -73,7 +77,6 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
         return mainClose
       }
     }
-    const pty = this.getLivePtyForHandle(handle)
     this.claudeAgentTeams.removeTeamForLeaderHandle(handle)
     if (pty) {
       const closeAuthority: RuntimePtyTabCloseAuthority = {
@@ -114,7 +117,8 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
               error,
               { worktreeId: list, tabId },
               owed,
-              pty.pty.ptyId
+              pty.pty.ptyId,
+              () => finishStop([...owed.keys()], pty.pty.ptyId, owed)
             )
           }
           this.notifyRendererOfHeadlessTerminalClose(pty.pty, tabId)
@@ -137,7 +141,8 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
               error,
               { worktreeId: list, tabId },
               owed,
-              pty.pty.ptyId
+              pty.pty.ptyId,
+              () => finishStop([...owed.keys()], pty.pty.ptyId, owed)
             )
           }
           const stop = await finishStop([pty.pty.ptyId], pty.pty.ptyId, owed)
@@ -169,7 +174,8 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
               error,
               { worktreeId: list, tabId },
               owed,
-              pty.pty.ptyId
+              pty.pty.ptyId,
+              () => finishStop([...owed.keys()], pty.pty.ptyId, owed)
             )
           }
           tabClosed = false
@@ -236,7 +242,10 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
         if (hostClose || !leaf.ptyId) {
           throw error
         }
-        return this.stopOwedPtysThenRethrow(error, leaf, owed, leaf.ptyId)
+        const addressedPtyId = leaf.ptyId
+        return this.stopOwedPtysThenRethrow(error, leaf, owed, addressedPtyId, () =>
+          finishStop([...owed.keys()], addressedPtyId, owed)
+        )
       }
     }
     if (hostClose) {

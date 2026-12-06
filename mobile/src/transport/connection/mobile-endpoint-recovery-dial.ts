@@ -179,3 +179,17 @@ export async function executeRelayRecoveryDial(args: {
     withdrewWithoutDial: false
   }
 }
+
+export function createRelayRecoveryDemand(
+  isActive: () => boolean,
+  now: () => number,
+  handleDemand: () => boolean
+): () => void {
+  let lastDemandAt = Number.NEGATIVE_INFINITY
+  return () => {
+    const at = now()
+    if (isActive() && at - lastDemandAt >= 5_000 && handleDemand()) {
+      lastDemandAt = at
+    }
+  }
+}

@@ -100,9 +100,10 @@ describe('terminal RPC manifest characterization', () => {
       resolveTerminalPane: vi.fn(() => pane),
       recoverTerminalPane: vi.fn(async () => recovered),
       showTerminal: vi.fn(async () => shown),
-      splitTerminal: vi.fn(async () => split),
-      terminalHolderOfHandle: vi.fn(() => undefined)
+      splitTerminal: vi.fn(async () => split)
     } as unknown as Partial<OrcaRuntimeService>
+
+    runtime.terminalHolderOfHandle = vi.fn(() => undefined)
 
     await expect(invoke('terminal.resolvePane', { paneKey: 'pane' }, runtime)).resolves.toEqual({
       terminal: pane
@@ -126,7 +127,6 @@ describe('terminal RPC manifest characterization', () => {
     }
     const createTerminal = vi.fn(async () => created)
     const runtime = {
-      tabListHolderOf: vi.fn(async () => undefined),
       dedupeTerminalCreate: vi.fn(
         async (
           _owner: string,
@@ -138,6 +138,7 @@ describe('terminal RPC manifest characterization', () => {
       ),
       createTerminal
     } as unknown as Partial<OrcaRuntimeService>
+    runtime.tabListHolderOf = vi.fn(async () => undefined)
     const selector = 'ssh://windows-host/C:/Users/dev/repo'
 
     await expect(

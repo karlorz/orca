@@ -58,7 +58,6 @@ function service(): DesktopRelayService {
     }),
     getMobileSocketWiring: () => ({ attachTransport: () => () => {} }),
     getRelayRevokeOutbox: () => ({ pendingFor: () => [], remove: vi.fn() }),
-    getBotShareDevices: () => null,
     getDeviceRegistry: () => ({
       listDevices: () => [
         {
@@ -80,6 +79,7 @@ function service(): DesktopRelayService {
       getMobilePairingConnectionMode: () => 'automatic'
     })
   } as unknown as OrcaRuntimeRpcServer
+  runtimeRpc.getBotShareDevices = () => null
   return new DesktopRelayService({
     authConfig: {
       relayDirectorUrl: 'https://relay.example.test',

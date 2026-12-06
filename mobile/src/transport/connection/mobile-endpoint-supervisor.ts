@@ -15,7 +15,8 @@ import { MobileEndpointHysteresis } from './mobile-endpoint-hysteresis'
 import {
   createSupervisorCredentialRotator,
   createSupervisorSessionEstablisher,
-  executeRelayRecoveryDial
+  executeRelayRecoveryDial,
+  createRelayRecoveryDemand
 } from './mobile-endpoint-recovery-dial'
 import {
   createRelayRecoveryLog,
@@ -43,7 +44,6 @@ export class MobileEndpointSupervisor {
   private readonly dialAbort = createDialAbortController()
   private readonly nudgeRouter: MobileEndpointNudgeRouter
   private relayRotationPending = false
-  private lastDemandAt = Number.NEGATIVE_INFINITY
   private unsubscribeState: (() => void) | null = null
   private readonly hysteresis: MobileEndpointHysteresis
   private readonly relayReconnect: RelayReconnectController
@@ -193,13 +193,11 @@ export class MobileEndpointSupervisor {
     }
   }
 
-  demand = (): void => {
-    const now = this.dependencies.now()
-    const eligible = this.isActive() && now - this.lastDemandAt >= 5_000
-    if (eligible && this.relayReconnect.handleDemand(this.logical)) {
-      this.lastDemandAt = now
-    }
-  }
+  demand = createRelayRecoveryDemand(
+    this.isActive,
+    () => this.dependencies.now(),
+    () => this.relayReconnect.handleDemand(this.logical)
+  )
 
   stop(): void {
     this.stopped = true

@@ -1,4 +1,3 @@
-import { isSameEditorOwner } from '../../../store/slices/editor/file-ids/editor-file-ids'
 import { browserInitializationReceiptStale } from '../tab-projection/browser-initialization-presentation'
 import { buildWebSessionExistingTabIndex } from '../placement/web-session-existing-tab-index'
 import { resolveWebSessionVisibleTabId } from '../navigation/web-session-focus-intent'
@@ -29,6 +28,7 @@ import {
 } from './state-equality-files'
 import {
   isReplacedWebSessionOpenFile,
+  removedWebSessionEditorFileIds,
   nextWebSessionOpenFilesAfterBrowserMirror
 } from './apply-preparation-browser-open-files'
 import { shouldRetainStructuredAgentSessionLaunchTab } from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
@@ -199,18 +199,12 @@ export function prepareWebSessionTabsSnapshotBrowser(
   // A host that has not published this worktree yet proves nothing about its editor tabs.
   const reconcilesEditorFiles =
     reconcilesNonAgentTabs && hostSnapshotAffirmsWorktreeContents(snapshot)
-  const removedEditorFileIds = new Set(
-    (reconcilesEditorFiles ? worktreeOpenFiles : [])
-      .filter(
-        (file) =>
-          isSameEditorOwner(file, worktreeId, environmentId) &&
-          (file.mode === 'edit' || file.mode === 'markdown-preview') &&
-          // Cull only host-mirrored files; locally opened tabs have no host counterpart to list them.
-          file.mirroredFromRuntimeSession === true &&
-          !mirroredEditorFileIds.has(file.id)
-      )
-      .map((file) => file.id)
-  )
+  const removedEditorFileIds = removedWebSessionEditorFileIds({
+    files: reconcilesEditorFiles ? worktreeOpenFiles : [],
+    worktreeId,
+    environmentId,
+    mirroredEditorFileIds
+  })
   const replacedOpenFileInput = {
     worktreeId,
     environmentId,
