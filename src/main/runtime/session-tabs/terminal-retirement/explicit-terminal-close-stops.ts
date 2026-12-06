@@ -52,8 +52,8 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
       ptyIds: readonly string[],
       addressedPtyId: string,
       captured: OwedPtyIncarnations
-    ) =>
-      options
+    ) => {
+      return options
         ? finishGuardedPtyStop(
             {
               ptysById: this.ptysById,
@@ -70,6 +70,7 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
             options
           )
         : this.stopExplicitlyClosedTabPtys(ptyIds, addressedPtyId, captured)
+    }
     if (ORCA_LAYOUT_OWNER_IS_MAIN) {
       const mainClose = await this.closeMainOwnedTerminal(handle, false, options)
       if (mainClose) {
