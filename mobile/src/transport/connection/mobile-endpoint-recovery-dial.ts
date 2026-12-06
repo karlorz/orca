@@ -25,6 +25,7 @@ export function createSupervisorSessionEstablisher(args: {
   directProbe: () => DirectReturnProbe
   isActive: () => boolean
   isForeground: () => boolean
+  shouldRetainHostConnection: () => boolean
   isStopped: () => boolean
   bundle: () => MobileRelayCredentialBundle | null
   adoptBundle: (bundle: MobileRelayCredentialBundle) => void
@@ -40,6 +41,7 @@ export function createSupervisorSessionEstablisher(args: {
     writeBundle: args.dependencies.writeBundle,
     isActive: args.isActive,
     isForeground: args.isForeground,
+    isRetainingHostConnection: args.shouldRetainHostConnection,
     isStopped: args.isStopped,
     hostId: args.hostId,
     relay: args.relay,

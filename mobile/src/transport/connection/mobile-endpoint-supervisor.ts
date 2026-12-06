@@ -79,6 +79,7 @@ export class MobileEndpointSupervisor {
       isStopped: () => this.stopped,
       isActive: () => this.isActive(),
       isForeground: () => this.backgroundGrace.isForeground(),
+      shouldRetainHostConnection: () => this.backgroundGrace.isRetainingHostConnection(),
       directProbe: () => this.directProbe,
       directGrace: () => this.directGrace,
       hysteresis: this.hysteresis,
@@ -88,7 +89,6 @@ export class MobileEndpointSupervisor {
     }
     this.nudgeRouter = createSupervisorNudgeRouter({
       ...shared,
-      shouldRetainHostConnection: () => this.backgroundGrace.isRetainingHostConnection(),
       setForeground: this.setForeground.bind(this)
     })
     this.leaseRotation = new RelayLeaseRotationTimer(dependencies, () => {
