@@ -14,6 +14,7 @@ import {
 import { isTurnEndedAt } from '../../../shared/agent-hook-listener/state/agent-hook-turn-end-timing'
 import { isWslHookRelayConnectionId } from '../../../shared/agent-hook-listener/transport/wsl-hook-relay-contract'
 import {
+  MAX_PANE_KEY_LEN,
   normalizeClaudePromptId,
   normalizeGrokPromptId
 } from '../../../shared/agent-hook-listener/listener-limits'
@@ -25,6 +26,13 @@ import {
   isAgentHookSource,
   type AgentHookSource
 } from '../../../shared/agent-hook-listener/transport/agent-hook-relay'
+import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import { launchTokenHash } from '../../../shared/agent-hook-listener/transport/agent-hook-spool'
+import {
+  AGENT_STATUS_LEGACY_UNADVERTISED_PEER_CAPABILITIES,
+  canAdmitLegacyAgentStatus,
+  olderPeerAgentStatusLegacyMode
+} from '../../../shared/agent-status/transport/agent-status-legacy-adapter'
 import {
   readClaudeSettledRequests,
   type ClaudeSettledRequest
@@ -211,4 +219,90 @@ export function normalizeRemoteConnectionId(connectionId: unknown): string | nul
     return null
   }
   return typeof connectionId === 'string' ? connectionId.trim() || undefined : undefined
+}
+
+export type AdmittedRemoteAgentStatus = {
+  trimmedConnectionId: string | null
+  physicalPaneKey: string
+  paneKey: string
+  parsedPaneKey: NonNullable<ReturnType<typeof parsePaneKey>>
+  tabId: string | undefined
+  fields: RemoteEnvelopeFields
+}
+
+export function admitRemoteAgentStatusEnvelope(
+  envelope: RemoteAgentStatusEnvelope,
+  connectionId: string | null,
+  deps: {
+    resolvePaneKeyAlias: (physicalPaneKey: string) => string
+    expectedLaunchTokenHash: (paneKey: string) => string | undefined
+    onEmptyPaneKey: () => void
+  }
+): AdmittedRemoteAgentStatus | null {
+  if (
+    !canAdmitLegacyAgentStatus(
+      'main-status-update',
+      olderPeerAgentStatusLegacyMode(
+        envelope?.advertisedAgentStatusCapabilities ??
+          AGENT_STATUS_LEGACY_UNADVERTISED_PEER_CAPABILITIES
+      )
+    )
+  ) {
+    return null
+  }
+  const trimmedConnectionId = normalizeRemoteConnectionId(connectionId)
+  if (trimmedConnectionId === undefined) {
+    return null
+  }
+  if (!envelope || typeof envelope.paneKey !== 'string') {
+    return null
+  }
+  const physicalPaneKey = envelope.paneKey.trim()
+  const paneKey = deps.resolvePaneKeyAlias(physicalPaneKey)
+  const parsedPaneKey = parsePaneKey(paneKey)
+  if (paneKey.length === 0) {
+    deps.onEmptyPaneKey()
+    return null
+  }
+  if (paneKey.length > MAX_PANE_KEY_LEN || !parsedPaneKey) {
+    return null
+  }
+  if (
+    (envelope.isReplay !== undefined && typeof envelope.isReplay !== 'boolean') ||
+    (envelope.launchToken !== undefined && typeof envelope.launchToken !== 'string')
+  ) {
+    return null
+  }
+  if (envelope.isReplay === true) {
+    const expectedLaunchTokenHash = deps.expectedLaunchTokenHash(paneKey)
+    const actualLaunchTokenHash = launchTokenHash(envelope.launchToken)
+    if (expectedLaunchTokenHash && actualLaunchTokenHash !== expectedLaunchTokenHash) {
+      return null
+    }
+  }
+  if (envelope.tabId !== undefined && typeof envelope.tabId !== 'string') {
+    return null
+  }
+  if (envelope.worktreeId !== undefined && typeof envelope.worktreeId !== 'string') {
+    return null
+  }
+  const reportedTabId =
+    envelope.tabId !== undefined && envelope.tabId.trim().length > 0
+      ? envelope.tabId.trim()
+      : undefined
+  if (
+    paneKey === physicalPaneKey &&
+    reportedTabId !== undefined &&
+    reportedTabId !== parsedPaneKey.tabId
+  ) {
+    return null
+  }
+  return {
+    trimmedConnectionId,
+    physicalPaneKey,
+    paneKey,
+    parsedPaneKey,
+    tabId: paneKey !== physicalPaneKey ? parsedPaneKey.tabId : reportedTabId,
+    fields: normalizeRemoteEnvelopeFields(envelope)
+  }
 }

@@ -21,7 +21,6 @@ import {
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import type { HostAuthority } from '../../../../../../shared/execution-host/host-authority'
-import { translate } from '@/i18n/i18n'
 import {
   resolveOwner,
   runtimeEnvironmentIdForWorkspaceOwner
@@ -33,6 +32,9 @@ import { physicalWorkspaceOf } from '../../../../../../shared/workspace/identity
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { FileExplorerOperationOwner } from '../tree/file-explorer-types'
 import { captureWorktreeOperationGenerationGuard } from '@/lib/workspace/ownership/worktree-operation-generation'
+import { getFileExplorerOwnerUnresolvedMessage } from './file-explorer-operation-owner-unresolved-message'
+
+export { getFileExplorerOwnerUnresolvedMessage }
 
 const ownerUnresolved = (): Error => new Error(getFileExplorerOwnerUnresolvedMessage())
 
@@ -315,9 +317,4 @@ export function getFileExplorerOperationExecutionHostId(
   return getFileExplorerGenerationRoute(owner)?.executionHostId ?? null
 }
 
-export function getFileExplorerOwnerUnresolvedMessage(): string {
-  return translate(
-    'auto.components.right.sidebar.fileExplorerOperationOwner.unresolved',
-    "Couldn't determine which host owns this workspace. Check the connection and try again."
-  )
-}
+

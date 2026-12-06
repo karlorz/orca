@@ -147,34 +147,41 @@ export async function flushStructuredAgentSessionHost(
       restartResume: StructuredAgentSessionRestartResume
       serialize: (sessionId: string, task: () => Promise<void>) => Promise<void>
       trigger: AgentSessionResumeTrigger
+      stopDelivery: () => void
+      closeAll: () => void
     }
 ): Promise<void> {
-  for (const session of context.sessions.values()) {
-    closeStructuredAgentSessionHandovers(session.journal, 'hostRestarted')
+  context.stopDelivery()
+  try {
+    for (const session of context.sessions.values()) {
+      closeStructuredAgentSessionHandovers(session.journal, 'hostRestarted')
+    }
+    const retainSessionIds = new Set<string>()
+    await tearDownStructuredAgentSessionHost({
+      phases: structuredAgentSessionHostTeardownPhases({
+        ...context,
+        evictOwnedSessions: () =>
+          evictOwnedStructuredAgentSessions(
+            {
+              ...context,
+              restartWitness: {
+                beforeStop: context.restartResume.captureBeforeStop,
+                stopped: context.restartResume.confirmStopped
+              }
+            },
+            retainSessionIds,
+            context.trigger
+          ),
+        beginResumeMarkers: () => context.restartResume.beginTeardown(context.trigger),
+        recordResumeMarkers: context.restartResume.recordMarkers,
+        logger: context.deps.logger
+      }),
+      sessions: context.sessions,
+      retainSessionIds,
+      acknowledgeSessionRelease: (sessionId) =>
+        context.deps.adapter.acknowledgeSessionRelease?.(sessionId)
+    })
+  } finally {
+    context.closeAll()
   }
-  const retainSessionIds = new Set<string>()
-  await tearDownStructuredAgentSessionHost({
-    phases: structuredAgentSessionHostTeardownPhases({
-      ...context,
-      evictOwnedSessions: () =>
-        evictOwnedStructuredAgentSessions(
-          {
-            ...context,
-            restartWitness: {
-              beforeStop: context.restartResume.captureBeforeStop,
-              stopped: context.restartResume.confirmStopped
-            }
-          },
-          retainSessionIds,
-          context.trigger
-        ),
-      beginResumeMarkers: () => context.restartResume.beginTeardown(context.trigger),
-      recordResumeMarkers: context.restartResume.recordMarkers,
-      logger: context.deps.logger
-    }),
-    sessions: context.sessions,
-    retainSessionIds,
-    acknowledgeSessionRelease: (sessionId) =>
-      context.deps.adapter.acknowledgeSessionRelease?.(sessionId)
-  })
 }

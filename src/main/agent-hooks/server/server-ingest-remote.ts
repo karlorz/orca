@@ -2,24 +2,15 @@ import { remoteAutomationAssistantResult } from './server-remote-automation-resu
 import { normalizeHostTurnRevision } from '../../../shared/agent-hook-listener/transport/agent-hook-interrupt-reconciliation'
 import { trackEmptyPaneKeyHook } from './server-transport-rules'
 import { restoreShedStatusFields } from '../../../shared/agent-hook-listener/transport/agent-hook-relay'
-import {
-  MAX_PANE_KEY_LEN,
-  warnOnHookEnvOrVersionMismatch
-} from '../../../shared/agent-hook-listener/listener-limits'
+import { warnOnHookEnvOrVersionMismatch } from '../../../shared/agent-hook-listener/listener-limits'
 import {
   canAcceptClaudeCompactCompletion,
   isClaudeCompactCompletionConsumed,
   markClaudeCompactCompletionConsumed,
   resolveLegacyCompactTrigger
 } from '../../../shared/agent-hook-listener/providers/claude/lifecycle/claude-compact-completion'
-import { launchTokenHash } from '../../../shared/agent-hook-listener/transport/agent-hook-spool'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import type { IncomingAgentHookEvent } from './server-types'
-import {
-  AGENT_STATUS_LEGACY_UNADVERTISED_PEER_CAPABILITIES,
-  canAdmitLegacyAgentStatus,
-  olderPeerAgentStatusLegacyMode
-} from '../../../shared/agent-status/transport/agent-status-legacy-adapter'
 import { isValidPiProviderSessionOnly } from './server-status-identity'
 import * as remoteEnvelope from './server-remote-envelope-normalization'
 import type { RemoteAgentStatusEnvelope } from './server-remote-envelope-normalization'
@@ -33,68 +24,18 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
 
   /** Relay payloads cross the SSH trust boundary and require canonical validation here. */
   ingestRemote(envelope: RemoteAgentStatusEnvelope, connectionId: string | null): void {
-    if (
-      !canAdmitLegacyAgentStatus(
-        'main-status-update',
-        olderPeerAgentStatusLegacyMode(
-          envelope?.advertisedAgentStatusCapabilities ??
-            AGENT_STATUS_LEGACY_UNADVERTISED_PEER_CAPABILITIES
-        )
-      )
-    ) {
+    const admitted = remoteEnvelope.admitRemoteAgentStatusEnvelope(envelope, connectionId, {
+      resolvePaneKeyAlias: (physicalPaneKey) => this.resolvePaneKeyAlias(physicalPaneKey),
+      expectedLaunchTokenHash: (paneKey) => this.hydratedLaunchTokenHashByPaneKey.get(paneKey),
+      onEmptyPaneKey: () => trackEmptyPaneKeyHook(envelope, this.attributionDiagnostics)
+    })
+    if (!admitted) {
       return
     }
-    const trimmedConnectionId = remoteEnvelope.normalizeRemoteConnectionId(connectionId)
-    if (trimmedConnectionId === undefined) {
-      return
-    }
-    if (!envelope || typeof envelope.paneKey !== 'string') {
-      return
-    }
-    // Match HTTP key normalization so local and remote events share one pane.
-    const physicalPaneKey = envelope.paneKey.trim()
-    let paneKey = this.resolvePaneKeyAlias(physicalPaneKey)
-    const parsedPaneKey = parsePaneKey(paneKey)
-    if (paneKey.length === 0) {
-      trackEmptyPaneKeyHook(envelope, this.attributionDiagnostics)
-      return
-    }
-    if (paneKey.length > MAX_PANE_KEY_LEN || !parsedPaneKey) {
-      return
-    }
-    if (
-      (envelope.isReplay !== undefined && typeof envelope.isReplay !== 'boolean') ||
-      (envelope.launchToken !== undefined && typeof envelope.launchToken !== 'string')
-    ) {
-      return
-    }
-    // Reject stale relay replay generations against hydrated authority.
-    if (envelope.isReplay === true) {
-      const expectedLaunchTokenHash = this.hydratedLaunchTokenHashByPaneKey.get(paneKey)
-      const actualLaunchTokenHash = launchTokenHash(envelope.launchToken)
-      if (expectedLaunchTokenHash && actualLaunchTokenHash !== expectedLaunchTokenHash) {
-        return
-      }
-    }
-    if (envelope.tabId !== undefined && typeof envelope.tabId !== 'string') {
-      return
-    }
-    if (envelope.worktreeId !== undefined && typeof envelope.worktreeId !== 'string') {
-      return
-    }
-    const reportedTabId =
-      envelope.tabId !== undefined && envelope.tabId.trim().length > 0
-        ? envelope.tabId.trim()
-        : undefined
-    if (
-      paneKey === physicalPaneKey &&
-      reportedTabId !== undefined &&
-      reportedTabId !== parsedPaneKey.tabId
-    ) {
-      return
-    }
-    let tabId = paneKey !== physicalPaneKey ? parsedPaneKey.tabId : reportedTabId
-    const fields = remoteEnvelope.normalizeRemoteEnvelopeFields(envelope)
+    const { trimmedConnectionId, physicalPaneKey } = admitted
+    let paneKey = admitted.paneKey
+    let tabId = admitted.tabId
+    const fields = admitted.fields
     const { hostTurnEnd, claudeSettledRequests, ...envelopeFields } = fields
     const {
       hookEventName,

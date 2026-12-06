@@ -21,9 +21,10 @@ export abstract class OrcaRuntimeWithFocusTerminal extends OrcaRuntimeWithGuarde
   ): ReturnType<PtyTerminalSummaryMethods['getPtyManualTitle']>
 
   getSessionTerminalOwner(paneKey: string): GrokSessionTerminalOwner | null {
-    const matches = [...this.ptysById.values()].filter(
-      (pty) => pty.paneKey === paneKey && pty.connected
-    )
+    const matches = this.terminalIdentity.paneCandidates.ptysForPane(paneKey).flatMap((id) => {
+      const pty = this.ptysById.get(id)
+      return pty && pty.paneKey === paneKey && pty.connected ? [pty] : []
+    })
     const parsed = parsePaneKey(paneKey)
     if (matches.length !== 1 || !parsed) {
       return null

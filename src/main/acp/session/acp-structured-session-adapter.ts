@@ -13,19 +13,17 @@ import type {
   StructuredAgentSessionSetOptionInput as SetOptionInput
 } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 
-import { admitAcpDispatch, rejectedAcpDispatch } from '../turns/acp-dispatch-rejection'
+import { rejectedAcpDispatch } from '../turns/acp-dispatch-rejection'
 import type { AcpStructuredSession } from './acp-structured-session-contract'
 
-import { applyAcpMessageOptions, mailModelCommand } from '../turns/acp-message-execution-options'
 import * as stop from '../turns/acp-structured-stop'
-import { acpDispatchPrompt } from '../turns/acp-prompt-content'
 import * as adapterDeps from './acp-structured-session-adapter-deps'
 import { readAcpLiveOptions } from '../options/acp-live-options'
 import { acpRunningPermission } from '../options/acp-live-permission-mode'
 import * as perm from '../options/acp-deferred-permission-mode'
 import { trackAcpBackgroundWrite } from '../options/acp-resume-cursor-sync'
 import { acpControlsSettled, applyAcpSessionOption } from '../options/acp-session-option-write'
-import { acpOptionWriteBound, withAcpModelFallback } from '../turns/acp-model-command'
+import { acpOptionWriteBound } from '../turns/acp-model-command'
 import {
   acpChildStopCapabilities,
   closeAcpChildSessions,
@@ -41,6 +39,7 @@ import { supportsAcpStructuredLocation } from './acp-structured-location-support
 import { acpAcquireFailure } from './start/acp-startup-outcome'
 import { openAcpStart } from './start/acp-structured-start-open'
 import { orchestrationMailNotice } from '../../../shared/agent-session/journal/agent-session-message-source'
+import { dispatchAcpStructuredSession } from './acp-structured-session-dispatch'
 
 export class AcpStructuredSessionAdapter implements SessionAdapter {
   readonly atRestCommands: adapterDeps.AcpStructuredSessionAdapterDeps['atRestCommands']
@@ -134,62 +133,13 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
     input: Parameters<SessionAdapter['dispatch']>[0],
     mail: boolean
   ): Promise<DispatchOutcome> {
-    const prompt = await acpDispatchPrompt(input.body, session)
-    if (!Array.isArray(prompt)) {
-      return { state: 'rejected', ...prompt }
-    }
-    const { sessionId, fence, signal } = input
-    const isCurrent = () =>
-      this.children.sessions.get(sessionId) === session &&
-      session.journalClosed === null &&
-      (!session.closeRequested || session.turns.steerCancel.is('recycling'))
-    if (!isCurrent()) {
-      // Attachment reads may outlive the child; this send never reached it.
-      return rejectedAcpDispatch(session)
-    }
-    signal?.throwIfAborted()
-    input.onInputPreparation?.()
-    return withAcpModelFallback(session, this.writeBound(session, signal), async (fallback) => {
-      const optionsApplied = await applyAcpMessageOptions(
-        session,
-        input.executionOptions,
-        (key, value) => this.setOption({ sessionId, fence, key, value, signal }),
-        () => isCurrent() && !session.closeRequested,
-        signal,
-        mailModelCommand(fallback.command, mail && session.turns.steersMail, session.turns),
-        input.admitFreshInput
-          ? () => this.children.claimStaleModelRecycle(sessionId, input.clientMessageId)
-          : undefined
-      )
-      if (!optionsApplied) {
-        return rejectedAcpDispatch(session)
-      }
-      if (!session.turns.steerCancel.is('recycling')) {
-        await acpControlsSettled(session, signal)
-        // A mode picked before this send (or deferred mid-turn) must reach the agent before the prompt does.
-        await perm.flushDeferredAcpPermissionMode(session, this.writeBound(session, signal))
-      }
-      input.signal?.throwIfAborted()
-      await input.beforeDispatch?.()
-      input.signal?.throwIfAborted()
-      if (
-        this.children.sessions.get(input.sessionId) !== session ||
-        session.journalClosed !== null
-      ) {
-        return rejectedAcpDispatch(session)
-      }
-      const commit = fallback.admitting(() =>
-        session.turns.dispatch(
-          {
-            clientMessageId: input.clientMessageId,
-            prompt,
-            beforePromptWrite: input.beforePromptWrite,
-            requestedAt: input.requestedAt ?? this.now()
-          },
-          mail ? 'mail' : input.body.from === undefined ? 'steer' : 'cancel'
-        )
-      )
-      return admitAcpDispatch(session, input.admitFreshInput, isCurrent, commit, signal)
+    return dispatchAcpStructuredSession(session, input, mail, {
+      sessionOf: (sessionId) => this.children.sessions.get(sessionId),
+      writeBound: (boundSession, signal) => this.writeBound(boundSession, signal),
+      setOption: (optionInput) => this.setOption(optionInput),
+      claimStaleModelRecycle: (sessionId, clientMessageId) =>
+        this.children.claimStaleModelRecycle(sessionId, clientMessageId),
+      now: () => this.now()
     })
   }
 
