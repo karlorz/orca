@@ -48,11 +48,7 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
       throw new Error('terminal_handle_stale')
     }
     // GC closes revalidate captured incarnations and idle state immediately before stopping.
-    const finishStop = (
-      ptyIds: readonly string[],
-      addressedPtyId: string,
-      captured: OwedPtyIncarnations
-    ) => {
+    const finishStop = (ids: readonly string[], addressed: string, owed: OwedPtyIncarnations) => {
       return options
         ? finishGuardedPtyStop(
             {
@@ -64,12 +60,12 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
               ) => this.stopExplicitlyClosedTabPtys(ids, addressed, incarnations)
             },
             handle,
-            ptyIds,
-            addressedPtyId,
-            captured,
+            ids,
+            addressed,
+            owed,
             options
           )
-        : this.stopExplicitlyClosedTabPtys(ptyIds, addressedPtyId, captured)
+        : this.stopExplicitlyClosedTabPtys(ids, addressed, owed)
     }
     if (ORCA_LAYOUT_OWNER_IS_MAIN) {
       const mainClose = await this.closeMainOwnedTerminal(handle, false, options)
@@ -244,9 +240,8 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
           throw error
         }
         const addressedPtyId = leaf.ptyId
-        return this.stopOwedPtysThenRethrow(error, leaf, owed, addressedPtyId, () =>
-          finishStop([...owed.keys()], addressedPtyId, owed)
-        )
+        const stop = () => finishStop([...owed.keys()], addressedPtyId, owed)
+        return this.stopOwedPtysThenRethrow(error, leaf, owed, addressedPtyId, stop)
       }
     }
     if (hostClose) {
