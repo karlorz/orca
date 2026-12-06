@@ -44,7 +44,10 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
     options?: TerminalGcCloseStopOptions
   ): Promise<RuntimeTerminalClose> {
     const pty = this.getLivePtyForHandle(handle)
-    if (options?.expectedIncarnationId && pty?.pty.incarnationId !== options.expectedIncarnationId) {
+    if (
+      options?.expectedIncarnationId &&
+      pty?.pty.incarnationId !== options.expectedIncarnationId
+    ) {
       throw new Error('terminal_handle_stale')
     }
     // GC closes revalidate captured incarnations and idle state immediately before stopping.
