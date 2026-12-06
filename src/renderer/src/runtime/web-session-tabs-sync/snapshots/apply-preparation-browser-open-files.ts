@@ -31,7 +31,8 @@ export function nextWebSessionOpenFilesAfterBrowserMirror(input: {
     return input.openFiles
   }
   const retained = input.openFiles.filter(
-    (file) => !(worktreeIdsEqual(file.worktreeId, input.worktreeId) && input.isReplacedOpenFile(file))
+    (file) =>
+      !(worktreeIdsEqual(file.worktreeId, input.worktreeId) && input.isReplacedOpenFile(file))
   )
   const next = [...retained, ...input.mirroredOpenFiles]
   return sameOpenFiles(input.openFiles, next) ? input.openFiles : next

@@ -1,14 +1,8 @@
-import {
-  ORCAD_TERMINAL_CENSUS_METHOD
-} from '../../../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
+import { ORCAD_TERMINAL_CENSUS_METHOD } from '../../../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
 import { ACCOUNT_STREAMING_METHOD_NAMES } from './accounts/account-streaming-method-names'
 import { AUTO_NAME_RPC_METHODS } from '../../../../shared/worktree/branch-auto-rename-attempt'
-import {
-  AGENT_SESSION_AGENTS_METHOD
-} from '../../../../shared/agent-session/agent-discovery/agent-session-registered-agents'
-import {
-  AGENT_SESSION_AVAILABILITY_METHOD
-} from '../../../../shared/agent-session/agent-discovery/agent-session-agent-availability'
+import { AGENT_SESSION_AGENTS_METHOD } from '../../../../shared/agent-session/agent-discovery/agent-session-registered-agents'
+import { AGENT_SESSION_AVAILABILITY_METHOD } from '../../../../shared/agent-session/agent-discovery/agent-session-agent-availability'
 import { prefixRpcMethodGroup as group, type LazyRpcMethodGroup } from '../lazy-rpc-method-group'
 import { LAZY_BROWSER_RPC_METHOD_GROUPS } from './lazy-browser-rpc-method-groups'
 import { LAZY_PAIRING_RPC_METHOD_GROUPS } from './lazy-pairing-rpc-method-groups'
@@ -16,11 +10,9 @@ import { LAZY_HOST_RPC_METHOD_GROUPS } from './lazy-host-rpc-method-groups'
 import { LAZY_INTEGRATION_RPC_METHOD_GROUPS } from './lazy-integration-rpc-method-groups'
 
 export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
-  group(
-    ['pet.speak.'],
-    async () => (await import('./pet-speak')).PET_SPEAK_METHODS,
-    { streamingNames: ['pet.speak.subscribe'] }
-  ),
+  group(['pet.speak.'], async () => (await import('./pet-speak')).PET_SPEAK_METHODS, {
+    streamingNames: ['pet.speak.subscribe']
+  }),
   ...LAZY_INTEGRATION_RPC_METHOD_GROUPS,
   ...LAZY_HOST_RPC_METHOD_GROUPS,
   group(['ssh.'], async () => (await import('./ssh/ssh')).SSH_METHODS),

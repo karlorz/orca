@@ -134,6 +134,7 @@ describe('runtime close attribution', () => {
     async (method, params, spanName) => {
       const runtime = {
         getRuntimeId: () => 'test-runtime',
+        tabListSelectorOf: vi.fn(async () => 'id:wt-1'),
         listMobileSessionTabs: vi.fn(async () => visibleSessionTab('wt-1', 'tab-1')),
         closeMobileSessionTab: vi.fn().mockResolvedValue({ closed: true })
       } as unknown as OrcaRuntimeService

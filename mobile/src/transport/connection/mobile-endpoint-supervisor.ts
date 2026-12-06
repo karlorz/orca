@@ -231,8 +231,10 @@ export class MobileEndpointSupervisor {
         this.pendingHedge = { inboundBefore, resumeGeneration }
         this.directProbe.abort()
       },
-      () => this.recoverRelay(true, false, () =>
-        isForegroundHedgeSuperseded(this.logical, inboundBefore, resumeGeneration))
+      () =>
+        this.recoverRelay(true, false, () =>
+          isForegroundHedgeSuperseded(this.logical, inboundBefore, resumeGeneration)
+        )
     )
   }
 

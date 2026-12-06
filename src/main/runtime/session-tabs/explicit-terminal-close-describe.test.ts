@@ -4,10 +4,11 @@ import {
   type ExplicitMainOwnedCloseRuntime
 } from './explicit-terminal-close-describe'
 import { startedMainTerminalSurfaces } from '../terminal/surface/main-terminal-surfaces'
+import type * as MainTerminalSurfaces from '../terminal/surface/main-terminal-surfaces'
 import type { LayoutApplyReply } from '../../../shared/workspace-layout/workspace-layout-command-types'
 
 vi.mock('../terminal/surface/main-terminal-surfaces', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../terminal/surface/main-terminal-surfaces')>()
+  const actual = await importOriginal<typeof MainTerminalSurfaces>()
   return {
     ...actual,
     startedMainTerminalSurfaces: vi.fn()
@@ -19,9 +20,7 @@ const LAYOUT_APPLY_ACCEPTED: LayoutApplyReply = { ok: true, result: { refused: [
 function asStartedMainSurfacesForClosePath(surfaces: {
   republish: () => void
   ownsWorkspace: (worktreeId: string) => boolean
-  findPaneForPty: (
-    ptyId: string
-  ) => { worktreeId: string; tabId: string; leafId: string } | null
+  findPaneForPty: (ptyId: string) => { worktreeId: string; tabId: string; leafId: string } | null
   panesOfTab: (tabId: string) => { leafId: string; ptyId: string | null }[]
 }): NonNullable<ReturnType<typeof startedMainTerminalSurfaces>> {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: close-path double; closeMainOwnedPaneByHandle reads republish/ownsWorkspace/findPaneForPty/panesOfTab only.

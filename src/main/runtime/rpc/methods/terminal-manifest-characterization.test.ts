@@ -100,7 +100,8 @@ describe('terminal RPC manifest characterization', () => {
       resolveTerminalPane: vi.fn(() => pane),
       recoverTerminalPane: vi.fn(async () => recovered),
       showTerminal: vi.fn(async () => shown),
-      splitTerminal: vi.fn(async () => split)
+      splitTerminal: vi.fn(async () => split),
+      terminalHolderOfHandle: vi.fn(() => undefined)
     } as unknown as Partial<OrcaRuntimeService>
 
     await expect(invoke('terminal.resolvePane', { paneKey: 'pane' }, runtime)).resolves.toEqual({
@@ -125,6 +126,7 @@ describe('terminal RPC manifest characterization', () => {
     }
     const createTerminal = vi.fn(async () => created)
     const runtime = {
+      tabListHolderOf: vi.fn(async () => undefined),
       dedupeTerminalCreate: vi.fn(
         async (
           _owner: string,

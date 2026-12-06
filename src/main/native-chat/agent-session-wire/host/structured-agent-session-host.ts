@@ -347,10 +347,16 @@ export class StructuredAgentSessionHost {
   publishedWork = this.clientDelivery.readPublishedWork
 
   private collaborators = () => ({
-    deps: this.deps, tasks: this.tasks, lifetime: this.lifetime, sessions: this.sessions,
-    conversationDelivery: this.conversationDelivery, runtimeState: this.runtimeState,
-    clientDelivery: this.clientDelivery, subscribers: this.clientDelivery.subscribers,
-    serialize: this.serialize, now: () => this.now()
+    deps: this.deps,
+    tasks: this.tasks,
+    lifetime: this.lifetime,
+    sessions: this.sessions,
+    conversationDelivery: this.conversationDelivery,
+    runtimeState: this.runtimeState,
+    clientDelivery: this.clientDelivery,
+    subscribers: this.clientDelivery.subscribers,
+    serialize: this.serialize,
+    now: () => this.now()
   })
 
   collaboratorsForTests = this.collaborators

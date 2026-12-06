@@ -58,6 +58,7 @@ function service(): DesktopRelayService {
     }),
     getMobileSocketWiring: () => ({ attachTransport: () => () => {} }),
     getRelayRevokeOutbox: () => ({ pendingFor: () => [], remove: vi.fn() }),
+    getBotShareDevices: () => null,
     getDeviceRegistry: () => ({
       listDevices: () => [
         {

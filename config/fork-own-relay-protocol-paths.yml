@@ -8,6 +8,8 @@ include:
   - src/shared/remote-runtime/e2ee/**
   - src/main/runtime/rpc/mobile/e2ee/mobile-e2ee-v2-desktop-session.ts
   - src/shared/remote-runtime/relay/mobile-relay-*
+  # Shared phone/desktop relay client; fork changes live in relay-e2ee-link.ts.
+  - src/shared/remote-runtime/relay/client/**
   - src/shared/network/retry-after-header.ts
   - src/main/orca-profiles/cloud-auth/profile-cloud-pkce.ts
   - src/main/orca-profiles/cloud-auth/profile-cloud-auth-config.ts
@@ -19,9 +21,9 @@ include:
   - src/main/orca-profiles/profile-cloud-session-store.test.ts
   - src/main/orca-profiles/cloud-auth/profile-cloud-capability-refresh.ts
   - src/main/orca-profiles/cloud-auth/profile-cloud-callback-page.ts
-  - mobile/src/transport/relay/mobile-relay-*
+  - mobile/src/transport/relay/**
   - mobile/src/transport/encryption/mobile-e2ee-v2-*
-  - mobile/src/transport/encryption/mobile-relay-e2ee-link.ts
+  - mobile/src/transport/encryption/mobile-relay-*
   - mobile/src/transport/mobile-relay-*
   - mobile/src/pairing/**
   - mobile/src/transport/connection/mobile-relay-replacement.ts

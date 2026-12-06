@@ -7,7 +7,6 @@ const {
   trackDaemonAdoptedMock,
   probeSocketExistsMock,
   readFileSyncMock,
-  unlinkSyncMock,
   checkDaemonHealthMock,
   parseDaemonPidFileMock,
   spawnerInstances,
@@ -31,10 +30,18 @@ const {
   (await import('./providers/lifecycle/testing/daemon-init-test-harness')).createDaemonInitMocks()
 )
 
-const { readFileMock } = vi.hoisted(() => ({ readFileMock: vi.fn() }))
+const { readFileMock, readdirMock, unlinkMock, accessMock } = vi.hoisted(() => ({
+  readFileMock: vi.fn(),
+  readdirMock: vi.fn(),
+  unlinkMock: vi.fn(),
+  accessMock: vi.fn()
+}))
 vi.mock('node:fs/promises', async (importOriginal) => ({
   ...(await importOriginal<typeof FsPromises>()),
-  readFile: readFileMock
+  readFile: readFileMock,
+  readdir: readdirMock,
+  unlink: unlinkMock,
+  access: accessMock
 }))
 
 vi.mock('fs', () => moduleFactories.fs())
@@ -68,6 +75,15 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
     readFileMock
       .mockReset()
       .mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }))
+    // Discovery pre-filters by directory entries and removes stale records asynchronously.
+    readdirMock.mockReset().mockResolvedValue(['daemon-v9.pid', 'daemon-v9.token'])
+    unlinkMock.mockReset().mockResolvedValue(undefined)
+    // Legacy discovery probes through fs/promises.access; mirror the socket-exists fake.
+    accessMock.mockReset().mockImplementation(async (path: string) => {
+      if (!probeSocketExistsMock(path)) {
+        throw Object.assign(new Error('missing'), { code: 'ENOENT' })
+      }
+    })
     installDefaultNetConnectStub()
   })
 
@@ -195,6 +211,7 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   it('disconnects uninstalled adapter leases when startup aborts during legacy discovery', async () => {
     const mod = await importFresh()
     probeSocketExistsMock.mockImplementation((p?: string) => p?.endsWith('daemon-v9.sock') ?? false)
+    readdirMock.mockResolvedValue(['daemon-v9.sock', 'daemon-v9.pid', 'daemon-v9.token'])
     mockOnlyDaemonSocketAlive('daemon-v9.sock')
     let resolveDiscovery!: (sessions: { sessionId: string }[]) => void
     const discovery = new Promise<{ sessionId: string }[]>((resolve) => {
@@ -226,6 +243,7 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
     probeSocketExistsMock.mockImplementation(
       (path?: string) => path?.endsWith('daemon-v9.sock') ?? false
     )
+    readdirMock.mockResolvedValue(['daemon-v9.sock', 'daemon-v9.pid', 'daemon-v9.token'])
     mockOnlyDaemonSocketAlive('daemon-v9.sock')
     const discoveryError = new Error('router subscription failed')
     const currentCleanupError = new Error('current cleanup failed')
@@ -370,7 +388,7 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
 
     await mod.initDaemonPtyProvider()
 
-    const legacyUnlinks = unlinkSyncMock.mock.calls.filter(
+    const legacyUnlinks = unlinkMock.mock.calls.filter(
       ([p]) => typeof p === 'string' && (p.includes('.token') || p.includes('.pid'))
     )
     expect(legacyUnlinks).toEqual([])
@@ -392,7 +410,7 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
       killSpy.mockRestore()
     }
 
-    const tokenUnlinks = unlinkSyncMock.mock.calls.filter(
+    const tokenUnlinks = unlinkMock.mock.calls.filter(
       ([p]) => typeof p === 'string' && p.includes('.token')
     )
     expect(tokenUnlinks.length).toBeGreaterThan(0)

@@ -314,7 +314,7 @@ async function closesOnlyThatPane(
     expect(harness.kill.mock.calls.some((call) => call[0] === PTY_ID)).toBe(true)
     return
   }
-  expectDesktopDropsPane(harness, TAB_ID, LEAF_ID)
+  expectDesktopDropsPane(harness, TAB_ID, LEAF_ID, WORKTREE_ID)
 }
 
 /** Last-pane tab close uses legacy renderer acknowledgement or main-owned layout without renderer notice. */

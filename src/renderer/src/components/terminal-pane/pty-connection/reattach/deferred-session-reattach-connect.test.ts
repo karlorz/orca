@@ -306,7 +306,8 @@ describe('deferred dead-session reattach admission and live-replacement attach',
     }
     storeState.ptyIdsByTabId[TAB_ID] = []
 
-    expect(session.consumeHibernatedAgentWake()).toBe(
+    // A targeted wake crosses the completed-sleep gate while retaining the dead-binding guard.
+    expect(session.consumeHibernatedAgentWake(undefined, { forceWake: true })).toBe(
       'repo::/wt\u0000claude\u0000session_id\u0000s-1'
     )
     expect(wakeHibernated).toHaveBeenCalledTimes(1)

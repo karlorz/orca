@@ -23,7 +23,10 @@ import {
 } from '../../../../../shared/remote-runtime/session-graph/host-session-snapshot-authority'
 import type { prepareWebSessionTabsSnapshotBase } from './apply-preparation-base'
 import type { OpenFile } from '../../../store/slices/editor/types/open-file'
-import { advanceWebSessionOpenFilesIndex, webSessionOpenFilesForWorktree } from './state-equality-files'
+import {
+  advanceWebSessionOpenFilesIndex,
+  webSessionOpenFilesForWorktree
+} from './state-equality-files'
 import {
   isReplacedWebSessionOpenFile,
   nextWebSessionOpenFilesAfterBrowserMirror
@@ -209,7 +212,11 @@ export function prepareWebSessionTabsSnapshotBrowser(
       .map((file) => file.id)
   )
   const replacedOpenFileInput = {
-    worktreeId, environmentId, mirroredFileRecords, removedEditorFileIds, mirroredEditorFileIds
+    worktreeId,
+    environmentId,
+    mirroredFileRecords,
+    removedEditorFileIds,
+    mirroredEditorFileIds
   }
   const isReplacedOpenFile = (file: OpenFile): boolean =>
     isReplacedWebSessionOpenFile(file, replacedOpenFileInput)

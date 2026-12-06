@@ -87,7 +87,7 @@ describe('terminal close and handle incarnation continuity', () => {
       expect(harness.closeTerminalTab).not.toHaveBeenCalled()
       expect(harness.getSession().tabsByWorktree[WORKTREE_ID]).toEqual([])
     } else {
-      expect(harness.closeTerminalTab).toHaveBeenCalledWith(TAB_ID)
+      expect(harness.closeTerminalTab).toHaveBeenCalledWith(TAB_ID, WORKTREE_ID)
     }
   })
 
@@ -297,7 +297,7 @@ describe('terminal close and handle incarnation continuity', () => {
       })
 
       await vi.waitFor(() =>
-        expect(harness.closeTerminalTab).toHaveBeenCalledWith(TAB_ID, {
+        expect(harness.closeTerminalTab).toHaveBeenCalledWith(TAB_ID, WORKTREE_ID, {
           localPtyTeardownOwnedExternally: true
         })
       )
@@ -374,6 +374,7 @@ describe('terminal close and handle incarnation continuity', () => {
     } else {
       expect(closeMobileSessionTab).toHaveBeenCalledTimes(1)
       expect(closeMobileSessionTab).toHaveBeenCalledWith(`id:${WORKTREE_ID}`, TAB_ID, {
+        person: 'owner',
         localPtyTeardownOwnedExternally: true
       })
       expect(harness.closeTerminalTab).toHaveBeenCalledTimes(1)
@@ -543,7 +544,7 @@ describe('terminal close and handle incarnation continuity', () => {
       harness.acknowledged.resolve()
 
       await expect(closing).resolves.toMatchObject({ handle, tabId: TAB_ID, ptyKilled: false })
-      expect(harness.closeTerminal).toHaveBeenCalledWith(TAB_ID)
+      expect(harness.closeTerminal).toHaveBeenCalledWith(TAB_ID, WORKTREE_ID)
     }
     expect(harness.stopAndWait).toHaveBeenCalledWith(RUNTIME_OWNED_PTY_ID, {
       deadlineMs: expect.any(Number),
@@ -751,7 +752,7 @@ describe("a pane close main starts (a phone's, the CLI's)", () => {
 
     await harness.runtime.closeTerminal(terminal.handle)
 
-    expectDesktopDropsPane(harness, TAB_ID, LEAF_ID)
+    expectDesktopDropsPane(harness, TAB_ID, LEAF_ID, WORKTREE_ID)
     expect(closed.closedByUser()).toBe(true)
     expect(sibling.closedByUser()).toBe(false)
   })

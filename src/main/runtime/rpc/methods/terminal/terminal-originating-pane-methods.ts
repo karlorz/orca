@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { defineLayoutWriteMethod } from '../../layout-write-method'
 import { TerminalSwitchOrigin } from '../../../../../shared/rpc-contract/terminal-originating-pane-params'
 import {
   navigationTargetsHost,
@@ -7,7 +7,7 @@ import {
 import { TERMINAL_ORIGINATING_PANE_NAVIGATION_RUNTIME_CAPABILITY } from '../../../../../shared/terminal-navigation-runtime-capabilities'
 
 export const TERMINAL_ORIGINATING_PANE_METHODS = [
-  defineMethod({
+  defineLayoutWriteMethod({
     name: 'terminal.switchOrigin',
     permission: 'workspace',
     share: 'not-shared',
