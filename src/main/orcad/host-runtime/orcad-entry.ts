@@ -11,7 +11,7 @@ import { trackManagedProviderRelayOwnership } from '../../provider-relay/provide
 
 /** Resolve after transport readiness publishes the desktop-compatible serve payload. */
 export async function startOrcad(options: OrcadOptions = {}): Promise<OrcadHandle> {
-  installOrcadHostAdapters()
+  await installOrcadHostAdapters()
   trackManagedProviderRelayOwnership()
   // Inherited terminal identity must not fence orcad’s CLI children to the launching desktop.
   stampRuntimeSourceEnv(process.env, null)

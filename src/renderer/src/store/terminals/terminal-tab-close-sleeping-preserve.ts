@@ -1,18 +1,19 @@
 import { collectLeafIds } from '../../../../shared/workspace-layout/terminal-topology/terminal-pane-layout-tree'
+import { ownWorkspaceEntries } from '@/lib/workspace/ownership/own-workspace-entries'
 import type { TerminalStoreGet } from './terminal-state'
 
 function worktreeIdForClosingTerminalTab(
   state: ReturnType<TerminalStoreGet>,
   tabId: string
 ): string | null {
-  for (const [id, tabs] of Object.entries(state.tabsByWorktree)) {
+  for (const [id, tabs] of ownWorkspaceEntries(state.tabsByWorktree)) {
     if (tabs.some((tab) => tab.id === tabId)) {
       return id
     }
   }
   // Why: hydrated unified-only terminals have no tabsByWorktree row; close still
   // must capture the provider session before the pane is torn down.
-  for (const [id, tabs] of Object.entries(state.unifiedTabsByWorktree ?? {})) {
+  for (const [id, tabs] of ownWorkspaceEntries(state.unifiedTabsByWorktree ?? {})) {
     if (tabs.some((tab) => tab.contentType === 'terminal' && tab.entityId === tabId)) {
       return id
     }

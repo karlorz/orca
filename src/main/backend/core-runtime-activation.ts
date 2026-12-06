@@ -7,10 +7,7 @@ import { prepareBackendDaemon } from './core-daemon-startup'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import {
-  describeOrcadBindExposure,
-  resolveOrcadBindHost
-} from '../../shared/remote-runtime/orcad-lifecycle/orcad-bind-address'
+import { resolveOrcadBindHost } from '../../shared/remote-runtime/orcad-lifecycle/orcad-bind-address'
 import {
   startOrcadAgentSessionRecordStoreOpen,
   stopOrcadStructuredAgentSessions
@@ -18,10 +15,6 @@ import {
 import type { BackendServiceCleanup } from './service-composition'
 import { bindOrcadStopTerminalAdmission } from '../orcad/host-lifecycle/managed-stop/orcad-stop-terminal-admission'
 import { beginOrcadIdleExit } from '../orcad/host-lifecycle/idle-exit/orcad-managed-idle-exit-host'
-import {
-  orcadSchedulersKeepHostBusy,
-  startOrcadSchedulers
-} from '../orcad/host-runtime/orcad-schedulers'
 import {
   changedAiVaultSearchSettings,
   type AiVaultSearchSettings
@@ -42,9 +35,9 @@ import {
   publishOrcadRuntimeGraph,
   registerOrcadRuntimeShutdownSteps,
   repairOrcadDuplicatePtyPanes,
-  startOrcadHostSearchAndModels,
-  startOrcadManagedRuntimeReleases
+  startOrcadHostSearchAndModels
 } from '../orcad/host-runtime/orcad-runtime-attachments'
+import { finishOrcadRuntimeServing } from './core-runtime-serving'
 
 export async function activateBackendRuntime(
   host: BackendCoreHost,
@@ -67,9 +60,6 @@ export async function activateBackendRuntime(
   const { getLocalPtyProvider } = await import('../ipc/pty/provider/registry')
   const { installOrcadObservability } = await import('../orcad/diagnostics/orcad-observability')
   setObservabilityCleanup(installOrcadObservability())
-  const { ServeReadinessPublisher } = await import('../server/serve-readiness')
-  const { servePublishMode } = await import('../server/serve-pairing-readiness')
-  const { buildOrcadServeReadiness } = await import('../orcad/serve-startup/orcad-serve-readiness')
   const { createOrcadProfileStateStartup } =
     await import('../orcad/profile-state/orcad-profile-state-startup')
   const { daemonOwnsFreshPersistentPtys } =
@@ -104,8 +94,6 @@ export async function activateBackendRuntime(
   registerCleanup(profileShutdown.finalize)
   registerCleanup(stopOrcadStructuredAgentSessions)
   registerCleanup(() => disposeWatcherProcessAndWait())
-  const { startOrcadDesktopPushService } = await import('../orcad/host-runtime/orcad-desktop-push')
-
   const runtimeUserDataPath = getAppEnvironment().getPath('userData')
   const { startEventLoopDelayProbe } = await import('../diagnostics/event-loop-delay-probe')
   startEventLoopDelayProbe('orcad', runtimeUserDataPath)
@@ -318,34 +306,21 @@ export async function activateBackendRuntime(
     .catch((error) => {
       console.warn('[worktrees] Failed to sweep leftover worktree directories:', error)
     })
-  startOrcadSchedulers(runtime, profileStore, usageClients, registerCleanup)
-  connector.connect()
-  relay.start(rpc)
-  startOrcadDesktopPushService(runtime, rpc)
-  console.error(`[orcad] ${describeOrcadBindExposure(bindHost)}`)
-
-  const readiness = await buildOrcadServeReadiness({
+  return finishOrcadRuntimeServing({
+    runtime,
+    profileStore,
+    usageClients,
+    registerCleanup,
+    connector,
+    relay,
+    rpc,
+    bindHost,
     options,
-    runtimeId: runtime.getRuntimeId(),
-    rpc,
-    collectHealth
+    collectHealth,
+    chatJournal,
+    reportStartupTiming,
+    managedAgentHooks,
+    idleExitStartup,
+    agentHookServer
   })
-
-  await new ServeReadinessPublisher().publish(readiness, servePublishMode(options))
-  // Background chat-journal maintenance, CI-line watches and runtime release reclaim start once this host is serving.
-  chatJournal.serving(runtime)
-  await startOrcadManagedRuntimeReleases(runtime)
-  reportStartupTiming()
-  managedAgentHooks.readinessPublished()
-
-  await idleExitStartup.start({
-    rpc,
-    agentStates: () => agentHookServer.getStatusSnapshot(),
-    hasStagedMigration: () => profileStore.hasStagedOrcadMigrationCatalog(),
-    automationsBusy: () => orcadSchedulersKeepHostBusy(runtime, profileStore),
-    emulatorsBusy: async () =>
-      (await runtime.getEmulatorBridge()?.hasLiveManagedSessions()) ?? false,
-    registerCleanup
-  })
-  return { readiness }
 }

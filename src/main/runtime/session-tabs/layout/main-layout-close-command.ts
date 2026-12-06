@@ -42,6 +42,27 @@ export type MainLayoutClose = {
   addressedStop: ExplicitCloseStop
 }
 
+/** Terminals this close will stop, from the pane list read before layout await. */
+export function endedTerminalsForMainLayoutClose(input: {
+  panes: { leafId: string; ptyId: string | null }[]
+  leafId: string
+  wholeTab: boolean
+  addressedPtyId?: string | null
+  dormant: readonly string[]
+}): { ended: string[]; addressedPtyId: string | null } {
+  const pane = input.panes.find((entry) => entry.leafId === input.leafId)
+  const addressedPtyId =
+    input.addressedPtyId === undefined ? (pane?.ptyId ?? null) : input.addressedPtyId
+  const closesTab = input.wholeTab || input.panes.length <= 1
+  const panePtyIds = input.panes.flatMap((entry) => (entry.ptyId ? [entry.ptyId] : []))
+  const ended = closesTab
+    ? [...new Set([...panePtyIds, ...input.dormant])]
+    : addressedPtyId
+      ? [addressedPtyId]
+      : []
+  return { ended, addressedPtyId }
+}
+
 /**
  * Closes the pane, or its tab, in main's layout. Null when main's layout holds no such pane. A
  * pinned tab refuses (`terminal_tab_pinned`) unless forced; any other refusal throws its code.
@@ -86,12 +107,13 @@ export async function closeInMainLayout(
   if (reply.result.refused?.some((entry) => entry.code === 'tab_pinned')) {
     throw new Error('terminal_tab_pinned')
   }
-  const addressedPtyId = target.addressedPtyId === undefined ? pane.ptyId : target.addressedPtyId
-  const ended = closesTab
-    ? [...new Set([...panes.flatMap((entry) => (entry.ptyId ? [entry.ptyId] : [])), ...dormant])]
-    : addressedPtyId
-      ? [addressedPtyId]
-      : []
+  const { ended, addressedPtyId } = endedTerminalsForMainLayoutClose({
+    panes,
+    leafId: target.leafId,
+    wholeTab: target.wholeTab,
+    addressedPtyId: target.addressedPtyId,
+    dormant
+  })
   // Every terminal the close ends stops here, addressed or not.
   const stopAddress = addressedPtyId ?? ended[0]
   const stop = target.stopEnded && stopAddress ? await host.stop(ended, stopAddress) : NO_STOP

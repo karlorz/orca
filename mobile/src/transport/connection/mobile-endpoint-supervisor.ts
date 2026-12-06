@@ -6,6 +6,7 @@ import {
   createSupervisorDirectReturnProbe,
   createSupervisorNudgeRouter,
   isForegroundHedgeSuperseded,
+  runForegroundHedgeResume,
   type SupervisorOperationOwner
 } from './mobile-endpoint-direct-probe-wiring'
 import { RelayReconnectController } from '../relay/mobile-relay-reconnect-controller'
@@ -213,11 +214,9 @@ export class MobileEndpointSupervisor {
     this.operationOwner = 'none'
     const hedge = this.pendingHedge
     this.pendingHedge = null
-    if (
-      this.pendingReplace ||
-      this.relayRotationPending ||
-      this.logical.getState() !== 'connected'
-    ) {
+    const shouldRecover =
+      this.pendingReplace || this.relayRotationPending || this.logical.getState() !== 'connected'
+    if (shouldRecover) {
       void this.recoverRelay(this.relayRotationPending)
     } else if (hedge) {
       void this.hedgeForegroundResume(hedge.inboundBefore, hedge.resumeGeneration)
@@ -225,16 +224,15 @@ export class MobileEndpointSupervisor {
   }
 
   private hedgeForegroundResume(inboundBefore: number, resumeGeneration: number): Promise<void> {
-    if (!this.isActive()) {
-      return Promise.resolve()
-    }
-    if (this.operationOwner === 'direct-probe') {
-      this.pendingHedge = { inboundBefore, resumeGeneration }
-      this.directProbe.abort()
-      return Promise.resolve()
-    }
-    return this.recoverRelay(true, false, () =>
-      isForegroundHedgeSuperseded(this.logical, inboundBefore, resumeGeneration)
+    return runForegroundHedgeResume(
+      this.isActive(),
+      this.operationOwner,
+      () => {
+        this.pendingHedge = { inboundBefore, resumeGeneration }
+        this.directProbe.abort()
+      },
+      () => this.recoverRelay(true, false, () =>
+        isForegroundHedgeSuperseded(this.logical, inboundBefore, resumeGeneration))
     )
   }
 

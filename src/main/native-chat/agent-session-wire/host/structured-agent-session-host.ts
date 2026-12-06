@@ -231,15 +231,16 @@ export class StructuredAgentSessionHost {
   }
 
   async flushAllStreamedEvents(options?: { trigger?: 'quit' | 'update' }): Promise<void> {
-    this.stopDelivery()
     await flushStructuredAgentSessionHost({
       ...this.lifetimeContext(),
       idleSweep: this.lifetime,
       tasks: this.tasks,
       restartResume: this.restartResume,
       serialize: this.serialize,
-      trigger: options?.trigger ?? 'quit'
-    }).finally(() => this.clientDelivery.closeAll())
+      trigger: options?.trigger ?? 'quit',
+      stopDelivery: this.stopDelivery,
+      closeAll: () => this.clientDelivery.closeAll()
+    })
   }
 
   private mutationContext = () =>
@@ -346,16 +347,11 @@ export class StructuredAgentSessionHost {
   publishedWork = this.clientDelivery.readPublishedWork
 
   private collaborators = () => ({
-    deps: this.deps,
-    tasks: this.tasks,
-    lifetime: this.lifetime,
-    sessions: this.sessions,
-    conversationDelivery: this.conversationDelivery,
-    runtimeState: this.runtimeState,
-    clientDelivery: this.clientDelivery,
-    subscribers: this.clientDelivery.subscribers,
-    serialize: this.serialize,
-    now: () => this.now()
+    deps: this.deps, tasks: this.tasks, lifetime: this.lifetime, sessions: this.sessions,
+    conversationDelivery: this.conversationDelivery, runtimeState: this.runtimeState,
+    clientDelivery: this.clientDelivery, subscribers: this.clientDelivery.subscribers,
+    serialize: this.serialize, now: () => this.now()
   })
+
   collaboratorsForTests = this.collaborators
 }

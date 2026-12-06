@@ -37,11 +37,7 @@ import {
   type PairingRpcContext,
   type MobilePairingOfferRpcContext
 } from '../core'
-import { errorResponse } from '../responses/rpc-response'
-import {
-  RUNTIME_IDLE_STOPPED_ERROR_CODE,
-  RUNTIME_IDLE_STOPPED_MESSAGE
-} from '../../../../shared/remote-runtime/orcad-lifecycle/orcad-idle-stop-signal'
+import { idleStopRefusal as buildIdleStopRefusal } from './runtime-rpc-state-idle-refusal'
 
 import {
   type RuntimeMetadataOwnershipWatch,
@@ -301,30 +297,7 @@ export class RuntimeRpcState {
 
   /** The answer to a message that arrived while admission is fenced; never dispatched. */
   protected idleStopRefusal(rawMessage: string): RpcResponse {
-    let id = 'unknown'
-    try {
-      const parsed: unknown = JSON.parse(rawMessage)
-      if (
-        typeof parsed === 'object' &&
-        parsed !== null &&
-        'id' in parsed &&
-        typeof parsed.id === 'string' &&
-        parsed.id.length > 0
-      ) {
-        id = parsed.id
-      }
-    } catch {}
-    if (this.candidateFenced) {
-      // No runtime id: a client waiting on a restart must not read this build as the new server yet.
-      return errorResponse(
-        id,
-        { runtimeId: '' },
-        'runtime_unavailable',
-        'This server is still completing an update; retry shortly.'
-      )
-    }
-    const meta = { runtimeId: this.runtime.getRuntimeId() }
-    return errorResponse(id, meta, RUNTIME_IDLE_STOPPED_ERROR_CODE, RUNTIME_IDLE_STOPPED_MESSAGE)
+    return buildIdleStopRefusal(rawMessage, this.candidateFenced, () => this.runtime.getRuntimeId())
   }
 
   /** Counts a client message for idle exit, from receipt until its dispatch settles. */

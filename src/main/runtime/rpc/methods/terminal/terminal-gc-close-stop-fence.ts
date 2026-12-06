@@ -80,6 +80,23 @@ export async function finishGuardedPtyStop<Incarnation extends string | null | u
   capturedIncarnations?: ReadonlyMap<string, Incarnation>,
   options?: TerminalGcCloseStopOptions
 ): Promise<{ stopped: boolean }> {
+  if (capturedIncarnations) {
+    for (const ptyId of ptyIds) {
+      const liveIncarnationId = host.ptysById.get(ptyId)?.incarnationId
+      const capturedIncarnationId = capturedIncarnations.get(ptyId)
+      if (liveIncarnationId && capturedIncarnationId === undefined) {
+        throw gcCloseRefuseError('incarnation-unverifiable', options?.gcIdleTermMin)
+      }
+      if (capturedIncarnationId !== undefined) {
+        if (!liveIncarnationId) {
+          throw gcCloseRefuseError('incarnation-unverifiable', options?.gcIdleTermMin)
+        }
+        if (liveIncarnationId !== capturedIncarnationId) {
+          throw gcCloseRefuseError('incarnation-changed', options?.gcIdleTermMin)
+        }
+      }
+    }
+  }
   const live = host.ptysById.get(addressedPtyId)
   const verdict = gcCloseAfterAwaitVerdict({
     expectedIncarnationId:

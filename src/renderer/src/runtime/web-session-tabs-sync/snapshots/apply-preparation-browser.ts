@@ -1,4 +1,3 @@
-import { worktreeIdsEqual } from '../../../../../shared/worktree/id'
 import { isSameEditorOwner } from '../../../store/slices/editor/file-ids/editor-file-ids'
 import { browserInitializationReceiptStale } from '../tab-projection/browser-initialization-presentation'
 import { buildWebSessionExistingTabIndex } from '../placement/web-session-existing-tab-index'
@@ -24,11 +23,11 @@ import {
 } from '../../../../../shared/remote-runtime/session-graph/host-session-snapshot-authority'
 import type { prepareWebSessionTabsSnapshotBase } from './apply-preparation-base'
 import type { OpenFile } from '../../../store/slices/editor/types/open-file'
+import { advanceWebSessionOpenFilesIndex, webSessionOpenFilesForWorktree } from './state-equality-files'
 import {
-  advanceWebSessionOpenFilesIndex,
-  sameOpenFiles,
-  webSessionOpenFilesForWorktree
-} from './state-equality-files'
+  isReplacedWebSessionOpenFile,
+  nextWebSessionOpenFilesAfterBrowserMirror
+} from './apply-preparation-browser-open-files'
 import { shouldRetainStructuredAgentSessionLaunchTab } from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
 import { executionHostIdForSessionTabsOwner } from '../../native-chat/local-sessions/local-structured-session-owner'
 import { isAgentSessionTabOfAnotherHost } from '../identity/mirror-row-ownership'
@@ -209,10 +208,11 @@ export function prepareWebSessionTabsSnapshotBrowser(
       )
       .map((file) => file.id)
   )
+  const replacedOpenFileInput = {
+    worktreeId, environmentId, mirroredFileRecords, removedEditorFileIds, mirroredEditorFileIds
+  }
   const isReplacedOpenFile = (file: OpenFile): boolean =>
-    mirroredFileRecords.has(file) ||
-    (isSameEditorOwner(file, worktreeId, environmentId) &&
-      (removedEditorFileIds.has(file.id) || mirroredEditorFileIds.has(file.id)))
+    isReplacedWebSessionOpenFile(file, replacedOpenFileInput)
   const replacedOpenFileCount = worktreeOpenFiles.filter(isReplacedOpenFile).length
   // Both consumers are worktree-scoped; use surviving IDs without walking global files.
   const nextWorktreeOpenFileIds = new Set<string>(
@@ -221,17 +221,13 @@ export function prepareWebSessionTabsSnapshotBrowser(
   for (const fileId of mirroredEditorFileIds) {
     nextWorktreeOpenFileIds.add(fileId)
   }
-  const nextOpenFiles = (() => {
-    // No drops or mirrors means identical output; skip the global rebuild equality would discard.
-    if (replacedOpenFileCount === 0 && mirroredOpenFiles.length === 0) {
-      return state.openFiles
-    }
-    const retained = state.openFiles.filter(
-      (file) => !(worktreeIdsEqual(file.worktreeId, worktreeId) && isReplacedOpenFile(file))
-    )
-    const next = [...retained, ...mirroredOpenFiles]
-    return sameOpenFiles(state.openFiles, next) ? state.openFiles : next
-  })()
+  const nextOpenFiles = nextWebSessionOpenFilesAfterBrowserMirror({
+    openFiles: state.openFiles,
+    worktreeId,
+    replacedOpenFileCount,
+    mirroredOpenFiles,
+    isReplacedOpenFile
+  })
   advanceWebSessionOpenFilesIndex(batchContext, nextOpenFiles, worktreeId)
   const retainedUnifiedTabs = currentUnifiedTabs.filter((tab) => {
     if (tab.contentType === 'agent-session') {

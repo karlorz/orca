@@ -8,9 +8,35 @@ import {
   type SurfacesOwner
 } from '../../terminal/surface/main-terminal-surfaces'
 import type { ExplicitCloseStop } from '../terminal-retirement/explicit-terminal-close-pty-stops'
-import { closeInMainLayout } from './main-layout-close-command'
+import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
+import { closeInMainLayout, endedTerminalsForMainLayoutClose } from './main-layout-close-command'
 
 type HandleTarget = { worktreeId: string; ptyId: string | null; tabId?: string; leafId?: string }
+
+/** PTY ids this handle close will stop, from main's pane list before layout await. */
+function boundPtyIdsForHandleClose(
+  surfaces: NonNullable<ReturnType<typeof startedMainTerminalSurfaces>>,
+  target: HandleTarget,
+  wholeTab: boolean,
+  dormant: readonly string[]
+): string[] {
+  const pane =
+    target.tabId && target.leafId
+      ? { tabId: target.tabId, leafId: target.leafId }
+      : target.ptyId
+        ? surfaces.findPaneForPty(target.ptyId)
+        : null
+  if (!pane) {
+    return target.ptyId ? [target.ptyId] : []
+  }
+  return endedTerminalsForMainLayoutClose({
+    panes: surfaces.panesOfTab(pane.tabId),
+    leafId: pane.leafId,
+    wholeTab,
+    addressedPtyId: target.ptyId,
+    dormant
+  }).ended
+}
 
 export type MainHandleCloseHost = {
   runtime: SurfacesOwner
@@ -21,6 +47,8 @@ export type MainHandleCloseHost = {
   applyLayoutCommand: (command: WindowLayoutCommand) => Promise<LayoutApplyReply>
   /** The tab's dormant SSH relay session, which a tab close also ends. */
   remoteSessionIdOf: (worktreeId: string, tabId: string) => string | undefined
+  /** Record PTY ids this close will stop, after the one republish and before layout await. */
+  captureEndedPtyIds?: (ptyIds: readonly string[]) => void
   stop: (ptyIds: string[], addressedPtyId: string) => Promise<ExplicitCloseStop>
   describe: (
     handle: string,
@@ -52,6 +80,11 @@ export async function closeMainOwnedPaneByHandle(
       : target.ptyId
         ? surfaces.findPaneForPty(target.ptyId)
         : null
+  const remoteSessionId = pane
+    ? host.remoteSessionIdOf(target.worktreeId, pane.tabId)
+    : undefined
+  const dormant = remoteSessionId && parseAppSshPtyId(remoteSessionId) ? [remoteSessionId] : []
+  host.captureEndedPtyIds?.(boundPtyIdsForHandleClose(surfaces, target, wholeTab, dormant))
   const close = pane
     ? await closeInMainLayout(
         {

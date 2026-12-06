@@ -88,6 +88,22 @@ export function createDialAbortController(): {
   }
 }
 
+export function runForegroundHedgeResume(
+  isActive: boolean,
+  operationOwner: SupervisorOperationOwner,
+  deferPending: () => void,
+  recover: () => Promise<void>
+): Promise<void> {
+  if (!isActive) {
+    return Promise.resolve()
+  }
+  if (operationOwner === 'direct-probe') {
+    deferPending()
+    return Promise.resolve()
+  }
+  return recover()
+}
+
 export function isForegroundHedgeSuperseded(
   logical: StableLogicalRpcClient,
   inboundBefore: number,

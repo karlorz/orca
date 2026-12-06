@@ -40,7 +40,6 @@ export function describeExplicitTerminalClose(
 export type ExplicitMainOwnedCloseRuntime = {
   ptysById: {
     get(id: string): { incarnationId?: string | null } | undefined
-    keys(): Iterable<string>
   }
   getLivePtyForHandle: (handle: string) => { pty: { ptyId: string; worktreeId: string } } | null
   getLiveLeafForHandle: (handle: string) => {
@@ -71,7 +70,7 @@ export async function closeMainOwnedTerminalHandle(
   wholeTab: boolean,
   options?: TerminalGcCloseStopOptions
 ): Promise<RuntimeTerminalClose | null> {
-  const captured = capturePtyIncarnationIds(runtime.ptysById, [...runtime.ptysById.keys()])
+  const captured = new Map<string, string>()
   const host: MainHandleCloseHost = {
     runtime: surfacesOwner,
     livePty: () => runtime.getLivePtyForHandle(handle)?.pty ?? null,
@@ -79,6 +78,12 @@ export async function closeMainOwnedTerminalHandle(
     remoteSessionIdOf: (worktreeId, tabId) =>
       runtime.getWorkspaceSessionForWorktree(worktreeId)?.remoteSessionIdsByTabId?.[tabId],
     applyLayoutCommand: (command) => runtime.applyLayoutCommand(command),
+    captureEndedPtyIds: (ptyIds) => {
+      captured.clear()
+      for (const [ptyId, incarnationId] of capturePtyIncarnationIds(runtime.ptysById, ptyIds)) {
+        captured.set(ptyId, incarnationId)
+      }
+    },
     stop: (ptyIds, addressed) =>
       finishGuardedPtyStop(
         {
