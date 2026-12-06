@@ -8,19 +8,13 @@ import type { AcpStructuredSession } from './acp-structured-session-contract'
 import { applyAcpMessageOptions, mailModelCommand } from '../turns/acp-message-execution-options'
 import { acpDispatchPrompt } from '../turns/acp-prompt-content'
 import * as perm from '../options/acp-deferred-permission-mode'
-import {
-  acpControlsSettled,
-  type AcpOptionWriteBound
-} from '../options/acp-session-option-write'
+import { acpControlsSettled, type AcpOptionWriteBound } from '../options/acp-session-option-write'
 import { withAcpModelFallback } from '../turns/acp-model-command'
 import type { AcpStructuredChild } from './children/acp-structured-child'
 
 export type AcpStructuredSessionDispatchDeps = {
   sessionOf: (sessionId: string) => AcpStructuredChild | undefined
-  writeBound: (
-    session: AcpStructuredSession,
-    signal?: AbortSignal
-  ) => AcpOptionWriteBound
+  writeBound: (session: AcpStructuredSession, signal?: AbortSignal) => AcpOptionWriteBound
   setOption: (input: SetOptionInput) => ReturnType<SessionAdapter['setOption']>
   claimStaleModelRecycle: (sessionId: string, clientMessageId: string) => boolean
   now: () => number

@@ -248,7 +248,31 @@ describe('mobile Relay background lifecycle', () => {
     logical.publishState('disconnected')
 
     await vi.waitFor(() => expect(deps.openRelay).toHaveBeenCalled())
+    await vi.waitFor(() => expect(deps.writeBundle).toHaveBeenCalledOnce())
     expect(logical.getState()).toBe('connected')
+    expect(logical.suspendActiveSession).not.toHaveBeenCalled()
+    supervisor.stop()
+  })
+
+  it('establishes a background relay using the current keep-host retention state', async () => {
+    const logical = new FakeLogicalClient('disconnected', 'lan')
+    const deps = dependencies({ directUnavailable: true })
+    const supervisor = new MobileEndpointSupervisor(logical, host.id, relay, deps)
+    setHostConnectionRetainRuntime(true)
+    supervisor.setForeground(false)
+
+    await supervisor.start()
+    expect(deps.openRelay).toHaveBeenCalledOnce()
+    expect(deps.writeBundle).toHaveBeenCalledOnce()
+    expect(logical.getState()).toBe('connected')
+    expect(logical.suspendActiveSession).not.toHaveBeenCalled()
+
+    setHostConnectionRetainRuntime(false)
+    await vi.advanceTimersByTimeAsync(29_999)
+    expect(logical.suspendActiveSession).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(logical.suspendActiveSession).toHaveBeenCalledOnce()
+    expect(logical.getState()).toBe('disconnected')
     supervisor.stop()
   })
 })

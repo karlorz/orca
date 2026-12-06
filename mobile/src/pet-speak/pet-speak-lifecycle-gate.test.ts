@@ -17,8 +17,9 @@ vi.mock('expo-speech', () => ({
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ConnectionState } from '../transport/types'
-import type { RpcClient } from '../transport/rpc-client'
+import type { ConnectionState } from '../transport/connection/connection-state'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+import type { HostCatalogEntry } from '../host-catalog/host-profile'
 
 const openHostLogicalClientMock = vi.fn()
 const loadHostCatalogMock = vi.fn()
@@ -98,7 +99,12 @@ function makeFakeClient(initialState: ConnectionState): FakeClient {
   let state = initialState
   const listeners = new Set<(state: ConnectionState) => void>()
   return {
-    sendRequest: vi.fn(),
+    sendRequest: vi.fn(async () => ({
+      id: 'rpc-1',
+      ok: true as const,
+      result: {},
+      _meta: { runtimeId: 'runtime-1' }
+    })),
     subscribe: vi.fn(() => () => {}),
     updateTerminalSubscriptionViewport: vi.fn(),
     getState: () => state,
@@ -129,21 +135,20 @@ function makeFakeClient(initialState: ConnectionState): FakeClient {
   }
 }
 
-function makeProfile(id: string, name: string) {
+function makeProfile(id: string, name: string): HostCatalogEntry {
   return {
     id,
     name,
     endpoint: `${id}.example:7443`,
-    token: `token-${id}`,
     publicKeyB64: 'key-1',
     credentialStatus: 'ready',
     profile: {
       id,
       name,
       endpoint: `${id}.example:7443`,
-      token: `token-${id}`,
-      lastSeen: Date.now(),
-      createdAt: Date.now()
+      deviceToken: `token-${id}`,
+      publicKeyB64: 'key-1',
+      lastConnected: 100
     },
     lastConnected: 100
   }

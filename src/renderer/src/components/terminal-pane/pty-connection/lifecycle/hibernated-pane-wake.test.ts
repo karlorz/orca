@@ -3,12 +3,25 @@ import type { ConnectPanePtySession } from '../connect-pane-pty-session'
 import type { SleepingAgentSessionRecord } from '../../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { installHibernatedPaneWake, wakeHibernatedPaneIfArmed } from './hibernated-pane-wake'
 
-const state = vi.hoisted((): { suppressedPtyExitIds: Record<string, boolean> } => ({
-  suppressedPtyExitIds: {}
-}))
+const state = vi.hoisted(
+  (): {
+    suppressedPtyExitIds: Record<string, boolean>
+    terminalLayoutsByTabId: Record<string, { ptyIdsByLeafId?: Record<string, string> }>
+    ptyIdsByTabId: Record<string, string[]>
+    sleepingAgentSessionsByPaneKey: Record<string, SleepingAgentSessionRecord>
+  } => ({
+    suppressedPtyExitIds: {},
+    terminalLayoutsByTabId: {},
+    ptyIdsByTabId: {},
+    sleepingAgentSessionsByPaneKey: {}
+  })
+)
 vi.mock('@/store', () => ({ useAppStore: { getState: () => state } }))
 beforeEach(() => {
   state.suppressedPtyExitIds = {}
+  state.terminalLayoutsByTabId = {}
+  state.ptyIdsByTabId = {}
+  state.sleepingAgentSessionsByPaneKey = {}
 })
 
 function fixture() {

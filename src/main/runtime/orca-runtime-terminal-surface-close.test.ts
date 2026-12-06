@@ -201,7 +201,7 @@ describe('CLI close of one pane in a split tab', () => {
       root: { type: 'leaf', leafId: SIBLING_LEAF_ID },
       ptyIdsByLeafId: { [SIBLING_LEAF_ID]: SIBLING_PTY_ID }
     })
-    expectDesktopDropsPane(harness, TAB_ID, LEAF_ID)
+    expectDesktopDropsPane(harness, TAB_ID, LEAF_ID, WORKTREE_ID)
     expect(harness.closeTerminalTab).not.toHaveBeenCalled()
   })
 
@@ -223,7 +223,7 @@ describe('CLI close of one pane in a split tab', () => {
       type: 'leaf',
       leafId: SIBLING_LEAF_ID
     })
-    expectDesktopDropsPane(harness, TAB_ID, LEAF_ID)
+    expectDesktopDropsPane(harness, TAB_ID, LEAF_ID, WORKTREE_ID)
     expect(harness.closeTerminalTab).not.toHaveBeenCalled()
   })
 
@@ -254,7 +254,7 @@ describe('CLI close of one pane in a split tab', () => {
         type: 'leaf',
         leafId: SIBLING_LEAF_ID
       })
-      expectDesktopDropsPane(harness, TAB_ID, LEAF_ID)
+      expectDesktopDropsPane(harness, TAB_ID, LEAF_ID, WORKTREE_ID)
       expect(harness.closeTerminalTab).not.toHaveBeenCalled()
       // The owed stop still goes out through the controller's kill, which records SSH pending kills.
       expect(harness.kill).toHaveBeenCalledWith(PTY_ID, {
@@ -334,7 +334,7 @@ describe('mobile close of one pane in a split tab', () => {
     expect(harness.getSession().terminalLayoutsByTabId[TAB_ID]).toMatchObject({
       root: { type: 'leaf', leafId: SIBLING_LEAF_ID }
     })
-    expectDesktopDropsPane(harness, TAB_ID, LEAF_ID)
+    expectDesktopDropsPane(harness, TAB_ID, LEAF_ID, WORKTREE_ID)
   })
 })
 
@@ -366,7 +366,7 @@ describe('mobile close of a tab the desktop renderer lists', () => {
     if (ORCA_LAYOUT_OWNER_IS_MAIN) {
       expect(harness.closeTerminalTab).not.toHaveBeenCalled()
     } else {
-      expect(harness.closeTerminalTab).toHaveBeenCalledWith(TAB_ID)
+      expect(harness.closeTerminalTab).toHaveBeenCalledWith(TAB_ID, WORKTREE_ID)
     }
     expect(harness.kill).not.toHaveBeenCalled()
     expect(harness.getSession().tabsByWorktree[WORKTREE_ID]).toEqual([

@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { defineLayoutWriteMethod } from '../../layout-write-method'
 import { withTerminalCloseAttribution } from '../../terminal/terminal-close-attribution'
 import { TerminalClose } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
 import { classifyGcTerminalIdle } from '../../../../../shared/worktree-gc-terminal-idle'
@@ -125,7 +125,7 @@ export async function closeTerminalFromRpc(
   })
 }
 
-export const TERMINAL_GC_CLOSE_METHOD = defineMethod({
+export const TERMINAL_GC_CLOSE_METHOD = defineLayoutWriteMethod({
   name: 'terminal.gcClose',
   permission: 'workspace',
   share: 'not-shared',

@@ -188,6 +188,7 @@ function realCloseHost(state: {
       }
     },
     claudeAgentTeams: { removeTeamForLeaderHandle() {} },
+    isTabPinnedInAnySession: () => false,
     ptyController: {
       async stopAndWait(
         ptyId: string,
@@ -391,33 +392,40 @@ describe('terminal.close GC idle fence', () => {
     expect(runtime.stopped).toEqual([])
   })
 
-  it('does not stop when same-incarnation activity resumes during awaited tab close', async () => {
-    const runtimeState = {
-      incarnationId: 'inc-old',
-      lastOutputAt: IDLE_OUTPUT_AT,
-      tail: '',
-      onTabClose: () => {
-        runtimeState.lastOutputAt = Date.now()
-        runtimeState.tail = 'Thinking'
-        runtime.ptysById.set('pty-1', {
-          ptyId: 'pty-1',
-          incarnationId: 'inc-old',
-          lastOutputAt: Date.now(),
-          worktreeId: 'wt-1',
-          tabId: 'tab-1'
-        })
+  it.each([false, true])(
+    'preserves resumed activity across awaited tab close (failed: %s)',
+    async (failClose) => {
+      const runtimeState = {
+        incarnationId: 'inc-old',
+        lastOutputAt: IDLE_OUTPUT_AT,
+        tail: '',
+        onTabClose: () => {
+          runtimeState.lastOutputAt = Date.now()
+          runtimeState.tail = 'Thinking'
+          runtime.ptysById.set('pty-1', {
+            ptyId: 'pty-1',
+            incarnationId: 'inc-old',
+            lastOutputAt: Date.now(),
+            worktreeId: 'wt-1',
+            tabId: 'tab-1'
+          })
+          if (failClose) {
+            throw new Error('window_close_failed')
+          }
+        }
       }
+      const runtime = realCloseHost(runtimeState)
+      await expect(
+        callRegisteredClose(runtime, {
+          terminal: 'term_idle',
+          expectedIncarnationId: 'inc-old',
+          gcIdleTermMin: 60
+        })
+      ).rejects.toThrow(/gc_close_refused:(busy|recent-output)/)
+      expect(runtime.stopped).toEqual([])
+      expect(runtime.killed).toEqual([])
     }
-    const runtime = realCloseHost(runtimeState)
-    await expect(
-      callRegisteredClose(runtime, {
-        terminal: 'term_idle',
-        expectedIncarnationId: 'inc-old',
-        gcIdleTermMin: 60
-      })
-    ).rejects.toThrow(/gc_close_refused:(busy|recent-output)/)
-    expect(runtime.stopped).toEqual([])
-  })
+  )
 
   it('does not stop a replacement after notifier tab_not_found', async () => {
     const runtimeState = {

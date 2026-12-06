@@ -167,7 +167,7 @@ export function handleSupervisorLogicalStateChange(args: {
       void args.credentialRotator.rotateIfNeeded(args.relayReconnect.resetForDirectConnection())
     }
     args.directProbe.schedule()
-  } else if (!args.backgroundGrace.isForeground()) {
+  } else if (!args.backgroundGrace.isActive()) {
     args.backgroundGrace.handleStateFailure()
   } else {
     recoveryPresentation.onActiveFailure(

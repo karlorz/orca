@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  capturePtyIncarnationIds,
-  finishGuardedPtyStop
-} from './terminal-gc-close-stop-fence'
+import { capturePtyIncarnationIds, finishGuardedPtyStop } from './terminal-gc-close-stop-fence'
 import { endedTerminalsForMainLayoutClose } from '../../../session-tabs/layout/main-layout-close-command'
 
 describe('incarnation capture before layout await', () => {

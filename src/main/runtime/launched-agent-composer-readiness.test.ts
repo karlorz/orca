@@ -296,7 +296,13 @@ describe('launched grok composer readiness', () => {
     const h = replayRuntime()
     const ready = waitForLaunchedAgentComposer(h.runtime, 'term-1', 'zcode', 1_000)
     void ready.catch(() => {})
-    expect(h.runtime.waitForFreshWorkerComposer).toHaveBeenCalledWith('term-1', 'zcode', 1_000)
+    expect(h.runtime.waitForFreshWorkerComposer).toHaveBeenCalledExactlyOnceWith(
+      'term-1',
+      'zcode',
+      1_000,
+      undefined
+    )
+    expect(h.waitForTerminal).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1_000)
     await expect(ready).rejects.toThrow('timeout')
   })
