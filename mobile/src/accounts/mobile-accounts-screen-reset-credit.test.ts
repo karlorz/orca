@@ -404,8 +404,9 @@ describe('accounts route Codex reset credit', () => {
         codex: { ...AVAILABLE_SNAPSHOT.rateLimits.codex, updatedAt: 101 }
       }
     }
-    act(() => {
+    await act(async () => {
       dependencies.subscriptionListeners[0]?.({ type: 'snapshot', snapshot: refreshed })
+      await new Promise((resolve) => setTimeout(resolve, 0))
     })
     // The host resumes the account's unresolved attempt and answers with that attempt's scope.
     dependencies.uuid.mockReturnValue(SECOND_KEY)

@@ -248,7 +248,9 @@ describe('mobile Relay background lifecycle', () => {
     logical.publishState('disconnected')
 
     await vi.waitFor(() => expect(deps.openRelay).toHaveBeenCalled())
+    await vi.waitFor(() => expect(deps.writeBundle).toHaveBeenCalledOnce())
     expect(logical.getState()).toBe('connected')
+    expect(logical.suspendActiveSession).not.toHaveBeenCalled()
     supervisor.stop()
   })
 

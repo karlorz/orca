@@ -76,7 +76,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   }
 }))
 vi.mock('react-native', () => ({
-  AppState: { currentState: 'active' },
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: vi.fn() }) },
   Platform: { OS: 'ios' }
 }))
 vi.mock('./push-registration/app-icon-badge', () => ({ clearAppIconBadge: vi.fn(async () => {}) }))

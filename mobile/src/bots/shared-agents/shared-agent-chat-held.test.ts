@@ -43,10 +43,10 @@ const NEW_CHAT = 'shared-new-00000000-0000-4000-8000-000000000001'
 
 describe('a shared agent’s held messages on the phone', () => {
   it('lists a new chat only its held messages name, newest first, and drops it once delivered', () => {
-    const chats = [chat('chat-1', 10)]
+    const chats = Object.freeze([chat('chat-1', 10), chat('chat-older', 5)])
     expect(
       sharedAgentChats(chats, [held('m1', NEW_CHAT, 'waiting', 20)]).map((c) => c.chatId)
-    ).toEqual([NEW_CHAT, 'chat-1'])
+    ).toEqual([NEW_CHAT, 'chat-1', 'chat-older'])
     expect(sharedAgentChats(chats, [held('m1', NEW_CHAT, 'delivered', 20)])).toEqual(chats)
     // A held message in a chat the host lists adds no row of its own.
     expect(sharedAgentChats(chats, [held('m1', 'chat-1', 'waiting', 20)])).toEqual(chats)
@@ -55,7 +55,12 @@ describe('a shared agent’s held messages on the phone', () => {
   })
 
   it('marks a chat by its latest held message that has not landed', () => {
-    const messages = [held('m1', 'chat-1', 'delivered', 1), held('m2', 'chat-1', 'not_sent', 2)]
+    const messages = Object.freeze([
+      held('m1', 'chat-1', 'waiting', 1),
+      held('m2', 'chat-1', 'not_sent', 2),
+      held('m3', 'chat-1', 'delivered', 3),
+      held('m4', 'chat-2', 'waiting', 4)
+    ])
     expect(sharedAgentChatHeld(messages, 'chat-1')).toEqual({
       state: 'not_sent',
       clientMessageId: 'm2',
