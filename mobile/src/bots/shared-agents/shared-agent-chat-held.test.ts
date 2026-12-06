@@ -67,7 +67,7 @@ describe('a shared agent’s held messages on the phone', () => {
       text: 'text m2'
     })
     expect(sharedAgentChatHeld([held('m1', 'chat-1', 'delivered', 1)], 'chat-1')).toBeNull()
-    expect(sharedAgentChatHeld(messages, 'chat-2')).toBeNull()
+    expect(sharedAgentChatHeld(messages, 'chat-missing')).toBeNull()
   })
 
   it('draws a chat’s waiting and refused messages under the host’s row keys, and none delivered', () => {

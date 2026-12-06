@@ -141,9 +141,11 @@ vi.mock('../transport/connection/host-client-hooks', () => {
       }
       throw new Error(`Unexpected request: ${method}`)
     },
-    subscribe: (_method: string, _params: unknown, onData: (payload: unknown) => void) => {
-      dependencies.subscriptionListeners.push(onData)
-      onData({ type: 'ready', snapshot: AVAILABLE_SNAPSHOT })
+    subscribe: (method: string, _params: unknown, onData: (payload: unknown) => void) => {
+      if (method === 'accounts.subscribe') {
+        dependencies.subscriptionListeners.push(onData)
+        onData({ type: 'ready', snapshot: AVAILABLE_SNAPSHOT })
+      }
       return vi.fn()
     }
   }
@@ -405,6 +407,7 @@ describe('accounts route Codex reset credit', () => {
       }
     }
     await act(async () => {
+      expect(dependencies.subscriptionListeners).toHaveLength(1)
       dependencies.subscriptionListeners[0]?.({ type: 'snapshot', snapshot: refreshed })
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
