@@ -32,10 +32,12 @@ describe('own-relay protocol path allowlist', () => {
     ).toBe(true)
   })
 
-  it('matches relocated mobile pairing and encrypted relay owners', () => {
+  it('matches relocated mobile pairing and relay client owners', () => {
     for (const path of [
       'mobile/src/pairing/pre-profile-pairing-coordinator.ts',
-      'mobile/src/transport/encryption/mobile-relay-e2ee-link.ts',
+      'mobile/src/transport/relay/relay-recovery-failure-count.ts',
+      'mobile/src/transport/encryption/mobile-relay-client-platform.ts',
+      'src/shared/remote-runtime/relay/client/relay-e2ee-link.ts',
       'src/main/orca-profiles/cloud-session/profile-cloud-session-store.ts'
     ]) {
       expect(pathMatchesOwnRelayProtocolAllowlist(path, config)).toBe(true)

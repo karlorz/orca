@@ -61,7 +61,12 @@ let clockMs = Date.parse('2026-02-02T00:00:00.000Z')
 let admission = new TerminalUpdateAdmission(async () => [])
 
 const IDLE = { liveSessions: 0, startedSinceActivation: 0, daemonProtocolVersion: 3 }
-const LIVE = { liveSessions: 1, startedSinceActivation: 1, daemonProtocolVersion: 3 }
+const LIVE = {
+  liveSessions: 1,
+  startedSinceActivation: 1,
+  daemonProtocolVersion: 3,
+  chatSessions: 0
+}
 const UNREAD = { liveSessions: null, startedSinceActivation: null, daemonProtocolVersion: null }
 
 function deploy(recount: OrcadTerminalCensus | Error = IDLE, force?: boolean) {

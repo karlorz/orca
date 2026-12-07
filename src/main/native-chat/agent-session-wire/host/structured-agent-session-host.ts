@@ -13,7 +13,7 @@ import { claimStructuredAgentSessionAgent as claimAgent } from '../startup/struc
 import * as mutationWiring from './structured-agent-session-host-mutation-wiring'
 import * as lifetime from '../termination/structured-agent-session-conversation-lifetime'
 import { createStructuredAgentSessionTabSurface as createTabs } from './structured-agent-session-host-tabs'
-import { flushStructuredAgentSessionHost } from '../termination/structured-agent-session-host-teardown'
+import * as teardown from '../termination/structured-agent-session-host-teardown'
 import type * as HostTypes from './structured-agent-session-host-types'
 import { StructuredAgentSessionEventRecovery as EventRecovery } from '../termination/structured-agent-session-event-recovery'
 import { StructuredAgentSessionBackgroundTaskChannel as Background } from '../publication/subscribers/structured-agent-session-background-task-channel'
@@ -159,16 +159,8 @@ export class StructuredAgentSessionHost {
 
   handleAdapterEvent = (e: Parameters<EventRecovery['handle']>[0]) => this.eventRecovery.handle(e)
 
-  // Keep inference so publishStatus stays required in the attach-context spread.
   private lifetimeContext = () =>
-    ({
-      ...this.collaborators(),
-      now: () => this.now(),
-      publishStatus: this.clientDelivery.publishStatus,
-      generationEnded: this.clientDelivery.publishGenerationEnded,
-      wakeDelivery: (sessionId: string) => this.conversationDelivery.loop.wake(sessionId),
-      endExitedChild: this.eventRecovery.endExitedChildUnderSerialize
-    }) satisfies HostTypes.StructuredAgentSessionLifetimeContext
+    teardown.structuredAgentSessionLifetimeContext(this.collaborators(), this.eventRecovery)
 
   private attachContext = (): HostTypes.StructuredAgentSessionAttachContext => ({
     ...this.lifetimeContext(),
@@ -231,7 +223,7 @@ export class StructuredAgentSessionHost {
   }
 
   async flushAllStreamedEvents(options?: { trigger?: 'quit' | 'update' }): Promise<void> {
-    await flushStructuredAgentSessionHost({
+    await teardown.flushStructuredAgentSessionHost({
       ...this.lifetimeContext(),
       idleSweep: this.lifetime,
       tasks: this.tasks,
@@ -347,10 +339,16 @@ export class StructuredAgentSessionHost {
   publishedWork = this.clientDelivery.readPublishedWork
 
   private collaborators = () => ({
-    deps: this.deps, tasks: this.tasks, lifetime: this.lifetime, sessions: this.sessions,
-    conversationDelivery: this.conversationDelivery, runtimeState: this.runtimeState,
-    clientDelivery: this.clientDelivery, subscribers: this.clientDelivery.subscribers,
-    serialize: this.serialize, now: () => this.now()
+    deps: this.deps,
+    tasks: this.tasks,
+    lifetime: this.lifetime,
+    sessions: this.sessions,
+    conversationDelivery: this.conversationDelivery,
+    runtimeState: this.runtimeState,
+    clientDelivery: this.clientDelivery,
+    subscribers: this.clientDelivery.subscribers,
+    serialize: this.serialize,
+    now: () => this.now()
   })
 
   collaboratorsForTests = this.collaborators

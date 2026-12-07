@@ -80,9 +80,7 @@ export async function closeMainOwnedPaneByHandle(
       : target.ptyId
         ? surfaces.findPaneForPty(target.ptyId)
         : null
-  const remoteSessionId = pane
-    ? host.remoteSessionIdOf(target.worktreeId, pane.tabId)
-    : undefined
+  const remoteSessionId = pane ? host.remoteSessionIdOf(target.worktreeId, pane.tabId) : undefined
   const dormant = remoteSessionId && parseAppSshPtyId(remoteSessionId) ? [remoteSessionId] : []
   host.captureEndedPtyIds?.(boundPtyIdsForHandleClose(surfaces, target, wholeTab, dormant))
   const close = pane

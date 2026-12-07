@@ -31,8 +31,29 @@ export function nextWebSessionOpenFilesAfterBrowserMirror(input: {
     return input.openFiles
   }
   const retained = input.openFiles.filter(
-    (file) => !(worktreeIdsEqual(file.worktreeId, input.worktreeId) && input.isReplacedOpenFile(file))
+    (file) =>
+      !(worktreeIdsEqual(file.worktreeId, input.worktreeId) && input.isReplacedOpenFile(file))
   )
   const next = [...retained, ...input.mirroredOpenFiles]
   return sameOpenFiles(input.openFiles, next) ? input.openFiles : next
+}
+
+export function removedWebSessionEditorFileIds(input: {
+  files: readonly OpenFile[]
+  worktreeId: string
+  environmentId: string | null | undefined
+  mirroredEditorFileIds: ReadonlySet<string>
+}): Set<string> {
+  return new Set(
+    input.files
+      .filter(
+        (file) =>
+          isSameEditorOwner(file, input.worktreeId, input.environmentId) &&
+          (file.mode === 'edit' || file.mode === 'markdown-preview') &&
+          // Locally opened files have no host counterpart to list them.
+          file.mirroredFromRuntimeSession === true &&
+          !input.mirroredEditorFileIds.has(file.id)
+      )
+      .map((file) => file.id)
+  )
 }

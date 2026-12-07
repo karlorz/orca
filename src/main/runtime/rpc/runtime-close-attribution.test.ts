@@ -137,6 +137,7 @@ describe('runtime close attribution', () => {
         listMobileSessionTabs: vi.fn(async () => visibleSessionTab('wt-1', 'tab-1')),
         closeMobileSessionTab: vi.fn().mockResolvedValue({ closed: true })
       } as unknown as OrcaRuntimeService
+      runtime.tabListSelectorOf = vi.fn(async () => 'id:wt-1')
       const dispatcher = new RpcDispatcher({ runtime, methods: SESSION_TAB_METHODS })
 
       await dispatcher.dispatchStreaming(request(method, params), vi.fn(), {

@@ -71,10 +71,11 @@ export function expectDesktopDropsPane(
     getSession: () => WorkspaceSessionState
   },
   tabId: string,
-  leafId: string
+  leafId: string,
+  worktreeId: string
 ): void {
   if (!ORCA_LAYOUT_OWNER_IS_MAIN) {
-    expect(harness.closeTerminalPane).toHaveBeenCalledExactlyOnceWith(tabId, leafId)
+    expect(harness.closeTerminalPane).toHaveBeenCalledExactlyOnceWith(tabId, leafId, worktreeId)
     return
   }
   expect(collectLeafIds(harness.getSession().terminalLayoutsByTabId[tabId]?.root)).not.toContain(
@@ -82,7 +83,7 @@ export function expectDesktopDropsPane(
   )
   expect(harness.closeTerminalPane.mock.calls.length).toBeLessThanOrEqual(1)
   for (const call of harness.closeTerminalPane.mock.calls) {
-    expect(call).toEqual([tabId, leafId])
+    expect(call).toEqual([tabId, leafId, worktreeId])
   }
 }
 

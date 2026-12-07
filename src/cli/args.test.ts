@@ -171,14 +171,22 @@ describe('parseArgs', () => {
     expect(parsed.positionalFlagConflicts).toEqual([])
   })
 
-  it('preserves repeated string flags', () => {
-    const parsed = parseArgs(['linear', 'label', 'add', '--label', 'Bug', '--label=Regression'])
+  it('preserves repeated string flags only where the command spec declares them', () => {
+    const parsed = parseArgs(
+      ['linear', 'label', 'add', '--label', 'Bug', '--label=Regression'],
+      undefined,
+      COMMAND_SPECS
+    )
 
     expect(parsed.flags.get('label')).toBe(`Bug${REPEATED_FLAG_SEPARATOR}Regression`)
   })
 
   it('does not apply repeated flag encoding to ordinary string flags', () => {
-    const parsed = parseArgs(['linear', 'list', '--workspace', 'old', '--workspace', 'new'])
+    const parsed = parseArgs(
+      ['linear', 'list', '--workspace', 'old', '--workspace', 'new'],
+      undefined,
+      COMMAND_SPECS
+    )
 
     expect(parsed.flags.get('workspace')).toBe('new')
   })

@@ -5,6 +5,7 @@ import {
   type AppEnvironment
 } from '../../../shared/app-lifecycle/app-environment'
 import { startOrcad } from './orcad-entry'
+import type * as OrcadHostAdapters from './orcad-host-adapters'
 
 const INSTALL_VERSION = 'orcad-entry-installed'
 
@@ -16,7 +17,7 @@ const { startBackendCore, seenVersion } = vi.hoisted(() => ({
 vi.mock('../../backend/core-runtime', () => ({ startBackendCore }))
 
 vi.mock('./orcad-host-adapters', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./orcad-host-adapters')>()
+  const actual = await importOriginal<typeof OrcadHostAdapters>()
   return {
     ...actual,
     installOrcadHostAdapters: async () => {

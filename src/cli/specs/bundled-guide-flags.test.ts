@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { BUNDLED_SKILL_GUIDES } from '../skills/bundled-skill-guides'
 import { validateCommandAndFlags } from '../arguments/args'
 import type { CommandSpec } from '../discovery/command-spec'
+import { CLI_BOOLEAN_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { COMMAND_SPECS } from './index'
 
 type GuideInvocation = {
   guide: string
   command: string
   flag: string
+  booleanFlag: boolean
   snippet: string
 }
 
@@ -46,6 +48,9 @@ function collectGuideInvocations(): GuideInvocation[] {
           guide: guide.name,
           command: spec.path.join(' '),
           flag,
+          booleanFlag:
+            !spec.valueFlags?.includes(flag) &&
+            (CLI_BOOLEAN_FLAGS.has(flag) || spec.booleanFlags?.includes(flag) === true),
           snippet: invocation.slice(0, 120)
         })
       }
@@ -77,7 +82,7 @@ describe('bundled skill guides', () => {
       try {
         validateCommandAndFlags(COMMAND_SPECS, {
           commandPath: invocation.command.split(' '),
-          flags: new Map([[invocation.flag, 'placeholder']])
+          flags: new Map([[invocation.flag, invocation.booleanFlag ? true : 'placeholder']])
         })
         return false
       } catch {

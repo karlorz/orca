@@ -15,6 +15,25 @@ import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fall
 import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
 import type { StructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
 
+import type { StructuredAgentSessionClientDelivery } from '../publication/subscribers/structured-agent-session-client-delivery'
+import type { StructuredAgentSessionConversationDelivery } from '../delivery/structured-agent-session-host-delivery'
+import type { StructuredAgentSessionEventRecovery } from './structured-agent-session-event-recovery'
+
+export function structuredAgentSessionLifetimeContext<
+  T extends {
+    clientDelivery: StructuredAgentSessionClientDelivery
+    conversationDelivery: StructuredAgentSessionConversationDelivery
+  }
+>(input: T, recovery: StructuredAgentSessionEventRecovery) {
+  return {
+    ...input,
+    publishStatus: input.clientDelivery.publishStatus,
+    generationEnded: input.clientDelivery.publishGenerationEnded,
+    wakeDelivery: (sessionId: string) => input.conversationDelivery.loop.wake(sessionId),
+    endExitedChild: recovery.endExitedChildUnderSerialize
+  }
+}
+
 export type StructuredAgentSessionTeardownPhase = {
   name: string
   run: () => Promise<void> | void

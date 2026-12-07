@@ -67,7 +67,11 @@ describe('subscribeAppVisibility', () => {
       app_state: string
     }) => void
     nativeHandler({ app_state: 'background' })
-    expect(onActive).toHaveBeenCalledWith(false)
+    expect(onActive).toHaveBeenLastCalledWith(false, false)
+    nativeHandler({ app_state: 'active' })
+    expect(onActive).toHaveBeenLastCalledWith(true, true)
+    nativeHandler({ app_state: 'active' })
+    expect(onActive).toHaveBeenLastCalledWith(true, false)
 
     expect(turboAppState.getCurrentAppState).toHaveBeenCalled()
 
