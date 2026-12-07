@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@stablyai/playwright-test'
-import { focusActiveTerminalInput, waitForActivePanePtyId } from '../../terminal/input/terminal'
+import { focusActiveTerminalInput } from '../../terminal/input/terminal'
 import { buildWslExecArgs } from '../../../../src/shared/shell/wsl/wsl-login-shell-command'
 
 /** A WSL-only path makes the stub marker proof that the pane ran in the distro. */
@@ -134,7 +135,6 @@ export function removeWslGoldenStubAgent(distro: string, stage: WslGoldenStubAge
 
 /** Retargets project agent detection and terminal spawning to WSL. */
 export async function useWslRuntimeForActiveProject(page: Page, distro: string): Promise<void> {
-  const previousPtyId = await waitForActivePanePtyId(page)
   await page.evaluate(async (wslDistro) => {
     const store = window.__store
     if (!store) {
@@ -163,29 +163,32 @@ export async function useWslRuntimeForActiveProject(page: Page, distro: string):
     )
   }, distro)
 
-  // Project persistence precedes PTY retirement; opening the picker during replacement loses it.
+  const suffix = randomUUID()
+  const marker = `ORCA_WSL_READY_${suffix}`
+  const command = `if [ -n "$WSL_DISTRO_NAME" ]; then printf '%s%s\\n' ORCA_WSL_READY_ ${suffix}; fi\r`
+  // Split the marker so command echo cannot satisfy the WSL shell-execution assertion.
   await expect
     .poll(
       () =>
-        page.evaluate(async (previousPtyId) => {
-          const state = window.__store?.getState()
-          const tabId = state?.activeTabId
-          const manager = tabId ? window.__paneManagers?.get(tabId) : undefined
-          const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()[0]
-          const ptyId = pane?.container?.dataset?.ptyId
-          if (!ptyId || ptyId === previousPtyId) {
+        page.evaluate(
+          ({ marker, command }) => {
+            const state = window.__store?.getState()
+            const tabId = state?.activeTabId
+            const manager = tabId ? window.__paneManagers?.get(tabId) : undefined
+            const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()[0]
+            const ptyId = pane?.container?.dataset?.ptyId
+            if (!ptyId) {
+              return false
+            }
+            if ((pane?.serializeAddon?.serialize?.() ?? '').includes(marker)) {
+              return true
+            }
+            window.api.pty.write(ptyId, command, 'driving')
             return false
-          }
-          if (
-            (await window.api.pty.hasPty(previousPtyId)) !== false ||
-            (await window.api.pty.hasPty(ptyId)) !== true
-          ) {
-            return false
-          }
-          const cwd = await window.api.pty.getCwd(ptyId)
-          return cwd?.startsWith('/') === true
-        }, previousPtyId),
-      { timeout: 30_000, message: 'WSL terminal replacement did not become live' }
+          },
+          { marker, command }
+        ),
+      { timeout: 30_000, message: 'WSL terminal did not execute its readiness probe' }
     )
     .toBe(true)
   const inventory = await page.evaluate(async () => {
