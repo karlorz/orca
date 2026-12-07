@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import type { Page } from '@stablyai/playwright-test'
+import { expect, type Page } from '@stablyai/playwright-test'
+import { focusActiveTerminalInput, waitForActivePanePtyId } from '../../terminal/input/terminal'
 import { buildWslExecArgs } from '../../../../src/shared/shell/wsl/wsl-login-shell-command'
 
 /** A WSL-only path makes the stub marker proof that the pane ran in the distro. */
@@ -133,6 +134,7 @@ export function removeWslGoldenStubAgent(distro: string, stage: WslGoldenStubAge
 
 /** Retargets project agent detection and terminal spawning to WSL. */
 export async function useWslRuntimeForActiveProject(page: Page, distro: string): Promise<void> {
+  const previousPtyId = await waitForActivePanePtyId(page)
   await page.evaluate(async (wslDistro) => {
     const store = window.__store
     if (!store) {
@@ -160,4 +162,31 @@ export async function useWslRuntimeForActiveProject(page: Page, distro: string):
       'local'
     )
   }, distro)
+
+  // Project persistence precedes PTY retirement; opening the picker during replacement loses it.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async (previousPtyId) => {
+          const state = window.__store?.getState()
+          const tabId = state?.activeTabId
+          const manager = tabId ? window.__paneManagers?.get(tabId) : undefined
+          const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()[0]
+          const ptyId = pane?.container?.dataset?.ptyId
+          if (!ptyId || ptyId === previousPtyId) {
+            return false
+          }
+          if (
+            (await window.api.pty.hasPty(previousPtyId)) !== false ||
+            (await window.api.pty.hasPty(ptyId)) !== true
+          ) {
+            return false
+          }
+          const cwd = await window.api.pty.getCwd(ptyId)
+          return cwd?.startsWith('/') === true
+        }, previousPtyId),
+      { timeout: 30_000, message: 'WSL terminal replacement did not become live' }
+    )
+    .toBe(true)
+  await focusActiveTerminalInput(page)
 }
