@@ -6,6 +6,9 @@ export function selectPullRequestDiffBase(requestedBase, headParents, eventName)
   if (eventName === 'pull_request' && headParents.length >= 2) {
     return headParents[0]
   }
+  if (eventName === 'push' || eventName === 'workflow_dispatch') {
+    return requestedBase && !/^0+$/.test(requestedBase) ? requestedBase : headParents[0]
+  }
   return requestedBase
 }
 
@@ -20,7 +23,11 @@ export function resolvePullRequestDiffBase(
   })
     .trim()
     .split(/\s+/)
-  return selectPullRequestDiffBase(requestedBase, headParents, eventName)
+  const resolved = selectPullRequestDiffBase(requestedBase, headParents, eventName)
+  if (!resolved && (eventName === 'push' || eventName === 'workflow_dispatch')) {
+    throw new Error('No diff base: provide a base SHA or check out a commit with its first parent.')
+  }
+  return resolved
 }
 
 // Print shared gate’s resolved base so workflow shell gates can use merge-ref HEAD^1 instead of requiring full history for payload merge-base.
