@@ -310,7 +310,9 @@ async function createRestartHarness(input: {
       waitForSendSettlement: (sessionId, clientMessageId, options) => {
         activeSettlementWaits += 1
         peakSettlementWaits = Math.max(peakSettlementWaits, activeSettlementWaits)
-        if (options.until === undefined) input.onSettlementWait?.(sessionId)
+        if (options.until === undefined) {
+          input.onSettlementWait?.(sessionId)
+        }
         return settlement
           .wait(
             sessionId,
@@ -604,7 +606,9 @@ describe('restart resume bounded post-handover deadline invariants', () => {
       answerWaitMs: 120,
       onSettlementWait: (sessionId) => {
         waitingSessions.add(sessionId)
-        if (waitingSessions.size === 2) waitsReady?.()
+        if (waitingSessions.size === 2) {
+          waitsReady?.()
+        }
       }
     })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
