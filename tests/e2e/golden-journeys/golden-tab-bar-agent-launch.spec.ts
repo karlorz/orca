@@ -66,7 +66,7 @@ test.describe('Windows runtimes', () => {
     test.skip(!stage, 'WSL distro would not accept the staged stub agent')
 
     try {
-      // WSL must retarget both agent detection and the PTY.
+      // WSL must own detection and the new agent terminal; existing shells keep their runtime.
       await useWslRuntimeForActiveProject(orcaPage, distro!)
       await configureGoldenStubAgent(orcaPage, { agent: 'codex' })
       await launchGoldenStubAgentFromNewTab(orcaPage)
