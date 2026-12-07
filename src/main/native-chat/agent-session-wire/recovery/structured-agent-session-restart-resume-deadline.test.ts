@@ -41,6 +41,7 @@ const openSettlements: StructuredAgentSessionSendSettlement[] = []
 
 afterEach(async () => {
   vi.restoreAllMocks()
+  vi.useRealTimers()
   for (const settlement of openSettlements.splice(0)) {
     settlement.closeAll()
   }
@@ -66,6 +67,7 @@ async function createRestartHarness(input: {
   sessions: readonly { sessionId: string; behavior: SessionBehavior; queuedPause?: true }[]
   answerWaitMs: number
   fastDispatchedTimeout?: true
+  onSettlementWait?: (sessionId: string) => void
   onPublishStatus?: (sessionId: string, phase: string | undefined) => void
 }) {
   const root = await mkdtemp(join(tmpdir(), 'orca-restart-deadline-'))
@@ -308,6 +310,7 @@ async function createRestartHarness(input: {
       waitForSendSettlement: (sessionId, clientMessageId, options) => {
         activeSettlementWaits += 1
         peakSettlementWaits = Math.max(peakSettlementWaits, activeSettlementWaits)
+        if (options.until === undefined) input.onSettlementWait?.(sessionId)
         return settlement
           .wait(
             sessionId,
@@ -588,19 +591,32 @@ describe('restart resume bounded post-handover deadline invariants', () => {
 
   it('clears SendSettlement waiters to zero at deadline, clears deadline timers on early completion, and skips empty capsule writes', async () => {
     // Part 1: deadline aborts all stuck waiters and skips empty completeResume.
+    let waitsReady: (() => void) | undefined
+    const waitingSessions = new Set<string>()
+    const registered = new Promise<void>((resolve) => {
+      waitsReady = resolve
+    })
     const stuckHarness = await createRestartHarness({
       sessions: [
         { sessionId: 'chat-stuck-a', behavior: 'hang' },
         { sessionId: 'chat-stuck-b', behavior: 'hang' }
       ],
-      answerWaitMs: 120
+      answerWaitMs: 120,
+      onSettlementWait: (sessionId) => {
+        waitingSessions.add(sessionId)
+        if (waitingSessions.size === 2) waitsReady?.()
+      }
     })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const stuckSetTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
     const stuckClearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
     const completeSpy = vi.spyOn(stuckHarness.capsule, 'completeResume')
     const failSpy = vi.spyOn(stuckHarness.capsule, 'failResume')
 
-    await stuckHarness.restartResume.continueAfterRestart(undefined, 'owner-stuck')
+    const stuckRun = stuckHarness.restartResume.continueAfterRestart(undefined, 'owner-stuck')
+    await registered
+    await vi.advanceTimersByTimeAsync(120)
+    await stuckRun
 
     expect(stuckHarness.peakSettlementWaits()).toBeGreaterThanOrEqual(2)
     expect(stuckHarness.activeSettlementWaits()).toBe(0)
@@ -630,6 +646,7 @@ describe('restart resume bounded post-handover deadline invariants', () => {
     expect(failSpy).toHaveBeenCalledTimes(1)
     stuckSetTimeoutSpy.mockRestore()
     stuckClearTimeoutSpy.mockRestore()
+    vi.useRealTimers()
 
     // Part 2: early completion clears both the SendSettlement waiter timer and the deadline timer in finally, and skips empty failResume.
     const fastHarness = await createRestartHarness({
