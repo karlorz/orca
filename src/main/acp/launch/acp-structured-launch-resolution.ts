@@ -39,8 +39,9 @@ import { homeBeforeFirstTurn } from './acp-launch-home-before-first-turn'
 import type { SavedProviderTurnReads } from '../../native-chat/agent-session-journal/journal-provider-turn-saved'
 import { resolveAcpLaunchResume } from '../session/start/acp-session-reopen-failure'
 import {
+  acpVisualAndLinkedSkillRoots,
   childEnvironmentView,
-  loadAcpSkillRoots,
+  loadLaunchAcpSkillRoots,
   type AcpLaunchVisualsDeps
 } from './acp-structured-launch-skill-roots'
 import { linkedSkillsSection } from '../../native-chat/native-chat-skill-roots'
@@ -52,16 +53,6 @@ import {
   type AcpInstructionsLaunchFields
 } from './acp-visuals-instructions'
 import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
-import { withoutCallerIdentity } from '../../runtime/agent-session/environment/structured-session-child-env'
-
-/** The environment a launch's process gets; see `AcpLaunchSpec.sharedToolProcess`. */
-export function acpProcessEnvironment(
-  launch: Pick<AcpStructuredLaunch, 'spec' | 'env' | 'envToDelete'>
-): { env: Record<string, string>; envToDelete: string[] } {
-  return launch.spec.sharedToolProcess
-    ? withoutCallerIdentity(launch.env, launch.envToDelete)
-    : { env: launch.env, envToDelete: launch.envToDelete }
-}
 
 export type AcpStructuredLaunch = StructuredAgentCommand &
   AcpInstructionsLaunchFields & {
@@ -121,6 +112,7 @@ export type {
   AcpLaunchInvocationDeps,
   AcpLaunchSettings
 } from './acp-launch-invocation'
+export { acpProcessEnvironment } from './acp-launch-invocation'
 import {
   resolveAcpLaunchUserOverrides,
   type AcpLaunchInvocation,
@@ -214,9 +206,7 @@ export function acpStructuredLaunchPart(
     const cwd = await basis.launchDirectory()
     const visuals = spec.skillRoots || visualsByInstructions(spec) ? await basis.visuals() : null
     const linked = await basis.linkedSkills()
-    // Only a folder with skills: these agents read it once, so a later link reaches them as a list.
-    const linkedRoot = linked.projects.length > 0 ? linked.root : null
-    const roots = [...(visuals ? [visuals.skill] : []), ...(linkedRoot ? [linkedRoot] : [])]
+    const { roots, linkedRoot } = acpVisualAndLinkedSkillRoots(visuals, linked)
     // PATH may have changed since chat creation; a kept-only reattach never runs the program.
     const versioned = await resolveAcpVersionedSpec(
       invocation,
@@ -231,18 +221,18 @@ export function acpStructuredLaunchPart(
       deps.resolveLaunchArgs,
       cwd
     )
-    const inherited = deps.inheritedEnv ?? process.env
-    const skill = await loadAcpSkillRoots(spec, deps, {
+    const { loaded, skill, skillLoaded, inherited } = await loadLaunchAcpSkillRoots({
+      spec,
+      deps,
       sessionId: identity.sessionId,
-      roots,
-      visualsRoot: visuals?.skill ?? null,
+      visuals,
+      linked,
       version: probedVersion,
       env,
       envToDelete,
-      inherited
+      inheritedEnv: deps.inheritedEnv,
+      kept
     })
-    const loaded = skill?.loaded ?? []
-    const skillLoaded = visuals && loaded.includes(visuals.skill) ? visuals : null
     const afterSkill = overlayLaunchEnvironment({ env, envToDelete }, process.platform, skill?.env)
     // The agent's own servers, which a same-named server from the host's list leaves running. Like
     // its other tools, a read-only session gets none.
