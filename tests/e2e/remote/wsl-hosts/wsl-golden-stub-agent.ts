@@ -157,13 +157,26 @@ export async function useWslRuntimeForActiveProject(page: Page, distro: string):
     if (!activeProject) {
       throw new Error('No active project')
     }
-    await state.updateProject(
+    const updated = await state.updateProject(
       activeProject.id,
       {
         localWindowsRuntimePreference: { kind: 'wsl', distro: wslDistro }
       },
       'local'
     )
+    if (!updated) {
+      throw new Error('Failed to persist the WSL project runtime preference')
+    }
+    const current = store.getState()
+    const updatedProject = current.projects.find((project) => project.id === activeProject.id)
+    const preference = updatedProject?.localWindowsRuntimePreference
+    if (preference?.kind !== 'wsl' || preference.distro !== wslDistro) {
+      throw new Error('WSL project runtime preference did not reach the renderer')
+    }
+    // Existing terminals keep their running shell; a fresh tab must resolve the new runtime.
+    const terminal = current.createTab(worktreeId)
+    store.getState().setActiveTab(terminal.id)
+    store.getState().setActiveTabType('terminal', worktreeId)
   }, distro)
 
   const suffix = randomUUID()
