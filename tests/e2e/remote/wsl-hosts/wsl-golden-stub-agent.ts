@@ -2,6 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@stablyai/playwright-test'
 import { focusActiveTerminalInput } from '../../terminal/input/terminal'
+import { resolveActiveTabId } from '../../terminal/layout/terminal-pane-identity'
+import { sendToTerminal } from '../../terminal/layout/terminal-pane-operations'
+import { getTerminalContentForPtyId } from '../../terminal/lifecycle/terminal-pty-readiness'
 import { buildWslExecArgs } from '../../../../src/shared/shell/wsl/wsl-login-shell-command'
 
 /** A WSL-only path makes the stub marker proof that the pane ran in the distro. */
@@ -164,33 +167,33 @@ export async function useWslRuntimeForActiveProject(page: Page, distro: string):
   }, distro)
 
   const suffix = randomUUID()
-  const marker = `ORCA_WSL_READY_${suffix}`
-  const command = `if [ -n "$WSL_DISTRO_NAME" ]; then printf '%s%s\\n' ORCA_WSL_READY_ ${suffix}; fi\r`
-  // Split the marker so command echo cannot satisfy the WSL shell-execution assertion.
+  const marker = `ORCA_WSL_READY_${distro}_${suffix}`
+  const command = `printf '%s_%s_%s\\n' ORCA_WSL_READY "$WSL_DISTRO_NAME" ${suffix}\r`
+  // Split the marker so input echo cannot satisfy the expected distro's shell-execution proof.
   await expect
     .poll(
-      () =>
-        page.evaluate(
-          ({ marker, command }) => {
-            const state = window.__store?.getState()
-            const tabId = state?.activeTabId
-            const manager = tabId ? window.__paneManagers?.get(tabId) : undefined
-            const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()[0]
-            const ptyId = pane?.container?.dataset?.ptyId
-            if (!ptyId) {
-              return false
-            }
-            if ((pane?.serializeAddon?.serialize?.() ?? '').includes(marker)) {
-              return true
-            }
-            window.api.pty.write(ptyId, command, 'driving')
-            return false
-          },
-          { marker, command }
-        ),
+      async () => {
+        const tabId = await resolveActiveTabId(page)
+        const binding = await page.evaluate((tabId) => {
+          const manager = tabId ? window.__paneManagers?.get(tabId) : undefined
+          const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()[0]
+          return {
+            ptyId: pane?.container?.dataset?.ptyId ?? null,
+            mounted: Boolean(pane?.serializeAddon)
+          }
+        }, tabId)
+        const lastTail = binding.ptyId
+          ? await getTerminalContentForPtyId(page, binding.ptyId, 2000)
+          : ''
+        const sawMarker = lastTail.includes(marker)
+        if (binding.ptyId && binding.mounted && !sawMarker) {
+          await sendToTerminal(page, binding.ptyId, command)
+        }
+        return { tabId, ...binding, sawMarker, lastTail }
+      },
       { timeout: 30_000, message: 'WSL terminal did not execute its readiness probe' }
     )
-    .toBe(true)
+    .toMatchObject({ mounted: true, sawMarker: true })
   const inventory = await page.evaluate(async () => {
     const state = window.__store!.getState()
     const worktreeId = state.activeWorktreeId
