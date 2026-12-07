@@ -1,5 +1,5 @@
 name: PR Checks
-run-name: "PR ${{ github.event.pull_request.number }} | source ${{ github.sha }} | workflow ${{ github.workflow_sha }} | unit ${{ github.event.pull_request.draft && vars.ORCA_UNIT_SELECTION_MODE == 'selected' && 'selected' || 'full' }}"
+run-name: "${{ github.event_name }} ${{ github.event.pull_request.number || github.ref_name }} | source ${{ github.sha }} | workflow ${{ github.workflow_sha }} | unit ${{ github.event.pull_request.draft && vars.ORCA_UNIT_SELECTION_MODE == 'selected' && 'selected' || 'full' }}"
 
 on:
   pull_request:
@@ -9,9 +9,12 @@ on:
       - reopened
       - ready_for_review
       - converted_to_draft
+  push:
+    branches: [fork-main]
+  workflow_dispatch:
 
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number }}
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -53,8 +56,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # Fetch 50 commits for merge HEAD^1 diffs instead of all 8127 refs (~20s); sparse ~7-file blob:none checkout avoids materialization/refetch (9.5s→1.6s).
-          fetch-depth: 50
+          # Push/manual guards need the push-before commit; PRs keep the shallow merge-parent checkout.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 50 || 0 }}
           filter: blob:none
           sparse-checkout: |
             /config/scripts/git/pr-diff-base/git-pull-request-diff-base.mjs
@@ -79,7 +82,7 @@ jobs:
 
       - name: Reject new root-level files and folders
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           DIFF_BASE="$(node config/scripts/git/pr-diff-base/git-pull-request-diff-base.mjs "$BASE_SHA")"
           node .github/scripts/check-root-directory-entries.mjs "$DIFF_BASE" HEAD
@@ -112,11 +115,16 @@ jobs:
       - name: Classify changed paths
         id: filter
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
           # PR merge HEAD’s first parent is the base; --merge-base would require the payload SHA/full history.
           DIFF_BASE="$(node config/scripts/git/pr-diff-base/git-pull-request-diff-base.mjs "$BASE_SHA")"
+          # Push/manual runs select every required check; PRs retain changed-path routing.
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            node config/scripts/workflow/source-routing/pr-code-change-scope.mjs </dev/null | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # --no-renames retains code-side deletions when files move into docs.
           CHANGED="$(git diff --name-only --no-renames --diff-filter=ACDMR "$DIFF_BASE" HEAD)"
           echo "Changed paths:"
@@ -133,7 +141,7 @@ jobs:
         if: github.event.pull_request.draft != true && steps.filter.outputs.should_run == 'true'
         run: |
           set -euo pipefail
-          BASE="${{ github.event.pull_request.base.sha }}"
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
           DIFF_BASE="$(node config/scripts/git/pr-diff-base/git-pull-request-diff-base.mjs "$BASE")"
           CHANGED="$(git diff --name-only --diff-filter=AMCR "$DIFF_BASE" HEAD)"
           E2E_SCOPE_ARGS=()
@@ -145,6 +153,7 @@ jobs:
           echo "test_files=$TEST_FILES_JSON" >> "$GITHUB_OUTPUT"
           WSL_CHANGED="$(git diff --name-only --no-renames --diff-filter=ACDMR "$DIFF_BASE" HEAD)"
           WSL_SOURCE_CHANGED="$(printf '%s\n' "$WSL_CHANGED" | node config/scripts/workflow/source-routing/pr-e2e-source-routing.mjs --wsl-source)"
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then WSL_SOURCE_CHANGED=true; fi
           echo "wsl_source_changed=$WSL_SOURCE_CHANGED" >> "$GITHUB_OUTPUT"
           SHOULD_RUN="$(printf '%s\n' "$CHANGED" | node config/scripts/workflow/source-routing/pr-e2e-source-routing.mjs --reusable-workflow "${E2E_SCOPE_ARGS[@]}")"
           if [ "$SHOULD_RUN" = true ]; then
@@ -359,7 +368,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          fetch-depth: 50
+          fetch-depth: ${{ github.event_name == 'pull_request' && 50 || 0 }}
           persist-credentials: false
 
       - uses: ./.github/actions/install-node-dependencies
@@ -405,10 +414,10 @@ jobs:
           PREFLIGHT_PRIOR_SUCCESS: ${{ job.status == 'success' }}
         run: |
           if [ "$PREFLIGHT_PRIOR_SUCCESS" != true ]; then exit 0; fi
-          node config/scripts/preflight/changed-checks/check-changed-code-quality.mjs "${{ github.event.pull_request.base.sha }}"
+          node config/scripts/preflight/changed-checks/check-changed-code-quality.mjs "${{ github.event.pull_request.base.sha || github.event.before }}"
 
       - name: Enforce React Doctor on changed lines
-        run: node config/scripts/static-analysis/react-doctor/check-react-doctor-changed.mjs "${{ github.event.pull_request.base.sha }}"
+        run: node config/scripts/static-analysis/react-doctor/check-react-doctor-changed.mjs "${{ github.event.pull_request.base.sha || github.event.before }}"
 
       - wait: changed-code-quality
 
@@ -470,8 +479,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # Fetch 50 for merge HEAD^1, no merge-base graph needed. Full-tree checkout omits blob:none to avoid refetching ~30k blobs (23s versus ~11s).
-          fetch-depth: 50
+          # Push/manual changed-path checks retain history; PRs need only the merge parent.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 50 || 0 }}
           persist-credentials: false
 
       # Choose one root/mobile install: root-only store is 321MB/4.6s versus mixed 537MB/8.6s, saving unused mobile downloads on most PRs.
@@ -509,13 +518,13 @@ jobs:
         env:
           PREFLIGHT_PHASE_SELECTED: ${{ needs.code_paths.outputs.static_analysis == 'true' }}
           PREFLIGHT_PRIOR_SUCCESS: ${{ job.status == 'success' }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ "$PREFLIGHT_PHASE_SELECTED" != true ] || [ "$PREFLIGHT_PRIOR_SUCCESS" != true ]; then exit 0; fi
           # Detection failures run the full check; renames retain the removed input path.
           DIFF_BASE="$(node config/scripts/git/pr-diff-base/git-pull-request-diff-base.mjs "$BASE_SHA")"
           if git diff --name-only --no-renames -z "$DIFF_BASE" HEAD > "$RUNNER_TEMP/localization-changes" &&
-            scope="$(node config/scripts/localization/extraction-policy/localization-extraction-change-scope.mjs "$RUNNER_TEMP/localization-changes")" && [ "$scope" = false ]; then
+            scope="$(node config/scripts/localization/extraction-policy/localization-extraction-change-scope.mjs "$RUNNER_TEMP/localization-changes")" && [ "$scope" = false ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             echo "Localization extraction inputs are unchanged."
           else
             bun config/scripts/localization/source-extraction/verify-localization-extraction.mjs
@@ -602,8 +611,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # Fetch 50 for merge HEAD^1, no merge-base graph needed. Full-tree checkout omits blob:none to avoid refetching ~30k blobs (23s versus ~11s).
-          fetch-depth: 50
+          # Push/manual changed-path checks retain history; PRs need only the merge parent.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 50 || 0 }}
           persist-credentials: false
 
       # Choose one root/mobile install: root-only store is 321MB/4.6s versus mixed 537MB/8.6s, saving unused mobile downloads on most PRs.
@@ -625,8 +634,12 @@ jobs:
       - name: Decide whether the orcad terminal smoke runs
         id: orcad-smoke-scope
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # Detection failures run the smoke; renames retain the removed input path.
           DIFF_BASE="$(node config/scripts/git/pr-diff-base/git-pull-request-diff-base.mjs "$BASE_SHA")"
           if git diff --name-only --no-renames -z "$DIFF_BASE" HEAD > "$RUNNER_TEMP/orcad-smoke-changes" &&
@@ -769,7 +782,7 @@ jobs:
       # The label is read from the event payload, so push again after applying it.
       - name: Runtime launcher change does not bump daemon protocol
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           ORCA_ALLOW_RUNTIME_LAUNCHER_PROTOCOL_BUMP: ${{ contains(github.event.pull_request.labels.*.name, 'allow-runtime-launcher-protocol-bump') }}
         run: |
           DIFF_BASE="$(node config/scripts/git/pr-diff-base/git-pull-request-diff-base.mjs "$BASE_SHA")"
@@ -1014,7 +1027,7 @@ jobs:
       # Kept briefly so a reviewer can run this exact AppImage on a real Linux desktop.
       - uses: actions/upload-artifact@v7
         with:
-          name: orca-linux-appimage-${{ github.event.pull_request.head.sha }}
+          name: orca-linux-appimage-${{ github.event.pull_request.head.sha || github.sha }}
           path: dist/orca-linux.AppImage
           retention-days: 3
           compression-level: 0
@@ -1199,7 +1212,7 @@ jobs:
     with:
       # The synthetic pull-request merge ref can disappear while this reusable
       # workflow is queued. The head SHA is immutable and works for every PR.
-      ref: ${{ github.event.pull_request.head.sha }}
+      ref: ${{ github.event.pull_request.head.sha || github.sha }}
       test_files: ${{ needs.code_paths.outputs.test_files }}
 
   windows_wsl:
@@ -1210,7 +1223,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/windows-wsl-e2e.yml
     with:
-      ref: ${{ github.event.pull_request.head.sha }}
+      ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
   # Install like developers’ global virtual store in empty HOME/store; hoisting or stray dependencies can mask undeclared imports.
   dependency_isolation:
