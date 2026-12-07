@@ -14,6 +14,9 @@ const harness = vi.hoisted(() => {
   }
 })
 vi.mock('@/store/index', () => ({ useAppStore: { getState: () => harness.state } }))
+vi.mock('../../../../../../shared/workspace-layout/layout-owner-switch', () => ({
+  ORCA_LAYOUT_OWNER_IS_MAIN: true
+}))
 vi.mock('@/runtime/workspace-layout/commands/layout-apply-send', () => ({
   sendLayoutApply: harness.send,
   recordLayoutApply: harness.record

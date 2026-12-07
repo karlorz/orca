@@ -185,6 +185,8 @@ export function createMobileRpcSurfaceRuntime(): {
     linearAddIssueComment,
     cleanupSubscription: vi.fn(),
     cleanupSubscriptionIfOwnedByConnection: vi.fn(() => true),
+    onBotsWritten: vi.fn(() => () => {}),
+    bots: { list: () => [] },
     getClientSettings: vi.fn(() => ({ defaultTuiAgent: 'codex', agentCmdOverrides: {} })),
     updateClientSettings: vi.fn(() => ({ defaultTaskSource: 'linear' }))
   }

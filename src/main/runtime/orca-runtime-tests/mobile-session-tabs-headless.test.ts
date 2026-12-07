@@ -262,7 +262,8 @@ describe('OrcaRuntimeService', () => {
     expect(result.tabs[0]).toEqual(
       expect.objectContaining({
         type: 'terminal',
-        title: 'zsh'
+        // A bare shell OSC title is not a tab name; the folder names the plain-shell tab.
+        title: 'worktree-a'
       })
     )
     const suppressed = result.tabs[0]
@@ -340,7 +341,7 @@ describe('OrcaRuntimeService', () => {
       ptyKilled: true
     })
     expect(kill).toHaveBeenCalledWith('laptop-created-pty', { expectedIncarnationId: undefined })
-    expect(closeTerminal).toHaveBeenCalledWith('laptop-tab')
+    expect(closeTerminal).toHaveBeenCalledWith('laptop-tab', TEST_WORKTREE_ID)
   })
 
   it('waits for renderer acknowledgement before returning a whole-tab close receipt', async () => {
@@ -420,7 +421,9 @@ describe('OrcaRuntimeService', () => {
       settled = true
     })
 
-    await vi.waitFor(() => expect(closeTerminalTab).toHaveBeenCalledWith('host-tab'))
+    await vi.waitFor(() =>
+      expect(closeTerminalTab).toHaveBeenCalledWith('host-tab', TEST_WORKTREE_ID)
+    )
     expect(settled).toBe(false)
 
     acknowledged.resolve()
@@ -513,7 +516,9 @@ describe('OrcaRuntimeService', () => {
       expect(getSession().terminalLayoutsByTabId['host-tab']).toBeUndefined()
       return
     }
-    await vi.waitFor(() => expect(closeTerminalTab).toHaveBeenCalledWith('host-tab'))
+    await vi.waitFor(() =>
+      expect(closeTerminalTab).toHaveBeenCalledWith('host-tab', TEST_WORKTREE_ID)
+    )
     expect(setBackgroundThrottling.mock.calls).toEqual([[false]])
 
     acknowledged.resolve()
@@ -604,7 +609,9 @@ describe('OrcaRuntimeService', () => {
       expect(closeTerminalTab).not.toHaveBeenCalled()
       return
     }
-    await vi.waitFor(() => expect(closeTerminalTab).toHaveBeenCalledWith('host-tab'))
+    await vi.waitFor(() =>
+      expect(closeTerminalTab).toHaveBeenCalledWith('host-tab', TEST_WORKTREE_ID)
+    )
     const session = getSession()
     setSession({
       ...session,

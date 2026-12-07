@@ -646,7 +646,14 @@ describe('deployOrcad', () => {
     }
     scriptHost(script)
     const result = await deployOrcad(
-      options({ census: { liveSessions: 2, startedSinceActivation: 0, daemonProtocolVersion: 3 } })
+      options({
+        census: {
+          liveSessions: 2,
+          startedSinceActivation: 0,
+          daemonProtocolVersion: 3,
+          chatSessions: 0
+        }
+      })
     )
     expect(result).toMatchObject({
       outcome: 'installed-not-activated',

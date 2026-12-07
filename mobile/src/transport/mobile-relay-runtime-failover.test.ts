@@ -6,17 +6,17 @@ import {
   type MobileConnectionPath,
   type StableLogicalRpcClient
 } from './connection/stable-logical-rpc-client'
-import { MobileE2EEAuthenticationError } from './encryption/mobile-e2ee-v2-physical-channel'
-import { RelayOuterError } from './encryption/mobile-relay-e2ee-link'
+import { PairedE2EEAuthenticationError } from '../../../src/shared/remote-runtime/relay/client/paired-e2ee-v2-physical-channel'
+import { RelayOuterError } from '../../../src/shared/remote-runtime/relay/client/relay-e2ee-link'
 import type { RelayHostReachability } from './relay/relay-host-reachability'
 import type { MobileRelayCredentialBundle } from '../host-credentials/mobile-relay-credential-bundle'
-import type { MobileRelayRpcSession } from './relay/mobile-relay-rpc-session'
+import type { MobileRelayRpcSession } from './relay/mobile-relay-rpc-session-contract'
 import { RelayDialStageTracker, type RelayDialStage } from './relay/relay-dial-stage'
-import {
-  MobileEndpointSupervisor,
-  type MobileEndpointSupervisorDependencies
-} from './connection/mobile-endpoint-supervisor'
-import type { ConnectionState, HostProfile, RpcResponse } from './types'
+import { MobileEndpointSupervisor } from './connection/mobile-endpoint-supervisor'
+import type { MobileEndpointSupervisorDependencies } from './connection/mobile-endpoint-supervisor-contract'
+import type { ConnectionState } from './connection/connection-state'
+import type { HostProfile } from '../host-catalog/host-profile'
+import type { RpcResponse } from './rpc/rpc-wire-types'
 
 // Exercise relay-paired phones with unreachable direct endpoints so LAN retry cannot starve relay recovery.
 
@@ -320,7 +320,7 @@ describe('relay runtime recovery without direct connectivity', () => {
     const openRelay = vi
       .fn()
       .mockReturnValueOnce(
-        new FakeRelaySession('disconnected', new MobileE2EEAuthenticationError())
+        new FakeRelaySession('disconnected', new PairedE2EEAuthenticationError())
       )
       .mockImplementation(() => new FakeRelaySession('connected'))
     const deps = dependencies({ openRelay })
@@ -416,7 +416,7 @@ describe('relay runtime recovery without direct connectivity', () => {
     const openRelay = vi
       .fn()
       .mockReturnValueOnce(
-        new FakeRelaySession('disconnected', new MobileE2EEAuthenticationError())
+        new FakeRelaySession('disconnected', new PairedE2EEAuthenticationError())
       )
       .mockImplementation(() => new FakeRelaySession('connected'))
     const deps = dependencies({ openRelay })

@@ -25,6 +25,7 @@ export function createSupervisorSessionEstablisher(args: {
   directProbe: () => DirectReturnProbe
   isActive: () => boolean
   isForeground: () => boolean
+  shouldRetainHostConnection: () => boolean
   isStopped: () => boolean
   bundle: () => MobileRelayCredentialBundle | null
   adoptBundle: (bundle: MobileRelayCredentialBundle) => void
@@ -40,6 +41,7 @@ export function createSupervisorSessionEstablisher(args: {
     writeBundle: args.dependencies.writeBundle,
     isActive: args.isActive,
     isForeground: args.isForeground,
+    isRetainingHostConnection: args.shouldRetainHostConnection,
     isStopped: args.isStopped,
     hostId: args.hostId,
     relay: args.relay,
@@ -177,5 +179,19 @@ export async function executeRelayRecoveryDial(args: {
     setPendingReplace: false,
     retryAfterOperation: false,
     withdrewWithoutDial: false
+  }
+}
+
+export function createRelayRecoveryDemand(
+  isActive: () => boolean,
+  now: () => number,
+  handleDemand: () => boolean
+): () => void {
+  let lastDemandAt = Number.NEGATIVE_INFINITY
+  return () => {
+    const at = now()
+    if (isActive() && at - lastDemandAt >= 5_000 && handleDemand()) {
+      lastDemandAt = at
+    }
   }
 }

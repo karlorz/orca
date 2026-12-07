@@ -83,7 +83,8 @@ describe('codex structured launch resolution', () => {
   it.each(['start', 'resume'] as const)(
     're-reads saved Arguments after a refusal on %s',
     async (mode) => {
-      let args = ['--remote', 'wss://host']
+      // A missing --remote value exercises refusal before saved arguments are corrected.
+      let args = ['--remote']
       const resolve = resolverFor(
         record({
           launchArgs: ['--enable', 'stale'],

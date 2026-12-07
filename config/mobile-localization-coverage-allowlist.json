@@ -105,7 +105,7 @@
     "count": 1
   },
   {
-    "filePath": "mobile/src/accounts/accounts-snapshot.ts",
+    "filePath": "mobile/src/accounts/accounts-snapshot-rate-limit-target.ts",
     "kind": "object-property:message",
     "text": "Host rate-limit targets cannot name a WSL distro",
     "dynamic": false,
@@ -133,7 +133,7 @@
     "count": 1
   },
   {
-    "filePath": "mobile/src/accounts/accounts-snapshot.ts",
+    "filePath": "mobile/src/accounts/accounts-snapshot-rate-limit-target.ts",
     "kind": "object-property:message",
     "text": "WSL rate-limit targets require an exact distro",
     "dynamic": false,

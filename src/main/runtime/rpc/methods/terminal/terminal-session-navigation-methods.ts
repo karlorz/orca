@@ -1,4 +1,5 @@
 import { defineMethod } from '../../core'
+import { defineLayoutWriteMethod } from '../../layout-write-method'
 import { agentHookServer } from '../../../../agent-hooks/server'
 import { TerminalSessionNavigation } from '../../../terminal-session-navigation'
 import {
@@ -24,7 +25,7 @@ export const TERMINAL_SESSION_NAVIGATION_METHODS = [
       }).resolve(params.session)
     })
   }),
-  defineMethod({
+  defineLayoutWriteMethod({
     name: 'terminal.switchSession',
     permission: 'workspace',
     share: 'not-shared',

@@ -153,7 +153,7 @@ export function installHibernatedPaneWake(session: ConnectPanePtySession): void 
       .then((spawnedPtyId) => {
         if (!spawnedPtyId && !session.deferredSpawn) {
           // On transient spawn failure (not host deferral), re-arm the exact retained record so later wakes can retry.
-          session.hibernatedWakeTarget = target
+          rearm()
         }
       })
       .catch(rearm)
