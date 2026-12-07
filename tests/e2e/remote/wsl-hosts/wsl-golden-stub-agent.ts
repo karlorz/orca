@@ -188,5 +188,21 @@ export async function useWslRuntimeForActiveProject(page: Page, distro: string):
       { timeout: 30_000, message: 'WSL terminal replacement did not become live' }
     )
     .toBe(true)
+  const inventory = await page.evaluate(async () => {
+    const state = window.__store!.getState()
+    const worktreeId = state.activeWorktreeId
+    const ids = await state.ensureDetectedAgentsForPicker(worktreeId)
+    const current = window.__store!.getState()
+    return {
+      ids,
+      contextKeys: Object.entries(current.localDetectedAgentIdsByContext)
+        .filter(([, detected]) => detected === ids)
+        .map(([key]) => key),
+      state: current.readLocalAgentInventory(worktreeId).state
+    }
+  })
+  expect(inventory.ids).toContain('codex')
+  expect(inventory.state).toBe('successful')
+  expect(inventory.contextKeys.some((key) => key.includes(`:wsl:${distro}`))).toBe(true)
   await focusActiveTerminalInput(page)
 }

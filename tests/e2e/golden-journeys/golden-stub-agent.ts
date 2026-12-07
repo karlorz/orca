@@ -71,6 +71,7 @@ export async function launchGoldenStubAgentFromNewTab(
   menuItemName: string | RegExp = TUI_AGENT_DISPLAY_NAMES.codex
 ): Promise<void> {
   await openNewTabMenu(page)
+  await expect(page.getByRole('menu')).toBeVisible()
   const launchOption = page.getByRole('menuitem', { name: menuItemName }).first()
   await expect(launchOption).toBeVisible({ timeout: 15_000 })
   await launchOption.click()
