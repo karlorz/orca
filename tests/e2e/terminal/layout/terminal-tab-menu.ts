@@ -28,7 +28,7 @@ async function activeTabBarRoot(page: Page, requireActiveStrip = false): Promise
   })
   if (identity.groupId && identity.worktreeId) {
     const strip = page.locator(
-      `[data-tab-group-strip-id="${identity.groupId}"][data-worktree-id="${identity.worktreeId}"]`
+      `[data-tab-group-strip-id=${JSON.stringify(identity.groupId)}][data-worktree-id=${JSON.stringify(identity.worktreeId)}]`
     )
     if ((await strip.count()) > 0) {
       return strip
