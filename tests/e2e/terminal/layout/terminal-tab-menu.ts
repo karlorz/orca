@@ -5,24 +5,39 @@ import { getActiveTabId } from '../../desktop/renderer-probes/store'
 export const SORTABLE_TAB = '[data-testid="sortable-tab"]'
 
 // Scope + to the active group: hidden worktrees keep extra strips mounted; the legacy titlebar has none.
-async function activeTabBarRoot(page: Page): Promise<Locator> {
-  const groupId = await page.evaluate(() => {
+async function activeTabBarRoot(page: Page, requireActiveStrip = false): Promise<Locator> {
+  const identity = await page.evaluate(() => {
     const state = window.__store?.getState()
-    const worktreeId = state?.activeWorktreeId
-    if (!worktreeId) {
-      return null
+    const worktreeId = state?.activeWorktreeId ?? null
+    const groupIds = worktreeId
+      ? (state?.groupsByWorktree?.[worktreeId] ?? []).map((group) => group.id)
+      : []
+    return {
+      worktreeId,
+      groupId: worktreeId
+        ? (state?.activeGroupIdByWorktree?.[worktreeId] ?? groupIds[0] ?? null)
+        : null,
+      groupIds,
+      mountedStrips: Array.from(document.querySelectorAll('[data-tab-group-strip-id]')).map(
+        (strip) => ({
+          groupId: strip.getAttribute('data-tab-group-strip-id'),
+          worktreeId: strip.getAttribute('data-worktree-id')
+        })
+      )
     }
-    return (
-      state?.activeGroupIdByWorktree?.[worktreeId] ??
-      state?.groupsByWorktree?.[worktreeId]?.[0]?.id ??
-      null
-    )
   })
-  if (!groupId) {
-    return page.locator('body')
+  if (identity.groupId && identity.worktreeId) {
+    const strip = page.locator(
+      `[data-tab-group-strip-id="${identity.groupId}"][data-worktree-id="${identity.worktreeId}"]`
+    )
+    if ((await strip.count()) > 0) {
+      return strip
+    }
   }
-  const strip = page.locator(`[data-tab-group-strip-id="${groupId}"]`)
-  return (await strip.count()) > 0 ? strip : page.locator('body')
+  if (requireActiveStrip) {
+    throw new Error(`Active tab strip is not mounted: ${JSON.stringify(identity)}`)
+  }
+  return page.locator('body')
 }
 
 // Unforced so Playwright waits until + is visible, stable and topmost after agent/terminal re-renders.
@@ -32,7 +47,7 @@ export async function openNewTabMenu(page: Page, tabBar?: Locator): Promise<void
       return
     }
     // Runtime setup can replace the active group; resolve its strip again on each attempt.
-    const root = tabBar ?? (await activeTabBarRoot(page))
+    const root = tabBar ?? (await activeTabBarRoot(page, true))
     await root.getByRole('button', { name: 'New tab' }).click({ timeout: 2000 })
     await expect(page.getByRole('menu')).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 30_000 })
