@@ -1,5 +1,5 @@
-name: Daemon-init broader exact-patch verification
-run-name: "Daemon-init B shard12 and adjacent | workflow ${{ github.workflow_sha }}"
+name: PR59 formatter artifact
+run-name: "PR59 formatter artifact | workflow ${{ github.workflow_sha }}"
 
 on:
   workflow_dispatch:
@@ -8,45 +8,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: daemon-init-${{ github.run_id }}
+  group: pr59-formatter-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
-  focused:
-    name: daemon-init B ${{ matrix.label }} once
+  formatter:
+    name: format PR59 test file once for review
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: shard12
-            source: 'da64ed781519ad47ff84003c26dfa875c1813ae8'
-            tree: '0286ecf7b0ce7d83263bd4ea14e6310fd79e46cc'
-          - label: adjacent
-            source: 'da64ed781519ad47ff84003c26dfa875c1813ae8'
-            tree: '0286ecf7b0ce7d83263bd4ea14e6310fd79e46cc'
     env:
-      MATRIX_LABEL: ${{ matrix.label }}
-      SOURCE_SHA: ${{ matrix.source }}
-      SOURCE_TREE: ${{ matrix.tree }}
+      SOURCE_SHA: 10126d4af0a3d3cce4fb3ec264e40f2fa7df4820
+      SOURCE_TREE: 1293fd7cfd57fd6cd71314314e6559884835083e
       TEST_FILE: src/main/daemon/daemon-init-provider-installation.test.ts
-      PATCH_SHA256: e06d5abad4e136e3de235de23eb96ce947e8aa34bf75935db198835808422e8a
-      TEST_BLOB: 9ac83c03866d86658c2f86acf5b2b14df6b82a69
-      TEST_SHA256: 722a0452754e6add6740142f2bc0464b6a9801bfd907c942248034406becfff1
-      OVERLAY_TREE: 33270ce75842d45d568f1f7ca5fd8c603afbc49c
-      EXPECTED_BASE64: 'eyJkaXNjb3ZlcnlDb3VudCI6NDE5MywiZGlzY292ZXJ5U2hhMjU2IjoiZTAyNGE5MDYwYzM4YTlhMTI5YjQ4ODczMjY3N2VlNjBmM2YyNWI1MjBiYmU4NjZiOTFjNTE5OGRlYjA5OGY3NCIsImFzc2lnbm1lbnRTaGEyNTYiOiJjZTAwMWVlZmNhNzYyZjE0NzM4NGNmMTAyZGEwYTEzMDZkM2M5Njg4NjFhOTQ3ZTE3NzZlNzA1MTljN2JiN2JiIiwic2hhcmQxMkNvdW50IjoxODIsInNoYXJkMTJTaGEyNTYiOiJlYWYyNjVmY2U0MWVkZjhjNzY4M2E2MTg5ZWFiY2Y4YzJkZWFhYmE5MDY1ZmZkNjNhY2I2YjRkMmY4MTUzOWMzIiwic2hhcmQxMlByb2plY3RzU2hhMjU2IjoiYzQ2YTQyNDZkNGZlNmYzODcxNzY2YzQzNmQ0YjIxZmQ4ZDNmYTVhZDNhZDgxY2UyNjQ5ZTQ4MDU3OWMzMGEzZSIsInRpbWluZ0Jhc2VsaW5lU2hhMjU2IjoiMDNmNGQ4YTk0M2MxZjk2YjE1MjdkYjUyYWE3MjcwZjk4ZDEyYjgzOTY3MjA3Y2FiNWUwMGNlNGY3MWY2ZWIwZSIsImZhbGxiYWNrTXMiOjIzOCwib3ZlcmhlYWRNcyI6MCwiYWRqYWNlbnRQcm9qZWN0cyI6eyJzcmMvbWFpbi9kYWVtb24vZGFlbW9uLWluaXQtcHJvdmlkZXItaW5zdGFsbGF0aW9uLnRlc3QudHMiOiJidW4iLCJzcmMvbWFpbi9kYWVtb24vcHJvdmlkZXJzL3JvdXRpbmcvZGFlbW9uLXVubGlzdGVkLXNlc3Npb24udGVzdC50cyI6ImJ1bi1zaGFyZWQiLCJzcmMvbWFpbi9kYWVtb24vcHJvdmlkZXJzL3JvdXRpbmcvZGFlbW9uLXJvdXRlci1yZXRpcmVkLWxlZ2FjeS1hdHRhY2gudGVzdC50cyI6ImJ1bi1zaGFyZWQifSwiY2FzZVRpdGxlcyI6eyJzcmMvbWFpbi9kYWVtb24vZGFlbW9uLWluaXQtcHJvdmlkZXItaW5zdGFsbGF0aW9uLnRlc3QudHMiOlsicmUtYmluZHMgbGlzdGVuZXJzIGFmdGVyIHRoZSBmaXJzdCBkYWVtb24gcHJvdmlkZXIgaXMgaW5zdGFsbGVkIiwicGFzc2VzIHRoZSBwYWNrYWdlZCBhcHAgdmVyc2lvbiB0byBydW50aW1lIHN0YWxlLWJ1bmRsZSByZXRpcmVtZW50IiwicGFzc2VzIHRoZSBhcHAgdmVyc2lvbiBvbiBldmVyeSBwbGF0Zm9ybSB3aGVuIHRoZSBsYXVuY2ggcG9saWN5IG9wdHMgaW4iLCJuZXZlciByZWN5Y2xlcyBhbiB1bnBhY2thZ2VkIGRhZW1vbiBldmVuIHdoZW4gdGhlIHBvbGljeSBvcHRzIGluIiwidXNlcyBkYWVtb24tb3duZWQgaWRsZSByZXRpcmVtZW50IHdoZW4gYSBmcmVzaCBsYXVuY2ggZmFpbHMgcGVybWFuZW50IGFkb3B0aW9uIiwiZG9lcyBub3Qga2lsbCBhIHByZXNlcnZlZCBkYWVtb24gd2hlbiBzdGFydHVwIGxlYXNlIGFjcXVpc2l0aW9uIGZhaWxzIiwiZG9lcyBub3QgaW5zdGFsbCBhIGxhdGUgZGFlbW9uIHByb3ZpZGVyIGFmdGVyIHN0YXJ0dXAgZmFsbGJhY2sgYWJvcnRzIHRoZSBpbml0IGF0dGVtcHQiLCJkaXNjb25uZWN0cyB1bmluc3RhbGxlZCBhZGFwdGVyIGxlYXNlcyB3aGVuIHN0YXJ0dXAgYWJvcnRzIGR1cmluZyBsZWdhY3kgZGlzY292ZXJ5IiwicmV0YWlucyBldmVyeSBhZGFwdGVyIGNsZWFudXAgZmFpbHVyZSB3aGVuIGxlZ2FjeSByb3V0ZXIgc2V0dXAgYWJvcnRzIiwicmVwb3J0cyBhIG1hY09TIGRhZW1vbiBhZG9wdGlvbiB3aXRoIGl0cyBUQ0MgYXR0cmlidXRpb24gYW5kIGxpdmUgc2Vzc2lvbiBidWNrZXQiLCJkb2VzIG5vdCByZXBvcnQgYWRvcHRpb24gZm9yIGEgZnJlc2hseSBmb3JrZWQgZGFlbW9uIG9yIG9mZiBtYWNPUyIsInJvdXRlcyBmcmVzaCBQVFlzIHRvIHRoZSBsb2NhbCBmYWxsYmFjayB3aGVuIGEgcHJlc2VydmVkIGRhZW1vbiBjYW5ub3Qgc3Bhd24gbmV3IFBUWXMiLCJhbnN3ZXJzIGRhZW1vbk93bnNGcmVzaFBlcnNpc3RlbnRQdHlzIGhvbmVzdGx5IGZvciBlYWNoIGluc3RhbGxlZCBwcm92aWRlciIsInJlY2hlY2tzIHRoZSBwcmVzZXJ2ZWQgZGFlbW9uIGVuZHBvaW50IGJlZm9yZSByZWNvdmVyaW5nIGZyZXNoLXNwYXduIHJvdXRpbmciLCJrZWVwcyBsZWdhY3kgZGFlbW9uIHBpZC90b2tlbiBmaWxlcyB3aGVuIHRoZSBwcm9iZSBmYWlscyBidXQgdGhlIHBpZC1maWxlIHByb2Nlc3MgaXMgYWxpdmUiLCJjbGVhbnMgdXAgbGVnYWN5IGRhZW1vbiBwaWQvdG9rZW4gZmlsZXMgd2hlbiB0aGUgcHJvYmUgZmFpbHMgYW5kIHRoZSBwcm9jZXNzIGlzIGdvbmUiLCJza2lwcyBsZWdhY3kgZW5kcG9pbnQgcHJvYmVzIHdoZW4gdGhlIHJ1bnRpbWUgZGlyZWN0b3J5IGlzIG1pc3NpbmciLCJrZWVwcyBsZWdhY3kgcmVjb3JkcyB3aGVuIHRoZSBwaWQgZmlsZSBjYW5ub3QgYmUgcmVhZCJdLCJzcmMvbWFpbi9kYWVtb24vcHJvdmlkZXJzL3JvdXRpbmcvZGFlbW9uLXVubGlzdGVkLXNlc3Npb24udGVzdC50cyI6WyJjb3VudHMgYW4gb2xkZXIgZGFlbW9uIHRoYXQgaXMgc3RpbGwgYWxpdmUgYW5kIG5vIGFkYXB0ZXIgYXNrZWQiLCJpZ25vcmVzIHBpZCBmaWxlcyB0aGF0IG5hbWUgbm8gbGl2ZSBwcm9jZXNzIG9yIG5vIG9sZGVyIHByb3RvY29sIiwicmVhZHMgYSBwaWQgZmlsZSBuYW1pbmcgYSBwcm9jZXNzIHRoYXQgaGFzIGV4aXRlZCBhcyBubyBkYWVtb24iLCJ0cmVhdHMgYW4gdW5wYXJzYWJsZSBvciB1bnJlYWRhYmxlIHBpZCBmaWxlIGFzIGEgZGFlbW9uIHRoYXQgbWF5IHN0aWxsIHJ1biIsIm5ldmVyIHByb2JlcyBhIHJlY29yZCB3aG9zZSBwaWQgaXMgbm90IGEgcG9zaXRpdmUgaW50ZWdlciwgYW5kIGNvdW50cyBpdCBhcyBwb3NzaWJseSBydW5uaW5nIiwibmV2ZXIgbGV0cyBhIHRvcm4gcmVjb3JkIG5hbWUgYSBwcm9jZXNzIGJ5IGl0cyBpbnRlZ2VyIHByZWZpeCIsInJlYWRzIGEgYmFyZSByZWNvcmQgYXMgYSBwaWQgb25seSB3aGVuIGl0IGlzIHBsYWluIGRpZ2l0cyIsImlnbm9yZXMgYSBsaXZlIHBpZCBmaWxlIGZvciB0aGUgY3VycmVudCBwcm90b2NvbCwgd2hpY2ggdGhlIGludmVudG9yeSBhbHJlYWR5IGFza3MiLCJ0cmVhdHMgYW4gdW5yZWFkYWJsZSBydW50aW1lIGRpcmVjdG9yeSBhcyBwb3NzaWJseSBvd25lZCJdLCJzcmMvbWFpbi9kYWVtb24vcHJvdmlkZXJzL3JvdXRpbmcvZGFlbW9uLXJvdXRlci1yZXRpcmVkLWxlZ2FjeS1hdHRhY2gudGVzdC50cyI6WyJza2lwcyBhIGxlZ2FjeSBkYWVtb24gdGhhdCBhbHJlYWR5IGFjY2VwdGVkIGlkbGUgcmV0aXJlbWVudCBhbmQgbGFuZHMgb24gdGhlIGN1cnJlbnQgZGFlbW9uIl19LCJicm9rZXJGaWxlIjoic3JjL21haW4vcnVudGltZS9tb2JpbGUtY2xvdWQtcmVsYXkvZGVza3RvcC1yZWxheS1zZXJ2aWNlLWJyb2tlci1saXZlbmVzcy50ZXN0LnRzIiwiYnJva2VyVGl0bGVzIjpbInBhaXJzIHRocm91Z2ggYSByZXBsYWNlbWVudCB3aGVuIHRoZSBvd25lZCBicm9rZXIgY29udHJvbCBkaWVkIiwia2VlcHMgdXNpbmcgYSBsaXZlIGJyb2tlciBpbnN0ZWFkIG9mIHJlcGxhY2luZyBpdCIsInJlbWludHMgd2l0aGluIHNlY29uZHMsIG5vdCB0aGUgNS1taW51dGUgbGl2ZW5lc3MgdGljaywgYWZ0ZXIgYSA0NDAxIGNsb3NlIl0sImJyb2tlclNpZ25hdHVyZSI6Im9wdGlvbnMucnVudGltZVJwYy5nZXRCb3RTaGFyZURldmljZXMgaXMgbm90IGEgZnVuY3Rpb24ifQ=='
-      ORCA_CI_DISPATCH_BASE: da64ed781519ad47ff84003c26dfa875c1813ae8
+      PREIMAGE_BLOB: 9ac83c03866d86658c2f86acf5b2b14df6b82a69
+      PREIMAGE_SHA256: 722a0452754e6add6740142f2bc0464b6a9801bfd907c942248034406becfff1
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ matrix.source }}
-          fetch-depth: 50
+          ref: 10126d4af0a3d3cce4fb3ec264e40f2fa7df4820
+          fetch-depth: 1
           persist-credentials: false
-      - name: Bind original source and one attempt
+      - name: Bind source and evidence
         shell: bash
         env:
-          EVIDENCE: ${{ runner.temp }}/restart-deadline-evidence
+          EVIDENCE: ${{ runner.temp }}/pr59-formatter-evidence
         run: |
           set -euo pipefail
           export EVIDENCE
@@ -57,290 +42,145 @@ jobs:
           test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
           test "$RUNNER_ARCH" = ARM64
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          test "$(git write-tree)" = "$SOURCE_TREE"
           git diff --exit-code HEAD
-          test -z "$(git ls-files --others --exclude-standard)"
-          test "$(node -p 'require("./package.json").packageManager.split("+")[0]')" = pnpm@12.18.0
-          test "$(cat config/.bun-version)" = 1.4.4
+          test "$(git hash-object "$TEST_FILE")" = "$PREIMAGE_BLOB"
+          printf '%s  %s\n' "$PREIMAGE_SHA256" "$TEST_FILE" | sha256sum --check
+          cp "$TEST_FILE" "$EVIDENCE/preimage.test.ts"
+          git ls-files --stage > "$EVIDENCE/pre-index.txt"
           {
-            printf 'source=%s\nsource_tree=%s\ntest_file=%s\nworkflow=%s\nworkflow_ref=%s\nrun=%s\nattempt=%s\nimage=%s %s\n' "$SOURCE_SHA" "$SOURCE_TREE" "$TEST_FILE" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${ImageOS:-}" "${ImageVersion:-}"
-            sha256sum package.json pnpm-lock.yaml config/.bun-version
-            uname -a
-          } | tee "$EVIDENCE/identity.txt"
-      - uses: ./.github/actions/install-node-dependencies
+            printf 'source=%s\nsource_tree=%s\nworkflow=%s\nrun=%s\nattempt=%s\nrunner_image=%s\nrunner_image_version=%s\n' \
+              "$SOURCE_SHA" "$SOURCE_TREE" "$GITHUB_WORKFLOW_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            for file in package.json pnpm-lock.yaml pnpm-workspace.yaml config/pnpmfile.cjs .oxfmtrc.json .gitignore .github/actions/setup-pnpm/action.yml; do
+              printf 'blob=%s path=%s\n' "$(git hash-object "$file")" "$file"
+              sha256sum "$file"
+            done
+          } | tee "$EVIDENCE/source-provenance.txt"
+          mkdir -p "$EVIDENCE/inputs/config"
+          cp package.json pnpm-lock.yaml pnpm-workspace.yaml "$EVIDENCE/inputs/"
+          cp .oxfmtrc.json "$EVIDENCE/inputs/oxfmtrc.json"
+          cp .gitignore "$EVIDENCE/inputs/gitignore.txt"
+          cp .github/actions/setup-pnpm/action.yml "$EVIDENCE/inputs/setup-pnpm.action.yml"
+          cp config/pnpmfile.cjs "$EVIDENCE/inputs/config/"
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
         with:
-          native-runtime: node
           node-version: '24.23.0'
-          cache-electron-package: 'true'
-      - name: Install Electron package binary for tests
-        run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
-      - name: Find pinned installed Bun
-        id: installed-bun
-        shell: bash
-        run: |
-          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
-          if [ -x "$bun" ] && [ "$("$bun" --version)" = 1.4.4 ]; then
-            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
-            echo 'found=true' >> "$GITHUB_OUTPUT"
-          fi
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        if: steps.installed-bun.outputs.found != 'true'
-        with:
-          bun-version: '1.4.4'
-          no-cache: true
-      - name: Verify runtimes and pristine source
+          package-manager-cache: false
+      - name: Install frozen dependencies without scripts or builds
         shell: bash
         run: |
           set -euo pipefail
           test -n "${EVIDENCE:-}"
           test -d "$EVIDENCE"
-          test "$(node --version)" = v24.23.0
-          test "$(pnpm --version)" = 12.18.0
-          test "$(bun --version)" = 1.4.4
-          { node --version; pnpm --version; bun --version; } | tee "$EVIDENCE/runtimes.txt"
+          pnpm install --frozen-lockfile --ignore-scripts 2>&1 | tee "$EVIDENCE/install-output.txt"
           git diff --exit-code HEAD
-          test "$(git write-tree)" = "$SOURCE_TREE"
-          test "$(git rev-parse "HEAD:$TEST_FILE")" = 9ea6e4cc22f194110ae7915e96ac9bb1103241f8
-          test "$(git rev-parse HEAD:config/vitest.config.ts)" = 43cce882766d613f5748d13a03e21cfc9b9aa4ab
-      - name: Apply reviewed test-only patch once
-        shell: bash
-        env:
-          PATCH_BASE64: 'LS0tIGEvc3JjL21haW4vZGFlbW9uL2RhZW1vbi1pbml0LXByb3ZpZGVyLWluc3RhbGxhdGlvbi50ZXN0LnRzCisrKyBiL3NyYy9tYWluL2RhZW1vbi9kYWVtb24taW5pdC1wcm92aWRlci1pbnN0YWxsYXRpb24udGVzdC50cwpAQCAtMSw0ICsxLDYgQEAKK2ltcG9ydCB7IGNyZWF0ZUhhc2ggfSBmcm9tICdub2RlOmNyeXB0bycKIGltcG9ydCB0eXBlICogYXMgRnNQcm9taXNlcyBmcm9tICdub2RlOmZzL3Byb21pc2VzJworaW1wb3J0IHsgam9pbiB9IGZyb20gJ25vZGU6cGF0aCcKIGltcG9ydCB7IGFmdGVyRWFjaCwgYmVmb3JlRWFjaCwgZGVzY3JpYmUsIGV4cGVjdCwgaXQsIHZpIH0gZnJvbSAndml0ZXN0JwogCiBjb25zdCB7CkBAIC03LDcgKzksNiBAQAogICB0cmFja0RhZW1vbkFkb3B0ZWRNb2NrLAogICBwcm9iZVNvY2tldEV4aXN0c01vY2ssCiAgIHJlYWRGaWxlU3luY01vY2ssCi0gIHVubGlua1N5bmNNb2NrLAogICBjaGVja0RhZW1vbkhlYWx0aE1vY2ssCiAgIHBhcnNlRGFlbW9uUGlkRmlsZU1vY2ssCiAgIHNwYXduZXJJbnN0YW5jZXMsCkBAIC0zMSwxMCArMzIsMjEgQEAKICAgKGF3YWl0IGltcG9ydCgnLi9wcm92aWRlcnMvbGlmZWN5Y2xlL3Rlc3RpbmcvZGFlbW9uLWluaXQtdGVzdC1oYXJuZXNzJykpLmNyZWF0ZURhZW1vbkluaXRNb2NrcygpCiApCiAKLWNvbnN0IHsgcmVhZEZpbGVNb2NrIH0gPSB2aS5ob2lzdGVkKCgpID0+ICh7IHJlYWRGaWxlTW9jazogdmkuZm4oKSB9KSkKK2NvbnN0IHsgcmVhZEZpbGVNb2NrLCByZWFkZGlyTW9jaywgYWNjZXNzTW9jaywgdW5saW5rTW9jaywgZGlyZWN0b3J5RW50cmllcywgYWNjZXNzaWJsZVNvY2tldHMgfSA9CisgIHZpLmhvaXN0ZWQoKCkgPT4gKHsKKyAgICByZWFkRmlsZU1vY2s6IHZpLmZuKCksCisgICAgcmVhZGRpck1vY2s6IHZpLmZuKCksCisgICAgYWNjZXNzTW9jazogdmkuZm4oKSwKKyAgICB1bmxpbmtNb2NrOiB2aS5mbigpLAorICAgIGRpcmVjdG9yeUVudHJpZXM6IG5ldyBNYXA8c3RyaW5nLCBzdHJpbmdbXT4oKSwKKyAgICBhY2Nlc3NpYmxlU29ja2V0czogbmV3IFNldDxzdHJpbmc+KCkKKyAgfSkpCiB2aS5tb2NrKCdub2RlOmZzL3Byb21pc2VzJywgYXN5bmMgKGltcG9ydE9yaWdpbmFsKSA9PiAoewogICAuLi4oYXdhaXQgaW1wb3J0T3JpZ2luYWw8dHlwZW9mIEZzUHJvbWlzZXM+KCkpLAotICByZWFkRmlsZTogcmVhZEZpbGVNb2NrCisgIHJlYWRGaWxlOiByZWFkRmlsZU1vY2ssCisgIHJlYWRkaXI6IHJlYWRkaXJNb2NrLAorICBhY2Nlc3M6IGFjY2Vzc01vY2ssCisgIHVubGluazogdW5saW5rTW9jawogfSkpCiAKIHZpLm1vY2soJ2ZzJywgKCkgPT4gbW9kdWxlRmFjdG9yaWVzLmZzKCkpCkBAIC02MywyMiArNzUsNjAgQEAKIHZpLm1vY2soJy4uL2lwYy9wdHkvcHJvdmlkZXIvcmVnaXN0cnknLCAoKSA9PiBtb2R1bGVGYWN0b3JpZXMucHR5UHJvdmlkZXJSZWdpc3RyeSgpKQogdmkubW9jaygnLi4vaXBjL3B0eS9wcm92aWRlci9saXN0ZW5lci1saWZlY3ljbGUnLCAoKSA9PiBtb2R1bGVGYWN0b3JpZXMucHR5TGlzdGVuZXJMaWZlY3ljbGUoKSkKIAorY29uc3QgcnVudGltZURpciA9IGpvaW4oJy9mYWtlL3VzZXJEYXRhJywgJ2RhZW1vbicpCitjb25zdCByZWxvY2F0ZWRTb2NrZXREaXIgPSBwcm9jZXNzLmdldHVpZAorICA/IGAvdG1wLy5vcmNhLWRhZW1vbi0ke3Byb2Nlc3MuZ2V0dWlkKCl9LyR7Y3JlYXRlSGFzaCgnc2hhMjU2JykudXBkYXRlKHJ1bnRpbWVEaXIpLmRpZ2VzdCgnaGV4Jykuc2xpY2UoMCwgMTIpfWAKKyAgOiBudWxsCisKK2Z1bmN0aW9uIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpOiB2b2lkIHsKKyAgZGlyZWN0b3J5RW50cmllcy5zZXQocnVudGltZURpciwgWydkYWVtb24tdjkuc29jaycsICdkYWVtb24tdjkucGlkJywgJ2RhZW1vbi12OS50b2tlbiddKQorfQorCiBkZXNjcmliZSgnZGFlbW9uLWluaXQ6IHJ1blJlc3RhcnREYWVtb24gKDctc3RlcCBzZXF1ZW5jZSknLCAoKSA9PiB7CiAgIGJlZm9yZUVhY2goKCkgPT4gewogICAgIHJlYWRGaWxlTW9jawogICAgICAgLm1vY2tSZXNldCgpCiAgICAgICAubW9ja1JlamVjdGVkVmFsdWUoT2JqZWN0LmFzc2lnbihuZXcgRXJyb3IoJ21pc3NpbmcnKSwgeyBjb2RlOiAnRU5PRU5UJyB9KSkKKyAgICBkaXJlY3RvcnlFbnRyaWVzLmNsZWFyKCkKKyAgICBkaXJlY3RvcnlFbnRyaWVzLnNldChydW50aW1lRGlyLCBbXSkKKyAgICBpZiAocmVsb2NhdGVkU29ja2V0RGlyICE9PSBudWxsKSB7CisgICAgICBkaXJlY3RvcnlFbnRyaWVzLnNldChyZWxvY2F0ZWRTb2NrZXREaXIsIFtdKQorICAgIH0KKyAgICByZWFkZGlyTW9jay5tb2NrUmVzZXQoKS5tb2NrSW1wbGVtZW50YXRpb24oYXN5bmMgKHBhdGg6IHN0cmluZykgPT4geworICAgICAgY29uc3QgZW50cmllcyA9IGRpcmVjdG9yeUVudHJpZXMuZ2V0KHBhdGgpCisgICAgICBpZiAoZW50cmllcyA9PT0gdW5kZWZpbmVkKSB7CisgICAgICAgIHRocm93IE9iamVjdC5hc3NpZ24obmV3IEVycm9yKCdtaXNzaW5nJyksIHsgY29kZTogJ0VOT0VOVCcgfSkKKyAgICAgIH0KKyAgICAgIHJldHVybiBbLi4uZW50cmllc10KKyAgICB9KQorICAgIGFjY2Vzc2libGVTb2NrZXRzLmNsZWFyKCkKKyAgICBhY2Nlc3NNb2NrLm1vY2tSZXNldCgpLm1vY2tJbXBsZW1lbnRhdGlvbihhc3luYyAocGF0aDogc3RyaW5nKSA9PiB7CisgICAgICBpZiAoIWFjY2Vzc2libGVTb2NrZXRzLmhhcyhwYXRoKSkgeworICAgICAgICB0aHJvdyBPYmplY3QuYXNzaWduKG5ldyBFcnJvcignbWlzc2luZycpLCB7IGNvZGU6ICdFTk9FTlQnIH0pCisgICAgICB9CisgICAgfSkKKyAgICB1bmxpbmtNb2NrLm1vY2tSZXNldCgpLm1vY2tSZXNvbHZlZFZhbHVlKHVuZGVmaW5lZCkKICAgICBpbnN0YWxsRGVmYXVsdE5ldENvbm5lY3RTdHViKCkKICAgfSkKIAogICBhZnRlckVhY2goKCkgPT4gewogICAgIHZpLmNsZWFyQWxsTW9ja3MoKQorICAgIHZpLnJlc3RvcmVBbGxNb2NrcygpCiAgIH0pCiAKICAgaXQoJ3JlLWJpbmRzIGxpc3RlbmVycyBhZnRlciB0aGUgZmlyc3QgZGFlbW9uIHByb3ZpZGVyIGlzIGluc3RhbGxlZCcsIGFzeW5jICgpID0+IHsKICAgICBjb25zdCBtb2QgPSBhd2FpdCBpbXBvcnRGcmVzaCgpCiAgICAgYXdhaXQgbW9kLmluaXREYWVtb25QdHlQcm92aWRlcigpCiAKKyAgICBpZiAocHJvY2Vzcy5wbGF0Zm9ybSAhPT0gJ3dpbjMyJykgeworICAgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgICAgaWYgKHJlbG9jYXRlZFNvY2tldERpciAhPT0gbnVsbCkgeworICAgICAgICBleHBlY3QocmVhZGRpck1vY2spLnRvSGF2ZUJlZW5DYWxsZWRXaXRoKHJlbG9jYXRlZFNvY2tldERpcikKKyAgICAgIH0KKyAgICAgIGV4cGVjdChhY2Nlc3NNb2NrKS5ub3QudG9IYXZlQmVlbkNhbGxlZCgpCisgICAgICBleHBlY3QocmVhZEZpbGVNb2NrKS5ub3QudG9IYXZlQmVlbkNhbGxlZCgpCisgICAgICBleHBlY3QodW5saW5rTW9jaykubm90LnRvSGF2ZUJlZW5DYWxsZWQoKQorICAgIH0KICAgICBleHBlY3Qoc2V0TG9jYWxQdHlQcm92aWRlck1vY2spLnRvSGF2ZUJlZW5DYWxsZWRUaW1lcygxKQogICAgIGV4cGVjdChyZWJpbmRMb2NhbFByb3ZpZGVyTGlzdGVuZXJzTW9jaykudG9IYXZlQmVlbkNhbGxlZFRpbWVzKDEpCiAgICAgZXhwZWN0KHJlYmluZExvY2FsUHJvdmlkZXJMaXN0ZW5lcnNNb2NrLm1vY2suaW52b2NhdGlvbkNhbGxPcmRlclswXSkudG9CZUdyZWF0ZXJUaGFuKApAQCAtMTkzLDcgKzI0MywxMCBAQAogICB9KQogCiAgIGl0KCdkaXNjb25uZWN0cyB1bmluc3RhbGxlZCBhZGFwdGVyIGxlYXNlcyB3aGVuIHN0YXJ0dXAgYWJvcnRzIGR1cmluZyBsZWdhY3kgZGlzY292ZXJ5JywgYXN5bmMgKCkgPT4gewotICAgIGNvbnN0IG1vZCA9IGF3YWl0IGltcG9ydEZyZXNoKCkKKyAgICB2aS5zcHlPbihwcm9jZXNzLCAncGxhdGZvcm0nLCAnZ2V0JykubW9ja1JldHVyblZhbHVlKCdsaW51eCcpCisgICAgY29uc3QgbW9kID0gYXdhaXQgaW1wb3J0RnJlc2goKQorICAgIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpCisgICAgYWNjZXNzaWJsZVNvY2tldHMuYWRkKCcvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnNvY2snKQogICAgIHByb2JlU29ja2V0RXhpc3RzTW9jay5tb2NrSW1wbGVtZW50YXRpb24oKHA/OiBzdHJpbmcpID0+IHA/LmVuZHNXaXRoKCdkYWVtb24tdjkuc29jaycpID8/IGZhbHNlKQogICAgIG1vY2tPbmx5RGFlbW9uU29ja2V0QWxpdmUoJ2RhZW1vbi12OS5zb2NrJykKICAgICBsZXQgcmVzb2x2ZURpc2NvdmVyeSE6IChzZXNzaW9uczogeyBzZXNzaW9uSWQ6IHN0cmluZyB9W10pID0+IHZvaWQKQEAgLTIwNyw5ICsyNjAsMTMgQEAKICAgICBhd2FpdCB2aS53YWl0Rm9yKCgpID0+IHsKICAgICAgIGV4cGVjdChhZGFwdGVySW5zdGFuY2VzLnNvbWUoKGluc3RhbmNlKSA9PiBpbnN0YW5jZS5wcm90b2NvbFZlcnNpb24gPT09IDkpKS50b0JlKHRydWUpCiAgICAgICBleHBlY3QoCi0gICAgICAgIGFkYXB0ZXJJbnN0YW5jZXMuc29tZSgoaW5zdGFuY2UpID0+IGluc3RhbmNlLmxpc3RQcm9jZXNzZXMubW9jay5jYWxscy5sZW5ndGggPiAwKQorICAgICAgICBhZGFwdGVySW5zdGFuY2VzLnNvbWUoCisgICAgICAgICAgKGluc3RhbmNlKSA9PiBpbnN0YW5jZS5wcm90b2NvbFZlcnNpb24gPT09IDkgJiYgaW5zdGFuY2UubGlzdFByb2Nlc3Nlcy5tb2NrLmNhbGxzLmxlbmd0aCA+IDAKKyAgICAgICAgKQogICAgICAgKS50b0JlKHRydWUpCiAgICAgfSkKKyAgICBleHBlY3QocmVhZGRpck1vY2spLnRvSGF2ZUJlZW5DYWxsZWRXaXRoKHJ1bnRpbWVEaXIpCisgICAgZXhwZWN0KGFjY2Vzc01vY2subW9jay5jYWxscykudG9FcXVhbChbWycvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnNvY2snXV0pCiAgICAgYWJvcnRDb250cm9sbGVyLmFib3J0KCkKICAgICByZXNvbHZlRGlzY292ZXJ5KFtdKQogICAgIGF3YWl0IHN0YXJ0ZWQKQEAgLTIyMiw3ICsyNzksMTAgQEAKICAgfSkKIAogICBpdCgncmV0YWlucyBldmVyeSBhZGFwdGVyIGNsZWFudXAgZmFpbHVyZSB3aGVuIGxlZ2FjeSByb3V0ZXIgc2V0dXAgYWJvcnRzJywgYXN5bmMgKCkgPT4gewotICAgIGNvbnN0IG1vZCA9IGF3YWl0IGltcG9ydEZyZXNoKCkKKyAgICB2aS5zcHlPbihwcm9jZXNzLCAncGxhdGZvcm0nLCAnZ2V0JykubW9ja1JldHVyblZhbHVlKCdsaW51eCcpCisgICAgY29uc3QgbW9kID0gYXdhaXQgaW1wb3J0RnJlc2goKQorICAgIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpCisgICAgYWNjZXNzaWJsZVNvY2tldHMuYWRkKCcvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnNvY2snKQogICAgIHByb2JlU29ja2V0RXhpc3RzTW9jay5tb2NrSW1wbGVtZW50YXRpb24oCiAgICAgICAocGF0aD86IHN0cmluZykgPT4gcGF0aD8uZW5kc1dpdGgoJ2RhZW1vbi12OS5zb2NrJykgPz8gZmFsc2UKICAgICApCkBAIC0yMzQsNiArMjk0LDEwIEBACiAgICAgZGlzY29ubmVjdE9ubHlFcnJvcnMucHVzaChjdXJyZW50Q2xlYW51cEVycm9yLCBsZWdhY3lDbGVhbnVwRXJyb3IpCiAKICAgICBjb25zdCBlcnJvciA9IGF3YWl0IG1vZC5pbml0RGFlbW9uUHR5UHJvdmlkZXIoKS5jYXRjaCgoY2F1Z2h0OiB1bmtub3duKSA9PiBjYXVnaHQpCisgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgIGV4cGVjdChhY2Nlc3NNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW1snL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5zb2NrJ11dKQorICAgIGV4cGVjdChhZGFwdGVySW5zdGFuY2VzKS50b0hhdmVMZW5ndGgoMikKKyAgICBleHBlY3QoYWRhcHRlckluc3RhbmNlc1sxXS5wcm90b2NvbFZlcnNpb24pLnRvQmUoOSkKICAgICBleHBlY3QoZXJyb3IpLnRvQmVJbnN0YW5jZU9mKEFnZ3JlZ2F0ZUVycm9yKQogICAgIGNvbnN0IHRvcExldmVsRXJyb3JzID0gKGVycm9yIGFzIEFnZ3JlZ2F0ZUVycm9yKS5lcnJvcnMKICAgICBleHBlY3QodG9wTGV2ZWxFcnJvcnNbMF0pLnRvQmUoZGlzY292ZXJ5RXJyb3IpCkBAIC0zNjAsNyArNDI0LDkgQEAKICAgfSkKIAogICBpdCgna2VlcHMgbGVnYWN5IGRhZW1vbiBwaWQvdG9rZW4gZmlsZXMgd2hlbiB0aGUgcHJvYmUgZmFpbHMgYnV0IHRoZSBwaWQtZmlsZSBwcm9jZXNzIGlzIGFsaXZlJywgYXN5bmMgKCkgPT4gewotICAgIGNvbnN0IG1vZCA9IGF3YWl0IGltcG9ydEZyZXNoKCkKKyAgICB2aS5zcHlPbihwcm9jZXNzLCAncGxhdGZvcm0nLCAnZ2V0JykubW9ja1JldHVyblZhbHVlKCdsaW51eCcpCisgICAgY29uc3QgbW9kID0gYXdhaXQgaW1wb3J0RnJlc2goKQorICAgIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpCiAgICAgcmVhZEZpbGVTeW5jTW9jay5tb2NrUmV0dXJuVmFsdWUoJ3sicGlkIjoxMjN9JykKICAgICByZWFkRmlsZU1vY2subW9ja1Jlc29sdmVkVmFsdWUoJ3sicGlkIjoxMjN9JykKICAgICBwYXJzZURhZW1vblBpZEZpbGVNb2NrLm1vY2tSZXR1cm5WYWx1ZSh7CkBAIC0zNzAsMTQgKzQzNiwxNyBAQAogCiAgICAgYXdhaXQgbW9kLmluaXREYWVtb25QdHlQcm92aWRlcigpCiAKLSAgICBjb25zdCBsZWdhY3lVbmxpbmtzID0gdW5saW5rU3luY01vY2subW9jay5jYWxscy5maWx0ZXIoCi0gICAgICAoW3BdKSA9PiB0eXBlb2YgcCA9PT0gJ3N0cmluZycgJiYgKHAuaW5jbHVkZXMoJy50b2tlbicpIHx8IHAuaW5jbHVkZXMoJy5waWQnKSkKLSAgICApCi0gICAgZXhwZWN0KGxlZ2FjeVVubGlua3MpLnRvRXF1YWwoW10pCisgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgIGV4cGVjdChhY2Nlc3NNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW1snL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5zb2NrJ11dKQorICAgIGV4cGVjdChyZWFkRmlsZU1vY2subW9jay5jYWxscykudG9FcXVhbChbWycvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnBpZCcsICd1dGY4J11dKQorICAgIGV4cGVjdChwYXJzZURhZW1vblBpZEZpbGVNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aCgneyJwaWQiOjEyM30nKQorICAgIGV4cGVjdCh1bmxpbmtNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW10pCiAgIH0pCiAKICAgaXQoJ2NsZWFucyB1cCBsZWdhY3kgZGFlbW9uIHBpZC90b2tlbiBmaWxlcyB3aGVuIHRoZSBwcm9iZSBmYWlscyBhbmQgdGhlIHByb2Nlc3MgaXMgZ29uZScsIGFzeW5jICgpID0+IHsKLSAgICBjb25zdCBtb2QgPSBhd2FpdCBpbXBvcnRGcmVzaCgpCisgICAgdmkuc3B5T24ocHJvY2VzcywgJ3BsYXRmb3JtJywgJ2dldCcpLm1vY2tSZXR1cm5WYWx1ZSgnbGludXgnKQorICAgIGNvbnN0IG1vZCA9IGF3YWl0IGltcG9ydEZyZXNoKCkKKyAgICBsaXN0TGVnYWN5VjlBcnRpZmFjdHMoKQogICAgIHJlYWRGaWxlU3luY01vY2subW9ja1JldHVyblZhbHVlKCd7InBpZCI6MTIzfScpCiAgICAgcmVhZEZpbGVNb2NrLm1vY2tSZXNvbHZlZFZhbHVlKCd7InBpZCI6MTIzfScpCiAgICAgLy8gSW5qZWN0IEVTUkNIIGluc3RlYWQgb2YgZGVwZW5kaW5nIG9uIGFuIHVuYWxsb2NhdGVkIHJlYWwgUElELgpAQCAtMzkyLDkgKzQ2MSw0NiBAQAogICAgICAga2lsbFNweS5tb2NrUmVzdG9yZSgpCiAgICAgfQogCi0gICAgY29uc3QgdG9rZW5VbmxpbmtzID0gdW5saW5rU3luY01vY2subW9jay5jYWxscy5maWx0ZXIoCi0gICAgICAoW3BdKSA9PiB0eXBlb2YgcCA9PT0gJ3N0cmluZycgJiYgcC5pbmNsdWRlcygnLnRva2VuJykKLSAgICApCi0gICAgZXhwZWN0KHRva2VuVW5saW5rcy5sZW5ndGgpLnRvQmVHcmVhdGVyVGhhbigwKQorICAgIGV4cGVjdChyZWFkZGlyTW9jaykudG9IYXZlQmVlbkNhbGxlZFdpdGgocnVudGltZURpcikKKyAgICBleHBlY3QoYWNjZXNzTW9jay5tb2NrLmNhbGxzKS50b0VxdWFsKFtbJy9mYWtlL2RhZW1vbi9kYWVtb24tdjkuc29jayddXSkKKyAgICBleHBlY3QocmVhZEZpbGVNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW1snL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5waWQnLCAndXRmOCddXSkKKyAgICBleHBlY3QocGFyc2VEYWVtb25QaWRGaWxlTW9jaykudG9IYXZlQmVlbkNhbGxlZFdpdGgoJ3sicGlkIjoxMjN9JykKKyAgICBleHBlY3QodW5saW5rTW9jay5tb2NrLmNhbGxzKS50b0VxdWFsKFsKKyAgICAgIFsnL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5waWQnXSwKKyAgICAgIFsnL2Zha2UvZGFlbW9uL2RhZW1vbi12OS50b2tlbiddCisgICAgXSkKKyAgfSkKKworICBpdCgnc2tpcHMgbGVnYWN5IGVuZHBvaW50IHByb2JlcyB3aGVuIHRoZSBydW50aW1lIGRpcmVjdG9yeSBpcyBtaXNzaW5nJywgYXN5bmMgKCkgPT4geworICAgIHZpLnNweU9uKHByb2Nlc3MsICdwbGF0Zm9ybScsICdnZXQnKS5tb2NrUmV0dXJuVmFsdWUoJ2xpbnV4JykKKyAgICBjb25zdCBtb2QgPSBhd2FpdCBpbXBvcnRGcmVzaCgpCisgICAgZGlyZWN0b3J5RW50cmllcy5kZWxldGUocnVudGltZURpcikKKworICAgIGF3YWl0IG1vZC5pbml0RGFlbW9uUHR5UHJvdmlkZXIoKQorCisgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgIGlmIChyZWxvY2F0ZWRTb2NrZXREaXIgIT09IG51bGwpIHsKKyAgICAgIGV4cGVjdChyZWFkZGlyTW9jaykubm90LnRvSGF2ZUJlZW5DYWxsZWRXaXRoKHJlbG9jYXRlZFNvY2tldERpcikKKyAgICB9CisgICAgZXhwZWN0KGFjY2Vzc01vY2spLm5vdC50b0hhdmVCZWVuQ2FsbGVkKCkKKyAgICBleHBlY3QocmVhZEZpbGVNb2NrKS5ub3QudG9IYXZlQmVlbkNhbGxlZCgpCisgICAgZXhwZWN0KHVubGlua01vY2spLm5vdC50b0hhdmVCZWVuQ2FsbGVkKCkKKyAgICBleHBlY3QoYWRhcHRlckluc3RhbmNlcykudG9IYXZlTGVuZ3RoKDEpCisgICAgZXhwZWN0KHNldExvY2FsUHR5UHJvdmlkZXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChhZGFwdGVySW5zdGFuY2VzWzBdKQorICB9KQorCisgIGl0KCdrZWVwcyBsZWdhY3kgcmVjb3JkcyB3aGVuIHRoZSBwaWQgZmlsZSBjYW5ub3QgYmUgcmVhZCcsIGFzeW5jICgpID0+IHsKKyAgICB2aS5zcHlPbihwcm9jZXNzLCAncGxhdGZvcm0nLCAnZ2V0JykubW9ja1JldHVyblZhbHVlKCdsaW51eCcpCisgICAgY29uc3QgbW9kID0gYXdhaXQgaW1wb3J0RnJlc2goKQorICAgIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpCisgICAgcmVhZEZpbGVNb2NrLm1vY2tSZWplY3RlZFZhbHVlKE9iamVjdC5hc3NpZ24obmV3IEVycm9yKCdkZW5pZWQnKSwgeyBjb2RlOiAnRUFDQ0VTJyB9KSkKKworICAgIGF3YWl0IG1vZC5pbml0RGFlbW9uUHR5UHJvdmlkZXIoKQorCisgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgIGV4cGVjdChhY2Nlc3NNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW1snL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5zb2NrJ11dKQorICAgIGV4cGVjdChyZWFkRmlsZU1vY2subW9jay5jYWxscykudG9FcXVhbChbWycvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnBpZCcsICd1dGY4J11dKQorICAgIGV4cGVjdCh1bmxpbmtNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW10pCisgICAgZXhwZWN0KHNldExvY2FsUHR5UHJvdmlkZXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChhZGFwdGVySW5zdGFuY2VzWzBdKQogICB9KQogfSkK'
-        run: |
-          set -euo pipefail
-          test -n "${EVIDENCE:-}"
-          test -d "$EVIDENCE"
-          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git write-tree)" = "$SOURCE_TREE"
-          git diff --exit-code HEAD
-          test "$(git hash-object "$TEST_FILE")" = 9ea6e4cc22f194110ae7915e96ac9bb1103241f8
-          printf '%s' "$PATCH_BASE64" | base64 --decode > "$EVIDENCE/reviewed-test.patch"
-          printf '%s  %s\n' "$PATCH_SHA256" "$EVIDENCE/reviewed-test.patch" | sha256sum --check
-          git apply --check --index "$EVIDENCE/reviewed-test.patch"
-          git apply --index "$EVIDENCE/reviewed-test.patch"
-          test "$(git diff --cached --name-only HEAD)" = "$TEST_FILE"
-          test "$(git rev-parse ":$TEST_FILE")" = "$TEST_BLOB"
-          test "$(git hash-object "$TEST_FILE")" = "$TEST_BLOB"
-          printf '%s  %s\n' "$TEST_SHA256" "$TEST_FILE" | sha256sum --check
-          test "$(git write-tree)" = "$OVERLAY_TREE"
-          git diff --exit-code
-          git diff --cached --binary HEAD > "$EVIDENCE/applied-tracked.patch"
-          {
-            printf 'source=%s\nsource_tree=%s\npost_apply_tree=%s\ntest_blob=%s\n' "$SOURCE_SHA" "$SOURCE_TREE" "$OVERLAY_TREE" "$TEST_BLOB"
-            git diff --cached --name-status HEAD
-            sha256sum "$EVIDENCE/reviewed-test.patch" "$EVIDENCE/applied-tracked.patch" "$TEST_FILE"
-          } | tee "$EVIDENCE/patch-identity.txt"
-      - name: Record full unit discovery
-        run: >-
-          node --input-type=module -e '
-          import { discoverUnitFiles } from "./config/scripts/ci/unit-selection/dependency-graph/ci-unit-files.mjs";
-          import { writeAssignment } from "./config/scripts/ci/sharding/ci-shard-assignment.mjs";
-          writeAssignment("ci-shards/unit-discovery.json", { files: discoverUnitFiles() });'
-      - name: Verify historical discovery and assignment inputs
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "${EVIDENCE:-}"
-          test -d "$EVIDENCE"
-          test ! -e ci-shards/unit-selection.json
-          node <<'NODE' | tee "$EVIDENCE/assignment-inputs.txt"
+          node <<'NODE' | tee "$EVIDENCE/toolchain.json"
           const fs = require('node:fs')
-          const { createHash } = require('node:crypto')
-          const expected = JSON.parse(Buffer.from(process.env.EXPECTED_BASE64, 'base64').toString('utf8'))
-          const files = JSON.parse(fs.readFileSync('ci-shards/unit-discovery.json', 'utf8')).files
-          const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
-          const timingBytes = fs.readFileSync('config/scripts/ci/sharding/ci-shard-timings.json')
-          if (files.length !== expected.discoveryCount || digest(JSON.stringify(files)) !== expected.discoverySha256 ||
-              digest(timingBytes) !== expected.timingBaselineSha256) throw new Error('Historical inventory/timing inputs differ')
-          console.log(JSON.stringify({ discoveredFiles: files.length, discoverySha256: digest(JSON.stringify(files)),
-            timingBaselineSha256: digest(timingBytes) }))
+          const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+          const formatter = JSON.parse(fs.readFileSync('node_modules/oxfmt/package.json', 'utf8'))
+          const parser = require('typescript-api')
+          const pnpm = require('node:child_process').execFileSync('pnpm', ['--version'], { encoding: 'utf8' }).trim()
+          const report = { node: process.versions.node, pnpm, packageManager: manifest.packageManager,
+            oxfmt: formatter.version, typescriptApi: parser.version, formatterEntrypoint: 'node_modules/oxfmt/bin/oxfmt' }
+          console.log(JSON.stringify(report, null, 2))
+          if (report.node !== '24.23.0' || pnpm !== '12.18.0' || formatter.version !== '0.79.0' || parser.version !== '6.0.3') {
+            throw new Error('Installed toolchain identity differs')
+          }
           NODE
-      - name: Execute baseline command with additive case report once
-        id: focused
+      - name: Format only the test file once and capture bytes
+        id: format
         shell: bash
-        env:
-          ORCA_BALANCE_UNIT_SHARDS: '1'
-          ORCA_BACKGROUND_LAUNCH: '1'
-          ORCA_UNIT_PHASE_REPORT: ci-shards/unit-phases.json
-          MATRIX_LABEL: ${{ matrix.label }}
         run: |
           set -euo pipefail
           test -n "${EVIDENCE:-}"
           test -d "$EVIDENCE"
-          if [ "$MATRIX_LABEL" = shard12 ]; then
-            export NODE_COMPILE_CACHE="$RUNNER_TEMP/orca-node-compile-cache-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-24-12"
-            filters=(--shard=12/24)
-          else
-            export NODE_COMPILE_CACHE="$RUNNER_TEMP/restart-deadline-compile-$GITHUB_RUN_ID-$MATRIX_LABEL"
-            filters=("$TEST_FILE"
-              src/main/daemon/providers/routing/daemon-unlisted-session.test.ts
-              src/main/daemon/providers/routing/daemon-router-retired-legacy-attach.test.ts)
-          fi
-          ORCA_SHARD_SOURCE_SHA="$(git rev-parse HEAD)"
-          export ORCA_SHARD_SOURCE_SHA
+          git diff --exit-code HEAD
+          test "$(git hash-object "$TEST_FILE")" = "$PREIMAGE_BLOB"
           set +e
-          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts \
-            "${filters[@]}" \
-            --maxWorkers=4 \
-            --reporter=default \
-            --reporter=./config/scripts/ci/sharding/ci-unit-timing-reporter.mjs \
-            --reporter=json \
-            --outputFile.json="$EVIDENCE/test-cases.json" \
-            2>&1 | tee "$EVIDENCE/test-output.txt"
+          node node_modules/oxfmt/bin/oxfmt --write "$TEST_FILE" 2>&1 | tee "$EVIDENCE/formatter-output.txt"
           statuses=("${PIPESTATUS[@]}")
-          result=${statuses[0]}
-          printf '%s\n' "$result" > "$EVIDENCE/test-exit-code.txt"
-          test "$result" -eq 0 || exit "$result"
-          exit "${statuses[1]}"
-      - name: Verify post-execution source identity
-        if: always() && steps.focused.outcome != 'skipped'
+          set -e
+          printf '%s\n' "${statuses[0]}" > "$EVIDENCE/formatter-exit-code.txt"
+          cp "$TEST_FILE" "$EVIDENCE/postimage.test.ts"
+          git diff --binary -- "$TEST_FILE" > "$EVIDENCE/formatter.patch"
+          git status --porcelain > "$EVIDENCE/post-status.txt"
+          test "${statuses[0]}" = 0
+          test "${statuses[1]}" = 0
+      - name: Verify one-path artifact and syntax preservation
+        if: always() && steps.format.outcome != 'skipped'
         shell: bash
         run: |
           set -euo pipefail
           test -n "${EVIDENCE:-}"
           test -d "$EVIDENCE"
-          if [ -d ci-shards ]; then cp -R ci-shards "$EVIDENCE/ci-shards"; fi
-          git status --porcelain > "$EVIDENCE/post-status.txt"
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE"
-          test "$(git write-tree)" = "$OVERLAY_TREE"
-          test "$(git diff --cached --name-only HEAD)" = "$TEST_FILE"
-          test "$(git rev-parse ":$TEST_FILE")" = "$TEST_BLOB"
-          test "$(git hash-object "$TEST_FILE")" = "$TEST_BLOB"
-          printf '%s  %s\n' "$TEST_SHA256" "$TEST_FILE" | sha256sum --check
-          git diff --exit-code
-          git diff --cached --binary HEAD > "$EVIDENCE/post-tracked.patch"
-          cmp "$EVIDENCE/applied-tracked.patch" "$EVIDENCE/post-tracked.patch"
-          {
-            printf 'source=%s\nsource_tree=%s\npost_execution_tree=%s\ntest_blob=%s\n' "$SOURCE_SHA" "$SOURCE_TREE" "$OVERLAY_TREE" "$TEST_BLOB"
-            sha256sum "$EVIDENCE/post-tracked.patch" "$TEST_FILE"
-          } | tee "$EVIDENCE/post-identity.txt"
-          node <<'NODE' | tee "$EVIDENCE/executed-project.txt"
+          test "$(git write-tree)" = "$SOURCE_TREE"
+          git ls-files --stage > "$EVIDENCE/post-index.txt"
+          cmp "$EVIDENCE/pre-index.txt" "$EVIDENCE/post-index.txt"
+          git diff --cached --exit-code HEAD
+          test "$(git diff --name-only HEAD)" = "$TEST_FILE"
+          test -s "$EVIDENCE/formatter.patch"
+          git apply --reverse --check "$EVIDENCE/formatter.patch"
+          node <<'NODE' | tee "$EVIDENCE/formatter-identity.json"
           const fs = require('node:fs')
           const path = require('node:path')
           const { createHash } = require('node:crypto')
+          const { execFileSync } = require('node:child_process')
+          const ts = require('typescript-api')
           const evidence = process.env.EVIDENCE
-          const expected = JSON.parse(Buffer.from(process.env.EXPECTED_BASE64, 'base64').toString('utf8'))
-          const read = (name) => JSON.parse(fs.readFileSync(name, 'utf8'))
-          const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
-          const p = read('ci-shards/unit-phases.json')
-          const t = read('ci-shards/unit-timings.json')
-          const j = read(path.join(evidence, 'test-cases.json'))
-          const exitCode = fs.readFileSync(path.join(evidence, 'test-exit-code.txt'), 'utf8').trim()
-          const problems = []
-          const requireEvidence = (condition, message) => { if (!condition) problems.push(message) }
-          const sorted = (values) => [...values].sort()
-          const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-          const files = j.testResults.map((entry) => ({
-            ...entry, file: path.relative(process.cwd(), entry.name).replaceAll('\\', '/')
-          }))
-          const names = files.map((entry) => entry.file)
-          const projects = p.files.map(({ file, project }) => ({ file, project }))
-            .sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0)
-          const assertions = files.flatMap((entry) => entry.assertionResults)
-          requireEvidence(p.sourceSha === process.env.SOURCE_SHA && t.sourceSha === process.env.SOURCE_SHA, 'report source differs')
-          requireEvidence(p.runId === process.env.GITHUB_RUN_ID && t.runId === process.env.GITHUB_RUN_ID &&
-            p.runAttempt === process.env.GITHUB_RUN_ATTEMPT && t.runAttempt === process.env.GITHUB_RUN_ATTEMPT, 'report run/attempt differs')
-          requireEvidence(p.filesSeen === p.files.length && p.filesOmitted === 0, 'phase file omissions')
-          requireEvidence(new Set(names).size === names.length && new Set(projects.map((entry) => entry.file)).size === projects.length, 'duplicate file report')
-          requireEvidence(same(sorted(names), sorted(p.files.map((entry) => entry.file))) &&
-            same(sorted(names), sorted(Object.keys(t.results))), 'report file inventories differ')
-          requireEvidence(j.numTotalTests === assertions.length, 'JSON aggregate case count differs')
-          requireEvidence(p.unhandledErrors === 0 && t.unhandledErrors === 0, 'unhandled errors')
-          const caseEvidence = {}
-          for (const [file, titles] of Object.entries(expected.caseTitles)) {
-            const matches = files.filter((entry) => entry.file === file)
-            const found = matches[0]
-            const cases = found?.assertionResults ?? []
-            const actualProject = projects.find((entry) => entry.file === file)?.project
-            const passed = matches.length === 1 && actualProject === expected.adjacentProjects[file] &&
-              t.results[file] === 'passed' && found.status === 'passed' && found.message === '' &&
-              same(sorted(cases.map((entry) => entry.title)), sorted(titles)) &&
-              new Set(cases.map((entry) => entry.fullName)).size === titles.length &&
-              cases.every((entry) => entry.status === 'passed' && entry.failureMessages.length === 0)
-            caseEvidence[file] = { project: actualProject, present: matches.length, expectedCases: titles.length,
-              totalCases: cases.length, passedCases: cases.filter((entry) => entry.status === 'passed').length,
-              accepted: passed, cases }
-            if (process.env.MATRIX_LABEL === 'adjacent' || file === process.env.TEST_FILE) {
-              requireEvidence(passed, 'required file/cases did not pass: ' + file)
+          const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
+          const blob = (bytes) => createHash('sha1').update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest('hex')
+          const load = (name) => fs.readFileSync(path.join(evidence, name))
+          const before = load('preimage.test.ts')
+          const after = load('postimage.test.ts')
+          const parse = (bytes) => {
+            const file = ts.createSourceFile(process.env.TEST_FILE, bytes.toString('utf8'), ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
+            if (file.parseDiagnostics.length) throw new Error('TypeScript parse diagnostics present')
+            const titles = []
+            const shape = (node) => {
+              if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'it') {
+                const title = node.arguments[0]
+                if (!title || !ts.isStringLiteral(title)) throw new Error('Unexpected test declaration')
+                titles.push(title.text)
+              }
+              const children = []
+              ts.forEachChild(node, (child) => { children.push(shape(child)) })
+              return [node.kind, node !== file && typeof node.text === 'string' ? node.text : null, children]
             }
+            return { shape: shape(file), titles }
           }
-          let assignment = null
-          if (process.env.MATRIX_LABEL === 'shard12') {
-            const a = read('ci-shards/unit-assignment.json')
-            const selected = a.shards[11].files
-            assignment = { selectedShard: a.selectedShard, files: selected,
-              allShardFilesSha256: digest(a.shards.map((entry) => entry.files)),
-              selectedFilesSha256: digest(selected), projectInventorySha256: digest(projects), baselineSha256: a.baselineSha256 }
-            requireEvidence(a.sourceSha === process.env.SOURCE_SHA && a.runId === process.env.GITHUB_RUN_ID &&
-              a.runAttempt === process.env.GITHUB_RUN_ATTEMPT, 'assignment provenance differs')
-            requireEvidence(a.algorithm === 'file-lpt-v1' && a.shards.length === 24 && a.selectedShard === 12 &&
-              a.baselineSha256 === expected.timingBaselineSha256 && a.fallbackMs === expected.fallbackMs &&
-              a.overheadMs === expected.overheadMs && a.selectionReason.startsWith('Full suite:'), 'assignment metadata differs')
-            requireEvidence(assignment.allShardFilesSha256 === expected.assignmentSha256 &&
-              assignment.selectedFilesSha256 === expected.shard12Sha256 && selected.length === expected.shard12Count &&
-              same(sorted(names), selected) && assignment.projectInventorySha256 === expected.shard12ProjectsSha256,
-              'historical shard files/projects differ')
-            requireEvidence(p.shard.index === 12 && p.shard.count === 24 && t.shard.index === 12 && t.shard.count === 24, 'shard report differs')
-          } else {
-            requireEvidence(same(sorted(names), sorted(Object.keys(expected.adjacentProjects))) &&
-              projects.every((entry) => expected.adjacentProjects[entry.file] === entry.project), 'adjacent file/project selection differs')
-            requireEvidence(p.shard.index === 1 && p.shard.count === 1 && t.shard.index === 1 && t.shard.count === 1, 'adjacent lane was sharded')
-            requireEvidence(j.numTotalTests === 28 && j.numPassedTests === 28 && j.numPendingTests === 0 && j.numTodoTests === 0, 'adjacent case totals differ')
-          }
-          const failed = files.flatMap((entry) => entry.assertionResults.filter((test) => test.status === 'failed')
-            .map((test) => ({ file: entry.file, title: test.title, fullName: test.fullName, failureMessages: test.failureMessages })))
-          const broker = failed.filter((entry) => entry.file === expected.brokerFile)
-          const knownBrokerRecurrence = same(sorted(broker.map((entry) => entry.title)), sorted(expected.brokerTitles)) &&
-            broker.every((entry) => entry.failureMessages.some((message) => message.includes(expected.brokerSignature)))
-          const commandPassed = exitCode === '0' && j.success === true && j.numFailedTests === 0 &&
-            p.status === 'passed' && t.status === 'passed' && p.unhandledErrors === 0 && t.unhandledErrors === 0
-          requireEvidence(commandPassed, 'lane command or aggregate test result failed')
-          const report = { lane: process.env.MATRIX_LABEL, source: p.sourceSha, exitCode,
-            filesSeen: p.filesSeen, filesOmitted: p.filesOmitted, projects,
-            counts: { total: j.numTotalTests, passed: j.numPassedTests, failed: j.numFailedTests,
-              pending: j.numPendingTests, todo: j.numTodoTests },
-            repairedFileAccepted: caseEvidence[process.env.TEST_FILE].accepted, requiredCaseEvidence: caseEvidence,
-            assignment, knownBrokerComparison: { recurrence: knownBrokerRecurrence, failures: broker,
-              otherFailures: failed.filter((entry) => entry.file !== expected.brokerFile) },
-            commandPassed, accepted: problems.length === 0, problems,
-            node: p.nodeVersion, bun: p.bunVersion, vitest: p.vitestVersion }
-          fs.writeFileSync(path.join(evidence, 'test-acceptance.json'), JSON.stringify(report, null, 2) + '\n')
-          console.log(JSON.stringify({ lane: report.lane, repairedFileAccepted: report.repairedFileAccepted,
-            counts: report.counts, commandPassed, accepted: report.accepted, problems }))
-          if (!report.accepted) process.exitCode = 1
+          const pre = parse(before)
+          const post = parse(after)
+          fs.writeFileSync(path.join(evidence, 'pre-syntax.json'), JSON.stringify(pre, null, 2) + '\n')
+          fs.writeFileSync(path.join(evidence, 'post-syntax.json'), JSON.stringify(post, null, 2) + '\n')
+          const syntaxEqual = JSON.stringify(pre.shape) === JSON.stringify(post.shape)
+          const titlesEqual = JSON.stringify(pre.titles) === JSON.stringify(post.titles) && post.titles.length === 18
+          const indexEntries = execFileSync('git', ['ls-files', '--stage'], { encoding: 'utf8' })
+          const treeEntries = indexEntries.split('\n').filter(Boolean).map((entry) => {
+            const [metadata, file] = entry.split('\t')
+            if (file !== process.env.TEST_FILE) return entry + '\n'
+            const [mode, , stage] = metadata.split(' ')
+            return `${mode} ${blob(after)} ${stage}\t${file}\n`
+          }).join('')
+          fs.writeFileSync(path.join(evidence, 'post-worktree-entries.txt'), treeEntries)
+          const report = { source: process.env.SOURCE_SHA, sourceTree: process.env.SOURCE_TREE,
+            workflow: process.env.GITHUB_WORKFLOW_SHA, run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
+            preimage: { blob: blob(before), sha256: hash(before), bytes: before.length },
+            postimage: { blob: blob(after), sha256: hash(after), bytes: after.length },
+            patchSha256: hash(load('formatter.patch')), trackedEntryManifestSha256: hash(Buffer.from(treeEntries)),
+            changedPaths: [process.env.TEST_FILE], testTitles: post.titles, testCount: post.titles.length,
+            syntaxEqual, titlesEqual, parser: ts.version,
+            limitation: 'Syntax-shape equality supports review; semantic/runtime acceptance requires parent review and later CI.' }
+          console.log(JSON.stringify(report, null, 2))
+          if (report.preimage.blob !== process.env.PREIMAGE_BLOB || report.preimage.sha256 !== process.env.PREIMAGE_SHA256 ||
+              !syntaxEqual || !titlesEqual || before.equals(after)) throw new Error('Formatter evidence differs from expected scope')
           NODE
-      - name: Probe fs readdir behaviour in the runtimes
-        if: always() && steps.focused.outcome != 'skipped'
-        shell: bash
-        run: |
-          set -uo pipefail
-          test -n "${EVIDENCE:-}"
-          test -d "$EVIDENCE"
-          probe='const fs=require("node:fs/promises");const rt=process.versions.bun?"bun "+process.versions.bun:"node "+process.versions.node;(async()=>{console.log(JSON.stringify({runtime:rt,platform:process.platform,arch:process.arch,uid:process.getuid&&process.getuid()}));const ns=await import("node:fs/promises");const spread={...ns};console.log("namespace",JSON.stringify({readdirType:typeof ns.readdir,spreadReaddirType:typeof spread.readdir,spreadHasReaddir:"readdir" in spread,spreadHasReadFile:"readFile" in spread,spreadHasUnlink:"unlink" in spread,spreadKeyCount:Object.keys(spread).length,namespaceKeyCount:Object.keys(ns).length,defaultReaddirType:typeof (ns.default&&ns.default.readdir)}));for(const p of ["/fake/userData/daemon","/fake/userData/daemon/x"]){try{console.log(p,"->",JSON.stringify(await fs.readdir(p)))}catch(e){console.log(p,"-> threw",JSON.stringify({name:e.name,code:e.code,errno:e.errno,syscall:e.syscall,isError:e instanceof Error,message:e.message}))}}})()'
-          {
-            node -e "$probe"; echo "node_exit=$?"
-            bun -e "$probe"; echo "bun_exit=$?"
-          } 2>&1 | tee "$EVIDENCE/fs-probe.txt"
-          exit 0
-      - name: Upload exact attempt evidence
+      - name: Upload formatter artifact for parent review
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: daemon-init-${{ matrix.label }}-attempt-${{ github.run_attempt }}
-          path: ${{ env.EVIDENCE }}/
+          name: pr59-formatter-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pr59-formatter-evidence/
           if-no-files-found: error
           retention-days: 14
-  strict_final:
-    name: daemon-init broader verification complete
-    if: always()
-    needs: [focused]
-    runs-on: ubuntu-slim
-    timeout-minutes: 2
-    steps:
-      - name: Require both exact-source lanes to succeed
-        env:
-          RESULT: ${{ needs.focused.result }}
-        run: |
-          printf 'focused=%s\n' "$RESULT"
-          test "$RESULT" = success
