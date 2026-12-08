@@ -15,6 +15,15 @@ on:
         description: Full lowercase commit SHA preceding this source; includes the complete feature range.
         required: true
         type: string
+      generation_only:
+        description: Generate reviewed skill artifacts without running full validation.
+        required: false
+        type: boolean
+        default: false
+      source_sha:
+        description: Full reviewed SHA; generation mode requires the dispatch and workflow head to match.
+        required: false
+        type: string
 
 concurrency:
   group: pr-checks-${{ github.event.pull_request.number || github.ref }}
@@ -27,9 +36,94 @@ env:
   ORCA_CI_DISPATCH_BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.diff_base || '' }}
 
 jobs:
+  generate_guides:
+    if: github.event_name == 'workflow_dispatch' && inputs.generation_only
+    name: Generate reviewed skill artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
+    steps:
+      - name: Validate immutable source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$ORCA_CI_DISPATCH_BASE" =~ ^[0-9a-f]{40}$ ]]
+          [ "$SOURCE_SHA" = "$GITHUB_SHA" ]
+          [ "$SOURCE_SHA" = "$GITHUB_WORKFLOW_SHA" ]
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind source and ledger base
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD)" = "$SOURCE_SHA" ]
+          [ "$SOURCE_SHA" != "$ORCA_CI_DISPATCH_BASE" ]
+          git merge-base --is-ancestor "$ORCA_CI_DISPATCH_BASE" HEAD
+          [ "$(git rev-parse --verify "$ORCA_CI_DISPATCH_BASE^{commit}")" = "$ORCA_CI_DISPATCH_BASE" ]
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+          cache-pnpm-store: 'false'
+          cache-pnpm-verification: 'false'
+      - name: Generate, format and check only reviewed guide outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          outputs=(
+            src/cli/skills/bundled-skill-guides.ts
+            skills/orca-cli/SKILL.md
+            resources/skills/current-manifest.json
+            resources/skills/released-digests.json
+            src/main/skills/bundled-skill-install/bundled-skill-sources.ts
+          )
+          assert_output_scope() {
+            git diff --cached --exit-code
+            [ -z "$(git ls-files --others --exclude-standard)" ]
+            exclusions=()
+            for file in "${outputs[@]}"; do exclusions+=(":!$file"); done
+            git diff --no-ext-diff --exit-code -- . "${exclusions[@]}"
+            for file in "${outputs[@]}"; do
+              [ -f "$file" ] && [ ! -L "$file" ]
+              [ "$(git ls-files --stage -- "$file" | cut -d ' ' -f 1)" = 100644 ]
+            done
+            [ -z "$(git diff --summary)" ]
+          }
+          git diff --no-ext-diff --exit-code
+          assert_output_scope
+          node config/scripts/skills/bundle-generation/generate-bundled-skill-guides.mjs --write
+          assert_output_scope
+          node node_modules/oxfmt/bin/oxfmt --write "${outputs[0]}" "${outputs[1]}"
+          node config/scripts/skills/bundle-generation/generate-skill-bundle-manifest.mjs --write
+          assert_output_scope
+          node node_modules/oxfmt/bin/oxfmt --write "${outputs[2]}" "${outputs[4]}"
+          node config/scripts/skills/bundle-generation/generate-bundled-skill-guides.mjs --check
+          node config/scripts/skills/bundle-generation/generate-skill-bundle-manifest.mjs
+          node node_modules/oxfmt/bin/oxfmt --check "${outputs[@]}"
+          assert_output_scope
+          destination="$RUNNER_TEMP/reviewed-skill-guide-artifacts"
+          mkdir -p "$destination"
+          git diff --no-ext-diff --binary -- "${outputs[@]}" > "$destination/generated.patch"
+          git diff --name-only -- "${outputs[@]}" > "$destination/changed-paths.txt"
+          sha256sum "${outputs[@]}" > "$destination/output-sha256.txt"
+          sha256sum "$destination/generated.patch" > "$destination/patch-sha256.txt"
+          printf 'source=%s\nworkflow=%s\nworkflow_ref=%s\nbase=%s\nrun=%s\nattempt=%s\n' \
+            "$SOURCE_SHA" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" \
+            "$ORCA_CI_DISPATCH_BASE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$destination/identity.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reviewed-skill-guide-artifacts-${{ inputs.source_sha }}
+          path: ${{ runner.temp }}/reviewed-skill-guide-artifacts
+          retention-days: 7
+          if-no-files-found: error
+
   # Keep required verify present for docs-only PRs while routing expensive jobs by inputs; empty diffs fail closed to full checks.
   code_paths:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.generation_only) && (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
     name: detect changes and check repository guards
     # Hosted runners start faster than Blacksmith's (~5s vs ~13s) and this sparse checkout fits one vCPU.
     runs-on: ubuntu-slim
@@ -1298,7 +1392,7 @@ jobs:
   verify:
     name: PR checks passed
     # Publish an explicit result after every required dependency settles.
-    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && !(github.event_name == 'workflow_dispatch' && inputs.generation_only) }}
     needs:
       - code_paths
       - preflight

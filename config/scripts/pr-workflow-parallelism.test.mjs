@@ -124,7 +124,7 @@ describe('explicit manual full validation', () => {
       'pr-checks-${{ github.event.pull_request.number || github.ref }}'
     )
     expect(workflow.jobs.verify.if).toBe(
-      '${{ !cancelled() && github.event.pull_request.draft != true }}'
+      "${{ !cancelled() && github.event.pull_request.draft != true && !(github.event_name == 'workflow_dispatch' && inputs.generation_only) }}"
     )
   })
 
@@ -186,6 +186,35 @@ it('keeps the required dispatch base out of shell interpolation and exposes its 
   for (const job of Object.values(workflow.jobs)) {
     for (const step of job.steps ?? []) {
       expect(step.run ?? '').not.toContain('inputs.diff_base')
+    }
+  }
+})
+
+
+it('isolates generation dispatch while preserving ordinary required aggregate eligibility', () => {
+  const generate = workflow.jobs.generate_guides
+  expect(generate.if).toBe("github.event_name == 'workflow_dispatch' && inputs.generation_only")
+  expect(generate.needs).toBeUndefined()
+  expect(workflow.jobs.verify.needs).not.toContain('generate_guides')
+  expect(workflow.on.workflow_dispatch.inputs.generation_only.default).toBe(false)
+  expect(workflow.on.workflow_dispatch.inputs.diff_base.required).toBe(true)
+  const binding = generate.steps.find((step) => step.name === 'Validate immutable source')
+  expect(binding.run).toContain('[ "$SOURCE_SHA" = "$GITHUB_SHA" ]')
+  expect(binding.run).toContain('[ "$SOURCE_SHA" = "$GITHUB_WORKFLOW_SHA" ]')
+  for (const event of ['pull_request', 'workflow_dispatch']) {
+    for (const generation of [false, true]) {
+      for (const draft of [false, true]) {
+        for (const cancelled of [false, true]) {
+          const github = { event_name: event, event: { pull_request: { draft } } }
+          const inputs = { generation_only: generation }
+          expect(runInNewContext(workflow.jobs.verify.if.slice(3, -2), {
+            cancelled: () => cancelled, github, inputs
+          })).toBe(!cancelled && !draft && !(event === 'workflow_dispatch' && generation))
+          expect(runInNewContext(workflow.jobs.code_paths.if.slice(3, -2), {
+            github, inputs
+          })).toBe(!(event === 'workflow_dispatch' && generation) && (event !== 'pull_request' || !draft))
+        }
+      }
     }
   }
 })

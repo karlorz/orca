@@ -18,8 +18,13 @@ export function verifyRequiredPrContext(parseYaml) {
   }
   const gate = providers[0].job
   const condition = gate.if?.replace(/^\$\{\{\s*|\s*\}\}$/g, '').trim()
-  if (condition !== '!cancelled() && github.event.pull_request.draft != true') {
-    throw new Error('Required PR aggregate must run unless cancelled or the PR is a draft.')
+  if (
+    condition !==
+    "!cancelled() && github.event.pull_request.draft != true && !(github.event_name == 'workflow_dispatch' && inputs.generation_only)"
+  ) {
+    throw new Error(
+      'Required PR aggregate must run unless cancelled, draft, or explicitly generating dispatch artifacts.'
+    )
   }
   if (gate['continue-on-error'] || gate.steps?.some((step) => step['continue-on-error'])) {
     throw new Error('Required PR aggregate must not ignore failures.')
