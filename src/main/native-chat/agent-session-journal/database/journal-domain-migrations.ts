@@ -7,6 +7,7 @@ import { ensureJournalTextTailTable } from './journal-text-tail-schema'
 import { ensureJournalLookupIndexes } from './journal-submission-window-indexes'
 import { ensureJournalPromptEligibility } from './journal-prompt-eligibility'
 import { ensureRewindCheckpointsTable } from '../../checkpoints/rewind-checkpoint-sqlite'
+import { ensureJournalQuestionAuthoritySchema } from './journal-question-authority-schema'
 
 export const JOURNAL_DOMAIN_SCHEMA_VERSION = 2
 
@@ -32,6 +33,7 @@ export function migrateJournalDomainSchema(db: Database.Database): void {
   ensureJournalPromptEligibility(db)
   ensureJournalConnectorRepliesSchema(db)
   ensureRewindCheckpointsTable(db)
+  runJournalTransaction(db, () => ensureJournalQuestionAuthoritySchema(db))
   ensureJournalRetirePending(db, (run) => runJournalTransaction(db, run))
 }
 

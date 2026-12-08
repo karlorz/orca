@@ -17,5 +17,10 @@ export const AGENT_HANDLER_GROUPS: readonly HandlerGroup[] = [
     name: 'agent-launch',
     keys: ['agent launch'],
     load: async () => (await import('./agents/agent-launch.js')).AGENT_LAUNCH_HANDLERS
+  },
+  {
+    name: 'agent-questions',
+    keys: ['agent questions', 'agent answer-question', 'agent question-status'],
+    load: async () => (await import('./agents/agent-questions.js')).AGENT_QUESTION_HANDLERS
   }
 ]

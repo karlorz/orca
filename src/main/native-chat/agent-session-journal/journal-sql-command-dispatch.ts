@@ -1,3 +1,5 @@
+import { applyJournalDelegatedQuestionAnswer } from './journal-question-answer'
+import { invalidateJournalQuestionSession } from './journal-question-authority'
 import { applyJournalSqlSendAdmission } from './journal-sql-send-admission'
 
 import { applyJournalSqlOpenCommand } from './journal-sql-open-command'
@@ -75,6 +77,7 @@ export async function runJournalSqlCommand(
     case 'send-admission':
       return applyJournalSqlSendAdmission(db, stateDirectory, { ...command, operation }, savedAt)
     case 'rewind-cut':
+      invalidateJournalQuestionSession(db, target.sessionId)
       return applyJournalSqlRewindCommand(db, stateDirectory, { ...command, operation }, savedAt)
     case 'automatic-submission':
       return applyJournalSqlAutomaticSubmissionCommand(
@@ -165,6 +168,7 @@ export async function runJournalSqlCommand(
     case 'context-clear':
     case 'context-rewind':
     case 'epoch-replace':
+      invalidateJournalQuestionSession(db, target.sessionId)
       return applyJournalSqlContextCommand(db, stateDirectory, { ...command, operation }, savedAt)
     case 'tombstone':
     case 'goal-withdraw':
@@ -234,6 +238,28 @@ export async function runJournalSqlCommand(
       )
     }
     case 'prompt-mutate': {
+      if (operation.delegated) {
+        if (command.effects?.length) {
+          throw new Error('delegated question command owns its atomic receipt')
+        }
+        const accepted = applyJournalDelegatedQuestionAnswer(
+          db, target, operation.delegated, operation.input, now
+        )
+        const commit = finishJournalSqlCommand(
+          db,
+          stateDirectory,
+          command,
+          accepted.result,
+          accepted.result.value,
+          accepted.result.coordinates,
+          accepted.result.items.map((item) => item.itemId)
+        )
+        return {
+          ...commit,
+          receiptWritten: true,
+          effects: [{ receipt: accepted.receipt, row: 'item' }]
+        }
+      }
       const result = applyJournalDomainPromptMutation(
         db,
         target,

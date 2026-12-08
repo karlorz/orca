@@ -74,6 +74,45 @@ requested.
 - `ORCA status --json` shows your Orca session ID as `caller.orcaSessionId` when you have one.
 - A successful `orchestration send` proves durable enqueue; its wake or nudge is
   best-effort attention only and does not prove the recipient read or accepted it.
+- A chat worker that stops at a question stays stopped until a person, or a
+  coordinator the owner sealed that exact question for, answers it. Answering is
+  never inferred from a reason, a `--from`, model prose, or an approval setting.
+  `coordinatorApprovalsEnabled` covers approvals only; it grants nothing here.
+
+## Answering one sealed question
+
+Source-preparation status: this is an incomplete, disabled draft. The host
+withholds `orchestration.questions.v1` and refuses every new question-authority
+RPC. The following describes the proposed contract, pending owner review controls,
+commit-bound revocation, durable replay, pending-question signaling and GitHub CI.
+
+A worker chat's pending question is a journal item in that chat. The owner may
+seal it for the bot's own Chat — one exact question, its offered options, and the
+option sets the coordinator may submit — and nothing broader:
+
+- The seal binds this host, the coordinator's bot and chat lineage, the target
+  bot, chat and session, the Dispatch when one started the chat, the exact item,
+  its revision, the provider fence, the question-and-options digest, the allowed
+  option sets, an expiry and a revoke generation.
+- `ORCA agent questions --session <orca_session_id:…> --grant <grantId> --json`
+  shows what the owner allowed. `agent answer-question` and `agent question-status`
+  name the same exact target: `--grant`, `--item`, `--expected-revision`,
+  `--expected-fence`.
+- A question the owner has not sealed, a changed question, a stale revision or
+  fence, another chat's session, an expired or revoked grant, typed text and
+  attached files all refuse. There is no keyword classification and no fallback.
+- Rerun the same `--operation-id` after a lost reply: the host replays what it
+  recorded rather than answering twice. The first answer wins; a settlement the
+  journal attributes to someone else is reported as not this coordinator's.
+- The reply states four separate facts: host acceptance, the journal's settlement,
+  attribution to this coordinator, and delivery and provider completion, both of
+  which stay unproven. Never report a resolved question as a finished turn.
+- Revoking refuses an answer that has not landed. It never retracts one the journal
+  already committed. A pending question nobody sealed stays with the user: tell
+  them, do not look for another route.
+- Older hosts have no exact-question surface. `ORCA status --json` advertises
+  `orchestration.questions.v1`; without it, stop and say so rather than answering
+  by another command.
 
 ## Worker obligations
 

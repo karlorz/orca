@@ -1,3 +1,4 @@
+import { restartJournalQuestionAuthority } from './journal-question-authority'
 import { lstatSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type Database from '../../sqlite/sync-database'
@@ -69,7 +70,10 @@ export async function openJournalSqlWorkerDatabase(
     // Keep hot B-tree index pages warm on the single writer; idleShrinkTimer trims via shrink_memory.
     db.pragma('cache_size = -16384')
     db.exec(JOURNAL_ASYNC_QUESTION_INDEXES)
-    runJournalTransaction(db, (writer) => writer.exec(JOURNAL_ENDED_TURN_COUNTS_SCHEMA))
+    runJournalTransaction(db, (writer) => {
+      writer.exec(JOURNAL_ENDED_TURN_COUNTS_SCHEMA)
+      restartJournalQuestionAuthority(writer)
+    })
   }
   return { db, readOnly, destinationMain, legacyCustody }
 }

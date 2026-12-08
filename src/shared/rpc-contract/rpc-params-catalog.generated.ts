@@ -277,6 +277,11 @@ import {
   BotTakeOverParams
 } from './bots-params'
 import {
+  QuestionAuthorityGrantParams,
+  QuestionAuthorityReviewParams,
+  QuestionAuthorityRevokeParams
+} from './bots-question-authority-params'
+import {
   BotSharePartView,
   BotSharePrepare,
   BotSharePublish,
@@ -789,6 +794,11 @@ import {
   PeerMailPullParams,
   PeerMailReturnParams
 } from './orchestration/orchestration-peer-mail-params'
+import {
+  OrchestrationQuestionsAnswerParams,
+  OrchestrationQuestionsListParams,
+  OrchestrationQuestionsStatusParams
+} from './orchestration/orchestration-questions-params'
 import { RequestShowParams } from './orchestration/orchestration-runs-mutation-request-show-params'
 import {
   RunCreateParams,
@@ -1491,6 +1501,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.offer.reservation': BotOfferKey,
   'bots.offer.reserve': BotRemoteOfferReserve,
   'bots.offer.settle': BotRemoteOfferReceipt,
+  'bots.questionAuthority.grant': QuestionAuthorityGrantParams,
+  'bots.questionAuthority.review': QuestionAuthorityReviewParams,
+  'bots.questionAuthority.revoke': QuestionAuthorityRevokeParams,
   'bots.request.outcome': BotRequestOutcomeParams,
   'bots.roster': BotRoster,
   'bots.sendRunAgain': BotRunSendAgainParams,
@@ -2149,6 +2162,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'orchestration.peerMailPull': PeerMailPullParams,
   'orchestration.peerMailReturn': PeerMailReturnParams,
   'orchestration.peerRunCancel': PeerRunCancelParams,
+  'orchestration.questions.answer': OrchestrationQuestionsAnswerParams,
+  'orchestration.questions.list': OrchestrationQuestionsListParams,
+  'orchestration.questions.status': OrchestrationQuestionsStatusParams,
   'orchestration.reply': ReplyParams,
   'orchestration.requestShow': RequestShowParams,
   'orchestration.reset': ResetParams,

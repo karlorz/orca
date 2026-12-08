@@ -1,3 +1,7 @@
+import { invalidateJournalQuestionSession, journalQuestionRecordDigest, readJournalQuestionRecord } from './journal-question-authority'
+import { isReadableAgentSessionStoreRecord } from '../../runtime/agent-session/records/agent-session-store-row-rules'
+import { decodePersistedAgentSessionRecord } from '../../../shared/agent-session/lifecycle/records/agent-session-record-stored-form'
+import type { AgentSessionStoreRowWrites } from './journal-writer-store-row-changes'
 import { writeDeletedChat } from './journal-deleted-chats'
 import type Database from '../../sqlite/sync-database'
 import { writeAgentSessionStoreRows } from '../../runtime/agent-session/records/agent-session-record-rows'
@@ -12,6 +16,38 @@ import { commitAgentSessionPublicationFence } from '../../runtime/agent-session/
 import { markJournalChatForgotten } from './journal-forgotten-chats'
 import { absorbForgottenJournalLegacyChat } from './database/journal-legacy-compare'
 import { forgetJournalConnectorReplies } from './connector-replies/journal-connector-replies'
+
+function invalidateChangedQuestionSessions(db: Database.Database, records: AgentSessionStoreRowWrites['records']): void {
+  if (records.upsert.length === 0 && records.remove.length === 0) {
+    return
+  }
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='journal_question_grants'").get()) {
+    return
+  }
+  for (const sessionId of records.remove) {
+    invalidateJournalQuestionSession(db, sessionId)
+  }
+  for (const [sessionId, json] of records.upsert) {
+    const held = db.prepare(`SELECT 1 FROM journal_question_grants WHERE revoked=0
+      AND (coordinator_session_id=? OR target_session_id=?) LIMIT 1`).get(sessionId, sessionId)
+    if (!held) {
+      continue
+    }
+    const value: unknown = JSON.parse(json)
+    let changed = true
+    if (isReadableAgentSessionStoreRecord(sessionId, value)) {
+      try {
+        changed = journalQuestionRecordDigest(readJournalQuestionRecord(db, sessionId)) !==
+          journalQuestionRecordDigest(decodePersistedAgentSessionRecord(value).record)
+      } catch {
+        changed = true
+      }
+    }
+    if (changed) {
+      invalidateJournalQuestionSession(db, sessionId)
+    }
+  }
+}
 
 export function applyJournalWriterStoreEffect(
   db: Database.Database,
@@ -33,6 +69,7 @@ export function applyJournalWriterStoreEffect(
   if (input.kind === 'command' && input.command.kind === 'tab-visibility') {
     commitAgentSessionPublicationFence(input.command.writerFence)
   }
+  invalidateChangedQuestionSessions(db, resolved.writes.records)
   writeAgentSessionStoreRows(db, resolved.writes)
   const forgotten =
     input.kind === 'command' && resolved.value === true
