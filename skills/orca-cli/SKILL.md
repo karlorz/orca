@@ -78,16 +78,3 @@ not permission to keep working through absolute paths or launch a duplicate.
 This guard also applies when an older bundled guide uses `current` examples.
 Coordinator identity (`ORCA_TERMINAL_HANDLE`, `run-use`, `run-show`) lives in the
 orchestration skill; load that guide before `run-create`.
-
-## Answering a sealed question
-
-Source-preparation status: these commands are disabled pending completion of the
-security boundary and GitHub CI. The host withholds the required capability and
-refuses the new question-authority RPCs.
-
-`ORCA agent questions`, `agent answer-question` and `agent question-status` answer
-one pending chat question the owner sealed for this bot's Chat, within the option
-sets that review allowed. They never create authority: sealing happens in Orca, and
-an unsealed, stale, expired or revoked question refuses. Read the loaded guide's
-"Answering one sealed question" section before using them, and never answer a
-question by another command.
