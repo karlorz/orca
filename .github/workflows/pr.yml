@@ -20,6 +20,11 @@ on:
         required: false
         type: boolean
         default: false
+      format_feature:
+        description: Format the reviewed feature paths only within generation-only artifacts.
+        required: false
+        type: boolean
+        default: false
       source_sha:
         description: Full reviewed SHA; generation mode requires the dispatch and workflow head to match.
         required: false
@@ -43,11 +48,13 @@ jobs:
     timeout-minutes: 15
     env:
       SOURCE_SHA: ${{ inputs.source_sha }}
+      FORMAT_FEATURE: ${{ inputs.format_feature && 'true' || 'false' }}
     steps:
       - name: Validate immutable source
         shell: bash
         run: |
           set -euo pipefail
+          case "$FORMAT_FEATURE" in true|false) ;; *) exit 1 ;; esac
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$ORCA_CI_DISPATCH_BASE" =~ ^[0-9a-f]{40}$ ]]
           [ "$SOURCE_SHA" = "$GITHUB_SHA" ]
@@ -81,6 +88,34 @@ jobs:
             resources/skills/released-digests.json
             src/main/skills/bundled-skill-install/bundled-skill-sources.ts
           )
+          guide_outputs=("${outputs[@]}")
+          feature_outputs=(
+            config/scripts/pr-workflow-parallelism.test.mjs
+            src/cli/specs/agent-questions.ts
+            src/main/native-chat/agent-session-journal/journal-question-answer.ts
+            src/main/native-chat/agent-session-journal/journal-question-authority-contract.ts
+            src/main/native-chat/agent-session-journal/journal-question-authority.test.ts
+            src/main/native-chat/agent-session-journal/journal-question-authority.ts
+            src/main/native-chat/agent-session-journal/journal-sql-command-dispatch.ts
+            src/main/native-chat/agent-session-journal/journal-writer-effects.ts
+            src/main/native-chat/agent-session-journal/journal-writer-store-effect.ts
+            src/main/runtime/orchestration/questions/coordinator-question-answer.ts
+            src/main/runtime/orchestration/questions/coordinator-question-authority.test.ts
+            src/main/runtime/orchestration/questions/question-authority-row.test.ts
+            src/main/runtime/orchestration/questions/question-authority-row.ts
+            src/main/runtime/orchestration/questions/question-authority-seal.ts
+            src/main/runtime/orchestration/questions/question-authority-store.ts
+            src/main/runtime/rpc/methods/bots-question-authority.ts
+            src/shared/orchestration/questions/coordinator-question-authority.ts
+            src/shared/rpc-contract/bots-question-authority-params.ts
+          )
+          evaluator_outputs=(
+            config/scripts/workflow/pr-admission/pr-aggregate-gate-context.mjs
+            config/scripts/workflow/pr-admission/pr-aggregate-gate-context.test.mjs
+          )
+          if [ "$FORMAT_FEATURE" = true ]; then
+            outputs+=("${feature_outputs[@]}" "${evaluator_outputs[@]}")
+          fi
           assert_output_scope() {
             git diff --cached --exit-code
             [ -z "$(git ls-files --others --exclude-standard)" ]
@@ -103,17 +138,26 @@ jobs:
           node node_modules/oxfmt/bin/oxfmt --write "${outputs[2]}" "${outputs[4]}"
           node config/scripts/skills/bundle-generation/generate-bundled-skill-guides.mjs --check
           node config/scripts/skills/bundle-generation/generate-skill-bundle-manifest.mjs
-          node node_modules/oxfmt/bin/oxfmt --check "${outputs[@]}"
+          if [ "$FORMAT_FEATURE" = true ]; then
+            node node_modules/oxfmt/bin/oxfmt --write "${feature_outputs[@]}" "${evaluator_outputs[@]}"
+            node node_modules/oxfmt/bin/oxfmt --check "${feature_outputs[@]}" "${evaluator_outputs[@]}"
+          fi
+          node node_modules/oxfmt/bin/oxfmt --check "${guide_outputs[@]}"
           assert_output_scope
           destination="$RUNNER_TEMP/reviewed-skill-guide-artifacts"
           mkdir -p "$destination"
           git diff --no-ext-diff --binary -- "${outputs[@]}" > "$destination/generated.patch"
           git diff --name-only -- "${outputs[@]}" > "$destination/changed-paths.txt"
           sha256sum "${outputs[@]}" > "$destination/output-sha256.txt"
+          sha256sum "${guide_outputs[@]}" > "$destination/guide-output-sha256.txt"
+          if [ "$FORMAT_FEATURE" = true ]; then
+            sha256sum "${feature_outputs[@]}" > "$destination/feature-output-sha256.txt"
+            sha256sum "${evaluator_outputs[@]}" > "$destination/evaluator-output-sha256.txt"
+          fi
           sha256sum "$destination/generated.patch" > "$destination/patch-sha256.txt"
-          printf 'source=%s\nworkflow=%s\nworkflow_ref=%s\nbase=%s\nrun=%s\nattempt=%s\n' \
+          printf 'source=%s\nworkflow=%s\nworkflow_ref=%s\nbase=%s\nrun=%s\nattempt=%s\nformat_feature=%s\n' \
             "$SOURCE_SHA" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" \
-            "$ORCA_CI_DISPATCH_BASE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$destination/identity.txt"
+            "$ORCA_CI_DISPATCH_BASE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$FORMAT_FEATURE" > "$destination/identity.txt"
       - uses: actions/upload-artifact@v7
         with:
           name: reviewed-skill-guide-artifacts-${{ inputs.source_sha }}
@@ -154,6 +198,11 @@ jobs:
       test_files: ${{ steps.e2e_filter.outputs.test_files }}
       wsl_source_changed: ${{ steps.e2e_filter.outputs.wsl_source_changed }}
     steps:
+      - name: Refuse feature formatting outside generation-only mode
+        if: github.event_name == 'workflow_dispatch' && inputs.format_feature
+        run: |
+          echo 'format_feature requires generation_only=true'
+          exit 1
       - name: Checkout
         uses: actions/checkout@v6
         with:

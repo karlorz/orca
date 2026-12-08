@@ -32,7 +32,22 @@ const aggregateJobSelectors = new Map(
   ])
 )
 
-export const aggregateShouldRun = compileAggregateExpression(aggregateJob.if, ['needs', 'github'])
+const evaluateAggregateShouldRun = compileAggregateExpression(aggregateJob.if, [
+  'needs',
+  'github',
+  'inputs'
+])
+
+export function aggregateShouldRun(context, cancelled = false) {
+  return evaluateAggregateShouldRun(
+    {
+      ...context,
+      inputs: { generation_only: false, format_feature: false, ...context.inputs }
+    },
+    cancelled
+  )
+}
+
 const aggregateEnvironmentExpressions = Object.fromEntries(
   Object.entries(aggregateShell.env).map(([name, expression]) => [
     name,
