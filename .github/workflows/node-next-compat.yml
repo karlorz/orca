@@ -27,6 +27,10 @@ jobs:
       SOURCE_SHA: ${{ matrix.source }}
       SOURCE_TREE: ${{ matrix.tree }}
       TEST_FILE: src/main/daemon/daemon-init-provider-installation.test.ts
+      PATCH_SHA256: e06d5abad4e136e3de235de23eb96ce947e8aa34bf75935db198835808422e8a
+      TEST_BLOB: 9ac83c03866d86658c2f86acf5b2b14df6b82a69
+      TEST_SHA256: 722a0452754e6add6740142f2bc0464b6a9801bfd907c942248034406becfff1
+      OVERLAY_TREE: 33270ce75842d45d568f1f7ca5fd8c603afbc49c
       ORCA_CI_DISPATCH_BASE: da64ed781519ad47ff84003c26dfa875c1813ae8
     steps:
       - uses: actions/checkout@v6
@@ -93,6 +97,34 @@ jobs:
           test "$(git write-tree)" = "$SOURCE_TREE"
           test "$(git rev-parse "HEAD:$TEST_FILE")" = 9ea6e4cc22f194110ae7915e96ac9bb1103241f8
           test "$(git rev-parse HEAD:config/vitest.config.ts)" = 43cce882766d613f5748d13a03e21cfc9b9aa4ab
+      - name: Apply reviewed test-only patch once
+        shell: bash
+        env:
+          PATCH_BASE64: 'LS0tIGEvc3JjL21haW4vZGFlbW9uL2RhZW1vbi1pbml0LXByb3ZpZGVyLWluc3RhbGxhdGlvbi50ZXN0LnRzCisrKyBiL3NyYy9tYWluL2RhZW1vbi9kYWVtb24taW5pdC1wcm92aWRlci1pbnN0YWxsYXRpb24udGVzdC50cwpAQCAtMSw0ICsxLDYgQEAKK2ltcG9ydCB7IGNyZWF0ZUhhc2ggfSBmcm9tICdub2RlOmNyeXB0bycKIGltcG9ydCB0eXBlICogYXMgRnNQcm9taXNlcyBmcm9tICdub2RlOmZzL3Byb21pc2VzJworaW1wb3J0IHsgam9pbiB9IGZyb20gJ25vZGU6cGF0aCcKIGltcG9ydCB7IGFmdGVyRWFjaCwgYmVmb3JlRWFjaCwgZGVzY3JpYmUsIGV4cGVjdCwgaXQsIHZpIH0gZnJvbSAndml0ZXN0JwogCiBjb25zdCB7CkBAIC03LDcgKzksNiBAQAogICB0cmFja0RhZW1vbkFkb3B0ZWRNb2NrLAogICBwcm9iZVNvY2tldEV4aXN0c01vY2ssCiAgIHJlYWRGaWxlU3luY01vY2ssCi0gIHVubGlua1N5bmNNb2NrLAogICBjaGVja0RhZW1vbkhlYWx0aE1vY2ssCiAgIHBhcnNlRGFlbW9uUGlkRmlsZU1vY2ssCiAgIHNwYXduZXJJbnN0YW5jZXMsCkBAIC0zMSwxMCArMzIsMjEgQEAKICAgKGF3YWl0IGltcG9ydCgnLi9wcm92aWRlcnMvbGlmZWN5Y2xlL3Rlc3RpbmcvZGFlbW9uLWluaXQtdGVzdC1oYXJuZXNzJykpLmNyZWF0ZURhZW1vbkluaXRNb2NrcygpCiApCiAKLWNvbnN0IHsgcmVhZEZpbGVNb2NrIH0gPSB2aS5ob2lzdGVkKCgpID0+ICh7IHJlYWRGaWxlTW9jazogdmkuZm4oKSB9KSkKK2NvbnN0IHsgcmVhZEZpbGVNb2NrLCByZWFkZGlyTW9jaywgYWNjZXNzTW9jaywgdW5saW5rTW9jaywgZGlyZWN0b3J5RW50cmllcywgYWNjZXNzaWJsZVNvY2tldHMgfSA9CisgIHZpLmhvaXN0ZWQoKCkgPT4gKHsKKyAgICByZWFkRmlsZU1vY2s6IHZpLmZuKCksCisgICAgcmVhZGRpck1vY2s6IHZpLmZuKCksCisgICAgYWNjZXNzTW9jazogdmkuZm4oKSwKKyAgICB1bmxpbmtNb2NrOiB2aS5mbigpLAorICAgIGRpcmVjdG9yeUVudHJpZXM6IG5ldyBNYXA8c3RyaW5nLCBzdHJpbmdbXT4oKSwKKyAgICBhY2Nlc3NpYmxlU29ja2V0czogbmV3IFNldDxzdHJpbmc+KCkKKyAgfSkpCiB2aS5tb2NrKCdub2RlOmZzL3Byb21pc2VzJywgYXN5bmMgKGltcG9ydE9yaWdpbmFsKSA9PiAoewogICAuLi4oYXdhaXQgaW1wb3J0T3JpZ2luYWw8dHlwZW9mIEZzUHJvbWlzZXM+KCkpLAotICByZWFkRmlsZTogcmVhZEZpbGVNb2NrCisgIHJlYWRGaWxlOiByZWFkRmlsZU1vY2ssCisgIHJlYWRkaXI6IHJlYWRkaXJNb2NrLAorICBhY2Nlc3M6IGFjY2Vzc01vY2ssCisgIHVubGluazogdW5saW5rTW9jawogfSkpCiAKIHZpLm1vY2soJ2ZzJywgKCkgPT4gbW9kdWxlRmFjdG9yaWVzLmZzKCkpCkBAIC02MywyMiArNzUsNjAgQEAKIHZpLm1vY2soJy4uL2lwYy9wdHkvcHJvdmlkZXIvcmVnaXN0cnknLCAoKSA9PiBtb2R1bGVGYWN0b3JpZXMucHR5UHJvdmlkZXJSZWdpc3RyeSgpKQogdmkubW9jaygnLi4vaXBjL3B0eS9wcm92aWRlci9saXN0ZW5lci1saWZlY3ljbGUnLCAoKSA9PiBtb2R1bGVGYWN0b3JpZXMucHR5TGlzdGVuZXJMaWZlY3ljbGUoKSkKIAorY29uc3QgcnVudGltZURpciA9IGpvaW4oJy9mYWtlL3VzZXJEYXRhJywgJ2RhZW1vbicpCitjb25zdCByZWxvY2F0ZWRTb2NrZXREaXIgPSBwcm9jZXNzLmdldHVpZAorICA/IGAvdG1wLy5vcmNhLWRhZW1vbi0ke3Byb2Nlc3MuZ2V0dWlkKCl9LyR7Y3JlYXRlSGFzaCgnc2hhMjU2JykudXBkYXRlKHJ1bnRpbWVEaXIpLmRpZ2VzdCgnaGV4Jykuc2xpY2UoMCwgMTIpfWAKKyAgOiBudWxsCisKK2Z1bmN0aW9uIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpOiB2b2lkIHsKKyAgZGlyZWN0b3J5RW50cmllcy5zZXQocnVudGltZURpciwgWydkYWVtb24tdjkuc29jaycsICdkYWVtb24tdjkucGlkJywgJ2RhZW1vbi12OS50b2tlbiddKQorfQorCiBkZXNjcmliZSgnZGFlbW9uLWluaXQ6IHJ1blJlc3RhcnREYWVtb24gKDctc3RlcCBzZXF1ZW5jZSknLCAoKSA9PiB7CiAgIGJlZm9yZUVhY2goKCkgPT4gewogICAgIHJlYWRGaWxlTW9jawogICAgICAgLm1vY2tSZXNldCgpCiAgICAgICAubW9ja1JlamVjdGVkVmFsdWUoT2JqZWN0LmFzc2lnbihuZXcgRXJyb3IoJ21pc3NpbmcnKSwgeyBjb2RlOiAnRU5PRU5UJyB9KSkKKyAgICBkaXJlY3RvcnlFbnRyaWVzLmNsZWFyKCkKKyAgICBkaXJlY3RvcnlFbnRyaWVzLnNldChydW50aW1lRGlyLCBbXSkKKyAgICBpZiAocmVsb2NhdGVkU29ja2V0RGlyICE9PSBudWxsKSB7CisgICAgICBkaXJlY3RvcnlFbnRyaWVzLnNldChyZWxvY2F0ZWRTb2NrZXREaXIsIFtdKQorICAgIH0KKyAgICByZWFkZGlyTW9jay5tb2NrUmVzZXQoKS5tb2NrSW1wbGVtZW50YXRpb24oYXN5bmMgKHBhdGg6IHN0cmluZykgPT4geworICAgICAgY29uc3QgZW50cmllcyA9IGRpcmVjdG9yeUVudHJpZXMuZ2V0KHBhdGgpCisgICAgICBpZiAoZW50cmllcyA9PT0gdW5kZWZpbmVkKSB7CisgICAgICAgIHRocm93IE9iamVjdC5hc3NpZ24obmV3IEVycm9yKCdtaXNzaW5nJyksIHsgY29kZTogJ0VOT0VOVCcgfSkKKyAgICAgIH0KKyAgICAgIHJldHVybiBbLi4uZW50cmllc10KKyAgICB9KQorICAgIGFjY2Vzc2libGVTb2NrZXRzLmNsZWFyKCkKKyAgICBhY2Nlc3NNb2NrLm1vY2tSZXNldCgpLm1vY2tJbXBsZW1lbnRhdGlvbihhc3luYyAocGF0aDogc3RyaW5nKSA9PiB7CisgICAgICBpZiAoIWFjY2Vzc2libGVTb2NrZXRzLmhhcyhwYXRoKSkgeworICAgICAgICB0aHJvdyBPYmplY3QuYXNzaWduKG5ldyBFcnJvcignbWlzc2luZycpLCB7IGNvZGU6ICdFTk9FTlQnIH0pCisgICAgICB9CisgICAgfSkKKyAgICB1bmxpbmtNb2NrLm1vY2tSZXNldCgpLm1vY2tSZXNvbHZlZFZhbHVlKHVuZGVmaW5lZCkKICAgICBpbnN0YWxsRGVmYXVsdE5ldENvbm5lY3RTdHViKCkKICAgfSkKIAogICBhZnRlckVhY2goKCkgPT4gewogICAgIHZpLmNsZWFyQWxsTW9ja3MoKQorICAgIHZpLnJlc3RvcmVBbGxNb2NrcygpCiAgIH0pCiAKICAgaXQoJ3JlLWJpbmRzIGxpc3RlbmVycyBhZnRlciB0aGUgZmlyc3QgZGFlbW9uIHByb3ZpZGVyIGlzIGluc3RhbGxlZCcsIGFzeW5jICgpID0+IHsKICAgICBjb25zdCBtb2QgPSBhd2FpdCBpbXBvcnRGcmVzaCgpCiAgICAgYXdhaXQgbW9kLmluaXREYWVtb25QdHlQcm92aWRlcigpCiAKKyAgICBpZiAocHJvY2Vzcy5wbGF0Zm9ybSAhPT0gJ3dpbjMyJykgeworICAgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgICAgaWYgKHJlbG9jYXRlZFNvY2tldERpciAhPT0gbnVsbCkgeworICAgICAgICBleHBlY3QocmVhZGRpck1vY2spLnRvSGF2ZUJlZW5DYWxsZWRXaXRoKHJlbG9jYXRlZFNvY2tldERpcikKKyAgICAgIH0KKyAgICAgIGV4cGVjdChhY2Nlc3NNb2NrKS5ub3QudG9IYXZlQmVlbkNhbGxlZCgpCisgICAgICBleHBlY3QocmVhZEZpbGVNb2NrKS5ub3QudG9IYXZlQmVlbkNhbGxlZCgpCisgICAgICBleHBlY3QodW5saW5rTW9jaykubm90LnRvSGF2ZUJlZW5DYWxsZWQoKQorICAgIH0KICAgICBleHBlY3Qoc2V0TG9jYWxQdHlQcm92aWRlck1vY2spLnRvSGF2ZUJlZW5DYWxsZWRUaW1lcygxKQogICAgIGV4cGVjdChyZWJpbmRMb2NhbFByb3ZpZGVyTGlzdGVuZXJzTW9jaykudG9IYXZlQmVlbkNhbGxlZFRpbWVzKDEpCiAgICAgZXhwZWN0KHJlYmluZExvY2FsUHJvdmlkZXJMaXN0ZW5lcnNNb2NrLm1vY2suaW52b2NhdGlvbkNhbGxPcmRlclswXSkudG9CZUdyZWF0ZXJUaGFuKApAQCAtMTkzLDcgKzI0MywxMCBAQAogICB9KQogCiAgIGl0KCdkaXNjb25uZWN0cyB1bmluc3RhbGxlZCBhZGFwdGVyIGxlYXNlcyB3aGVuIHN0YXJ0dXAgYWJvcnRzIGR1cmluZyBsZWdhY3kgZGlzY292ZXJ5JywgYXN5bmMgKCkgPT4gewotICAgIGNvbnN0IG1vZCA9IGF3YWl0IGltcG9ydEZyZXNoKCkKKyAgICB2aS5zcHlPbihwcm9jZXNzLCAncGxhdGZvcm0nLCAnZ2V0JykubW9ja1JldHVyblZhbHVlKCdsaW51eCcpCisgICAgY29uc3QgbW9kID0gYXdhaXQgaW1wb3J0RnJlc2goKQorICAgIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpCisgICAgYWNjZXNzaWJsZVNvY2tldHMuYWRkKCcvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnNvY2snKQogICAgIHByb2JlU29ja2V0RXhpc3RzTW9jay5tb2NrSW1wbGVtZW50YXRpb24oKHA/OiBzdHJpbmcpID0+IHA/LmVuZHNXaXRoKCdkYWVtb24tdjkuc29jaycpID8/IGZhbHNlKQogICAgIG1vY2tPbmx5RGFlbW9uU29ja2V0QWxpdmUoJ2RhZW1vbi12OS5zb2NrJykKICAgICBsZXQgcmVzb2x2ZURpc2NvdmVyeSE6IChzZXNzaW9uczogeyBzZXNzaW9uSWQ6IHN0cmluZyB9W10pID0+IHZvaWQKQEAgLTIwNyw5ICsyNjAsMTMgQEAKICAgICBhd2FpdCB2aS53YWl0Rm9yKCgpID0+IHsKICAgICAgIGV4cGVjdChhZGFwdGVySW5zdGFuY2VzLnNvbWUoKGluc3RhbmNlKSA9PiBpbnN0YW5jZS5wcm90b2NvbFZlcnNpb24gPT09IDkpKS50b0JlKHRydWUpCiAgICAgICBleHBlY3QoCi0gICAgICAgIGFkYXB0ZXJJbnN0YW5jZXMuc29tZSgoaW5zdGFuY2UpID0+IGluc3RhbmNlLmxpc3RQcm9jZXNzZXMubW9jay5jYWxscy5sZW5ndGggPiAwKQorICAgICAgICBhZGFwdGVySW5zdGFuY2VzLnNvbWUoCisgICAgICAgICAgKGluc3RhbmNlKSA9PiBpbnN0YW5jZS5wcm90b2NvbFZlcnNpb24gPT09IDkgJiYgaW5zdGFuY2UubGlzdFByb2Nlc3Nlcy5tb2NrLmNhbGxzLmxlbmd0aCA+IDAKKyAgICAgICAgKQogICAgICAgKS50b0JlKHRydWUpCiAgICAgfSkKKyAgICBleHBlY3QocmVhZGRpck1vY2spLnRvSGF2ZUJlZW5DYWxsZWRXaXRoKHJ1bnRpbWVEaXIpCisgICAgZXhwZWN0KGFjY2Vzc01vY2subW9jay5jYWxscykudG9FcXVhbChbWycvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnNvY2snXV0pCiAgICAgYWJvcnRDb250cm9sbGVyLmFib3J0KCkKICAgICByZXNvbHZlRGlzY292ZXJ5KFtdKQogICAgIGF3YWl0IHN0YXJ0ZWQKQEAgLTIyMiw3ICsyNzksMTAgQEAKICAgfSkKIAogICBpdCgncmV0YWlucyBldmVyeSBhZGFwdGVyIGNsZWFudXAgZmFpbHVyZSB3aGVuIGxlZ2FjeSByb3V0ZXIgc2V0dXAgYWJvcnRzJywgYXN5bmMgKCkgPT4gewotICAgIGNvbnN0IG1vZCA9IGF3YWl0IGltcG9ydEZyZXNoKCkKKyAgICB2aS5zcHlPbihwcm9jZXNzLCAncGxhdGZvcm0nLCAnZ2V0JykubW9ja1JldHVyblZhbHVlKCdsaW51eCcpCisgICAgY29uc3QgbW9kID0gYXdhaXQgaW1wb3J0RnJlc2goKQorICAgIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpCisgICAgYWNjZXNzaWJsZVNvY2tldHMuYWRkKCcvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnNvY2snKQogICAgIHByb2JlU29ja2V0RXhpc3RzTW9jay5tb2NrSW1wbGVtZW50YXRpb24oCiAgICAgICAocGF0aD86IHN0cmluZykgPT4gcGF0aD8uZW5kc1dpdGgoJ2RhZW1vbi12OS5zb2NrJykgPz8gZmFsc2UKICAgICApCkBAIC0yMzQsNiArMjk0LDEwIEBACiAgICAgZGlzY29ubmVjdE9ubHlFcnJvcnMucHVzaChjdXJyZW50Q2xlYW51cEVycm9yLCBsZWdhY3lDbGVhbnVwRXJyb3IpCiAKICAgICBjb25zdCBlcnJvciA9IGF3YWl0IG1vZC5pbml0RGFlbW9uUHR5UHJvdmlkZXIoKS5jYXRjaCgoY2F1Z2h0OiB1bmtub3duKSA9PiBjYXVnaHQpCisgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgIGV4cGVjdChhY2Nlc3NNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW1snL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5zb2NrJ11dKQorICAgIGV4cGVjdChhZGFwdGVySW5zdGFuY2VzKS50b0hhdmVMZW5ndGgoMikKKyAgICBleHBlY3QoYWRhcHRlckluc3RhbmNlc1sxXS5wcm90b2NvbFZlcnNpb24pLnRvQmUoOSkKICAgICBleHBlY3QoZXJyb3IpLnRvQmVJbnN0YW5jZU9mKEFnZ3JlZ2F0ZUVycm9yKQogICAgIGNvbnN0IHRvcExldmVsRXJyb3JzID0gKGVycm9yIGFzIEFnZ3JlZ2F0ZUVycm9yKS5lcnJvcnMKICAgICBleHBlY3QodG9wTGV2ZWxFcnJvcnNbMF0pLnRvQmUoZGlzY292ZXJ5RXJyb3IpCkBAIC0zNjAsNyArNDI0LDkgQEAKICAgfSkKIAogICBpdCgna2VlcHMgbGVnYWN5IGRhZW1vbiBwaWQvdG9rZW4gZmlsZXMgd2hlbiB0aGUgcHJvYmUgZmFpbHMgYnV0IHRoZSBwaWQtZmlsZSBwcm9jZXNzIGlzIGFsaXZlJywgYXN5bmMgKCkgPT4gewotICAgIGNvbnN0IG1vZCA9IGF3YWl0IGltcG9ydEZyZXNoKCkKKyAgICB2aS5zcHlPbihwcm9jZXNzLCAncGxhdGZvcm0nLCAnZ2V0JykubW9ja1JldHVyblZhbHVlKCdsaW51eCcpCisgICAgY29uc3QgbW9kID0gYXdhaXQgaW1wb3J0RnJlc2goKQorICAgIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpCiAgICAgcmVhZEZpbGVTeW5jTW9jay5tb2NrUmV0dXJuVmFsdWUoJ3sicGlkIjoxMjN9JykKICAgICByZWFkRmlsZU1vY2subW9ja1Jlc29sdmVkVmFsdWUoJ3sicGlkIjoxMjN9JykKICAgICBwYXJzZURhZW1vblBpZEZpbGVNb2NrLm1vY2tSZXR1cm5WYWx1ZSh7CkBAIC0zNzAsMTQgKzQzNiwxNyBAQAogCiAgICAgYXdhaXQgbW9kLmluaXREYWVtb25QdHlQcm92aWRlcigpCiAKLSAgICBjb25zdCBsZWdhY3lVbmxpbmtzID0gdW5saW5rU3luY01vY2subW9jay5jYWxscy5maWx0ZXIoCi0gICAgICAoW3BdKSA9PiB0eXBlb2YgcCA9PT0gJ3N0cmluZycgJiYgKHAuaW5jbHVkZXMoJy50b2tlbicpIHx8IHAuaW5jbHVkZXMoJy5waWQnKSkKLSAgICApCi0gICAgZXhwZWN0KGxlZ2FjeVVubGlua3MpLnRvRXF1YWwoW10pCisgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgIGV4cGVjdChhY2Nlc3NNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW1snL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5zb2NrJ11dKQorICAgIGV4cGVjdChyZWFkRmlsZU1vY2subW9jay5jYWxscykudG9FcXVhbChbWycvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnBpZCcsICd1dGY4J11dKQorICAgIGV4cGVjdChwYXJzZURhZW1vblBpZEZpbGVNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aCgneyJwaWQiOjEyM30nKQorICAgIGV4cGVjdCh1bmxpbmtNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW10pCiAgIH0pCiAKICAgaXQoJ2NsZWFucyB1cCBsZWdhY3kgZGFlbW9uIHBpZC90b2tlbiBmaWxlcyB3aGVuIHRoZSBwcm9iZSBmYWlscyBhbmQgdGhlIHByb2Nlc3MgaXMgZ29uZScsIGFzeW5jICgpID0+IHsKLSAgICBjb25zdCBtb2QgPSBhd2FpdCBpbXBvcnRGcmVzaCgpCisgICAgdmkuc3B5T24ocHJvY2VzcywgJ3BsYXRmb3JtJywgJ2dldCcpLm1vY2tSZXR1cm5WYWx1ZSgnbGludXgnKQorICAgIGNvbnN0IG1vZCA9IGF3YWl0IGltcG9ydEZyZXNoKCkKKyAgICBsaXN0TGVnYWN5VjlBcnRpZmFjdHMoKQogICAgIHJlYWRGaWxlU3luY01vY2subW9ja1JldHVyblZhbHVlKCd7InBpZCI6MTIzfScpCiAgICAgcmVhZEZpbGVNb2NrLm1vY2tSZXNvbHZlZFZhbHVlKCd7InBpZCI6MTIzfScpCiAgICAgLy8gSW5qZWN0IEVTUkNIIGluc3RlYWQgb2YgZGVwZW5kaW5nIG9uIGFuIHVuYWxsb2NhdGVkIHJlYWwgUElELgpAQCAtMzkyLDkgKzQ2MSw0NiBAQAogICAgICAga2lsbFNweS5tb2NrUmVzdG9yZSgpCiAgICAgfQogCi0gICAgY29uc3QgdG9rZW5VbmxpbmtzID0gdW5saW5rU3luY01vY2subW9jay5jYWxscy5maWx0ZXIoCi0gICAgICAoW3BdKSA9PiB0eXBlb2YgcCA9PT0gJ3N0cmluZycgJiYgcC5pbmNsdWRlcygnLnRva2VuJykKLSAgICApCi0gICAgZXhwZWN0KHRva2VuVW5saW5rcy5sZW5ndGgpLnRvQmVHcmVhdGVyVGhhbigwKQorICAgIGV4cGVjdChyZWFkZGlyTW9jaykudG9IYXZlQmVlbkNhbGxlZFdpdGgocnVudGltZURpcikKKyAgICBleHBlY3QoYWNjZXNzTW9jay5tb2NrLmNhbGxzKS50b0VxdWFsKFtbJy9mYWtlL2RhZW1vbi9kYWVtb24tdjkuc29jayddXSkKKyAgICBleHBlY3QocmVhZEZpbGVNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW1snL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5waWQnLCAndXRmOCddXSkKKyAgICBleHBlY3QocGFyc2VEYWVtb25QaWRGaWxlTW9jaykudG9IYXZlQmVlbkNhbGxlZFdpdGgoJ3sicGlkIjoxMjN9JykKKyAgICBleHBlY3QodW5saW5rTW9jay5tb2NrLmNhbGxzKS50b0VxdWFsKFsKKyAgICAgIFsnL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5waWQnXSwKKyAgICAgIFsnL2Zha2UvZGFlbW9uL2RhZW1vbi12OS50b2tlbiddCisgICAgXSkKKyAgfSkKKworICBpdCgnc2tpcHMgbGVnYWN5IGVuZHBvaW50IHByb2JlcyB3aGVuIHRoZSBydW50aW1lIGRpcmVjdG9yeSBpcyBtaXNzaW5nJywgYXN5bmMgKCkgPT4geworICAgIHZpLnNweU9uKHByb2Nlc3MsICdwbGF0Zm9ybScsICdnZXQnKS5tb2NrUmV0dXJuVmFsdWUoJ2xpbnV4JykKKyAgICBjb25zdCBtb2QgPSBhd2FpdCBpbXBvcnRGcmVzaCgpCisgICAgZGlyZWN0b3J5RW50cmllcy5kZWxldGUocnVudGltZURpcikKKworICAgIGF3YWl0IG1vZC5pbml0RGFlbW9uUHR5UHJvdmlkZXIoKQorCisgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgIGlmIChyZWxvY2F0ZWRTb2NrZXREaXIgIT09IG51bGwpIHsKKyAgICAgIGV4cGVjdChyZWFkZGlyTW9jaykubm90LnRvSGF2ZUJlZW5DYWxsZWRXaXRoKHJlbG9jYXRlZFNvY2tldERpcikKKyAgICB9CisgICAgZXhwZWN0KGFjY2Vzc01vY2spLm5vdC50b0hhdmVCZWVuQ2FsbGVkKCkKKyAgICBleHBlY3QocmVhZEZpbGVNb2NrKS5ub3QudG9IYXZlQmVlbkNhbGxlZCgpCisgICAgZXhwZWN0KHVubGlua01vY2spLm5vdC50b0hhdmVCZWVuQ2FsbGVkKCkKKyAgICBleHBlY3QoYWRhcHRlckluc3RhbmNlcykudG9IYXZlTGVuZ3RoKDEpCisgICAgZXhwZWN0KHNldExvY2FsUHR5UHJvdmlkZXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChhZGFwdGVySW5zdGFuY2VzWzBdKQorICB9KQorCisgIGl0KCdrZWVwcyBsZWdhY3kgcmVjb3JkcyB3aGVuIHRoZSBwaWQgZmlsZSBjYW5ub3QgYmUgcmVhZCcsIGFzeW5jICgpID0+IHsKKyAgICB2aS5zcHlPbihwcm9jZXNzLCAncGxhdGZvcm0nLCAnZ2V0JykubW9ja1JldHVyblZhbHVlKCdsaW51eCcpCisgICAgY29uc3QgbW9kID0gYXdhaXQgaW1wb3J0RnJlc2goKQorICAgIGxpc3RMZWdhY3lWOUFydGlmYWN0cygpCisgICAgcmVhZEZpbGVNb2NrLm1vY2tSZWplY3RlZFZhbHVlKE9iamVjdC5hc3NpZ24obmV3IEVycm9yKCdkZW5pZWQnKSwgeyBjb2RlOiAnRUFDQ0VTJyB9KSkKKworICAgIGF3YWl0IG1vZC5pbml0RGFlbW9uUHR5UHJvdmlkZXIoKQorCisgICAgZXhwZWN0KHJlYWRkaXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChydW50aW1lRGlyKQorICAgIGV4cGVjdChhY2Nlc3NNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW1snL2Zha2UvZGFlbW9uL2RhZW1vbi12OS5zb2NrJ11dKQorICAgIGV4cGVjdChyZWFkRmlsZU1vY2subW9jay5jYWxscykudG9FcXVhbChbWycvZmFrZS9kYWVtb24vZGFlbW9uLXY5LnBpZCcsICd1dGY4J11dKQorICAgIGV4cGVjdCh1bmxpbmtNb2NrLm1vY2suY2FsbHMpLnRvRXF1YWwoW10pCisgICAgZXhwZWN0KHNldExvY2FsUHR5UHJvdmlkZXJNb2NrKS50b0hhdmVCZWVuQ2FsbGVkV2l0aChhZGFwdGVySW5zdGFuY2VzWzBdKQogICB9KQogfSkK'
+        run: |
+          set -euo pipefail
+          test -n "${EVIDENCE:-}"
+          test -d "$EVIDENCE"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git write-tree)" = "$SOURCE_TREE"
+          git diff --exit-code HEAD
+          test "$(git hash-object "$TEST_FILE")" = 9ea6e4cc22f194110ae7915e96ac9bb1103241f8
+          printf '%s' "$PATCH_BASE64" | base64 --decode > "$EVIDENCE/reviewed-test.patch"
+          printf '%s  %s\n' "$PATCH_SHA256" "$EVIDENCE/reviewed-test.patch" | sha256sum --check
+          git apply --check --index "$EVIDENCE/reviewed-test.patch"
+          git apply --index "$EVIDENCE/reviewed-test.patch"
+          test "$(git diff --cached --name-only HEAD)" = "$TEST_FILE"
+          test "$(git rev-parse ":$TEST_FILE")" = "$TEST_BLOB"
+          test "$(git hash-object "$TEST_FILE")" = "$TEST_BLOB"
+          printf '%s  %s\n' "$TEST_SHA256" "$TEST_FILE" | sha256sum --check
+          test "$(git write-tree)" = "$OVERLAY_TREE"
+          git diff --exit-code
+          git diff --cached --binary HEAD > "$EVIDENCE/applied-tracked.patch"
+          {
+            printf 'source=%s\nsource_tree=%s\npost_apply_tree=%s\ntest_blob=%s\n' "$SOURCE_SHA" "$SOURCE_TREE" "$OVERLAY_TREE" "$TEST_BLOB"
+            git diff --cached --name-status HEAD
+            sha256sum "$EVIDENCE/reviewed-test.patch" "$EVIDENCE/applied-tracked.patch" "$TEST_FILE"
+          } | tee "$EVIDENCE/patch-identity.txt"
       - name: Record full unit discovery
         continue-on-error: true
         run: >-
@@ -132,12 +164,54 @@ jobs:
           set -euo pipefail
           test -n "${EVIDENCE:-}"
           test -d "$EVIDENCE"
-          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git write-tree)" = "$SOURCE_TREE"
           if [ -d ci-shards ]; then cp -R ci-shards "$EVIDENCE/ci-shards"; fi
           git status --porcelain > "$EVIDENCE/post-status.txt"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          test "$(git write-tree)" = "$OVERLAY_TREE"
+          test "$(git diff --cached --name-only HEAD)" = "$TEST_FILE"
+          test "$(git rev-parse ":$TEST_FILE")" = "$TEST_BLOB"
+          test "$(git hash-object "$TEST_FILE")" = "$TEST_BLOB"
+          printf '%s  %s\n' "$TEST_SHA256" "$TEST_FILE" | sha256sum --check
           git diff --exit-code
-          node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("ci-shards/unit-phases.json","utf8"));const t=JSON.parse(fs.readFileSync("ci-shards/unit-timings.json","utf8"));const f=p.files.filter((x)=>x.file===process.argv[1]);if(p.files.length!==1||f.length!==1)process.exit(3);console.log("project="+f[0].project+" state="+t.results[process.argv[1]]+" node="+p.nodeVersion+" bun="+p.bunVersion+" vitest="+p.vitestVersion)' "$TEST_FILE" | tee "$EVIDENCE/executed-project.txt"
+          git diff --cached --binary HEAD > "$EVIDENCE/post-tracked.patch"
+          cmp "$EVIDENCE/applied-tracked.patch" "$EVIDENCE/post-tracked.patch"
+          {
+            printf 'source=%s\nsource_tree=%s\npost_execution_tree=%s\ntest_blob=%s\n' "$SOURCE_SHA" "$SOURCE_TREE" "$OVERLAY_TREE" "$TEST_BLOB"
+            sha256sum "$EVIDENCE/post-tracked.patch" "$TEST_FILE"
+          } | tee "$EVIDENCE/post-identity.txt"
+          node - "$TEST_FILE" <<'NODE' | tee "$EVIDENCE/executed-project.txt"
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const evidence = process.env.EVIDENCE
+          const file = process.argv[2]
+          const p = JSON.parse(fs.readFileSync('ci-shards/unit-phases.json', 'utf8'))
+          const t = JSON.parse(fs.readFileSync('ci-shards/unit-timings.json', 'utf8'))
+          const output = fs.readFileSync(path.join(evidence, 'test-output.txt'), 'utf8')
+            .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+          const summaries = output.split(/\r?\n/).map((line) => line.trim())
+            .filter((line) => /^Tests\s+/.test(line))
+          const counts = summaries.length === 1 ? /^Tests\s+(\d+) passed \((\d+)\)$/.exec(summaries[0]) : null
+          const files = p.files.filter((entry) => entry.file === file)
+          const exitCode = fs.readFileSync(path.join(evidence, 'test-exit-code.txt'), 'utf8').trim()
+          const report = {
+            source: p.sourceSha, filesSeen: p.filesSeen, filesOmitted: p.filesOmitted,
+            project: files[0]?.project, state: t.results[file], status: t.status,
+            tests: summaries, passedCases: counts ? Number(counts[1]) : null,
+            totalCases: counts ? Number(counts[2]) : null, expectedCases: 18, exitCode,
+            node: p.nodeVersion, bun: p.bunVersion, vitest: p.vitestVersion
+          }
+          fs.writeFileSync(path.join(evidence, 'test-acceptance.json'), JSON.stringify(report, null, 2) + '\n')
+          console.log(JSON.stringify(report))
+          if (p.sourceSha !== process.env.SOURCE_SHA || t.sourceSha !== process.env.SOURCE_SHA ||
+              p.filesSeen !== 1 || p.filesOmitted !== 0 || p.files.length !== 1 || files.length !== 1 ||
+              files[0]?.project !== 'bun' || Object.keys(t.results).length !== 1 ||
+              t.results[file] !== 'passed' || p.status !== 'passed' || t.status !== 'passed' ||
+              p.unhandledErrors !== 0 || t.unhandledErrors !== 0 || exitCode !== '0' ||
+              !counts || Number(counts[1]) !== 18 || Number(counts[2]) !== 18) {
+            process.exitCode = 1
+          }
+          NODE
       - name: Probe fs readdir behaviour in the runtimes
         if: always() && steps.focused.outcome != 'skipped'
         shell: bash
