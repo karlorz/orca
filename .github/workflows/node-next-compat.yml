@@ -1,5 +1,5 @@
-name: Restart deadline exact-source diagnostic
-run-name: "Restart deadline B/W shard replay | workflow ${{ github.workflow_sha }}"
+name: Daemon-init exact-source diagnostic
+run-name: "Daemon-init B single file | workflow ${{ github.workflow_sha }}"
 
 on:
   workflow_dispatch:
@@ -8,12 +8,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: restart-deadline-${{ github.run_id }}
+  group: daemon-init-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
   focused:
-    name: restart deadline ${{ matrix.label }} once
+    name: daemon-init ${{ matrix.label }} once
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
@@ -23,18 +23,10 @@ jobs:
           - label: B
             source: 'da64ed781519ad47ff84003c26dfa875c1813ae8'
             tree: '0286ecf7b0ce7d83263bd4ea14e6310fd79e46cc'
-            shard: '2/24'
-            shard_files_sha256: 'abf1e773c4f32985c34e4da6127a7dc49fe3e3ad754e29c40fce0eb18aea4077'
-          - label: W
-            source: 'f2919b4a7e956ea00db6f743548ed9fc796295a1'
-            tree: '62db51638e9bcccec1125d6425d7fc857dbd9ca2'
-            shard: '17/24'
-            shard_files_sha256: '7cb630518d253d933827926267e87234a278df5afb308677d187e5be5aacd827'
     env:
       SOURCE_SHA: ${{ matrix.source }}
       SOURCE_TREE: ${{ matrix.tree }}
-      SHARD: ${{ matrix.shard }}
-      SHARD_FILES_SHA256: ${{ matrix.shard_files_sha256 }}
+      TEST_FILE: src/main/daemon/daemon-init-provider-installation.test.ts
       ORCA_CI_DISPATCH_BASE: da64ed781519ad47ff84003c26dfa875c1813ae8
     steps:
       - uses: actions/checkout@v6
@@ -62,7 +54,7 @@ jobs:
           test "$(node -p 'require("./package.json").packageManager.split("+")[0]')" = pnpm@12.18.0
           test "$(cat config/.bun-version)" = 1.4.4
           {
-            printf 'source=%s\nsource_tree=%s\nshard=%s\nworkflow=%s\nworkflow_ref=%s\nrun=%s\nattempt=%s\nimage=%s %s\n' "$SOURCE_SHA" "$SOURCE_TREE" "$SHARD" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${ImageOS:-}" "${ImageVersion:-}"
+            printf 'source=%s\nsource_tree=%s\ntest_file=%s\nworkflow=%s\nworkflow_ref=%s\nrun=%s\nattempt=%s\nimage=%s %s\n' "$SOURCE_SHA" "$SOURCE_TREE" "$TEST_FILE" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${ImageOS:-}" "${ImageVersion:-}"
             sha256sum package.json pnpm-lock.yaml config/.bun-version
             uname -a
           } | tee "$EVIDENCE/identity.txt"
@@ -99,7 +91,7 @@ jobs:
           { node --version; pnpm --version; bun --version; } | tee "$EVIDENCE/runtimes.txt"
           git diff --exit-code HEAD
           test "$(git write-tree)" = "$SOURCE_TREE"
-          test "$(git rev-parse HEAD:src/main/native-chat/agent-session-wire/recovery/structured-agent-session-restart-resume-deadline.test.ts)" = a84aa042f28c85be2bd1560079d8ac4568e65b40
+          test "$(git rev-parse "HEAD:$TEST_FILE")" = 9ea6e4cc22f194110ae7915e96ac9bb1103241f8
           test "$(git rev-parse HEAD:config/vitest.config.ts)" = 43cce882766d613f5748d13a03e21cfc9b9aa4ab
       - name: Record full unit discovery
         continue-on-error: true
@@ -108,7 +100,7 @@ jobs:
           import { discoverUnitFiles } from "./config/scripts/ci/unit-selection/dependency-graph/ci-unit-files.mjs";
           import { writeAssignment } from "./config/scripts/ci/sharding/ci-shard-assignment.mjs";
           writeAssignment("ci-shards/unit-discovery.json", { files: discoverUnitFiles() });'
-      - name: Execute original baseline shard command once
+      - name: Execute baseline Vitest command on the one file once
         id: focused
         shell: bash
         env:
@@ -125,8 +117,8 @@ jobs:
           export ORCA_SHARD_SOURCE_SHA
           set +e
           node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts \
-            --shard="$SHARD" \
             --maxWorkers=4 \
+            "$TEST_FILE" \
             2>&1 | tee "$EVIDENCE/test-output.txt"
           statuses=("${PIPESTATUS[@]}")
           result=${statuses[0]}
@@ -145,14 +137,25 @@ jobs:
           if [ -d ci-shards ]; then cp -R ci-shards "$EVIDENCE/ci-shards"; fi
           git status --porcelain > "$EVIDENCE/post-status.txt"
           git diff --exit-code
-          actual="$(node -e 'const fs=require("fs"),c=require("crypto");const a=JSON.parse(fs.readFileSync("ci-shards/unit-assignment.json","utf8"));const [i,n]=process.argv[1].split("/").map(Number);if(a.selectedShard!==i||a.shards.length!==n||a.sourceSha!==process.argv[2])process.exit(3);const f=a.shards[i-1].files;console.log(f.length+" "+c.createHash("sha256").update(f.map((x)=>x+"\n").join("")).digest("hex"))' "$SHARD" "$SOURCE_SHA")"
-          printf 'shard_files_and_sha256=%s\n' "$actual" | tee "$EVIDENCE/shard-assignment-check.txt"
-          test "${actual#* }" = "$SHARD_FILES_SHA256"
+          node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("ci-shards/unit-phases.json","utf8"));const t=JSON.parse(fs.readFileSync("ci-shards/unit-timings.json","utf8"));const f=p.files.filter((x)=>x.file===process.argv[1]);if(p.files.length!==1||f.length!==1)process.exit(3);console.log("project="+f[0].project+" state="+t.results[process.argv[1]]+" node="+p.nodeVersion+" bun="+p.bunVersion+" vitest="+p.vitestVersion)' "$TEST_FILE" | tee "$EVIDENCE/executed-project.txt"
+      - name: Probe fs readdir behaviour in the runtimes
+        if: always() && steps.focused.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -uo pipefail
+          test -n "${EVIDENCE:-}"
+          test -d "$EVIDENCE"
+          probe='const fs=require("node:fs/promises");const rt=process.versions.bun?"bun "+process.versions.bun:"node "+process.versions.node;(async()=>{console.log(JSON.stringify({runtime:rt,platform:process.platform,arch:process.arch,uid:process.getuid&&process.getuid()}));const ns=await import("node:fs/promises");const spread={...ns};console.log("namespace",JSON.stringify({readdirType:typeof ns.readdir,spreadReaddirType:typeof spread.readdir,spreadHasReaddir:"readdir" in spread,spreadHasReadFile:"readFile" in spread,spreadHasUnlink:"unlink" in spread,spreadKeyCount:Object.keys(spread).length,namespaceKeyCount:Object.keys(ns).length,defaultReaddirType:typeof (ns.default&&ns.default.readdir)}));for(const p of ["/fake/userData/daemon","/fake/userData/daemon/x"]){try{console.log(p,"->",JSON.stringify(await fs.readdir(p)))}catch(e){console.log(p,"-> threw",JSON.stringify({name:e.name,code:e.code,errno:e.errno,syscall:e.syscall,isError:e instanceof Error,message:e.message}))}}})()'
+          {
+            node -e "$probe"; echo "node_exit=$?"
+            bun -e "$probe"; echo "bun_exit=$?"
+          } 2>&1 | tee "$EVIDENCE/fs-probe.txt"
+          exit 0
       - name: Upload exact attempt evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: restart-deadline-${{ matrix.label }}-attempt-${{ github.run_attempt }}
+          name: daemon-init-${{ matrix.label }}-attempt-${{ github.run_attempt }}
           path: ${{ env.EVIDENCE }}/
           if-no-files-found: error
           retention-days: 14
