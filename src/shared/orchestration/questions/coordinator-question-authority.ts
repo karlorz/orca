@@ -160,7 +160,9 @@ function sameSubset(left: readonly string[], right: readonly string[]): boolean 
 
 /** The subset an answer picks for one question, or null when it also carries text or files. */
 function pickedSubset(
-  answer: { optionIds: readonly string[]; other?: string; attachments?: readonly string[] } | undefined
+  answer:
+    | { optionIds: readonly string[]; other?: string; attachments?: readonly string[] }
+    | undefined
 ): string[] | null {
   if (!answer || answer.other !== undefined || (answer.attachments?.length ?? 0) > 0) {
     return null
@@ -191,9 +193,7 @@ export function coordinatorAnswersWithinGrant(
     }
     seen.add(answer.questionId)
     const picked = pickedSubset(answer)
-    const allowed = grant.allowedSubsets.filter(
-      (subset) => subset.questionId === answer.questionId
-    )
+    const allowed = grant.allowedSubsets.filter((subset) => subset.questionId === answer.questionId)
     if (picked === null || allowed.length === 0) {
       return false
     }

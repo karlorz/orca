@@ -46,9 +46,9 @@ it('uses explicit defaults for missing or undefined input objects', () => {
 })
 
 it('evaluates an explicitly absent dispatch mode as full validation', () => {
-  expect(
-    aggregateShouldRun(context('workflow_dispatch', false, undefined)).coerceString()
-  ).toBe('true')
+  expect(aggregateShouldRun(context('workflow_dispatch', false, undefined)).coerceString()).toBe(
+    'true'
+  )
   expect(
     aggregateShouldRun(
       context('workflow_dispatch', false, { generation_only: true, format_feature: true })
@@ -155,12 +155,16 @@ it('retains immutable identity, artifact scope guards and separate formatter inv
   expect(step.run).toContain('git diff --name-only -- "${outputs[@]}"')
   expect(step.run).toContain('sha256sum "${outputs[@]}"')
   expect(step.run).not.toContain('lazy-rpc-method-groups.ts')
-  const featurePaths = step.run.match(/feature_outputs=\(\n([\s\S]*?)\n\s*\)/)[1]
-    .trim().split(/\s+/)
+  const featurePaths = step.run
+    .match(/feature_outputs=\(\n([\s\S]*?)\n\s*\)/)[1]
+    .trim()
+    .split(/\s+/)
   expect(featurePaths).toHaveLength(18)
   expect(new Set(featurePaths).size).toBe(18)
-  const evaluatorPaths = step.run.match(/evaluator_outputs=\(\n([\s\S]*?)\n\s*\)/)[1]
-    .trim().split(/\s+/)
+  const evaluatorPaths = step.run
+    .match(/evaluator_outputs=\(\n([\s\S]*?)\n\s*\)/)[1]
+    .trim()
+    .split(/\s+/)
   expect(evaluatorPaths).toEqual([
     'config/scripts/workflow/pr-admission/pr-aggregate-gate-context.mjs',
     'config/scripts/workflow/pr-admission/pr-aggregate-gate-context.test.mjs'

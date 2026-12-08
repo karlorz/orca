@@ -11,10 +11,7 @@ const AllowedSubset = lazyZodSchema(() =>
   z
     .object({
       questionId: Identifier('Invalid question id', 1024),
-      optionIds: z
-        .array(Identifier('Invalid option id', 1024))
-        .min(1)
-        .max(MAX_ANSWER_OPTIONS)
+      optionIds: z.array(Identifier('Invalid option id', 1024)).min(1).max(MAX_ANSWER_OPTIONS)
     })
     .strict()
 )
@@ -43,10 +40,7 @@ export const QuestionAuthorityGrantParams = lazyZodSchema(() =>
       expectedFence: z.number().int().positive(),
       /** The digest the review card showed; a mismatch means the question changed under it. */
       questionDigest: Identifier('Invalid question digest'),
-      allowedSubsets: z
-        .array(AllowedSubset)
-        .min(1)
-        .max(COORDINATOR_QUESTION_GRANT_MAX_QUESTIONS),
+      allowedSubsets: z.array(AllowedSubset).min(1).max(COORDINATOR_QUESTION_GRANT_MAX_QUESTIONS),
       /** Shorter than the default maximum, never longer. */
       ttlMs: OptionalPositiveInt
     })

@@ -47,7 +47,10 @@ function ownerPerson(context: RpcContext): void {
 }
 
 /** What the person's own transport proved, written with the seal; never read from the request. */
-function ownerEvidenceOf(context: RpcContext, reviewedDigest: string): CoordinatorQuestionOwnerEvidence {
+function ownerEvidenceOf(
+  context: RpcContext,
+  reviewedDigest: string
+): CoordinatorQuestionOwnerEvidence {
   return {
     surface:
       context.caller?.kind === 'desktop'
@@ -80,12 +83,7 @@ const REVIEW = defineMethod({
     }
     const review = coordinatorQuestionReview(item.body)
     const fence = readAgentSessionRecordStore()?.getRecord(params.sessionId)?.currentFence ?? null
-    const grant = readLiveQuestionGrantForItem(
-      record,
-      params.sessionId,
-      params.itemId,
-      Date.now()
-    )
+    const grant = readLiveQuestionGrantForItem(record, params.sessionId, params.itemId, Date.now())
     return {
       itemId: params.itemId,
       revision: item.revision,

@@ -20,7 +20,10 @@ import {
 import type { OrchestrationEntryCaller } from '../addressing/orchestration-caller-identity'
 import type { CoordinatorQuestionGrantRow } from './question-authority-store'
 import { admitQuestionGrantUse, readQuestionGrant } from './question-authority-store'
-import { assertCoordinatorQuestionTarget, assertCoordinatorSession } from './question-authority-access'
+import {
+  assertCoordinatorQuestionTarget,
+  assertCoordinatorSession
+} from './question-authority-access'
 import { readQuestionItem, requireQuestionGrant } from './question-authority-seal'
 
 const NO_EFFECTS = { effectsApplied: false } as const
@@ -205,7 +208,9 @@ export async function answerCoordinatorQuestion(input: {
 }
 
 function outcomeOf(
-  resolution: { state: 'pending' | 'resolved' | 'cancelled'; resolvedBy: string | null } | undefined,
+  resolution:
+    | { state: 'pending' | 'resolved' | 'cancelled'; resolvedBy: string | null }
+    | undefined,
   callerKey: string,
   grant: CoordinatorQuestionGrantRow,
   replayed: boolean

@@ -1,5 +1,8 @@
 import { applyJournalQuestionAuthority } from './journal-question-authority'
-import type { JournalQuestionAuthorityEffect, JournalQuestionAuthorityResult } from './journal-question-authority-contract'
+import type {
+  JournalQuestionAuthorityEffect,
+  JournalQuestionAuthorityResult
+} from './journal-question-authority-contract'
 import { journalLegacyFailureKey } from './database/journal-legacy-source'
 import { journalDatabasePath } from './database/journal-host-database'
 import { captureJournalLegacySourceReceipt } from './database/journal-legacy-source-capture'

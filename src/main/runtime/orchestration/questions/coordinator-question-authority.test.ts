@@ -52,7 +52,9 @@ const BODY = {
   ]
 }
 
-function grantOf(overrides: Partial<CoordinatorQuestionGrantRow> = {}): CoordinatorQuestionGrantRow {
+function grantOf(
+  overrides: Partial<CoordinatorQuestionGrantRow> = {}
+): CoordinatorQuestionGrantRow {
   return {
     grantId: 'question_grant_1',
     hostScope: 'local',
@@ -116,7 +118,9 @@ describe('question authority grants', () => {
     })
     expect(before.admitted).toBe(true)
     expect(before.use?.revokeGeneration).toBe(0)
-    expect(revokeQuestionGrant(db, 'question_grant_1', 'owner changed their mind', NOW + 1)).toEqual({
+    expect(
+      revokeQuestionGrant(db, 'question_grant_1', 'owner changed their mind', NOW + 1)
+    ).toEqual({
       found: true,
       revokeGeneration: 1,
       alreadyRevoked: false
@@ -217,11 +221,9 @@ describe('the owner’s sealed option subsets', () => {
         { questionId: 'q1', optionIds: ['hold'], other: 'with a caveat' }
       ])
     ).toBe(false)
-    expect(
-      coordinatorAnswerCarriesUnsealedInput([
-        { attachments: ['/tmp/plan.md'] }
-      ])
-    ).toBe('attachments')
+    expect(coordinatorAnswerCarriesUnsealedInput([{ attachments: ['/tmp/plan.md'] }])).toBe(
+      'attachments'
+    )
     expect(coordinatorAnswerCarriesUnsealedInput([{ other: 'why' }])).toBe('freeText')
     expect(coordinatorAnswerCarriesUnsealedInput([{}])).toBeNull()
   })
@@ -263,8 +265,6 @@ describe('who may answer a sealed question', () => {
     }
     expect(() =>
       assertCoordinatorSession(caller, grantOf({ coordinatorSessionId: sessionId }), noBots)
-    ).toThrow(
-      /not one of the coordinator bot bot-1/
-    )
+    ).toThrow(/not one of the coordinator bot bot-1/)
   })
 })

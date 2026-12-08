@@ -6,7 +6,12 @@ import type {
   CoordinatorQuestionGrant
 } from '../../../../shared/orchestration/questions/coordinator-question-authority'
 import { COORDINATOR_QUESTION_HOST_SCOPE } from '../../../../shared/orchestration/questions/coordinator-question-authority'
-import { isRecord, isGrantSqlRow, ownerEvidenceOf, type GrantSqlRow } from './question-authority-row'
+import {
+  isRecord,
+  isGrantSqlRow,
+  ownerEvidenceOf,
+  type GrantSqlRow
+} from './question-authority-row'
 
 /** What the person's own transport proved when the grant was made; never accepted from a caller. */
 export type CoordinatorQuestionOwnerEvidence = {
@@ -71,7 +76,10 @@ function toGrant(row: GrantSqlRow): CoordinatorQuestionGrantRow | null {
   }
 }
 
-export function readQuestionGrant(db: OrchestrationDb, grantId: string): CoordinatorQuestionGrantRow | null {
+export function readQuestionGrant(
+  db: OrchestrationDb,
+  grantId: string
+): CoordinatorQuestionGrantRow | null {
   const row = db.db
     .prepare('SELECT * FROM question_authority_grants WHERE grant_id = ?')
     .get(grantId)
@@ -196,11 +204,16 @@ export function readQuestionGrantUse(
     return null
   }
   if (
-    typeof row.operation_id !== 'string' || typeof row.item_id !== 'string' ||
-    typeof row.revoke_generation !== 'number' || !Number.isSafeInteger(row.revoke_generation) ||
-    typeof row.item_revision !== 'number' || !Number.isSafeInteger(row.item_revision) ||
-    typeof row.runtime_fence !== 'number' || !Number.isSafeInteger(row.runtime_fence) ||
-    typeof row.recorded_at !== 'number' || !Number.isSafeInteger(row.recorded_at)
+    typeof row.operation_id !== 'string' ||
+    typeof row.item_id !== 'string' ||
+    typeof row.revoke_generation !== 'number' ||
+    !Number.isSafeInteger(row.revoke_generation) ||
+    typeof row.item_revision !== 'number' ||
+    !Number.isSafeInteger(row.item_revision) ||
+    typeof row.runtime_fence !== 'number' ||
+    !Number.isSafeInteger(row.runtime_fence) ||
+    typeof row.recorded_at !== 'number' ||
+    !Number.isSafeInteger(row.recorded_at)
   ) {
     throw new Error('question authority use row is unreadable')
   }
@@ -254,5 +267,7 @@ export function admitQuestionGrantUse(
       input.now
     )
   const use = readQuestionGrantUse(db, input.grantId, input.operationId)
-  return use ? { admitted: true, replayed: false, use } : { admitted: false, replayed: false, use: null }
+  return use
+    ? { admitted: true, replayed: false, use }
+    : { admitted: false, replayed: false, use: null }
 }

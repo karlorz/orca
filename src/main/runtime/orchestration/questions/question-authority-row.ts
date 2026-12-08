@@ -33,12 +33,27 @@ export function isGrantSqlRow(value: unknown): value is GrantSqlRow {
     return false
   }
   const strings = [
-    'grant_id', 'host_scope', 'coordinator_session_id', 'coordinator_bot_id',
-    'coordinator_chat_id', 'target_bot_id', 'target_chat_id', 'target_session_id', 'item_id',
-    'question_digest', 'allowed_subsets_json', 'owner_evidence_json'
+    'grant_id',
+    'host_scope',
+    'coordinator_session_id',
+    'coordinator_bot_id',
+    'coordinator_chat_id',
+    'target_bot_id',
+    'target_chat_id',
+    'target_session_id',
+    'item_id',
+    'question_digest',
+    'allowed_subsets_json',
+    'owner_evidence_json'
   ]
   const nullableStrings = ['dispatch_id', 'task_id', 'revoked_reason']
-  const numbers = ['item_revision', 'runtime_fence', 'created_at', 'expires_at', 'revoke_generation']
+  const numbers = [
+    'item_revision',
+    'runtime_fence',
+    'created_at',
+    'expires_at',
+    'revoke_generation'
+  ]
   return (
     strings.every((key) => typeof value[key] === 'string') &&
     nullableStrings.every((key) => value[key] === null || typeof value[key] === 'string') &&
@@ -52,7 +67,9 @@ export function ownerEvidenceOf(value: string): CoordinatorQuestionOwnerEvidence
   const parsed: unknown = JSON.parse(value)
   if (
     !isRecord(parsed) ||
-    (parsed.surface !== 'desktop' && parsed.surface !== 'paired-mobile' && parsed.surface !== 'paired-window') ||
+    (parsed.surface !== 'desktop' &&
+      parsed.surface !== 'paired-mobile' &&
+      parsed.surface !== 'paired-window') ||
     (parsed.clientKind !== null && typeof parsed.clientKind !== 'string') ||
     (parsed.deviceId !== null && typeof parsed.deviceId !== 'string') ||
     typeof parsed.reviewedDigest !== 'string' ||

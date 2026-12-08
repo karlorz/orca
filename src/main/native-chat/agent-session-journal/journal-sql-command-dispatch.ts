@@ -243,7 +243,11 @@ export async function runJournalSqlCommand(
           throw new Error('delegated question command owns its atomic receipt')
         }
         const accepted = applyJournalDelegatedQuestionAnswer(
-          db, target, operation.delegated, operation.input, now
+          db,
+          target,
+          operation.delegated,
+          operation.input,
+          now
         )
         const commit = finishJournalSqlCommand(
           db,

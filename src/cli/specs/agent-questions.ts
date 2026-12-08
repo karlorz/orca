@@ -35,8 +35,8 @@ export const AGENT_QUESTION_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       '--answers-file holds one entry per question: `[{"questionId": "q1", "optionIds": ["a"]}]`. Each entry must pick one of the option sets the owner allowed; anything else refuses.',
       '--item, --expected-revision and --expected-fence name the exact question the grant sealed. Any mismatch refuses, so a stale coordinator cannot answer a question that changed under it.',
-      '--operation-id is the answer\'s identity: rerun the same id after a lost reply and the host replays what it recorded instead of answering twice. A new id on an already-answered question is refused.',
-      'The reply states each fact on its own: whether the host took the answer, what the journal now holds, whether the journal attributes it to this coordinator, and that delivery to the agent and the agent\'s completion are both unproven.',
+      "--operation-id is the answer's identity: rerun the same id after a lost reply and the host replays what it recorded instead of answering twice. A new id on an already-answered question is refused.",
+      "The reply states each fact on its own: whether the host took the answer, what the journal now holds, whether the journal attributes it to this coordinator, and that delivery to the agent and the agent's completion are both unproven.",
       'Revoking the grant before the answer lands refuses it; an answer the journal already committed is never retracted by a later revoke.'
     ],
     examples: [

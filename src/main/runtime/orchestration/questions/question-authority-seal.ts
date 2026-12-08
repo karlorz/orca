@@ -43,7 +43,10 @@ export async function readQuestionItem(
 ): Promise<PendingQuestionItem | null> {
   const host = getStructuredAgentSessionHost()
   if (!host) {
-    throw refuse('question_unreadable', 'No chat host is running on this Orca, so nothing was sealed.')
+    throw refuse(
+      'question_unreadable',
+      'No chat host is running on this Orca, so nothing was sealed.'
+    )
   }
   const item = await host.approvalPrompt(sessionId, itemId)
   return item?.body.kind === 'question' ? { revision: item.revision, body: item.body } : null
@@ -64,7 +67,10 @@ function dispatchOf(
     return null
   }
   if (typeof row.id !== 'string' || (row.task_id !== null && typeof row.task_id !== 'string')) {
-    throw refuse('question_unreadable', 'The dispatch identity is unreadable, so nothing was sealed.')
+    throw refuse(
+      'question_unreadable',
+      'The dispatch identity is unreadable, so nothing was sealed.'
+    )
   }
   return { dispatchId: row.id, taskId: row.task_id }
 }
@@ -134,7 +140,9 @@ export type SealQuestionGrantInput = {
  * The owner's seal. The coordinator is always the target bot's own Chat: a person never names one,
  * so no caller can widen the lineage that may answer.
  */
-export async function sealQuestionGrant(input: SealQuestionGrantInput): Promise<CoordinatorQuestionGrantRow> {
+export async function sealQuestionGrant(
+  input: SealQuestionGrantInput
+): Promise<CoordinatorQuestionGrantRow> {
   requireReleasedQuestionAuthority()
   const { db, runtime, params, ownerEvidence, now } = input
   const bot = runtime.bots.list().find((entry) => entry.id === params.botId)

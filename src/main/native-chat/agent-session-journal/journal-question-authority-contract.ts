@@ -22,10 +22,15 @@ export const journalQuestionGrantSchema = lazyZodSchema(() =>
     itemId: z.string().min(1),
     revision: z.int().positive(),
     questionDigest: z.string().min(1),
-    allowedSubsets: z.array(z.strictObject({
-      questionId: z.string().min(1),
-      optionIds: z.array(z.string().min(1)).min(1).max(64)
-    })).min(1).max(64),
+    allowedSubsets: z
+      .array(
+        z.strictObject({
+          questionId: z.string().min(1),
+          optionIds: z.array(z.string().min(1)).min(1).max(64)
+        })
+      )
+      .min(1)
+      .max(64),
     ownerReview: z.strictObject({
       callerKey: z.string().min(1),
       reviewedAt: z.int().nonnegative()

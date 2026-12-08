@@ -115,7 +115,8 @@ describe('explicit manual full validation', () => {
   it('accepts explicit manual runs without adding another push trigger', () => {
     expect(workflow.on.push).toBeUndefined()
     expect(workflow.on.workflow_dispatch.inputs.diff_base).toEqual({
-      description: 'Full lowercase commit SHA preceding this source; includes the complete feature range.',
+      description:
+        'Full lowercase commit SHA preceding this source; includes the complete feature range.',
       required: true,
       type: 'string'
     })
@@ -190,7 +191,6 @@ it('keeps the required dispatch base out of shell interpolation and exposes its 
   }
 })
 
-
 it('isolates generation dispatch while preserving ordinary required aggregate eligibility', () => {
   const generate = workflow.jobs.generate_guides
   expect(generate.if).toBe("github.event_name == 'workflow_dispatch' && inputs.generation_only")
@@ -207,12 +207,21 @@ it('isolates generation dispatch while preserving ordinary required aggregate el
         for (const cancelled of [false, true]) {
           const github = { event_name: event, event: { pull_request: { draft } } }
           const inputs = { generation_only: generation }
-          expect(runInNewContext(workflow.jobs.verify.if.slice(3, -2), {
-            cancelled: () => cancelled, github, inputs
-          })).toBe(!cancelled && !draft && !(event === 'workflow_dispatch' && generation))
-          expect(runInNewContext(workflow.jobs.code_paths.if.slice(3, -2), {
-            github, inputs
-          })).toBe(!(event === 'workflow_dispatch' && generation) && (event !== 'pull_request' || !draft))
+          expect(
+            runInNewContext(workflow.jobs.verify.if.slice(3, -2), {
+              cancelled: () => cancelled,
+              github,
+              inputs
+            })
+          ).toBe(!cancelled && !draft && !(event === 'workflow_dispatch' && generation))
+          expect(
+            runInNewContext(workflow.jobs.code_paths.if.slice(3, -2), {
+              github,
+              inputs
+            })
+          ).toBe(
+            !(event === 'workflow_dispatch' && generation) && (event !== 'pull_request' || !draft)
+          )
         }
       }
     }
