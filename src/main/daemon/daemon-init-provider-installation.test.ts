@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import type * as FsPromises from 'node:fs/promises'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -30,18 +32,21 @@ const {
   (await import('./providers/lifecycle/testing/daemon-init-test-harness')).createDaemonInitMocks()
 )
 
-const { readFileMock, readdirMock, unlinkMock, accessMock } = vi.hoisted(() => ({
-  readFileMock: vi.fn(),
-  readdirMock: vi.fn(),
-  unlinkMock: vi.fn(),
-  accessMock: vi.fn()
-}))
+const { readFileMock, readdirMock, accessMock, unlinkMock, directoryEntries, accessibleSockets } =
+  vi.hoisted(() => ({
+    readFileMock: vi.fn(),
+    readdirMock: vi.fn(),
+    accessMock: vi.fn(),
+    unlinkMock: vi.fn(),
+    directoryEntries: new Map<string, string[]>(),
+    accessibleSockets: new Set<string>()
+  }))
 vi.mock('node:fs/promises', async (importOriginal) => ({
   ...(await importOriginal<typeof FsPromises>()),
   readFile: readFileMock,
   readdir: readdirMock,
-  unlink: unlinkMock,
-  access: accessMock
+  access: accessMock,
+  unlink: unlinkMock
 }))
 
 vi.mock('fs', () => moduleFactories.fs())
@@ -70,31 +75,60 @@ vi.mock('./providers/adapter/daemon-pty-adapter', () => moduleFactories.daemonPt
 vi.mock('../ipc/pty/provider/registry', () => moduleFactories.ptyProviderRegistry())
 vi.mock('../ipc/pty/provider/listener-lifecycle', () => moduleFactories.ptyListenerLifecycle())
 
+const runtimeDir = join('/fake/userData', 'daemon')
+const relocatedSocketDir = process.getuid
+  ? `/tmp/.orca-daemon-${process.getuid()}/${createHash('sha256').update(runtimeDir).digest('hex').slice(0, 12)}`
+  : null
+
+function listLegacyV9Artifacts(): void {
+  directoryEntries.set(runtimeDir, ['daemon-v9.sock', 'daemon-v9.pid', 'daemon-v9.token'])
+}
+
 describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   beforeEach(() => {
     readFileMock
       .mockReset()
       .mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }))
-    // Discovery pre-filters by directory entries and removes stale records asynchronously.
-    readdirMock.mockReset().mockResolvedValue(['daemon-v9.pid', 'daemon-v9.token'])
-    unlinkMock.mockReset().mockResolvedValue(undefined)
-    // Legacy discovery probes through fs/promises.access; mirror the socket-exists fake.
+    directoryEntries.clear()
+    directoryEntries.set(runtimeDir, [])
+    if (relocatedSocketDir !== null) {
+      directoryEntries.set(relocatedSocketDir, [])
+    }
+    readdirMock.mockReset().mockImplementation(async (path: string) => {
+      const entries = directoryEntries.get(path)
+      if (entries === undefined) {
+        throw Object.assign(new Error('missing'), { code: 'ENOENT' })
+      }
+      return [...entries]
+    })
+    accessibleSockets.clear()
     accessMock.mockReset().mockImplementation(async (path: string) => {
-      if (!probeSocketExistsMock(path)) {
+      if (!accessibleSockets.has(path)) {
         throw Object.assign(new Error('missing'), { code: 'ENOENT' })
       }
     })
+    unlinkMock.mockReset().mockResolvedValue(undefined)
     installDefaultNetConnectStub()
   })
 
   afterEach(() => {
     vi.clearAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('re-binds listeners after the first daemon provider is installed', async () => {
     const mod = await importFresh()
     await mod.initDaemonPtyProvider()
 
+    if (process.platform !== 'win32') {
+      expect(readdirMock).toHaveBeenCalledWith(runtimeDir)
+      if (relocatedSocketDir !== null) {
+        expect(readdirMock).toHaveBeenCalledWith(relocatedSocketDir)
+      }
+      expect(accessMock).not.toHaveBeenCalled()
+      expect(readFileMock).not.toHaveBeenCalled()
+      expect(unlinkMock).not.toHaveBeenCalled()
+    }
     expect(setLocalPtyProviderMock).toHaveBeenCalledTimes(1)
     expect(rebindLocalProviderListenersMock).toHaveBeenCalledTimes(1)
     expect(rebindLocalProviderListenersMock.mock.invocationCallOrder[0]).toBeGreaterThan(
@@ -209,9 +243,11 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   })
 
   it('disconnects uninstalled adapter leases when startup aborts during legacy discovery', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
     const mod = await importFresh()
+    listLegacyV9Artifacts()
+    accessibleSockets.add('/fake/daemon/daemon-v9.sock')
     probeSocketExistsMock.mockImplementation((p?: string) => p?.endsWith('daemon-v9.sock') ?? false)
-    readdirMock.mockResolvedValue(['daemon-v9.sock', 'daemon-v9.pid', 'daemon-v9.token'])
     mockOnlyDaemonSocketAlive('daemon-v9.sock')
     let resolveDiscovery!: (sessions: { sessionId: string }[]) => void
     const discovery = new Promise<{ sessionId: string }[]>((resolve) => {
@@ -224,9 +260,14 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
     await vi.waitFor(() => {
       expect(adapterInstances.some((instance) => instance.protocolVersion === 9)).toBe(true)
       expect(
-        adapterInstances.some((instance) => instance.listProcesses.mock.calls.length > 0)
+        adapterInstances.some(
+          (instance) =>
+            instance.protocolVersion === 9 && instance.listProcesses.mock.calls.length > 0
+        )
       ).toBe(true)
     })
+    expect(readdirMock).toHaveBeenCalledWith(runtimeDir)
+    expect(accessMock.mock.calls).toEqual([['/fake/daemon/daemon-v9.sock']])
     abortController.abort()
     resolveDiscovery([])
     await started
@@ -239,11 +280,13 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   })
 
   it('retains every adapter cleanup failure when legacy router setup aborts', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
     const mod = await importFresh()
+    listLegacyV9Artifacts()
+    accessibleSockets.add('/fake/daemon/daemon-v9.sock')
     probeSocketExistsMock.mockImplementation(
       (path?: string) => path?.endsWith('daemon-v9.sock') ?? false
     )
-    readdirMock.mockResolvedValue(['daemon-v9.sock', 'daemon-v9.pid', 'daemon-v9.token'])
     mockOnlyDaemonSocketAlive('daemon-v9.sock')
     const discoveryError = new Error('router subscription failed')
     const currentCleanupError = new Error('current cleanup failed')
@@ -252,6 +295,10 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
     disconnectOnlyErrors.push(currentCleanupError, legacyCleanupError)
 
     const error = await mod.initDaemonPtyProvider().catch((caught: unknown) => caught)
+    expect(readdirMock).toHaveBeenCalledWith(runtimeDir)
+    expect(accessMock.mock.calls).toEqual([['/fake/daemon/daemon-v9.sock']])
+    expect(adapterInstances).toHaveLength(2)
+    expect(adapterInstances[1].protocolVersion).toBe(9)
     expect(error).toBeInstanceOf(AggregateError)
     const topLevelErrors = (error as AggregateError).errors
     expect(topLevelErrors[0]).toBe(discoveryError)
@@ -378,7 +425,9 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
   })
 
   it('keeps legacy daemon pid/token files when the probe fails but the pid-file process is alive', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
     const mod = await importFresh()
+    listLegacyV9Artifacts()
     readFileSyncMock.mockReturnValue('{"pid":123}')
     readFileMock.mockResolvedValue('{"pid":123}')
     parseDaemonPidFileMock.mockReturnValue({
@@ -388,14 +437,17 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
 
     await mod.initDaemonPtyProvider()
 
-    const legacyUnlinks = unlinkMock.mock.calls.filter(
-      ([p]) => typeof p === 'string' && (p.includes('.token') || p.includes('.pid'))
-    )
-    expect(legacyUnlinks).toEqual([])
+    expect(readdirMock).toHaveBeenCalledWith(runtimeDir)
+    expect(accessMock.mock.calls).toEqual([['/fake/daemon/daemon-v9.sock']])
+    expect(readFileMock.mock.calls).toEqual([['/fake/daemon/daemon-v9.pid', 'utf8']])
+    expect(parseDaemonPidFileMock).toHaveBeenCalledWith('{"pid":123}')
+    expect(unlinkMock.mock.calls).toEqual([])
   })
 
   it('cleans up legacy daemon pid/token files when the probe fails and the process is gone', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
     const mod = await importFresh()
+    listLegacyV9Artifacts()
     readFileSyncMock.mockReturnValue('{"pid":123}')
     readFileMock.mockResolvedValue('{"pid":123}')
     // Inject ESRCH instead of depending on an unallocated real PID.
@@ -410,9 +462,46 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
       killSpy.mockRestore()
     }
 
-    const tokenUnlinks = unlinkMock.mock.calls.filter(
-      ([p]) => typeof p === 'string' && p.includes('.token')
-    )
-    expect(tokenUnlinks.length).toBeGreaterThan(0)
+    expect(readdirMock).toHaveBeenCalledWith(runtimeDir)
+    expect(accessMock.mock.calls).toEqual([['/fake/daemon/daemon-v9.sock']])
+    expect(readFileMock.mock.calls).toEqual([['/fake/daemon/daemon-v9.pid', 'utf8']])
+    expect(parseDaemonPidFileMock).toHaveBeenCalledWith('{"pid":123}')
+    expect(unlinkMock.mock.calls).toEqual([
+      ['/fake/daemon/daemon-v9.pid'],
+      ['/fake/daemon/daemon-v9.token']
+    ])
+  })
+
+  it('skips legacy endpoint probes when the runtime directory is missing', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+    const mod = await importFresh()
+    directoryEntries.delete(runtimeDir)
+
+    await mod.initDaemonPtyProvider()
+
+    expect(readdirMock).toHaveBeenCalledWith(runtimeDir)
+    if (relocatedSocketDir !== null) {
+      expect(readdirMock).not.toHaveBeenCalledWith(relocatedSocketDir)
+    }
+    expect(accessMock).not.toHaveBeenCalled()
+    expect(readFileMock).not.toHaveBeenCalled()
+    expect(unlinkMock).not.toHaveBeenCalled()
+    expect(adapterInstances).toHaveLength(1)
+    expect(setLocalPtyProviderMock).toHaveBeenCalledWith(adapterInstances[0])
+  })
+
+  it('keeps legacy records when the pid file cannot be read', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+    const mod = await importFresh()
+    listLegacyV9Artifacts()
+    readFileMock.mockRejectedValue(Object.assign(new Error('denied'), { code: 'EACCES' }))
+
+    await mod.initDaemonPtyProvider()
+
+    expect(readdirMock).toHaveBeenCalledWith(runtimeDir)
+    expect(accessMock.mock.calls).toEqual([['/fake/daemon/daemon-v9.sock']])
+    expect(readFileMock.mock.calls).toEqual([['/fake/daemon/daemon-v9.pid', 'utf8']])
+    expect(unlinkMock.mock.calls).toEqual([])
+    expect(setLocalPtyProviderMock).toHaveBeenCalledWith(adapterInstances[0])
   })
 })
