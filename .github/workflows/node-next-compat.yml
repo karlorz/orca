@@ -1,5 +1,5 @@
-name: Daemon-init exact-source diagnostic
-run-name: "Daemon-init B single file | workflow ${{ github.workflow_sha }}"
+name: Daemon-init broader exact-patch verification
+run-name: "Daemon-init B shard12 and adjacent | workflow ${{ github.workflow_sha }}"
 
 on:
   workflow_dispatch:
@@ -13,17 +13,21 @@ concurrency:
 
 jobs:
   focused:
-    name: daemon-init ${{ matrix.label }} once
+    name: daemon-init B ${{ matrix.label }} once
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - label: B
+          - label: shard12
+            source: 'da64ed781519ad47ff84003c26dfa875c1813ae8'
+            tree: '0286ecf7b0ce7d83263bd4ea14e6310fd79e46cc'
+          - label: adjacent
             source: 'da64ed781519ad47ff84003c26dfa875c1813ae8'
             tree: '0286ecf7b0ce7d83263bd4ea14e6310fd79e46cc'
     env:
+      MATRIX_LABEL: ${{ matrix.label }}
       SOURCE_SHA: ${{ matrix.source }}
       SOURCE_TREE: ${{ matrix.tree }}
       TEST_FILE: src/main/daemon/daemon-init-provider-installation.test.ts
@@ -31,6 +35,7 @@ jobs:
       TEST_BLOB: 9ac83c03866d86658c2f86acf5b2b14df6b82a69
       TEST_SHA256: 722a0452754e6add6740142f2bc0464b6a9801bfd907c942248034406becfff1
       OVERLAY_TREE: 33270ce75842d45d568f1f7ca5fd8c603afbc49c
+      EXPECTED_BASE64: 'eyJkaXNjb3ZlcnlDb3VudCI6NDE5MywiZGlzY292ZXJ5U2hhMjU2IjoiZTAyNGE5MDYwYzM4YTlhMTI5YjQ4ODczMjY3N2VlNjBmM2YyNWI1MjBiYmU4NjZiOTFjNTE5OGRlYjA5OGY3NCIsImFzc2lnbm1lbnRTaGEyNTYiOiJjZTAwMWVlZmNhNzYyZjE0NzM4NGNmMTAyZGEwYTEzMDZkM2M5Njg4NjFhOTQ3ZTE3NzZlNzA1MTljN2JiN2JiIiwic2hhcmQxMkNvdW50IjoxODIsInNoYXJkMTJTaGEyNTYiOiJlYWYyNjVmY2U0MWVkZjhjNzY4M2E2MTg5ZWFiY2Y4YzJkZWFhYmE5MDY1ZmZkNjNhY2I2YjRkMmY4MTUzOWMzIiwic2hhcmQxMlByb2plY3RzU2hhMjU2IjoiYzQ2YTQyNDZkNGZlNmYzODcxNzY2YzQzNmQ0YjIxZmQ4ZDNmYTVhZDNhZDgxY2UyNjQ5ZTQ4MDU3OWMzMGEzZSIsInRpbWluZ0Jhc2VsaW5lU2hhMjU2IjoiMDNmNGQ4YTk0M2MxZjk2YjE1MjdkYjUyYWE3MjcwZjk4ZDEyYjgzOTY3MjA3Y2FiNWUwMGNlNGY3MWY2ZWIwZSIsImZhbGxiYWNrTXMiOjIzOCwib3ZlcmhlYWRNcyI6MCwiYWRqYWNlbnRQcm9qZWN0cyI6eyJzcmMvbWFpbi9kYWVtb24vZGFlbW9uLWluaXQtcHJvdmlkZXItaW5zdGFsbGF0aW9uLnRlc3QudHMiOiJidW4iLCJzcmMvbWFpbi9kYWVtb24vcHJvdmlkZXJzL3JvdXRpbmcvZGFlbW9uLXVubGlzdGVkLXNlc3Npb24udGVzdC50cyI6ImJ1bi1zaGFyZWQiLCJzcmMvbWFpbi9kYWVtb24vcHJvdmlkZXJzL3JvdXRpbmcvZGFlbW9uLXJvdXRlci1yZXRpcmVkLWxlZ2FjeS1hdHRhY2gudGVzdC50cyI6ImJ1bi1zaGFyZWQifSwiY2FzZVRpdGxlcyI6eyJzcmMvbWFpbi9kYWVtb24vZGFlbW9uLWluaXQtcHJvdmlkZXItaW5zdGFsbGF0aW9uLnRlc3QudHMiOlsicmUtYmluZHMgbGlzdGVuZXJzIGFmdGVyIHRoZSBmaXJzdCBkYWVtb24gcHJvdmlkZXIgaXMgaW5zdGFsbGVkIiwicGFzc2VzIHRoZSBwYWNrYWdlZCBhcHAgdmVyc2lvbiB0byBydW50aW1lIHN0YWxlLWJ1bmRsZSByZXRpcmVtZW50IiwicGFzc2VzIHRoZSBhcHAgdmVyc2lvbiBvbiBldmVyeSBwbGF0Zm9ybSB3aGVuIHRoZSBsYXVuY2ggcG9saWN5IG9wdHMgaW4iLCJuZXZlciByZWN5Y2xlcyBhbiB1bnBhY2thZ2VkIGRhZW1vbiBldmVuIHdoZW4gdGhlIHBvbGljeSBvcHRzIGluIiwidXNlcyBkYWVtb24tb3duZWQgaWRsZSByZXRpcmVtZW50IHdoZW4gYSBmcmVzaCBsYXVuY2ggZmFpbHMgcGVybWFuZW50IGFkb3B0aW9uIiwiZG9lcyBub3Qga2lsbCBhIHByZXNlcnZlZCBkYWVtb24gd2hlbiBzdGFydHVwIGxlYXNlIGFjcXVpc2l0aW9uIGZhaWxzIiwiZG9lcyBub3QgaW5zdGFsbCBhIGxhdGUgZGFlbW9uIHByb3ZpZGVyIGFmdGVyIHN0YXJ0dXAgZmFsbGJhY2sgYWJvcnRzIHRoZSBpbml0IGF0dGVtcHQiLCJkaXNjb25uZWN0cyB1bmluc3RhbGxlZCBhZGFwdGVyIGxlYXNlcyB3aGVuIHN0YXJ0dXAgYWJvcnRzIGR1cmluZyBsZWdhY3kgZGlzY292ZXJ5IiwicmV0YWlucyBldmVyeSBhZGFwdGVyIGNsZWFudXAgZmFpbHVyZSB3aGVuIGxlZ2FjeSByb3V0ZXIgc2V0dXAgYWJvcnRzIiwicmVwb3J0cyBhIG1hY09TIGRhZW1vbiBhZG9wdGlvbiB3aXRoIGl0cyBUQ0MgYXR0cmlidXRpb24gYW5kIGxpdmUgc2Vzc2lvbiBidWNrZXQiLCJkb2VzIG5vdCByZXBvcnQgYWRvcHRpb24gZm9yIGEgZnJlc2hseSBmb3JrZWQgZGFlbW9uIG9yIG9mZiBtYWNPUyIsInJvdXRlcyBmcmVzaCBQVFlzIHRvIHRoZSBsb2NhbCBmYWxsYmFjayB3aGVuIGEgcHJlc2VydmVkIGRhZW1vbiBjYW5ub3Qgc3Bhd24gbmV3IFBUWXMiLCJhbnN3ZXJzIGRhZW1vbk93bnNGcmVzaFBlcnNpc3RlbnRQdHlzIGhvbmVzdGx5IGZvciBlYWNoIGluc3RhbGxlZCBwcm92aWRlciIsInJlY2hlY2tzIHRoZSBwcmVzZXJ2ZWQgZGFlbW9uIGVuZHBvaW50IGJlZm9yZSByZWNvdmVyaW5nIGZyZXNoLXNwYXduIHJvdXRpbmciLCJrZWVwcyBsZWdhY3kgZGFlbW9uIHBpZC90b2tlbiBmaWxlcyB3aGVuIHRoZSBwcm9iZSBmYWlscyBidXQgdGhlIHBpZC1maWxlIHByb2Nlc3MgaXMgYWxpdmUiLCJjbGVhbnMgdXAgbGVnYWN5IGRhZW1vbiBwaWQvdG9rZW4gZmlsZXMgd2hlbiB0aGUgcHJvYmUgZmFpbHMgYW5kIHRoZSBwcm9jZXNzIGlzIGdvbmUiLCJza2lwcyBsZWdhY3kgZW5kcG9pbnQgcHJvYmVzIHdoZW4gdGhlIHJ1bnRpbWUgZGlyZWN0b3J5IGlzIG1pc3NpbmciLCJrZWVwcyBsZWdhY3kgcmVjb3JkcyB3aGVuIHRoZSBwaWQgZmlsZSBjYW5ub3QgYmUgcmVhZCJdLCJzcmMvbWFpbi9kYWVtb24vcHJvdmlkZXJzL3JvdXRpbmcvZGFlbW9uLXVubGlzdGVkLXNlc3Npb24udGVzdC50cyI6WyJjb3VudHMgYW4gb2xkZXIgZGFlbW9uIHRoYXQgaXMgc3RpbGwgYWxpdmUgYW5kIG5vIGFkYXB0ZXIgYXNrZWQiLCJpZ25vcmVzIHBpZCBmaWxlcyB0aGF0IG5hbWUgbm8gbGl2ZSBwcm9jZXNzIG9yIG5vIG9sZGVyIHByb3RvY29sIiwicmVhZHMgYSBwaWQgZmlsZSBuYW1pbmcgYSBwcm9jZXNzIHRoYXQgaGFzIGV4aXRlZCBhcyBubyBkYWVtb24iLCJ0cmVhdHMgYW4gdW5wYXJzYWJsZSBvciB1bnJlYWRhYmxlIHBpZCBmaWxlIGFzIGEgZGFlbW9uIHRoYXQgbWF5IHN0aWxsIHJ1biIsIm5ldmVyIHByb2JlcyBhIHJlY29yZCB3aG9zZSBwaWQgaXMgbm90IGEgcG9zaXRpdmUgaW50ZWdlciwgYW5kIGNvdW50cyBpdCBhcyBwb3NzaWJseSBydW5uaW5nIiwibmV2ZXIgbGV0cyBhIHRvcm4gcmVjb3JkIG5hbWUgYSBwcm9jZXNzIGJ5IGl0cyBpbnRlZ2VyIHByZWZpeCIsInJlYWRzIGEgYmFyZSByZWNvcmQgYXMgYSBwaWQgb25seSB3aGVuIGl0IGlzIHBsYWluIGRpZ2l0cyIsImlnbm9yZXMgYSBsaXZlIHBpZCBmaWxlIGZvciB0aGUgY3VycmVudCBwcm90b2NvbCwgd2hpY2ggdGhlIGludmVudG9yeSBhbHJlYWR5IGFza3MiLCJ0cmVhdHMgYW4gdW5yZWFkYWJsZSBydW50aW1lIGRpcmVjdG9yeSBhcyBwb3NzaWJseSBvd25lZCJdLCJzcmMvbWFpbi9kYWVtb24vcHJvdmlkZXJzL3JvdXRpbmcvZGFlbW9uLXJvdXRlci1yZXRpcmVkLWxlZ2FjeS1hdHRhY2gudGVzdC50cyI6WyJza2lwcyBhIGxlZ2FjeSBkYWVtb24gdGhhdCBhbHJlYWR5IGFjY2VwdGVkIGlkbGUgcmV0aXJlbWVudCBhbmQgbGFuZHMgb24gdGhlIGN1cnJlbnQgZGFlbW9uIl19LCJicm9rZXJGaWxlIjoic3JjL21haW4vcnVudGltZS9tb2JpbGUtY2xvdWQtcmVsYXkvZGVza3RvcC1yZWxheS1zZXJ2aWNlLWJyb2tlci1saXZlbmVzcy50ZXN0LnRzIiwiYnJva2VyVGl0bGVzIjpbInBhaXJzIHRocm91Z2ggYSByZXBsYWNlbWVudCB3aGVuIHRoZSBvd25lZCBicm9rZXIgY29udHJvbCBkaWVkIiwia2VlcHMgdXNpbmcgYSBsaXZlIGJyb2tlciBpbnN0ZWFkIG9mIHJlcGxhY2luZyBpdCIsInJlbWludHMgd2l0aGluIHNlY29uZHMsIG5vdCB0aGUgNS1taW51dGUgbGl2ZW5lc3MgdGljaywgYWZ0ZXIgYSA0NDAxIGNsb3NlIl0sImJyb2tlclNpZ25hdHVyZSI6Im9wdGlvbnMucnVudGltZVJwYy5nZXRCb3RTaGFyZURldmljZXMgaXMgbm90IGEgZnVuY3Rpb24ifQ=='
       ORCA_CI_DISPATCH_BASE: da64ed781519ad47ff84003c26dfa875c1813ae8
     steps:
       - uses: actions/checkout@v6
@@ -126,13 +131,31 @@ jobs:
             sha256sum "$EVIDENCE/reviewed-test.patch" "$EVIDENCE/applied-tracked.patch" "$TEST_FILE"
           } | tee "$EVIDENCE/patch-identity.txt"
       - name: Record full unit discovery
-        continue-on-error: true
         run: >-
           node --input-type=module -e '
           import { discoverUnitFiles } from "./config/scripts/ci/unit-selection/dependency-graph/ci-unit-files.mjs";
           import { writeAssignment } from "./config/scripts/ci/sharding/ci-shard-assignment.mjs";
           writeAssignment("ci-shards/unit-discovery.json", { files: discoverUnitFiles() });'
-      - name: Execute baseline Vitest command on the one file once
+      - name: Verify historical discovery and assignment inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${EVIDENCE:-}"
+          test -d "$EVIDENCE"
+          test ! -e ci-shards/unit-selection.json
+          node <<'NODE' | tee "$EVIDENCE/assignment-inputs.txt"
+          const fs = require('node:fs')
+          const { createHash } = require('node:crypto')
+          const expected = JSON.parse(Buffer.from(process.env.EXPECTED_BASE64, 'base64').toString('utf8'))
+          const files = JSON.parse(fs.readFileSync('ci-shards/unit-discovery.json', 'utf8')).files
+          const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
+          const timingBytes = fs.readFileSync('config/scripts/ci/sharding/ci-shard-timings.json')
+          if (files.length !== expected.discoveryCount || digest(JSON.stringify(files)) !== expected.discoverySha256 ||
+              digest(timingBytes) !== expected.timingBaselineSha256) throw new Error('Historical inventory/timing inputs differ')
+          console.log(JSON.stringify({ discoveredFiles: files.length, discoverySha256: digest(JSON.stringify(files)),
+            timingBaselineSha256: digest(timingBytes) }))
+          NODE
+      - name: Execute baseline command with additive case report once
         id: focused
         shell: bash
         env:
@@ -144,13 +167,25 @@ jobs:
           set -euo pipefail
           test -n "${EVIDENCE:-}"
           test -d "$EVIDENCE"
-          export NODE_COMPILE_CACHE="$RUNNER_TEMP/restart-deadline-compile-$GITHUB_RUN_ID-$MATRIX_LABEL"
+          if [ "$MATRIX_LABEL" = shard12 ]; then
+            export NODE_COMPILE_CACHE="$RUNNER_TEMP/orca-node-compile-cache-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-24-12"
+            filters=(--shard=12/24)
+          else
+            export NODE_COMPILE_CACHE="$RUNNER_TEMP/restart-deadline-compile-$GITHUB_RUN_ID-$MATRIX_LABEL"
+            filters=("$TEST_FILE"
+              src/main/daemon/providers/routing/daemon-unlisted-session.test.ts
+              src/main/daemon/providers/routing/daemon-router-retired-legacy-attach.test.ts)
+          fi
           ORCA_SHARD_SOURCE_SHA="$(git rev-parse HEAD)"
           export ORCA_SHARD_SOURCE_SHA
           set +e
           node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts \
+            "${filters[@]}" \
             --maxWorkers=4 \
-            "$TEST_FILE" \
+            --reporter=default \
+            --reporter=./config/scripts/ci/sharding/ci-unit-timing-reporter.mjs \
+            --reporter=json \
+            --outputFile.json="$EVIDENCE/test-cases.json" \
             2>&1 | tee "$EVIDENCE/test-output.txt"
           statuses=("${PIPESTATUS[@]}")
           result=${statuses[0]}
@@ -180,37 +215,100 @@ jobs:
             printf 'source=%s\nsource_tree=%s\npost_execution_tree=%s\ntest_blob=%s\n' "$SOURCE_SHA" "$SOURCE_TREE" "$OVERLAY_TREE" "$TEST_BLOB"
             sha256sum "$EVIDENCE/post-tracked.patch" "$TEST_FILE"
           } | tee "$EVIDENCE/post-identity.txt"
-          node - "$TEST_FILE" <<'NODE' | tee "$EVIDENCE/executed-project.txt"
+          node <<'NODE' | tee "$EVIDENCE/executed-project.txt"
           const fs = require('node:fs')
           const path = require('node:path')
+          const { createHash } = require('node:crypto')
           const evidence = process.env.EVIDENCE
-          const file = process.argv[2]
-          const p = JSON.parse(fs.readFileSync('ci-shards/unit-phases.json', 'utf8'))
-          const t = JSON.parse(fs.readFileSync('ci-shards/unit-timings.json', 'utf8'))
-          const output = fs.readFileSync(path.join(evidence, 'test-output.txt'), 'utf8')
-            .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
-          const summaries = output.split(/\r?\n/).map((line) => line.trim())
-            .filter((line) => /^Tests\s+/.test(line))
-          const counts = summaries.length === 1 ? /^Tests\s+(\d+) passed \((\d+)\)$/.exec(summaries[0]) : null
-          const files = p.files.filter((entry) => entry.file === file)
+          const expected = JSON.parse(Buffer.from(process.env.EXPECTED_BASE64, 'base64').toString('utf8'))
+          const read = (name) => JSON.parse(fs.readFileSync(name, 'utf8'))
+          const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+          const p = read('ci-shards/unit-phases.json')
+          const t = read('ci-shards/unit-timings.json')
+          const j = read(path.join(evidence, 'test-cases.json'))
           const exitCode = fs.readFileSync(path.join(evidence, 'test-exit-code.txt'), 'utf8').trim()
-          const report = {
-            source: p.sourceSha, filesSeen: p.filesSeen, filesOmitted: p.filesOmitted,
-            project: files[0]?.project, state: t.results[file], status: t.status,
-            tests: summaries, passedCases: counts ? Number(counts[1]) : null,
-            totalCases: counts ? Number(counts[2]) : null, expectedCases: 18, exitCode,
-            node: p.nodeVersion, bun: p.bunVersion, vitest: p.vitestVersion
+          const problems = []
+          const requireEvidence = (condition, message) => { if (!condition) problems.push(message) }
+          const sorted = (values) => [...values].sort()
+          const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+          const files = j.testResults.map((entry) => ({
+            ...entry, file: path.relative(process.cwd(), entry.name).replaceAll('\\', '/')
+          }))
+          const names = files.map((entry) => entry.file)
+          const projects = p.files.map(({ file, project }) => ({ file, project }))
+            .sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0)
+          const assertions = files.flatMap((entry) => entry.assertionResults)
+          requireEvidence(p.sourceSha === process.env.SOURCE_SHA && t.sourceSha === process.env.SOURCE_SHA, 'report source differs')
+          requireEvidence(p.runId === process.env.GITHUB_RUN_ID && t.runId === process.env.GITHUB_RUN_ID &&
+            p.runAttempt === process.env.GITHUB_RUN_ATTEMPT && t.runAttempt === process.env.GITHUB_RUN_ATTEMPT, 'report run/attempt differs')
+          requireEvidence(p.filesSeen === p.files.length && p.filesOmitted === 0, 'phase file omissions')
+          requireEvidence(new Set(names).size === names.length && new Set(projects.map((entry) => entry.file)).size === projects.length, 'duplicate file report')
+          requireEvidence(same(sorted(names), sorted(p.files.map((entry) => entry.file))) &&
+            same(sorted(names), sorted(Object.keys(t.results))), 'report file inventories differ')
+          requireEvidence(j.numTotalTests === assertions.length, 'JSON aggregate case count differs')
+          requireEvidence(p.unhandledErrors === 0 && t.unhandledErrors === 0, 'unhandled errors')
+          const caseEvidence = {}
+          for (const [file, titles] of Object.entries(expected.caseTitles)) {
+            const matches = files.filter((entry) => entry.file === file)
+            const found = matches[0]
+            const cases = found?.assertionResults ?? []
+            const actualProject = projects.find((entry) => entry.file === file)?.project
+            const passed = matches.length === 1 && actualProject === expected.adjacentProjects[file] &&
+              t.results[file] === 'passed' && found.status === 'passed' && found.message === '' &&
+              same(sorted(cases.map((entry) => entry.title)), sorted(titles)) &&
+              new Set(cases.map((entry) => entry.fullName)).size === titles.length &&
+              cases.every((entry) => entry.status === 'passed' && entry.failureMessages.length === 0)
+            caseEvidence[file] = { project: actualProject, present: matches.length, expectedCases: titles.length,
+              totalCases: cases.length, passedCases: cases.filter((entry) => entry.status === 'passed').length,
+              accepted: passed, cases }
+            if (process.env.MATRIX_LABEL === 'adjacent' || file === process.env.TEST_FILE) {
+              requireEvidence(passed, 'required file/cases did not pass: ' + file)
+            }
           }
+          let assignment = null
+          if (process.env.MATRIX_LABEL === 'shard12') {
+            const a = read('ci-shards/unit-assignment.json')
+            const selected = a.shards[11].files
+            assignment = { selectedShard: a.selectedShard, files: selected,
+              allShardFilesSha256: digest(a.shards.map((entry) => entry.files)),
+              selectedFilesSha256: digest(selected), projectInventorySha256: digest(projects), baselineSha256: a.baselineSha256 }
+            requireEvidence(a.sourceSha === process.env.SOURCE_SHA && a.runId === process.env.GITHUB_RUN_ID &&
+              a.runAttempt === process.env.GITHUB_RUN_ATTEMPT, 'assignment provenance differs')
+            requireEvidence(a.algorithm === 'file-lpt-v1' && a.shards.length === 24 && a.selectedShard === 12 &&
+              a.baselineSha256 === expected.timingBaselineSha256 && a.fallbackMs === expected.fallbackMs &&
+              a.overheadMs === expected.overheadMs && a.selectionReason.startsWith('Full suite:'), 'assignment metadata differs')
+            requireEvidence(assignment.allShardFilesSha256 === expected.assignmentSha256 &&
+              assignment.selectedFilesSha256 === expected.shard12Sha256 && selected.length === expected.shard12Count &&
+              same(sorted(names), selected) && assignment.projectInventorySha256 === expected.shard12ProjectsSha256,
+              'historical shard files/projects differ')
+            requireEvidence(p.shard.index === 12 && p.shard.count === 24 && t.shard.index === 12 && t.shard.count === 24, 'shard report differs')
+          } else {
+            requireEvidence(same(sorted(names), sorted(Object.keys(expected.adjacentProjects))) &&
+              projects.every((entry) => expected.adjacentProjects[entry.file] === entry.project), 'adjacent file/project selection differs')
+            requireEvidence(p.shard.index === 1 && p.shard.count === 1 && t.shard.index === 1 && t.shard.count === 1, 'adjacent lane was sharded')
+            requireEvidence(j.numTotalTests === 28 && j.numPassedTests === 28 && j.numPendingTests === 0 && j.numTodoTests === 0, 'adjacent case totals differ')
+          }
+          const failed = files.flatMap((entry) => entry.assertionResults.filter((test) => test.status === 'failed')
+            .map((test) => ({ file: entry.file, title: test.title, fullName: test.fullName, failureMessages: test.failureMessages })))
+          const broker = failed.filter((entry) => entry.file === expected.brokerFile)
+          const knownBrokerRecurrence = same(sorted(broker.map((entry) => entry.title)), sorted(expected.brokerTitles)) &&
+            broker.every((entry) => entry.failureMessages.some((message) => message.includes(expected.brokerSignature)))
+          const commandPassed = exitCode === '0' && j.success === true && j.numFailedTests === 0 &&
+            p.status === 'passed' && t.status === 'passed' && p.unhandledErrors === 0 && t.unhandledErrors === 0
+          requireEvidence(commandPassed, 'lane command or aggregate test result failed')
+          const report = { lane: process.env.MATRIX_LABEL, source: p.sourceSha, exitCode,
+            filesSeen: p.filesSeen, filesOmitted: p.filesOmitted, projects,
+            counts: { total: j.numTotalTests, passed: j.numPassedTests, failed: j.numFailedTests,
+              pending: j.numPendingTests, todo: j.numTodoTests },
+            repairedFileAccepted: caseEvidence[process.env.TEST_FILE].accepted, requiredCaseEvidence: caseEvidence,
+            assignment, knownBrokerComparison: { recurrence: knownBrokerRecurrence, failures: broker,
+              otherFailures: failed.filter((entry) => entry.file !== expected.brokerFile) },
+            commandPassed, accepted: problems.length === 0, problems,
+            node: p.nodeVersion, bun: p.bunVersion, vitest: p.vitestVersion }
           fs.writeFileSync(path.join(evidence, 'test-acceptance.json'), JSON.stringify(report, null, 2) + '\n')
-          console.log(JSON.stringify(report))
-          if (p.sourceSha !== process.env.SOURCE_SHA || t.sourceSha !== process.env.SOURCE_SHA ||
-              p.filesSeen !== 1 || p.filesOmitted !== 0 || p.files.length !== 1 || files.length !== 1 ||
-              files[0]?.project !== 'bun' || Object.keys(t.results).length !== 1 ||
-              t.results[file] !== 'passed' || p.status !== 'passed' || t.status !== 'passed' ||
-              p.unhandledErrors !== 0 || t.unhandledErrors !== 0 || exitCode !== '0' ||
-              !counts || Number(counts[1]) !== 18 || Number(counts[2]) !== 18) {
-            process.exitCode = 1
-          }
+          console.log(JSON.stringify({ lane: report.lane, repairedFileAccepted: report.repairedFileAccepted,
+            counts: report.counts, commandPassed, accepted: report.accepted, problems }))
+          if (!report.accepted) process.exitCode = 1
           NODE
       - name: Probe fs readdir behaviour in the runtimes
         if: always() && steps.focused.outcome != 'skipped'
@@ -234,7 +332,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   strict_final:
-    name: restart deadline diagnostic complete
+    name: daemon-init broader verification complete
     if: always()
     needs: [focused]
     runs-on: ubuntu-slim
