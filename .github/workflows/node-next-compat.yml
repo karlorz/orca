@@ -29,7 +29,6 @@ jobs:
             tree: '62db51638e9bcccec1125d6425d7fc857dbd9ca2'
             overlay_tree: 'b89d537f4eb90b6572dcd7144283b836673398d9'
     env:
-      EVIDENCE: ${{ runner.temp }}/restart-deadline-evidence
       SOURCE_SHA: ${{ matrix.source }}
       SOURCE_TREE: ${{ matrix.tree }}
       OVERLAY_TREE: ${{ matrix.overlay_tree }}
@@ -43,6 +42,8 @@ jobs:
           persist-credentials: false
       - name: Bind original source and one attempt
         shell: bash
+        env:
+          EVIDENCE: ${{ runner.temp }}/restart-deadline-evidence
         run: |
           set -euo pipefail
           mkdir -p "$EVIDENCE"
@@ -114,9 +115,10 @@ jobs:
         env:
           ORCA_RESTART_DEADLINE_TRACE: '1'
           ORCA_BACKGROUND_LAUNCH: '1'
-          NODE_COMPILE_CACHE: ${{ runner.temp }}/restart-deadline-compile-${{ github.run_id }}-${{ matrix.label }}
+          MATRIX_LABEL: ${{ matrix.label }}
         run: |
-          set -uo pipefail
+          set -euo pipefail
+          export NODE_COMPILE_CACHE="$RUNNER_TEMP/restart-deadline-compile-$GITHUB_RUN_ID-$MATRIX_LABEL"
           set +e
           node config/scripts/test-runtime/execution-policy/run-vitest.mjs run \
             --config config/vitest.config.ts --maxWorkers=4 --retry=0 \
