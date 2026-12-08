@@ -5,6 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { transform } from 'oxc-transform-react'
+import { resolvePullRequestDiffBase } from '../../../git/pr-diff-base/git-pull-request-diff-base.mjs'
 import {
   diffCounts,
   formatCountBaseline,
@@ -287,17 +288,24 @@ function reportGrowth(kind, grown, details) {
 // Under check:changed (ORCA_CODE_QUALITY_BASE set) a shrink fails only in files the change touches;
 // elsewhere, e.g. after a stale-CI merge to main, it is a notice so improvements never turn CI red.
 export function listTouchedFiles(root, base = process.env.ORCA_CODE_QUALITY_BASE) {
+  const dispatch = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
+  if (dispatch) {
+    base = resolvePullRequestDiffBase(root, null)
+  }
   if (!base) {
     return null
   }
   try {
     const git = (args) =>
       execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    const mergeBase = git(['merge-base', 'HEAD', base]).trim()
+    const mergeBase = dispatch ? base : git(['merge-base', 'HEAD', base]).trim()
     const tracked = git(['diff', '--name-only', '--no-renames', '-z', mergeBase]).split('\0')
     const untracked = git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0')
     return new Set([...tracked, ...untracked].filter(Boolean))
-  } catch {
+  } catch (error) {
+    if (dispatch) {
+      throw error
+    }
     return null
   }
 }

@@ -300,10 +300,13 @@ async function buildBundledSources(manifest, ledger) {
 }
 
 // Why: on a PR merge ref HEAD^1 is the base; locally, the merge base with main.
-function ledgerBaseCommit() {
+export function ledgerBaseCommit(root = REPO_ROOT) {
+  if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+    return resolvePullRequestDiffBase(root, null)
+  }
   try {
     return (
-      resolvePullRequestDiffBase(REPO_ROOT, null) ??
+      resolvePullRequestDiffBase(root, null) ??
       (tryGit(['merge-base', 'origin/main', 'HEAD'])?.trim() || null)
     )
   } catch {
@@ -311,18 +314,21 @@ function ledgerBaseCommit() {
   }
 }
 
-function verifyLedgerKeepsBase(ledger) {
-  const base = ledgerBaseCommit()
+export function verifyLedgerKeepsBase(ledger, root = REPO_ROOT) {
+  const base = ledgerBaseCommit(root)
   const relativePath = path.relative(REPO_ROOT, RELEASED_DIGESTS_PATH).split(path.sep).join('/')
-  // Why fail closed on a PR: an unreadable base would otherwise let a shrink through silently.
+  // An unreadable CI base must never permit the released-digest ledger to shrink.
   if (
-    process.env.GITHUB_EVENT_NAME === 'pull_request' &&
-    (!base || tryGit(['cat-file', '-e', base]) === null)
+    ['pull_request', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME) &&
+    (!base || tryGit(['cat-file', '-e', base], { cwd: root }) === null)
   ) {
-    throw new Error(`Cannot read the pull request base to check ${relativePath} only grows.`)
+    throw new Error(`Cannot read the CI diff base to check ${relativePath} only grows.`)
   }
-  const baseText = base ? tryGit(['show', `${base}:${relativePath}`]) : null
+  const baseText = base ? tryGit(['show', `${base}:${relativePath}`], { cwd: root }) : null
   if (baseText === null) {
+    if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+      throw new Error(`Cannot read ${relativePath} at the dispatch diff base.`)
+    }
     return
   }
   const dropped = findDroppedReleasedDigests(JSON.parse(baseText), ledger)

@@ -94,15 +94,19 @@ export function listChangedFiles(root = process.cwd()) {
     return null
   }
   let base
-  try {
-    const requested = process.env.ORCA_CODE_QUALITY_BASE || 'origin/main'
-    const mergeBase = git(root, ['merge-base', 'HEAD', requested]).trim()
-    base = resolvePullRequestDiffBase(root, mergeBase)
-  } catch {
+  if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+    base = resolvePullRequestDiffBase(root, null)
+  } else {
     try {
-      base = resolvePullRequestDiffBase(root, undefined)
+      const requested = process.env.ORCA_CODE_QUALITY_BASE || 'origin/main'
+      const mergeBase = git(root, ['merge-base', 'HEAD', requested]).trim()
+      base = resolvePullRequestDiffBase(root, mergeBase)
     } catch {
-      return null
+      try {
+        base = resolvePullRequestDiffBase(root, undefined)
+      } catch {
+        return null
+      }
     }
   }
   if (!base) {

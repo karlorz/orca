@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
+import { classifyPrJobs } from './workflow/source-routing/pr-code-change-scope.mjs'
 
 const workflow = parse(readFileSync('.github/workflows/pr.yml', 'utf8'))
 const unitTestWorkflow = parse(readFileSync('.github/workflows/unit-tests.yml', 'utf8'))
@@ -107,5 +108,84 @@ it('keeps the retired layout-owner experiment out of PR jobs', () => {
   for (const job of Object.values(workflow.jobs)) {
     expect(job.with?.layout_owner).toBeUndefined()
     expect(job.uses).not.toBe('./.github/workflows/layout-owner-e2e.yml')
+  }
+})
+
+describe('fork-main full validation', () => {
+  it('accepts fork pushes and manual retries without colliding with PR runs', () => {
+    expect(workflow.on.push.branches).toEqual(['fork-main'])
+    expect(workflow.on.workflow_dispatch.inputs.diff_base).toEqual({
+      description: 'Full lowercase commit SHA preceding this source; includes the complete feature range.',
+      required: true,
+      type: 'string'
+    })
+    expect(workflow.on.pull_request.types).toContain('ready_for_review')
+    expect(workflow.concurrency.group).toBe(
+      'pr-checks-${{ github.event.pull_request.number || github.ref }}'
+    )
+    expect(workflow.jobs.verify.if).toBe(
+      '${{ !cancelled() && github.event.pull_request.draft != true }}'
+    )
+  })
+
+  it('uses the existing fail-closed full routing for push and manual events', () => {
+    const filter = workflow.jobs.code_paths.steps.find((step) => step.id === 'filter')
+    expect(filter.run).toContain('if [ "$GITHUB_EVENT_NAME" != pull_request ]; then')
+    expect(filter.run).toContain('pr-code-change-scope.mjs </dev/null')
+    expect(Object.values(classifyPrJobs([])).every((selected) => selected === true)).toBe(true)
+    const smoke = workflow.jobs.orcad_terminal_smoke.steps.find(
+      (step) => step.id === 'orcad-smoke-scope'
+    )
+    expect(smoke.run).toContain("echo 'run=true'")
+    expect(smoke.run.indexOf('exit 0')).toBeLessThan(smoke.run.indexOf('DIFF_BASE='))
+    const e2e = workflow.jobs.code_paths.steps.find((step) => step.id === 'e2e_filter')
+    expect(e2e.run).toContain('WSL_SOURCE_CHANGED=true')
+  })
+
+  it('retains push-before history for changed-line and repository guards', () => {
+    for (const name of [
+      'code_paths',
+      'preflight',
+      'preflight_ratchets',
+      'preflight_quality',
+      'preflight_generated',
+      'orcad_terminal_smoke'
+    ]) {
+      const checkout = workflow.jobs[name].steps.find((step) =>
+        step.uses?.startsWith('actions/checkout@')
+      )
+      expect(checkout.with['fetch-depth']).toBe(
+        "${{ github.event_name == 'pull_request' && 50 || 0 }}"
+      )
+    }
+    for (const job of Object.values(workflow.jobs)) {
+      for (const step of job.steps ?? []) {
+        if (step.env?.BASE_SHA) {
+          expect(step.env.BASE_SHA).toBe(
+            '${{ inputs.diff_base || github.event.pull_request.base.sha || github.event.before }}'
+          )
+        }
+      }
+    }
+    for (const name of ['e2e', 'windows_wsl']) {
+      expect(workflow.jobs[name].with.ref).toBe(
+        '${{ github.event.pull_request.head.sha || github.sha }}'
+      )
+    }
+  })
+})
+
+it('keeps the required dispatch base out of shell interpolation and exposes its resolved identity', () => {
+  expect(workflow.env.ORCA_CI_DISPATCH_BASE).toBe(
+    "${{ github.event_name == 'workflow_dispatch' && inputs.diff_base || '' }}"
+  )
+  const guard = workflow.jobs.code_paths.steps.find((step) => step.id === 'diff_base')
+  expect(guard.run).toContain('git-pull-request-diff-base.mjs "$BASE_SHA"')
+  expect(guard.run).toContain('sha=$DIFF_BASE')
+  expect(workflow.jobs.code_paths.outputs.diff_base).toBe('${{ steps.diff_base.outputs.sha }}')
+  for (const job of Object.values(workflow.jobs)) {
+    for (const step of job.steps ?? []) {
+      expect(step.run ?? '').not.toContain('inputs.diff_base')
+    }
   }
 })

@@ -132,16 +132,19 @@ describe('opening a v51-v55 database from main or an earlier sharing build', () 
     for (const column of dropCoordinator) {
       raw.exec(`ALTER TABLE coordinator_runs DROP COLUMN ${column}`)
     }
+    raw.exec('DROP TABLE question_authority_uses; DROP TABLE question_authority_grants;')
     raw.pragma(`user_version = ${version}`)
     raw.close()
   }
 
-  it('initializes a fresh database at v55 with both main brief and sharing columns', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'orca-v55-fresh-'))
+  it('initializes a fresh database at v56 with both main brief and sharing columns', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'orca-v56-fresh-'))
     directories.push(directory)
     const db = new OrchestrationDb(join(directory, 'orchestration.db'))
     try {
-      expect(db.db.pragma('user_version', { simple: true })).toBe(55)
+      expect(db.db.pragma('user_version', { simple: true })).toBe(56)
+      expect(db.hasColumn('question_authority_grants', 'grant_id')).toBe(true)
+      expect(db.hasColumn('question_authority_uses', 'operation_id')).toBe(true)
       expect(db.hasColumn('dispatch_contexts', 'brief_fetched_at')).toBe(true)
       expect(db.hasColumn('dispatch_contexts', 'brief_context')).toBe(true)
       expect(db.hasColumn('dispatch_contexts', 'acts_for')).toBe(true)
@@ -162,7 +165,9 @@ describe('opening a v51-v55 database from main or an earlier sharing build', () 
 
       const db = new OrchestrationDb(path)
       try {
-        expect(db.db.pragma('user_version', { simple: true })).toBe(55)
+        expect(db.db.pragma('user_version', { simple: true })).toBe(56)
+        expect(db.hasColumn('question_authority_grants', 'grant_id')).toBe(true)
+        expect(db.hasColumn('question_authority_uses', 'operation_id')).toBe(true)
         expect(db.hasColumn('coordinator_runs', 'starter_person')).toBe(true)
         const row = db.getDispatchContextById(dispatchId)!
         const kept = (column: string, value: unknown): unknown =>
