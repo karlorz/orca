@@ -1,47 +1,276 @@
-name: Scheduled x86 unit compatibility
+name: Exact baseline failed-boundary comparison
+run-name: "Baseline ${{ inputs.source_sha }} | workflow ${{ github.workflow_sha }}"
 
 on:
-  schedule:
-    # Keep current and future Node coverage on x86 while PR unit shards use ARM.
-    - cron: '0 10 * * *'
   workflow_dispatch:
-
-concurrency:
-  group: node-next-compat
-  cancel-in-progress: true
+    inputs:
+      source_sha:
+        description: Immutable original baseline; all other values are refused.
+        required: true
+        type: string
+        default: da64ed781519ad47ff84003c26dfa875c1813ae8
 
 permissions:
   contents: read
 
+env:
+  ORCA_CI_DISPATCH_BASE: da64ed781519ad47ff84003c26dfa875c1813ae8
+
+concurrency:
+  group: baseline-failed-boundaries-${{ github.run_id }}
+  cancel-in-progress: false
+
 jobs:
-  # Prime each Node ABI before its shards restore native modules.
-  test_native_cache:
-    name: prepare test native cache node ${{ matrix.node }}
+  unit:
+    name: baseline full unit node24 ${{ matrix.shard.index }}/24
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        node: ['24', '26']
-    runs-on: ubuntu-24.04
-
+        node: ['24']
+        shard:
+          - { index: 1, count: 24 }
+          - { index: 2, count: 24 }
+          - { index: 3, count: 24 }
+          - { index: 4, count: 24 }
+          - { index: 5, count: 24 }
+          - { index: 6, count: 24 }
+          - { index: 7, count: 24 }
+          - { index: 8, count: 24 }
+          - { index: 9, count: 24 }
+          - { index: 10, count: 24 }
+          - { index: 11, count: 24 }
+          - { index: 12, count: 24 }
+          - { index: 13, count: 24 }
+          - { index: 14, count: 24 }
+          - { index: 15, count: 24 }
+          - { index: 16, count: 24 }
+          - { index: 17, count: 24 }
+          - { index: 18, count: 24 }
+          - { index: 19, count: 24 }
+          - { index: 20, count: 24 }
+          - { index: 21, count: 24 }
+          - { index: 22, count: 24 }
+          - { index: 23, count: 24 }
+          - { index: 24, count: 24 }
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 50
           persist-credentials: false
-
+      - name: Bind exact baseline and workflow identity
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        shell: bash
+        run: |
+          test "$SOURCE_SHA" = da64ed781519ad47ff84003c26dfa875c1813ae8
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD^{tree})" = 0286ecf7b0ce7d83263bd4ea14e6310fd79e46cc
+          git diff --exit-code HEAD
+          test -z "$(git ls-files --others --exclude-standard)"
+          {
+            printf 'source=%s\nworkflow=%s\nworkflow_ref=%s\nrun=%s\nattempt=%s\n' "$SOURCE_SHA" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            git rev-parse HEAD^{tree}
+            sha256sum package.json pnpm-lock.yaml config/.bun-version
+            uname -a
+          } | tee "$RUNNER_TEMP/baseline-identity.txt"
       - uses: ./.github/actions/install-node-dependencies
         with:
           native-runtime: node
-          node-version: ${{ matrix.node }}
+          node-version: '24'
+          cache-electron-package: 'true'
 
-  unit_plan:
-    uses: ./.github/workflows/unit-plan.yml
+      - name: Install Electron package binary for tests
+        run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
 
-  test:
-    needs: [test_native_cache, unit_plan]
-    uses: ./.github/workflows/unit-tests.yml
-    with:
-      node_versions: '["24", "26"]'
-      # Shards restore the native cache primed above, so both use the same hosted cache.
-      runner: ubuntu-24.04
-      shards: ${{ needs.unit_plan.outputs.shards }}
+      - name: Find installed Bun
+        id: installed-bun
+        shell: bash
+        run: |
+          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
+          if [ -x "$bun" ] && [ "$("$bun" --version)" = "$(cat config/.bun-version)" ]; then
+            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.installed-bun.outputs.found != 'true'
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - name: Record installed runtime and source integrity
+        run: |
+          node --version
+          pnpm --version
+          bun --version
+          git diff --exit-code HEAD
+      - name: Record full unit discovery
+        continue-on-error: true
+        run: >-
+          node --input-type=module -e '
+          import { discoverUnitFiles } from "./config/scripts/ci/unit-selection/dependency-graph/ci-unit-files.mjs";
+          import { writeAssignment } from "./config/scripts/ci/sharding/ci-shard-assignment.mjs";
+          writeAssignment("ci-shards/unit-discovery.json", { files: discoverUnitFiles() });'
+
+      - name: Test shard
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/orca-node-compile-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.node }}-${{ matrix.shard.index }}
+          ORCA_BALANCE_UNIT_SHARDS: '1'
+          ORCA_BACKGROUND_LAUNCH: '1'
+          ORCA_UNIT_PHASE_REPORT: ci-shards/unit-phases.json
+        run: |
+          ORCA_SHARD_SOURCE_SHA="$(git rev-parse HEAD)"
+          export ORCA_SHARD_SOURCE_SHA
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts \
+            --shard=${{ matrix.shard.index }}/${{ matrix.shard.count }} \
+            --maxWorkers=4
+
+      - name: Upload comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: baseline-unit-${{ matrix.shard.index }}-attempt-${{ github.run_attempt }}
+          path: |
+            ci-shards/
+            ${{ runner.temp }}/baseline-identity.txt
+          retention-days: 14
+          if-no-files-found: error
+
+  failed_static_boundaries:
+    name: baseline ${{ matrix.check }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [root-lint, formatter, ratchets]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 50
+          persist-credentials: false
+      - name: Bind exact baseline and workflow identity
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        shell: bash
+        run: |
+          test "$SOURCE_SHA" = da64ed781519ad47ff84003c26dfa875c1813ae8
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD^{tree})" = 0286ecf7b0ce7d83263bd4ea14e6310fd79e46cc
+          git diff --exit-code HEAD
+          test -z "$(git ls-files --others --exclude-standard)"
+          {
+            printf 'source=%s\nworkflow=%s\nworkflow_ref=%s\nrun=%s\nattempt=%s\n' "$SOURCE_SHA" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            git rev-parse HEAD^{tree}
+            sha256sum package.json pnpm-lock.yaml config/.bun-version
+            uname -a
+          } | tee "$RUNNER_TEMP/baseline-identity.txt"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Record installed runtime and source integrity
+        run: |
+          node --version
+          pnpm --version
+          bun --version
+          git diff --exit-code HEAD
+      - name: Execute original failed boundary
+        env:
+          CHECK: ${{ matrix.check }}
+          ORCA_MAIN_BLOCKING_RATCHET_RUNTIME: bun
+        run: |
+          case "$CHECK" in
+            root-lint) node node_modules/oxlint/bin/oxlint --format github ;;
+            formatter) node node_modules/oxfmt/bin/oxfmt --check . ;;
+            ratchets) node config/scripts/static-analysis/ratchet-runner/run-ratchets.mjs ;;
+            *) exit 1 ;;
+          esac
+      - name: Upload baseline identity
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: baseline-${{ matrix.check }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/baseline-identity.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  daemon_smoke:
+    name: baseline orcad terminal smoke
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 50
+          persist-credentials: false
+      - name: Bind exact baseline and workflow identity
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        shell: bash
+        run: |
+          test "$SOURCE_SHA" = da64ed781519ad47ff84003c26dfa875c1813ae8
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD^{tree})" = 0286ecf7b0ce7d83263bd4ea14e6310fd79e46cc
+          git diff --exit-code HEAD
+          test -z "$(git ls-files --others --exclude-standard)"
+          {
+            printf 'source=%s\nworkflow=%s\nworkflow_ref=%s\nrun=%s\nattempt=%s\n' "$SOURCE_SHA" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            git rev-parse HEAD^{tree}
+            sha256sum package.json pnpm-lock.yaml config/.bun-version
+            uname -a
+          } | tee "$RUNNER_TEMP/baseline-identity.txt"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Record installed runtime and source integrity
+        run: |
+          node --version
+          pnpm --version
+          bun --version
+          git diff --exit-code HEAD
+      - uses: ./.github/actions/build-mobile-web-bundle
+      - name: Boot orcad and round-trip a terminal
+        env:
+          ORCA_BACKGROUND_LAUNCH: '1'
+        run: pnpm run smoke:orcad-terminal
+      - name: Upload baseline identity
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: baseline-daemon-smoke-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/baseline-identity.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  comparison_complete:
+    name: baseline comparison boundary results
+    if: always()
+    needs: [unit, failed_static_boundaries, daemon_smoke]
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    steps:
+      - name: Preserve strict diagnostic result
+        env:
+          UNIT: ${{ needs.unit.result }}
+          STATIC: ${{ needs.failed_static_boundaries.result }}
+          SMOKE: ${{ needs.daemon_smoke.result }}
+        run: |
+          printf 'unit=%s\nfailed_static_boundaries=%s\ndaemon_smoke=%s\n' "$UNIT" "$STATIC" "$SMOKE"
+          test "$UNIT" = success && test "$STATIC" = success && test "$SMOKE" = success
