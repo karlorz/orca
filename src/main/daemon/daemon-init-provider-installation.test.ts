@@ -261,7 +261,8 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
       expect(adapterInstances.some((instance) => instance.protocolVersion === 9)).toBe(true)
       expect(
         adapterInstances.some(
-          (instance) => instance.protocolVersion === 9 && instance.listProcesses.mock.calls.length > 0
+          (instance) =>
+            instance.protocolVersion === 9 && instance.listProcesses.mock.calls.length > 0
         )
       ).toBe(true)
     })
