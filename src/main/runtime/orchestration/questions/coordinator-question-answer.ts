@@ -8,6 +8,7 @@ import { getStructuredAgentSessionHost } from '../../../native-chat/agent-sessio
 import { structuredAgentSessionPayloadFingerprint } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import {
   agentSessionPromptQuestions,
+  type AgentSessionQuestionAnswer,
   isValidAgentSessionQuestionAnswers
 } from '../../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import {
@@ -28,9 +29,9 @@ function refuse(code: string, message: string): OrchestrationError {
   return new OrchestrationError(code, message, NO_EFFECTS)
 }
 
-type CoordinatorAnswerInput = {
-  questionId: string
+type CoordinatorAnswerInput = Pick<AgentSessionQuestionAnswer, 'questionId' | 'other'> & {
   optionIds: readonly string[]
+  attachments?: readonly string[]
 }
 
 function assertSealedAnswers(
@@ -119,7 +120,11 @@ export async function answerCoordinatorQuestion(input: {
   })
   assertSealedAnswers(grant, input.answers)
   const questions = agentSessionPromptQuestions(target.item.body)
-  if (!isValidAgentSessionQuestionAnswers(questions, input.answers)) {
+  const answers: AgentSessionQuestionAnswer[] = input.answers.map((answer) => ({
+    questionId: answer.questionId,
+    optionIds: [...answer.optionIds]
+  }))
+  if (!isValidAgentSessionQuestionAnswers(questions, answers)) {
     throw refuse(
       'question_grant_subset_refused',
       'Those answers do not answer every question this item asks as offered.'
@@ -163,7 +168,7 @@ export async function answerCoordinatorQuestion(input: {
   const fields = {
     itemId: grant.itemId,
     expectedRevision: grant.itemRevision,
-    answers: input.answers
+    answers
   }
   const result = await host.respondToPrompt(
     { callerKey },
@@ -181,10 +186,7 @@ export async function answerCoordinatorQuestion(input: {
       kind: 'question',
       itemId: grant.itemId,
       expectedRevision: grant.itemRevision,
-      answers: input.answers.map((answer) => ({
-        questionId: answer.questionId,
-        optionIds: [...answer.optionIds]
-      }))
+      answers
     }
   )
   if (!result.ok) {

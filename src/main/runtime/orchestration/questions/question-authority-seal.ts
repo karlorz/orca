@@ -19,6 +19,7 @@ import {
   normalizeOptionSubset,
   type CoordinatorQuestionAllowedSubset
 } from '../../../../shared/orchestration/questions/coordinator-question-authority'
+import { agentSessionPromptQuestions } from '../../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { AgentJournalQuestionItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import {
   insertQuestionGrant,
@@ -62,24 +63,21 @@ function dispatchOf(
   if (!row) {
     return null
   }
-  const record = row as Record<string, unknown>
-  return {
-    dispatchId: String(record.id),
-    taskId: typeof record.task_id === 'string' ? record.task_id : null
+  if (typeof row.id !== 'string' || (row.task_id !== null && typeof row.task_id !== 'string')) {
+    throw refuse('question_unreadable', 'The dispatch identity is unreadable, so nothing was sealed.')
   }
+  return { dispatchId: row.id, taskId: row.task_id }
 }
 
 function assertSubsetsOffered(
   body: AgentJournalQuestionItem,
   allowedSubsets: readonly CoordinatorQuestionAllowedSubset[]
 ): CoordinatorQuestionAllowedSubset[] {
-  const questions = body.questions ?? [
-    {
-      id: body.freeTextQuestionId ?? 'q1',
-      options: body.options
-    }
-  ]
-  const offered = new Map(questions.map((question) => [question.id, question.options]))
+  const questions = agentSessionPromptQuestions(body)
+  const offered = new Map<string, AgentJournalQuestionItem['options']>()
+  for (const question of questions) {
+    offered.set(question.id, question.options)
+  }
   const normalized = allowedSubsets.map((subset) => ({
     questionId: subset.questionId,
     optionIds: normalizeOptionSubset(subset.optionIds)

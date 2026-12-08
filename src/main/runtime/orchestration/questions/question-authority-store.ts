@@ -6,6 +6,7 @@ import type {
   CoordinatorQuestionGrant
 } from '../../../../shared/orchestration/questions/coordinator-question-authority'
 import { COORDINATOR_QUESTION_HOST_SCOPE } from '../../../../shared/orchestration/questions/coordinator-question-authority'
+import { isRecord, isGrantSqlRow, ownerEvidenceOf, type GrantSqlRow } from './question-authority-row'
 
 /** What the person's own transport proved when the grant was made; never accepted from a caller. */
 export type CoordinatorQuestionOwnerEvidence = {
@@ -20,38 +21,14 @@ export type CoordinatorQuestionGrantRow = CoordinatorQuestionGrant & {
   ownerEvidence: CoordinatorQuestionOwnerEvidence
 }
 
-type GrantSqlRow = {
-  grant_id: string
-  host_scope: string
-  coordinator_session_id: string
-  coordinator_bot_id: string
-  coordinator_chat_id: string
-  target_bot_id: string
-  target_chat_id: string
-  target_session_id: string
-  dispatch_id: string | null
-  task_id: string | null
-  item_id: string
-  item_revision: number
-  runtime_fence: number
-  question_digest: string
-  allowed_subsets_json: string
-  owner_evidence_json: string
-  created_at: number
-  expires_at: number
-  revoke_generation: number
-  revoked_at: number | null
-  revoked_reason: string | null
-}
-
 function subsetsOf(value: string): CoordinatorQuestionAllowedSubset[] {
   const parsed: unknown = JSON.parse(value)
   return Array.isArray(parsed)
     ? parsed.flatMap((entry): CoordinatorQuestionAllowedSubset[] => {
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        if (!isRecord(entry)) {
           return []
         }
-        const record = entry as Record<string, unknown>
+        const record = entry
         if (
           typeof record.questionId !== 'string' ||
           !Array.isArray(record.optionIds) ||
@@ -90,8 +67,7 @@ function toGrant(row: GrantSqlRow): CoordinatorQuestionGrantRow | null {
     revokeGeneration: row.revoke_generation,
     revokedAt: row.revoked_at,
     revokedReason: row.revoked_reason,
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only insert() writes this column, from the same typed value.
-    ownerEvidence: JSON.parse(row.owner_evidence_json) as CoordinatorQuestionOwnerEvidence
+    ownerEvidence: ownerEvidenceOf(row.owner_evidence_json)
   }
 }
 
@@ -99,8 +75,13 @@ export function readQuestionGrant(db: OrchestrationDb, grantId: string): Coordin
   const row = db.db
     .prepare('SELECT * FROM question_authority_grants WHERE grant_id = ?')
     .get(grantId)
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: SELECT * of the table migration v56 created, read by its column names.
-  return row ? toGrant(row as GrantSqlRow) : null
+  if (!row) {
+    return null
+  }
+  if (!isGrantSqlRow(row)) {
+    throw new Error('question authority grant row is unreadable')
+  }
+  return toGrant(row)
 }
 
 /** The live grant a target's own chat may use for one item, newest first; a revoked one never matches. */
@@ -117,8 +98,13 @@ export function readLiveQuestionGrantForItem(
        ORDER BY created_at DESC LIMIT 1`
     )
     .get(targetSessionId, itemId, now)
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: SELECT * of the table migration v56 created, read by its column names.
-  return row ? toGrant(row as GrantSqlRow) : null
+  if (!row) {
+    return null
+  }
+  if (!isGrantSqlRow(row)) {
+    throw new Error('question authority grant row is unreadable')
+  }
+  return toGrant(row)
 }
 
 export function insertQuestionGrant(db: OrchestrationDb, grant: CoordinatorQuestionGrantRow): void {
@@ -209,14 +195,22 @@ export function readQuestionGrantUse(
   if (!row) {
     return null
   }
-  const record = row as Record<string, unknown>
+  if (
+    typeof row.operation_id !== 'string' || typeof row.item_id !== 'string' ||
+    typeof row.revoke_generation !== 'number' || !Number.isSafeInteger(row.revoke_generation) ||
+    typeof row.item_revision !== 'number' || !Number.isSafeInteger(row.item_revision) ||
+    typeof row.runtime_fence !== 'number' || !Number.isSafeInteger(row.runtime_fence) ||
+    typeof row.recorded_at !== 'number' || !Number.isSafeInteger(row.recorded_at)
+  ) {
+    throw new Error('question authority use row is unreadable')
+  }
   return {
-    operationId: String(record.operation_id),
-    revokeGeneration: Number(record.revoke_generation),
-    itemId: String(record.item_id),
-    itemRevision: Number(record.item_revision),
-    runtimeFence: Number(record.runtime_fence),
-    recordedAt: Number(record.recorded_at)
+    operationId: row.operation_id,
+    revokeGeneration: row.revoke_generation,
+    itemId: row.item_id,
+    itemRevision: row.item_revision,
+    runtimeFence: row.runtime_fence,
+    recordedAt: row.recorded_at
   }
 }
 

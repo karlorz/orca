@@ -28,6 +28,7 @@ export function journalQuestionAnswerFingerprint(authority: JournalDelegatedQues
     itemId: input.itemId,
     expectedRevision: input.expectedRevision,
     fence: input.options.fence,
+    turnScope: input.options.turnScope,
     kind: input.kind,
     state: input.resolution.state,
     selectedOptionId: input.resolution.selectedOptionId,
@@ -52,7 +53,7 @@ export function applyJournalDelegatedQuestionAnswer(
   if (parseAgentSessionOperationTimestamp(authority.operationId) === null) {
     throw new Error('question answer operation id is invalid')
   }
-  if (Object.keys(input.options).some((key) => key !== 'fence') ||
+  if (Object.keys(input.options).some((key) => key !== 'fence' && key !== 'turnScope') ||
     input.resolution.answers?.some((answer) => answer.optionIds.length !== new Set(answer.optionIds).size)) {
     throw new Error('question answer payload is not canonical')
   }
@@ -90,11 +91,17 @@ export function applyJournalDelegatedQuestionAnswer(
     assertJournalQuestionSession(db, identity)
   }
   assertJournalQuestionOffered(db, grant)
+  const item = journalDomainTimelineReads(db, target).item(input.itemId)
+  const offeredScope = item?.turnScope
+  const answerScope = input.options.turnScope
+  if (!offeredScope || !answerScope ||
+    journalQuestionFingerprint(offeredScope) !== journalQuestionFingerprint(answerScope)) {
+    throw new Error('question answer turn scope changed')
+  }
   const answers = input.resolution.answers
-  const item = journalDomainTimelineReads(db, target).item(grant.itemId)
   if (!item || item.body.kind !== 'question' || input.kind !== 'question' ||
     input.expectedRevision !== grant.revision || input.options.fence !== grant.target.fence ||
-    Object.keys(input.options).some((key) => key !== 'fence') ||
+    Object.keys(input.options).some((key) => key !== 'fence' && key !== 'turnScope') ||
     input.resolution.state !== 'resolved' || input.resolution.feedback !== undefined ||
     !answers || answers.some((answer) => answer.other !== undefined || answer.attachments !== undefined ||
       answer.optionIds.length !== new Set(answer.optionIds).size) ||

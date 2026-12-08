@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Database from '../../sqlite/sync-database'
 import { agentSessionLeaseFixture, agentSessionRecordFixture } from '../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
 import { encodeAgentSessionRecord } from '../../../shared/agent-session/lifecycle/records/agent-session-record-stored-form'
@@ -21,8 +21,13 @@ import { CommandReceiptExistsError } from './writing/command-receipt-transaction
 import { readCommandReceipt } from './writing/command-receipt-table'
 import { openJournalSqlWorkerDatabase } from './journal-sql-worker-writes'
 
+const TEST_NOW = 1_800_000_000_000
 const databases: Database.Database[] = []
+beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(TEST_NOW)
+})
 afterEach(() => {
+  vi.restoreAllMocks()
   for (const db of databases.splice(0)) {
     db.close()
   }
@@ -79,18 +84,18 @@ async function fixture() {
   const answer: JournalWriterCommand = {
     target, savedAt: 100,
     operation: { kind: 'prompt-mutate', delegated: authority, input: {
-      itemId, expectedRevision: 1, kind: 'question', options: { fence: 7 },
+      itemId, expectedRevision: 1, kind: 'question', options: { fence: 7, turnScope: { kind: 'thread' } },
       resolution: { state: 'resolved', selectedOptionId: 'table',
         answers: [{ questionId: 'q1', optionIds: ['table'] }], resolvedBy: null, resolvedAt: null }
     } }
   }
   const effect = (operation: Extract<JournalWriterEffect, { kind: 'question-authority' }>['operation']): JournalWriterEffect => ({ kind: 'question-authority', operation })
-  const run = (commands: readonly (JournalWriterCommand | JournalWriterEffect)[], now = Date.now()) =>
+  const run = (commands: readonly (JournalWriterCommand | JournalWriterEffect)[], now = TEST_NOW) =>
     batch.run<JournalWriterCommand | JournalWriterEffect, JournalWriterCommit | JournalWriterEffectResult>(commands, (command) => 'target' in command
       ? executor.apply(command, now)
       : applyJournalWriterEffect(db, '/tmp', command))
-  const issued = await run([effect({ kind: 'issue', grant: { ...grant, expiresAt: Date.now() + 60_000,
-    ownerReview: { ...grant.ownerReview, reviewedAt: Date.now() } } })])
+  const issued = await run([effect({ kind: 'issue', grant: { ...grant, expiresAt: TEST_NOW + 60_000,
+    ownerReview: { ...grant.ownerReview, reviewedAt: TEST_NOW } } })])
   expect(issued.outcomes[0]?.committed).toBe(true)
   const revision = () => Number(db.prepare('SELECT revision FROM journal_items WHERE item_id=?').get(itemId)?.revision)
   const uses = () => Number(db.prepare('SELECT count(*) AS n FROM journal_question_uses').get()?.n)
@@ -126,7 +131,7 @@ it('checks revoke at the writer position after a held admission boundary', async
   })
   const commands: (JournalWriterCommand | JournalWriterEffect)[] = [rig.answer]
   const pending = writer.run<JournalWriterCommand | JournalWriterEffect, JournalWriterCommit | JournalWriterEffectResult>(commands,
-    (command) => 'target' in command ? rig.executor.apply(command, Date.now()) : applyJournalWriterEffect(rig.db, '/tmp', command))
+    (command) => 'target' in command ? rig.executor.apply(command, TEST_NOW) : applyJournalWriterEffect(rig.db, '/tmp', command))
   await reached
   expect(rig.db.isTransaction).toBe(false)
   expect(rig.db.prepare('SELECT revoked FROM journal_question_grants').get()?.revoked).toBe(0)
@@ -142,12 +147,16 @@ it('replays a lost accepted response after settlement, revoke, expiry and writer
   await rig.run([rig.answer])
   await rig.run([rig.effect({ kind: 'revoke', grantId: 'grant-1', expectedGeneration: 0 })])
   runJournalTransaction(rig.db, () => restartJournalQuestionAuthority(rig.db))
-  const result = await rig.run([rig.answer], Date.now() + 120_000)
+  const result = await rig.run([rig.answer], TEST_NOW + 120_000)
   const outcome = result.outcomes[0]!
   expect(outcome.committed).toBe(false)
-  if (outcome.committed) throw new Error('expected the existing receipt replay signal')
+  if (outcome.committed) {
+    throw new Error('expected the existing receipt replay signal')
+  }
   expect(outcome.error).toBeInstanceOf(CommandReceiptExistsError)
-  if (!(outcome.error instanceof CommandReceiptExistsError)) throw outcome.error
+  if (!(outcome.error instanceof CommandReceiptExistsError)) {
+    throw outcome.error
+  }
   expect(outcome.error.result.reason).toBe('duplicate')
   expect(outcome.error.result.existing).toMatchObject({ verdict: 'readable', receipt: {
     status: 'accepted', result: { kind: 'prompt-answer', revision: 2 }
@@ -160,15 +169,21 @@ it('replays a lost accepted response after settlement, revoke, expiry and writer
 it('rejects changed fingerprints and a different coordinator before replay', async () => {
   const rig = await fixture()
   await rig.run([rig.answer])
-  if (rig.answer.operation.kind !== 'prompt-mutate') throw new Error('fixture prompt')
+  if (rig.answer.operation.kind !== 'prompt-mutate') {
+    throw new Error('fixture prompt')
+  }
   const changed: JournalWriterCommand = { ...rig.answer, operation: { ...rig.answer.operation,
     input: { ...rig.answer.operation.input, resolution: { ...rig.answer.operation.input.resolution,
       selectedOptionId: 'bullets', answers: [{ questionId: 'q1', optionIds: ['bullets'] }] } } } }
   const conflict = (await rig.run([changed])).outcomes[0]!
   expect(conflict.committed).toBe(false)
-  if (conflict.committed) throw new Error('expected conflict')
+  if (conflict.committed) {
+    throw new Error('expected conflict')
+  }
   expect(conflict.error).toBeInstanceOf(CommandReceiptExistsError)
-  if (!(conflict.error instanceof CommandReceiptExistsError)) throw conflict.error
+  if (!(conflict.error instanceof CommandReceiptExistsError)) {
+    throw conflict.error
+  }
   expect(conflict.error.result.reason).toBe('conflict')
   const stranger: JournalWriterCommand = { ...rig.answer, operation: { ...rig.answer.operation,
     delegated: { ...rig.authority, coordinator: { ...rig.authority.coordinator, botId: 'other-bot' } } } }
@@ -216,9 +231,21 @@ it('revokes unused grants in the session mutation transaction and leaves them in
   expect((await rig.run([rig.answer])).outcomes[0]?.committed).toBe(false)
 })
 
+it('refuses changed turn attribution before accepting a delegated answer', async () => {
+  const rig = await fixture()
+  if (rig.answer.operation.kind !== 'prompt-mutate') {
+    throw new Error('fixture prompt')
+  }
+  const changed: JournalWriterCommand = { ...rig.answer, operation: { ...rig.answer.operation,
+    input: { ...rig.answer.operation.input, options: { fence: 7, turnScope: { kind: 'unknown' } } } } }
+  expect((await rig.run([changed])).outcomes[0]?.committed).toBe(false)
+  expect(rig.revision()).toBe(1)
+  expect(rig.receipts()).toBe(0)
+})
+
 it('rejects stale writer-time expiry even with an earlier staged savedAt', async () => {
   const rig = await fixture()
-  expect((await rig.run([rig.answer], Date.now() + 120_000)).outcomes[0]?.committed).toBe(false)
+  expect((await rig.run([rig.answer], TEST_NOW + 120_000)).outcomes[0]?.committed).toBe(false)
   expect(rig.revision()).toBe(1)
   expect(rig.receipts()).toBe(0)
 })

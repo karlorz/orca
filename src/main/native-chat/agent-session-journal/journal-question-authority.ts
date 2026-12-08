@@ -16,7 +16,9 @@ export function requireQuestionAuthorityTransaction(db: Database.Database): void
 
 export function journalQuestionFingerprint(value: unknown): string {
   const canonical = (entry: unknown): unknown => {
-    if (Array.isArray(entry)) return entry.map(canonical)
+    if (Array.isArray(entry)) {
+      return entry.map(canonical)
+    }
     if (entry && typeof entry === 'object') {
       return Object.fromEntries(Object.entries(entry).filter(([, child]) => child !== undefined)
         .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)

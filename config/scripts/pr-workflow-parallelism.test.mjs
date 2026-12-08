@@ -111,9 +111,9 @@ it('keeps the retired layout-owner experiment out of PR jobs', () => {
   }
 })
 
-describe('fork-main full validation', () => {
-  it('accepts fork pushes and manual retries without colliding with PR runs', () => {
-    expect(workflow.on.push.branches).toEqual(['fork-main'])
+describe('explicit manual full validation', () => {
+  it('accepts explicit manual runs without adding another push trigger', () => {
+    expect(workflow.on.push).toBeUndefined()
     expect(workflow.on.workflow_dispatch.inputs.diff_base).toEqual({
       description: 'Full lowercase commit SHA preceding this source; includes the complete feature range.',
       required: true,
@@ -128,7 +128,7 @@ describe('fork-main full validation', () => {
     )
   })
 
-  it('uses the existing fail-closed full routing for push and manual events', () => {
+  it('uses the existing fail-closed full routing for manual events', () => {
     const filter = workflow.jobs.code_paths.steps.find((step) => step.id === 'filter')
     expect(filter.run).toContain('if [ "$GITHUB_EVENT_NAME" != pull_request ]; then')
     expect(filter.run).toContain('pr-code-change-scope.mjs </dev/null')
@@ -142,7 +142,7 @@ describe('fork-main full validation', () => {
     expect(e2e.run).toContain('WSL_SOURCE_CHANGED=true')
   })
 
-  it('retains push-before history for changed-line and repository guards', () => {
+  it('retains explicit ancestor history for changed-line and repository guards', () => {
     for (const name of [
       'code_paths',
       'preflight',

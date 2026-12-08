@@ -8,7 +8,6 @@ import {
   selectPullRequestDiffBase
 } from './git-pull-request-diff-base.mjs'
 
-const PUSH_BEFORE = 'a'.repeat(40)
 const REQUESTED_BASE = 'b'.repeat(40)
 const ZERO_SHA = '0'.repeat(40)
 const temporaryDirs = []
@@ -53,38 +52,13 @@ describe('selectPullRequestDiffBase', () => {
     expect(selectPullRequestDiffBase(REQUESTED_BASE, ['head'], 'pull_request')).toBe(REQUESTED_BASE)
   })
 
-  it('prefers an explicit base for push and manual runs', () => {
-    expect(selectPullRequestDiffBase(PUSH_BEFORE, ['parent'], 'push')).toBe(PUSH_BEFORE)
-    expect(selectPullRequestDiffBase(PUSH_BEFORE, [], 'push')).toBe(PUSH_BEFORE)
-    expect(selectPullRequestDiffBase(PUSH_BEFORE, ['parent'], 'workflow_dispatch')).toBe(
-      PUSH_BEFORE
-    )
-  })
-
-  it('falls back to the first parent only for pushes without a usable base', () => {
-    expect(selectPullRequestDiffBase(null, ['parent'], 'push')).toBe('parent')
-    expect(selectPullRequestDiffBase('', ['parent'], 'push')).toBe('parent')
-    expect(selectPullRequestDiffBase(ZERO_SHA, ['parent'], 'push')).toBe('parent')
+  it('keeps missing manual selection absent even when a parent exists', () => {
+    expect(selectPullRequestDiffBase(undefined, ['parent'], 'workflow_dispatch')).toBeUndefined()
     expect(selectPullRequestDiffBase('', ['parent'], 'workflow_dispatch')).toBe('')
-  })
-
-  it('returns no base when none can be selected', () => {
-    expect(selectPullRequestDiffBase(undefined, [], 'push')).toBeUndefined()
-    expect(selectPullRequestDiffBase(ZERO_SHA, [], 'push')).toBeUndefined()
-    expect(selectPullRequestDiffBase(undefined, [], 'workflow_dispatch')).toBeUndefined()
-    expect(selectPullRequestDiffBase(undefined, ['head'], 'pull_request')).toBeUndefined()
   })
 })
 
 describe('resolvePullRequestDiffBase', () => {
-  it('keeps push.before across a multi-commit push', () => {
-    const root = initRepo()
-    const before = commit(root, 'one')
-    commit(root, 'two')
-    commit(root, 'three')
-    expect(resolvePullRequestDiffBase(root, before, 'push')).toBe(before)
-  })
-
   it('uses the explicit ancestor across both feature and CI follow-up commits', () => {
     const root = initRepo()
     const base = commit(root, 'base')
@@ -140,25 +114,9 @@ describe('resolvePullRequestDiffBase', () => {
     expect(resolvePullRequestDiffBase(root, REQUESTED_BASE, 'pull_request')).toBe(base)
   })
 
-  it('ignores a zero push.before', () => {
-    const root = initRepo()
-    commit(root, 'one')
-    const parent = commit(root, 'two')
-    commit(root, 'three')
-    expect(resolvePullRequestDiffBase(root, ZERO_SHA, 'push')).toBe(parent)
-  })
-
   it('keeps an absent base available to non-CI caller fallbacks', () => {
     const root = initRepo()
     commit(root, 'root')
     expect(resolvePullRequestDiffBase(root, null, 'local')).toBeNull()
-  })
-
-  it('throws when no base can be resolved', () => {
-    const root = initRepo()
-    commit(root, 'root')
-    expect(() => resolvePullRequestDiffBase(root, null, 'push')).toThrow(
-      /diff base.*(pass|provide|merge ref)/i
-    )
   })
 })

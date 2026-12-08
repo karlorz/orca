@@ -6,9 +6,6 @@ export function selectPullRequestDiffBase(requestedBase, headParents, eventName)
   if (eventName === 'pull_request' && headParents.length >= 2) {
     return headParents[0]
   }
-  if (eventName === 'push') {
-    return requestedBase && !/^0+$/.test(requestedBase) ? requestedBase : headParents[0]
-  }
   return requestedBase
 }
 
@@ -49,11 +46,7 @@ export function resolvePullRequestDiffBase(
   })
     .trim()
     .split(/\s+/)
-  const resolved = selectPullRequestDiffBase(requestedBase, headParents, eventName)
-  if (!resolved && eventName === 'push') {
-    throw new Error('No diff base: provide a base SHA or check out a commit with its first parent.')
-  }
-  return resolved
+  return selectPullRequestDiffBase(requestedBase, headParents, eventName)
 }
 
 // PR merge refs use their first parent; manual runs require an immutable ancestor.

@@ -48,7 +48,7 @@ export const ORCHESTRATION_QUESTION_METHODS = [
     share: 'not-shared',
     params: OrchestrationQuestionsListParams,
     access: { kind: 'reads', caller: 'from', targets: {}, rule: coordinatorQuestionAccess },
-    handler: async (_params, ctx, access) => {
+    handler: async (_params, _ctx, access) => {
       const { grant } = access
       const item = await readQuestionItem(grant.targetSessionId, grant.itemId)
       if (!item) {

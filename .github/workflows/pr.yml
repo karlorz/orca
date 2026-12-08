@@ -9,8 +9,6 @@ on:
       - reopened
       - ready_for_review
       - converted_to_draft
-  push:
-    branches: [fork-main]
   workflow_dispatch:
     inputs:
       diff_base:
@@ -65,7 +63,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # Push/manual guards need the push-before commit; PRs keep the shallow merge-parent checkout.
+          # Manual guards retain the explicit ancestor; PRs keep the shallow merge-parent checkout.
           fetch-depth: ${{ github.event_name == 'pull_request' && 50 || 0 }}
           filter: blob:none
           sparse-checkout: |
@@ -133,7 +131,7 @@ jobs:
           set -euo pipefail
           # PR merge HEAD’s first parent is the base; --merge-base would require the payload SHA/full history.
           DIFF_BASE="$(node config/scripts/git/pr-diff-base/git-pull-request-diff-base.mjs "$BASE_SHA")"
-          # Push/manual runs select every required check; PRs retain changed-path routing.
+          # Manual runs select every required check; PRs retain changed-path routing.
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             node config/scripts/workflow/source-routing/pr-code-change-scope.mjs </dev/null | tee -a "$GITHUB_OUTPUT"
             exit 0
@@ -496,7 +494,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # Push/manual changed-path checks retain history; PRs need only the merge parent.
+          # Manual changed-path checks retain history; PRs need only the merge parent.
           fetch-depth: ${{ github.event_name == 'pull_request' && 50 || 0 }}
           persist-credentials: false
 
@@ -628,7 +626,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # Push/manual changed-path checks retain history; PRs need only the merge parent.
+          # Manual changed-path checks retain history; PRs need only the merge parent.
           fetch-depth: ${{ github.event_name == 'pull_request' && 50 || 0 }}
           persist-credentials: false
 
