@@ -30,6 +30,7 @@ import { BOT_GOOGLE_SETUP_COMMAND_SPECS } from './bot-google-setup'
 import { BOT_COMPOSIO_COMMAND_SPECS } from './bot-composio'
 import { WEBHOOK_COMMAND_SPECS } from './webhooks'
 import { AGENT_CONVERSATION_COMMAND_SPECS } from './agent-conversations'
+import { AGENT_QUESTION_COMMAND_SPECS } from './agent-questions'
 import { DIAGNOSTICS_COMMAND_SPECS } from './diagnostics'
 import { SPEECH_COMMAND_SPECS } from './speech'
 import { TERMINAL_DAEMON_COMMAND_SPECS } from './terminal-daemon'
@@ -74,6 +75,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...MCP_COMMAND_SPECS,
   ...AGENT_LAUNCH_COMMAND_SPECS,
   ...AGENT_CONVERSATION_COMMAND_SPECS,
+  ...AGENT_QUESTION_COMMAND_SPECS,
   ...CHAT_COMMAND_SPECS,
   ...SLACK_COMMAND_SPECS,
   ...GOOGLE_COMMAND_SPECS,

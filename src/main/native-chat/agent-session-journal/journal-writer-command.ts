@@ -1,3 +1,4 @@
+import type { JournalDelegatedQuestionAnswer } from './journal-question-authority-contract'
 import type { JournalForkInstall } from './journal-fork-stages'
 import type { JournalSendAdmission } from './journal-send-admission'
 import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
@@ -194,4 +195,8 @@ export type JournalWriterSettlementOperation =
   | { kind: 'dead-generation-settle'; input: JournalDeadGenerationSettlementInput }
   | { kind: 'unheld-turns-settle'; input: JournalUnheldTurnsSettlementInput }
   | { kind: 'start-failure-settle'; input: JournalStartFailureSettlementInput }
-  | { kind: 'prompt-mutate'; input: JournalPromptMutationInput }
+  | {
+      kind: 'prompt-mutate'
+      input: JournalPromptMutationInput
+      delegated?: JournalDelegatedQuestionAnswer
+    }

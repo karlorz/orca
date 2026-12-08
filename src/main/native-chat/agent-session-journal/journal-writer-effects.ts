@@ -1,3 +1,5 @@
+import { applyJournalQuestionAuthority } from './journal-question-authority'
+import type { JournalQuestionAuthorityEffect, JournalQuestionAuthorityResult } from './journal-question-authority-contract'
 import { journalLegacyFailureKey } from './database/journal-legacy-source'
 import { journalDatabasePath } from './database/journal-host-database'
 import { captureJournalLegacySourceReceipt } from './database/journal-legacy-source-capture'
@@ -46,6 +48,7 @@ export type JournalWriterCoordinate = {
 }
 
 export type JournalWriterEffect =
+  | { kind: 'question-authority'; operation: JournalQuestionAuthorityEffect }
   | { kind: 'pr-watch'; operation: PRWatchEffect }
   | { kind: 'rewind-checkpoints'; operation: RewindCheckpointEffect }
   | {
@@ -85,6 +88,7 @@ export type JournalReceiptRowBinding = {
 }
 
 export type JournalWriterEffectResult =
+  | JournalQuestionAuthorityResult
   | { prWatch: PRWatchEffectValues[PRWatchEffect['kind']] }
   | { rewindCheckpoints: RewindCheckpointEffectValues[RewindCheckpointEffect['kind']] }
   | { referenced: Set<string>; inserted: string[] }
@@ -111,6 +115,8 @@ export function applyJournalWriterEffect(
   custody?: JournalLegacyCustody
 ): JournalWriterEffectResult {
   switch (effect.kind) {
+    case 'question-authority':
+      return applyJournalQuestionAuthority(db, effect.operation)
     case 'pr-watch':
       return { prWatch: applyPRWatchStorage(db, effect.operation) }
     case 'rewind-checkpoints':

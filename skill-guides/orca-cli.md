@@ -119,6 +119,22 @@ Every agent, chat or terminal, has an Orca session ID (`orca_session_id:<id>`; w
 
 A chat keeps its ID across `/clear`; a terminal agent gets a new one, and its old ID stops finding it. Find the current ID with `ORCA agent list --json`; the agent's terminal handle doesn't change with `/clear`. A provider's own conversation id or a `term_…` handle is refused with the ID to use. To message a chat and follow its turn, use `agent send` and `agent wait`; for mail, use `orchestration send` (see Messaging agents). A sleeping terminal agent can't be messaged, so reopen its workspace first.
 
+### Answering one sealed question
+
+Source-preparation status: this interface is an incomplete, disabled draft. The
+host withholds `orchestration.questions.v1` and refuses every new question-authority
+RPC. The commands below describe the proposed contract. Owner review controls,
+commit-bound revocation, durable replay and pending-question signaling still need
+implementation and GitHub CI verification.
+
+A chat agent that asks its user a question stops until it is answered. A bot's Chat may answer a worker chat's question only when the owner has sealed that exact question for it; nothing else opens this path.
+
+- `ORCA agent questions --session <orca_session_id:…> --grant <grantId> --json` shows the one question the grant covers: its text, its offered options, and the option sets the owner allowed.
+- `ORCA agent answer-question --session <id> --grant <grantId> --item <journalItemId> --expected-revision <n> --expected-fence <n> --operation-id <timestamped-operation-id> --answers-file <path> --json` answers it. `--answers-file` holds `[{"questionId": "q1", "optionIds": ["a"]}]`; each entry must pick one allowed set. Rerun the same `--operation-id` after a lost reply to replay what the host recorded instead of answering twice.
+- `ORCA agent question-status` takes the same exact target and reads the journal without changing it.
+
+The grant, not the command, is the authority: an unsealed question, a stale revision or fence, a changed question, an expired or revoked grant, another chat's session, and typed text or attached files all refuse. The reply keeps four facts apart — whether the host took the answer, what the journal now holds, whether it is attributed to this coordinator, and that delivery to the agent and the agent's own completion are unproven. Revoking refuses a later answer; it never retracts one the journal already committed. Ask the user to seal a question in Orca's bot Chat; you cannot seal one from the CLI.
+
 ## Messaging agents
 
 Send another agent a message with Orca mail, never by typing into its terminal:
