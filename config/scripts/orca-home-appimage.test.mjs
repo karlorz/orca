@@ -7,7 +7,7 @@ describe.skipIf(process.platform !== 'linux' || process.arch !== 'x64')(
   'home AppImage installer',
   () => {
     it('recognizes the existing CLI command catalog', () => {
-      const catalog = readFileSync(resolve('src/main/startup/cli-command-names.ts'), 'utf8')
+      const catalog = readFileSync(resolve('src/main/startup/cli-launch/cli-command-names.ts'), 'utf8')
       const launcher = readFileSync(resolve('config/scripts/orca-home-launcher.sh'), 'utf8')
       for (const match of catalog.matchAll(/'([a-z-]+)'/g)) {
         if (match[1] === 'serve') {
