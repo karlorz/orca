@@ -1,47 +1,222 @@
-name: Scheduled x86 unit compatibility
+name: PR60 formatter artifact
+run-name: "PR60 formatter artifact | workflow ${{ github.workflow_sha }}"
 
 on:
-  schedule:
-    # Keep current and future Node coverage on x86 while PR unit shards use ARM.
-    - cron: '0 10 * * *'
   workflow_dispatch:
-
-concurrency:
-  group: node-next-compat
-  cancel-in-progress: true
 
 permissions:
   contents: read
 
+concurrency:
+  group: pr60-formatter-${{ github.run_id }}
+  cancel-in-progress: false
+
 jobs:
-  # Prime each Node ABI before its shards restore native modules.
-  test_native_cache:
-    name: prepare test native cache node ${{ matrix.node }}
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['24', '26']
-    runs-on: ubuntu-24.04
-
+  formatter:
+    name: format PR60 test file once for review
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env:
+      SOURCE_SHA: 4a176e475c6d2fa84e360a56351d38da5689b90d
+      SOURCE_TREE: 59e78ead21da845c99692c76e9bcb496fad61e3d
+      TEST_FILE: config/scripts/orca-home-appimage.test.mjs
+      PREIMAGE_BLOB: d5ded623e7fc385d6e7d8477dcf9a657dfcf26e8
+      PREIMAGE_SHA256: 0368cbbcdd013146476df27a5d049cdc95828314d4d8628096865899bba8d700
+      LAUNCHER_FILE: config/scripts/orca-home-launcher.sh
+      LAUNCHER_BLOB: 097b108244aaa732d7d6674b2c805db18b312c96
+      LAUNCHER_SHA256: a6e13614e806b01eeac1528343bf3e45fed0323fba8e00fcfbe31f41b384dac8
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
+          ref: 4a176e475c6d2fa84e360a56351d38da5689b90d
+          fetch-depth: 1
           persist-credentials: false
-
-      - uses: ./.github/actions/install-node-dependencies
+      - name: Bind source and evidence
+        shell: bash
+        env:
+          EVIDENCE: ${{ runner.temp }}/pr60-formatter-evidence
+        run: |
+          set -euo pipefail
+          export EVIDENCE
+          printf 'EVIDENCE=%s\n' "$EVIDENCE" >> "$GITHUB_ENV"
+          mkdir -p "$EVIDENCE"
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$RUNNER_ARCH" = ARM64
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git write-tree)" = "$SOURCE_TREE"
+          git diff --exit-code HEAD
+          git diff --cached --exit-code HEAD
+          test "$(git hash-object "$LAUNCHER_FILE")" = "$LAUNCHER_BLOB"
+          printf '%s  %s\n' "$LAUNCHER_SHA256" "$LAUNCHER_FILE" | sha256sum --check
+          test "$(git hash-object "$TEST_FILE")" = "$PREIMAGE_BLOB"
+          printf '%s  %s\n' "$PREIMAGE_SHA256" "$TEST_FILE" | sha256sum --check
+          node <<'NODE'
+          const fs = require('node:fs')
+          const { createHash } = require('node:crypto')
+          const expected = {".github/actions/setup-pnpm/action.yml": "88dc323f396ddbc9db99333e550d299c6b997723d579c61c386d7d543d59d6d2", ".gitignore": "402f88b374bf146779e90acf0747b4d42a62b58736b8c99da9e6440460dc3703", ".oxfmtrc.json": "924d1aded025641855ecfbc8f819c86e3685cede0e5ad6cfaa23cb225f1c8f70", "config/pnpmfile.cjs": "ea5eaa7605072b24cb60840bc7f5067c6467122157c486929463202b89adb44c", "config/scripts/orca-home-appimage.test.mjs": "0368cbbcdd013146476df27a5d049cdc95828314d4d8628096865899bba8d700", "config/scripts/orca-home-launcher.sh": "a6e13614e806b01eeac1528343bf3e45fed0323fba8e00fcfbe31f41b384dac8", "package.json": "7911fd2a0fbbf011e96078e5f0f8bd9f88ab470b179abbe76514b2062e3c392f", "pnpm-lock.yaml": "5377920ac211653598b5aa67ee448749e5f66a5730b91ca6c932634706262288", "pnpm-workspace.yaml": "f5513deaf1182dfd4ad7e95c13a1d519ff082e0aae4ce684d98c82e7b57126ad"}
+          const actual = {}
+          for (const [file, sha256] of Object.entries(expected)) {
+            actual[file] = createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+            if (actual[file] !== sha256) throw new Error(`Source input identity differs: ${file}`)
+          }
+          fs.writeFileSync(`${process.env.EVIDENCE}/input-sha256.json`, JSON.stringify(actual, null, 2) + '\n')
+          NODE
+          cp "$TEST_FILE" "$EVIDENCE/preimage.test.mjs"
+          cp "$LAUNCHER_FILE" "$EVIDENCE/launcher-before.sh"
+          git ls-files --stage > "$EVIDENCE/pre-index.txt"
+          {
+            printf 'source=%s\nsource_tree=%s\nworkflow=%s\nrun=%s\nattempt=%s\nrunner_image=%s\nrunner_image_version=%s\n' \
+              "$SOURCE_SHA" "$SOURCE_TREE" "$GITHUB_WORKFLOW_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            for file in package.json pnpm-lock.yaml pnpm-workspace.yaml config/pnpmfile.cjs .oxfmtrc.json .gitignore .github/actions/setup-pnpm/action.yml; do
+              printf 'blob=%s path=%s\n' "$(git hash-object "$file")" "$file"
+              sha256sum "$file"
+            done
+          } | tee "$EVIDENCE/source-provenance.txt"
+          mkdir -p "$EVIDENCE/inputs/config"
+          cp package.json pnpm-lock.yaml pnpm-workspace.yaml "$EVIDENCE/inputs/"
+          cp .oxfmtrc.json "$EVIDENCE/inputs/oxfmtrc.json"
+          cp .gitignore "$EVIDENCE/inputs/gitignore.txt"
+          cp .github/actions/setup-pnpm/action.yml "$EVIDENCE/inputs/setup-pnpm.action.yml"
+          cp config/pnpmfile.cjs "$EVIDENCE/inputs/config/"
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
         with:
-          native-runtime: node
-          node-version: ${{ matrix.node }}
-
-  unit_plan:
-    uses: ./.github/workflows/unit-plan.yml
-
-  test:
-    needs: [test_native_cache, unit_plan]
-    uses: ./.github/workflows/unit-tests.yml
-    with:
-      node_versions: '["24", "26"]'
-      # Shards restore the native cache primed above, so both use the same hosted cache.
-      runner: ubuntu-24.04
-      shards: ${{ needs.unit_plan.outputs.shards }}
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - name: Install frozen dependencies without scripts or builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${EVIDENCE:-}"
+          test -d "$EVIDENCE"
+          pnpm install --frozen-lockfile --ignore-scripts 2>&1 | tee "$EVIDENCE/install-output.txt"
+          git diff --exit-code HEAD
+          node <<'NODE' | tee "$EVIDENCE/toolchain.json"
+          const fs = require('node:fs')
+          const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+          const formatter = JSON.parse(fs.readFileSync('node_modules/oxfmt/package.json', 'utf8'))
+          const parser = require('typescript-api')
+          const pnpm = require('node:child_process').execFileSync('pnpm', ['--version'], { encoding: 'utf8' }).trim()
+          const report = { node: process.versions.node, pnpm, packageManager: manifest.packageManager,
+            oxfmt: formatter.version, typescriptApi: parser.version, formatterEntrypoint: 'node_modules/oxfmt/bin/oxfmt' }
+          console.log(JSON.stringify(report, null, 2))
+          if (report.node !== '24.23.0' || pnpm !== '12.18.0' || formatter.version !== '0.79.0' || parser.version !== '6.0.3') {
+            throw new Error('Installed toolchain identity differs')
+          }
+          NODE
+      - name: Format only the test file once and capture bytes
+        id: format
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${EVIDENCE:-}"
+          test -d "$EVIDENCE"
+          git diff --exit-code HEAD
+          test "$(git hash-object "$TEST_FILE")" = "$PREIMAGE_BLOB"
+          set +e
+          node node_modules/oxfmt/bin/oxfmt --write "$TEST_FILE" 2>&1 | tee "$EVIDENCE/formatter-output.txt"
+          statuses=("${PIPESTATUS[@]}")
+          set -e
+          printf '%s\n' "${statuses[0]}" > "$EVIDENCE/formatter-exit-code.txt"
+          cp "$TEST_FILE" "$EVIDENCE/postimage.test.mjs"
+          git diff --binary -- "$TEST_FILE" > "$EVIDENCE/formatter.patch"
+          git status --porcelain > "$EVIDENCE/post-status.txt"
+          git diff --name-only HEAD > "$EVIDENCE/changed-paths.txt"
+          cp "$LAUNCHER_FILE" "$EVIDENCE/launcher-after.sh"
+          test "${statuses[0]}" = 0
+          test "${statuses[1]}" = 0
+      - name: Verify one-path artifact and syntax preservation
+        if: always() && steps.format.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${EVIDENCE:-}"
+          test -d "$EVIDENCE"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git write-tree)" = "$SOURCE_TREE"
+          git ls-files --stage > "$EVIDENCE/post-index.txt"
+          cmp "$EVIDENCE/pre-index.txt" "$EVIDENCE/post-index.txt"
+          cmp "$EVIDENCE/launcher-before.sh" "$EVIDENCE/launcher-after.sh"
+          test "$(git hash-object "$LAUNCHER_FILE")" = "$LAUNCHER_BLOB"
+          printf '%s  %s\n' "$LAUNCHER_SHA256" "$LAUNCHER_FILE" | sha256sum --check
+          git diff --cached --exit-code HEAD
+          test "$(git diff --name-only HEAD)" = "$TEST_FILE"
+          test -s "$EVIDENCE/formatter.patch"
+          git apply --reverse --check "$EVIDENCE/formatter.patch"
+          node <<'NODE' | tee "$EVIDENCE/formatter-identity.json"
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const { createHash } = require('node:crypto')
+          const ts = require('typescript-api')
+          const evidence = process.env.EVIDENCE
+          const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
+          const blob = (bytes) => createHash('sha1').update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest('hex')
+          const load = (name) => fs.readFileSync(path.join(evidence, name))
+          const expectedInputs = JSON.parse(load('input-sha256.json').toString('utf8'))
+          for (const [file, expected] of Object.entries(expectedInputs)) {
+            if (file !== process.env.TEST_FILE && hash(fs.readFileSync(file)) !== expected) {
+              throw new Error(`Post-format input identity differs: ${file}`)
+            }
+          }
+          const before = load('preimage.test.mjs')
+          const after = load('postimage.test.mjs')
+          const parse = (bytes) => {
+            const file = ts.createSourceFile(process.env.TEST_FILE, bytes.toString('utf8'), ts.ScriptTarget.Latest, false, ts.ScriptKind.JS)
+            if (file.parseDiagnostics.length) throw new Error('JavaScript parse diagnostics present')
+            const titles = []
+            const shape = (node) => {
+              if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'it') {
+                const title = node.arguments[0]
+                if (!title || !ts.isStringLiteral(title)) throw new Error('Unexpected test declaration')
+                titles.push(title.text)
+              }
+              const children = []
+              ts.forEachChild(node, (child) => { children.push(shape(child)) })
+              return [node.kind, node !== file && typeof node.text === 'string' ? node.text : null, children]
+            }
+            return { shape: shape(file), titles }
+          }
+          const pre = parse(before)
+          const post = parse(after)
+          fs.writeFileSync(path.join(evidence, 'pre-syntax.json'), JSON.stringify(pre, null, 2) + '\n')
+          fs.writeFileSync(path.join(evidence, 'post-syntax.json'), JSON.stringify(post, null, 2) + '\n')
+          const syntaxEqual = JSON.stringify(pre.shape) === JSON.stringify(post.shape)
+          const expectedTitles = [
+            'recognizes the existing CLI command catalog',
+            'installs, restores the pin, rejects unsafe artifacts, and preserves launch arguments'
+          ]
+          const titlesEqual = JSON.stringify(pre.titles) === JSON.stringify(expectedTitles) &&
+            JSON.stringify(post.titles) === JSON.stringify(expectedTitles)
+          const indexEntries = load('post-index.txt').toString('utf8')
+          const treeEntries = indexEntries.split('\n').filter(Boolean).map((entry) => {
+            const [metadata, file] = entry.split('\t')
+            if (file !== process.env.TEST_FILE) return entry + '\n'
+            const [mode, , stage] = metadata.split(' ')
+            return `${mode} ${blob(after)} ${stage}\t${file}\n`
+          }).join('')
+          fs.writeFileSync(path.join(evidence, 'post-worktree-entries.txt'), treeEntries)
+          const report = { source: process.env.SOURCE_SHA, sourceTree: process.env.SOURCE_TREE,
+            workflow: process.env.GITHUB_WORKFLOW_SHA, run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
+            preimage: { blob: blob(before), sha256: hash(before), bytes: before.length },
+            postimage: { blob: blob(after), sha256: hash(after), bytes: after.length },
+            patchSha256: hash(load('formatter.patch')), trackedEntryManifestSha256: hash(Buffer.from(treeEntries)),
+            changedPaths: [process.env.TEST_FILE], testTitles: post.titles, testCount: post.titles.length,
+            syntaxEqual, titlesEqual, parser: ts.version, parserMode: 'JavaScript',
+            launcher: { path: process.env.LAUNCHER_FILE, blob: blob(load('launcher-after.sh')),
+              sha256: hash(load('launcher-after.sh')), unchanged: load('launcher-before.sh').equals(load('launcher-after.sh')) },
+            indexUnchanged: load('pre-index.txt').equals(load('post-index.txt')), inputSha256: expectedInputs,
+            limitation: 'Syntax-shape equality supports review; semantic/runtime acceptance requires parent review and later CI.' }
+          console.log(JSON.stringify(report, null, 2))
+          if (report.preimage.blob !== process.env.PREIMAGE_BLOB || report.preimage.sha256 !== process.env.PREIMAGE_SHA256 ||
+              !syntaxEqual || !titlesEqual || before.equals(after)) throw new Error('Formatter evidence differs from expected scope')
+          NODE
+      - name: Upload formatter artifact for parent review
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pr60-formatter-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pr60-formatter-evidence/
+          if-no-files-found: error
+          retention-days: 14
