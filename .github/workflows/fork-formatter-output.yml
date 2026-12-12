@@ -1,0 +1,93 @@
+name: Item71 formatter output
+run-name: Item71 formatter output | workflow ${{ github.sha }}
+
+on:
+  push:
+    branches: [ci/item71-formatter-output]
+    paths:
+      - .github/workflows/fork-formatter-output.yml
+      - config/scripts/ci/formatter-output/collect-formatter-output.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: item71-formatter-output
+  cancel-in-progress: false
+
+jobs:
+  formatter_output:
+    if: >-
+      github.repository == 'karlorz/orca' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/ci/item71-formatter-output' &&
+      github.event.created == true &&
+      github.event.forced == false &&
+      github.event.deleted == false &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact helper commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          path: helper
+          fetch-depth: 2
+          persist-credentials: false
+          submodules: false
+          lfs: false
+
+      - name: Checkout fixed formatter input
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: b3cc85cddf0f88dd612781e033000303a70be078
+          path: source
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+          lfs: false
+
+      - name: Prepare checksum-pinned Node runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -s)" = Linux
+          test "$(uname -m)" = aarch64
+          archive="$RUNNER_TEMP/item71-node.tar.xz"
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
+            --connect-timeout 15 --max-time 90 --max-filesize 104857600 \
+            https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.xz \
+            --output "$archive"
+          printf '%s  %s\n' \
+            1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31 \
+            "$archive" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/item71-node"
+          tar -xJf "$archive" --strip-components=1 \
+            -C "$RUNNER_TEMP/item71-node" node-v24.24.0-linux-arm64/bin/node
+          printf '%s\n' "$RUNNER_TEMP/item71-node/bin" >> "$GITHUB_PATH"
+
+      - name: Collect exact formatter output
+        shell: bash
+        env:
+          NODE_OPTIONS: ''
+          NODE_PATH: ''
+          NAPI_RS_NATIVE_LIBRARY_PATH: ''
+          NAPI_RS_ENFORCE_VERSION_CHECK: '1'
+          PYTHONPATH: ''
+          PYTHONSTARTUP: ''
+        run: |
+          python3 -I "$GITHUB_WORKSPACE/helper/config/scripts/ci/formatter-output/collect-formatter-output.py" \
+            --source "$GITHUB_WORKSPACE/source" \
+            --helper "$GITHUB_WORKSPACE/helper" \
+            --output "$RUNNER_TEMP/item71-formatter-artifact"
+
+      - name: Upload accepted formatter output
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: item71-formatter-output-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/item71-formatter-artifact/
+          if-no-files-found: error
+          retention-days: 3
+          include-hidden-files: false
+          overwrite: false
