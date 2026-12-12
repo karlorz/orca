@@ -19,19 +19,7 @@ import { RelayRetrySchedule } from './relay-retry-schedule'
 import { RelayLingerTimer } from './relay-linger-timer'
 import type { CoordinatedRelayBroker, RelayReadiness } from './relay-coordinated-broker'
 import { authLossCloseReason, relayIdentityKey, type RelayAuthContext } from './relay-auth-identity'
-
-type RelayAuthCoordinatorOptions = {
-  readContext: (authOrigin?: string) => Promise<RelayAuthContext | null>
-  hasDemand?: (context: RelayAuthContext) => boolean
-  openBroker: (input: {
-    context: RelayAuthContext
-    isCurrent: () => boolean
-    refreshAccessToken: (authOrigin?: string) => Promise<RelayAccessTokenRefresh>
-  }) => Promise<CoordinatedRelayBroker>
-  onStatus: RelayStatus.MobileRelayStatusPublisher
-  lingerMs?: number
-  random?: () => number
-}
+import type { RelayAuthCoordinatorOptions } from './relay-auth-coordinator-types'
 
 type BrokerOwnership = {
   identityKey: string
@@ -302,7 +290,9 @@ export class RelayAuthCoordinator {
       return { accessToken: null }
     }
     const epoch = this.authEpoch
-    const context = await this.options.readContext(authOrigin)
+    const context = await this.options.readContext(
+      authOrigin ? { authOrigin, forceRefresh: true } : { forceRefresh: true }
+    )
     if (!ownership.valid || !this.isEpochCurrent(epoch)) {
       return { accessToken: null }
     }

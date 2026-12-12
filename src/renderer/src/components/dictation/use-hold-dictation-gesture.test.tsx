@@ -38,7 +38,7 @@ function Probe(): null {
     canStartDictation: () => dictationStateRef.current === 'idle',
     isDictationUnderway: () => dictationStateRef.current !== 'idle',
     keybindings: {},
-    voice: holdSettings(),
+    voice: holdSettings().voice,
     terminalShortcutPolicy: undefined,
     startDictation,
     stopDictation
@@ -115,7 +115,8 @@ describe('useHoldDictationGesture', () => {
         canStartDictation: () => dictationStateRef.current === 'idle',
         isDictationUnderway: () => dictationStateRef.current !== 'idle',
         keybindings: {},
-        settings: macSpeechSettings,
+        voice: macSpeechSettings.voice,
+        terminalShortcutPolicy: undefined,
         startDictation,
         stopDictation
       })

@@ -11,6 +11,7 @@ import type { WorktreeRemovalRepoOwner } from '../../../workspaces/removal/workt
 import type { VerifiedMergedBranchHead } from '../../../git/worktrees/worktree-operation-options'
 import type { ResolvedWorktree } from './runtime-worktree-path-identity'
 import type { BeforeCallerStop } from '../removal/reply-before-caller-stop'
+import type { GcExaminedWorktree, GcProcessCwdScan } from '../../../../shared/worktree-gc-removal-acceptance'
 
 export function worktreeRemovalTargetHost(
   target: RuntimeWorktreeRemovalTarget,
@@ -63,8 +64,9 @@ export type RemoveManagedWorktreeOptions = {
    * Runs after `beforePtyStop` on every path that stops terminals, retries included. */
   beforeCallerStop?: BeforeCallerStop
   gcAcceptance?: {
-    examinedPath: string
-    explicitWorktreeId: string | null
+    examined: GcExaminedWorktree
+    readAttached: () => Promise<boolean>
+    readProcessCwds: () => Promise<GcProcessCwdScan>
   }
 }
 

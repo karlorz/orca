@@ -1,5 +1,5 @@
 import { registerOrcaProfilePasswordPageHandler } from '../orca-profile-password-page'
-import { ipcMain, type WebContents } from 'electron'
+import { ipcMain } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import type {
   CreateLocalOrcaProfileArgs,

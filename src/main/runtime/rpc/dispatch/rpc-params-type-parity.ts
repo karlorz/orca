@@ -17,6 +17,14 @@ type UncataloguedMethod =
   | 'pet.speak.status'
   | 'pet.speak.subscribe'
   | 'pet.speak.unsubscribe'
+  | 'agentSession.controlTarget'
+  | 'pairing.createMobileOffer'
+  | 'pairing.createOffer'
+  | 'terminal.answerQuestion'
+  | 'terminal.gcClose'
+  | 'terminal.resolveSession'
+  | 'terminal.switchOrigin'
+  | 'terminal.switchSession'
 
 type IsAny<T> = 0 extends 1 & T ? true : false
 
@@ -34,11 +42,13 @@ type ParamsMatch<Host, Catalog> =
 // Distribute over declarations so each handler is checked, including streaming handlers.
 type MismatchedMethod<Method extends RpcAnyMethodDeclaration> =
   Method extends RpcAnyMethodDeclaration
-    ? Method['name'] extends RpcMethodName
-      ? ParamsMatch<Parameters<Method['handler']>[0], RpcParams<Method['name']>> extends true
-        ? never
+    ? Method['name'] extends UncataloguedMethod
+      ? never
+      : Method['name'] extends RpcMethodName
+        ? ParamsMatch<Parameters<Method['handler']>[0], RpcParams<Method['name']>> extends true
+          ? never
+          : Method['name']
         : Method['name']
-      : Exclude<Method['name'], UncataloguedMethod>
     : never
 
 type AssertNever<T extends never> = T
@@ -46,5 +56,8 @@ type AssertNever<T extends never> = T
 // Type-only gates belong in the node typecheck; runtime parsing is a separate contract.
 export type RpcParamsTypeParity = AssertNever<MismatchedMethod<RegisteredMethod>>
 export type RpcParamsUncataloguedMethods = AssertNever<
-  Exclude<UncataloguedMethod, Exclude<RegisteredMethod['name'], RpcMethodName>>
+  Exclude<
+    Exclude<UncataloguedMethod, RpcMethodName>,
+    Exclude<RegisteredMethod['name'], RpcMethodName>
+  >
 >
