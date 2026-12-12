@@ -60,7 +60,13 @@ import type {
 } from '../../../shared/remote-runtime/pairing/ticket-exchange-contract'
 import type { MobilePairingOfferRpcContext } from './rpc-envelope-types'
 
-export type { MobilePairingOfferRpcContext } from './rpc-envelope-types'
+export type {
+  MobilePairingOfferRpcContext,
+  RpcEnvelopeMeta,
+  RpcFailure,
+  RpcResponse,
+  RpcSuccess
+} from './rpc-envelope-types'
 
 // Bind key rotation to the authenticated socket so callers can re-key only themselves.
 export type DeviceSelfRpcContext = {
@@ -93,31 +99,6 @@ export type PairingAdminRpcContext = {
   listDevices(): PairingListDevicesResult
   revokeDevice(deviceId: string): PairingRevokeDeviceResult
 }
-
-export type RpcEnvelopeMeta = {
-  runtimeId: string
-}
-
-export type RpcSuccess = {
-  id: string
-  ok: true
-  result: unknown
-  streaming?: true
-  _meta: RpcEnvelopeMeta
-}
-
-export type RpcFailure = {
-  id: string
-  ok: false
-  error: {
-    code: string
-    message: string
-    data?: unknown
-  }
-  _meta: RpcEnvelopeMeta
-}
-
-export type RpcResponse = RpcSuccess | RpcFailure
 
 export type RpcRequest = {
   id: string
