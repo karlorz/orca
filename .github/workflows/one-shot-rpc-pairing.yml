@@ -1,0 +1,119 @@
+name: Orca owner mobile pairing RPC recheck
+
+on:
+  push:
+    branches: [codex/rpc-pairing-ci-70fa375d]
+    paths:
+      - .github/workflows/one-shot-rpc-pairing.yml
+
+permissions:
+  contents: read
+
+jobs:
+  scoped:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_CI_BASE: 70fa375d28a76d1d60579c38b7985332f6df1387
+      ORCA_CI_SOURCE: 850e7df16386c3516e4b2456e2732dc7d8113aae
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.ORCA_CI_SOURCE }}
+          fetch-depth: 4
+          persist-credentials: false
+
+      - name: Record exact source and base revisions
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$ORCA_CI_SOURCE"
+          git merge-base --is-ancestor "$ORCA_CI_BASE" HEAD
+          mkdir -p "$RUNNER_TEMP/orca-batch"
+          printf '%s\n' "$ORCA_CI_BASE" "$ORCA_CI_SOURCE" "$GITHUB_SHA" > "$RUNNER_TEMP/orca-batch/revisions.txt"
+          git diff --name-status "$ORCA_CI_BASE" HEAD | tee "$RUNNER_TEMP/orca-batch/changed-files.txt"
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+          cache-pnpm-store: 'false'
+          cache-pnpm-verification: 'false'
+          persist-native-cache: 'false'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - uses: ./.github/actions/install-mobile-dependencies
+        id: install_mobile
+
+      - name: Lint and format the two changed RPC files
+        shell: bash
+        run: |
+          mapfile -t sources < <(git diff --name-only "$ORCA_CI_BASE" HEAD)
+          test "${#sources[@]}" -eq 2
+          {
+            node node_modules/oxlint/bin/oxlint --format github "${sources[@]}"
+            node node_modules/oxlint/bin/oxlint --config config/oxlint-js-plugins.json --format github "${sources[@]}"
+            node node_modules/oxfmt/bin/oxfmt --check "${sources[@]}"
+          } 2>&1 | tee "$RUNNER_TEMP/orca-batch/focused-static.log"
+
+      - name: Capture compiler diagnostics and check the changed contract
+        shell: bash
+        run: |
+          output="$RUNNER_TEMP/orca-batch"
+          set +e
+          pnpm run typecheck:ci 2>&1 | tee "$output/typecheck.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$result" > "$output/typecheck-exit.txt"
+          if [ "$result" -ne 0 ]; then
+            test "$result" -eq 1
+            grep -Eq '^[^()]+\([0-9]+,[0-9]+\): error TS[0-9]+:' "$output/typecheck.log"
+          fi
+          if grep -E '^[^()]+\([0-9]+,[0-9]+\): error TS[0-9]+:.*(RpcDispatchStreamingOptions|MobilePairingOfferRpcContext|mobilePairingOffers|setMobilePairingOffers)' "$output/typecheck.log"; then
+            exit 1
+          fi
+
+      - name: Run the focused existing tests
+        if: ${{ !cancelled() && steps.install_mobile.outcome == 'success' }}
+        shell: bash
+        run: |
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts --maxWorkers=2 \
+            src/main/runtime/mobile-pairing-offer.test.ts \
+            src/main/runtime/runtime-rpc-mobile-offer.test.ts \
+            src/main/runtime/rpc/methods/pairing.test.ts \
+            src/main/runtime/rpc/rpc-caller-scope.test.ts \
+            src/main/runtime/rpc/server/pairing/paired-desktop-mobile-offers.test.ts \
+            2>&1 | tee "$RUNNER_TEMP/orca-batch/focused-tests.log"
+
+      - name: Compare generated RPC catalog with the baseline
+        if: ${{ !cancelled() && steps.install_mobile.outcome == 'success' }}
+        shell: bash
+        run: |
+          output="$RUNNER_TEMP/orca-batch"
+          catalog=src/shared/rpc-contract/rpc-params-catalog.generated.ts
+          mapfile -t sources < <(git diff --name-only "$ORCA_CI_BASE" HEAD)
+          trap 'git restore --worktree -- "$catalog" "${sources[@]}"' EXIT
+          pnpm run generate:rpc-params-catalog 2>&1 | tee "$output/catalog-patch.log"
+          cp "$catalog" "$output/catalog-patch.ts"
+          git restore --worktree --source="$ORCA_CI_BASE" -- "$catalog" "${sources[@]}"
+          pnpm run generate:rpc-params-catalog 2>&1 | tee "$output/catalog-base.log"
+          cmp "$catalog" "$output/catalog-patch.ts"
+          if git diff --quiet -- "$catalog"; then
+            echo 'The generated catalog matches the tracked file on both revisions.'
+          else
+            echo 'Both revisions generate the same catalog. The tracked file already differs on the baseline.'
+          fi | tee "$output/catalog-comparison.txt"
+
+      - name: Save validation evidence
+        if: '!cancelled()'
+        uses: actions/upload-artifact@v7
+        with:
+          name: orca-rpc-batch-evidence
+          path: ${{ runner.temp }}/orca-batch
+          if-no-files-found: error
+          retention-days: 3
