@@ -10,6 +10,7 @@ import type { DeviceScope } from '../../../../shared/remote-runtime/session-grap
 import type { TokenDeviceEntry } from './pairing/device-entry'
 import type { E2EEKeypair } from './pairing/e2ee-keypair'
 import type { MobileSocketWiring } from '../mobile/mobile-socket-wiring'
+import type { MobilePairingOfferRpcContext } from '../rpc-envelope-types'
 import type {
   RelayDeviceBinding,
   RelayRevokeOutbox
@@ -138,6 +139,10 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
 
   setMobileRelayPairingProvider(provider: MobileRelayPairingProvider | null): void {
     this.mobileRelayPairingProvider = provider
+  }
+
+  setMobilePairingOffers(hook: MobilePairingOfferRpcContext | null): void {
+    this.mobilePairingOffers = hook
   }
 
   setMobileRelayPairingProviderInstaller(install: (() => Promise<unknown>) | null): void {

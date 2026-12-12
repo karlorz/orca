@@ -58,6 +58,9 @@ import type {
   ExchangePairingTicketParams,
   ExchangePairingTicketResult
 } from '../../../shared/remote-runtime/pairing/ticket-exchange-contract'
+import type { MobilePairingOfferRpcContext } from './rpc-envelope-types'
+
+export type { MobilePairingOfferRpcContext } from './rpc-envelope-types'
 
 // Bind key rotation to the authenticated socket so callers can re-key only themselves.
 export type DeviceSelfRpcContext = {
@@ -211,6 +214,8 @@ export type RpcContext = {
   // Pin authenticated federation identity without exposing its token to handlers or storage.
   authenticatedCallerFingerprint?: string
   pairing?: PairingRpcContext
+  // The local desktop runtime attaches this hook for the host owner.
+  mobilePairingOffers?: MobilePairingOfferRpcContext
   // Authenticated phones only: this host's current direct endpoints, so a moved address can be followed.
   pairingDirectEndpoints?: () => Promise<string[]>
   pairingAdmin?: PairingAdminRpcContext
