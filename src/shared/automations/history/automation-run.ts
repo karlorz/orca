@@ -146,6 +146,8 @@ export type AutomationRun = {
   /** Retain the executed pane/PTY because terminal tabs may later point elsewhere. */
   terminalPaneKey: string | null
   terminalPtyId: string | null
+  /** Provider session id for the launched chat/terminal, when the host recorded one. */
+  providerSessionId?: string | null
   outputSnapshot: AutomationRunOutputSnapshot | null
   precheckResult: AutomationPrecheckResult | null
   usage: AutomationRunUsage | null

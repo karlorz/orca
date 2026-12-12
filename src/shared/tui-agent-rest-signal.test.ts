@@ -23,6 +23,7 @@ const EXPECTED_REST_SIGNALS: Record<TuiAgent, TuiAgentRestSignal> = {
   opencode: 'title',
   opencode2: 'title',
   'mimo-code': 'title',
+  'minimax-code': 'title',
   antigravity: 'title',
   // Jcode has a classified identity title; hook-done is trusted only for DSH’s enabled profile.
   jcode: 'title',

@@ -27,6 +27,7 @@ import { PROTOCOL_VERSION } from '../protocol/daemon-protocol-version'
 export const WEDGED_DAEMON_GRACE_RETRIES = 11
 
 export type DaemonLaunchPolicy = {
+  recycleStaleDaemonOnEveryPlatform?: boolean
   macosLoginSessionWatch?: boolean
   startupTimeoutMs?: number
   spawnAdmission?: 'observe' | 'enforce'

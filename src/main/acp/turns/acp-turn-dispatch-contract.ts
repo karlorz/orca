@@ -29,6 +29,7 @@ export type AcpTurnSend = {
   adopted?: true
   /** Synchronous pre-release guard for queued steers whose preconditions can drift while waiting. */
   rejectBeforeStart?: () => SubmissionRejectionFact | null
+  beforePromptWrite?: () => void
 }
 export type AcpSteerMode = 'mail' | 'steer' | 'cancel'
 

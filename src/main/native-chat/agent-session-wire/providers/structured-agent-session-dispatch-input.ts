@@ -27,4 +27,6 @@ export type StructuredAgentSessionDispatchInput = {
   onInputPreparation?: () => void
   /** Checkpoint between choice application and execution-evidence capture. */
   onExecutionSnapshot?: () => void
+  /** Synchronous pre-release guard for queued steers whose preconditions can drift while waiting. */
+  beforePromptWrite?: () => void
 }

@@ -23,6 +23,7 @@ function KeyCap({
 
 type ShortcutKeyComboProps = {
   keys: string[]
+  variant?: 'button' | 'tooltip' | 'inline'
   className?: string
   separatorClassName?: string
   // Override cap colors when chips sit on a non-default surface (e.g. a filled primary card).

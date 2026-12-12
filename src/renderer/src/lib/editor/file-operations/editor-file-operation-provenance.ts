@@ -63,6 +63,8 @@ export function getOwnerChangedMessage(): string {
   )
 }
 
+export const OWNER_CHANGED_MESSAGE = getOwnerChangedMessage()
+
 export function captureEditorFileOperationProvenance(
   state: EditorOwnerState,
   worktreeId: string,
@@ -206,6 +208,7 @@ export function focusFreeRouteStateOf(
     const routeState: AllRouteStateKeys = {
       settings: state.settings,
       runtimeEnvironments: state.runtimeEnvironments,
+      runtimeStatusByEnvironmentId: state.runtimeStatusByEnvironmentId,
       folderWorkspaces: selectFolderWorkspaces(state),
       projectGroups: state.projectGroups,
       restoredRuntimeHostIdByWorkspaceSessionKey: state.restoredRuntimeHostIdByWorkspaceSessionKey,

@@ -38,7 +38,8 @@ function Probe(): null {
     canStartDictation: () => dictationStateRef.current === 'idle',
     isDictationUnderway: () => dictationStateRef.current !== 'idle',
     keybindings: {},
-    settings: holdSettings(),
+    voice: holdSettings(),
+    terminalShortcutPolicy: undefined,
     startDictation,
     stopDictation
   })

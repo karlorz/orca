@@ -13,7 +13,7 @@ import { mintAutomaticMobilePairingOffer } from './pairing/mobile-pairing-offer-
 import type { AuthenticatedMobileSocket } from '../mobile/mobile-socket-wiring'
 import type { DeviceEntry } from './pairing/device-entry'
 import type { RuntimePairingReach } from '../../../../shared/remote-runtime/pairing/runtime-pairing-reach'
-import type { PairingAdminRpcContext, RpcContext } from '../core'
+import type { MobilePairingOfferRpcContext, PairingAdminRpcContext, RpcContext } from '../core'
 import { RuntimeRpcBotShareOffers } from './runtime-rpc-bot-share-offers'
 import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
 import {
@@ -70,6 +70,10 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
           this.revokeDeviceEntry(d)
         )
     }
+  }
+
+  setMobilePairingOffers(hook: MobilePairingOfferRpcContext | null): void {
+    this.mobilePairingOffers = hook
   }
 
   async createMobilePairingOffer(args: {

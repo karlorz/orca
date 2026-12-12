@@ -58,6 +58,11 @@ export class RelayAuthCoordinator {
     this.beginReconcile(true)
   }
 
+  reconcileAfterBadOuterCredential(): void {
+    this.fenceAndCloseNow()
+    this.beginReconcile(true)
+  }
+
   private beginReconcile(resetRetry: boolean, expectedIdentityKey?: string): void {
     if (this.stopped) {
       return
@@ -127,6 +132,15 @@ export class RelayAuthCoordinator {
     return broker
       ? { ready: true, broker }
       : { ready: false, ...unavailable, retryAt: this.retry.retryAt }
+  }
+
+  async waitForLiveBroker(): Promise<CoordinatedRelayBroker | null> {
+    let pending: Promise<void> | null = null
+    while (!this.stopped && !this.getLiveBroker() && pending !== this.latestReconcile) {
+      pending = this.latestReconcile
+      await pending
+    }
+    return this.stopped ? null : this.getLiveBroker()
   }
 
   // Wait through scheduled cold-start recovery when budget permits; fences release immediately.

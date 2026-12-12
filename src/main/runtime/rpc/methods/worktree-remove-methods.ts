@@ -76,19 +76,21 @@ async function removeWorktreeFromRpc(
     params.worktree,
     resolvedHostId,
     params,
-    (removal) => {
+    () => runtime.resolveWorktreeRemovalTarget(params.worktree, resolvedHostId),
+    (target, removal) => {
       const options = {
         ...removal,
         ...gcOptions,
+        resolvedTarget: target,
         waitForBackgroundRemoval: waitsForWorktreeRemoval(context, params)
       }
       return params.approvedNestedWorktrees
         ? runtime.removeManagedWorktreeWithNested(
-            params.worktree,
+            `id:${target.id}`,
             params.approvedNestedWorktrees,
             options
           )
-        : runtime.removeManagedWorktree(params.worktree, options)
+        : runtime.removeManagedWorktree(`id:${target.id}`, options)
     }
   )
   return {

@@ -299,12 +299,6 @@ export function mapRuntimeError(id: string, meta: RpcEnvelopeMeta, error: unknow
   )
 }
 
-/** An orchestration refusal keeps its own data, effectsApplied above all, whatever code it maps to. */
-function orchestrationErrorData(error: unknown): object | undefined {
-  const data = error instanceof OrchestrationError ? error.data : undefined
-  return data && typeof data === 'object' && !Array.isArray(data) ? data : undefined
-}
-
 /** Map agent-session refusals before generic code passthrough; preserve released clients' exact code/message and add ignored details only in data. */
 function agentSessionRefusalErrorResponse(
   id: string,

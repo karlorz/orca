@@ -51,6 +51,14 @@ import type {
   PairingCreateOfferResult
 } from '../../../shared/remote-runtime/pairing/pairing-create-offer-contract'
 import type {
+  PairingCreateRuntimeOfferParams,
+  PairingCreateRuntimeOfferResult
+} from '../../../shared/runtime-pairing-offer-contract'
+import type {
+  PairingCreateMobileOfferParams,
+  PairingCreateMobileOfferResult
+} from '../../../shared/mobile-pairing-offer-contract'
+import type {
   PairingListDevicesResult,
   PairingRevokeDeviceResult
 } from '../../../shared/remote-runtime/pairing/pairing-device-admin-contract'
@@ -75,8 +83,13 @@ export type DeviceSelfRpcContext = {
 }
 
 export type PairingRpcContext = {
-  getEndpoints(params: PairingGetEndpointsParams): Promise<PairingGetEndpointsResult>
-  provisionRelay(params: PairingProvisionRelayParams): Promise<DeviceCredentialInstalled>
+  getEndpoints?(params: PairingGetEndpointsParams): Promise<PairingGetEndpointsResult>
+  provisionRelay?(params: PairingProvisionRelayParams): Promise<DeviceCredentialInstalled>
+  createOffer?(params: PairingCreateRuntimeOfferParams): PairingCreateRuntimeOfferResult
+}
+
+export type MobilePairingOfferRpcContext = {
+  create(params: PairingCreateMobileOfferParams): Promise<PairingCreateMobileOfferResult>
 }
 
 // Only the host owner's local transport provides pairing administration.
@@ -211,6 +224,7 @@ export type RpcContext = {
   // Pin authenticated federation identity without exposing its token to handlers or storage.
   authenticatedCallerFingerprint?: string
   pairing?: PairingRpcContext
+  mobilePairingOffers?: MobilePairingOfferRpcContext
   // Authenticated phones only: this host's current direct endpoints, so a moved address can be followed.
   pairingDirectEndpoints?: () => Promise<string[]>
   pairingAdmin?: PairingAdminRpcContext

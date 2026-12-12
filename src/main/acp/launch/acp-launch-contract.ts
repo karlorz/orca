@@ -26,12 +26,7 @@ import type * as discoveryPolicy from '../discovery/acp-model-discovery-policy'
 import type { AcpStructuredLaunch } from './acp-structured-launch-resolution'
 import type * as acpProtocol from '../generated/acp-protocol.generated'
 import type { AcpConversationBackend } from './acp-conversation-backend-contract'
-import type {
-  AvailableCommand,
-  Implementation,
-  InitializeResponse,
-  McpServer
-} from '../generated/acp-protocol.generated'
+import type { AvailableCommand } from '../generated/acp-protocol.generated'
 
 /** Per-chat session store fields carried on an ACP launch across preparation and spawn refresh. */
 export type AcpSessionStoreLaunchFields = {

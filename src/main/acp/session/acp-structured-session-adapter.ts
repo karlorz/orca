@@ -31,6 +31,7 @@ import { supportsAcpStructuredLocation } from './acp-structured-location-support
 import { acpAcquireFailure } from './start/acp-startup-outcome'
 import { openAcpStart } from './start/acp-structured-start-open'
 import { orchestrationMailNotice } from '../../../shared/agent-session/journal/agent-session-message-source'
+import { readAcpControlBinding } from './acp-control-binding'
 
 type SessionAdapter = adapterTypes.StructuredAgentSessionAdapter
 type SetOptionInput = adapterTypes.StructuredAgentSessionSetOptionInput
@@ -103,6 +104,11 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
 
   retireStartup: NonNullable<SessionAdapter['retireStartup']> = (sessionId, generation) =>
     this.children.endings.retire(sessionId, generation)
+
+  controlBinding = (sessionId: string) => {
+    const session = this.children.sessions.get(sessionId)
+    return childState.isAcpReadySession(session) ? readAcpControlBinding(session) : null
+  }
 
   async dispatch(input: Parameters<SessionAdapter['dispatch']>[0]): Promise<DispatchOutcome> {
     const lost = this.children.sessions.get(input.sessionId)

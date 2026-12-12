@@ -227,7 +227,9 @@ export function createRuntimeAutomationRunTerminalObserver(
       const startedAt = Date.now()
       const runStartedAt = run?.startedAt ?? run?.dispatchedAt ?? startedAt
       const judged =
-        evidence && run?.terminalPaneKey ? captureRunAgentTurn(evidence, run, runStartedAt) : null
+        evidence && run?.terminalPaneKey
+          ? captureRunAgentTurn(evidence, run, runStartedAt, handle)
+          : null
       try {
         return await observeTerminalRun(
           runtime,

@@ -1,7 +1,6 @@
 import { recordFailedAutomationLaunch } from './dispatch/record-failed-automation-launch'
 import { createAutomationRunResultCapture } from './automation-run-result-capture'
 import type { AutomationServiceOptions } from './automation-service-options'
-import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
 
 import type { Store } from '../persistence/loading-store/store'
 import {

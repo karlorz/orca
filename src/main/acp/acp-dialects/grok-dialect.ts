@@ -272,7 +272,6 @@ function grokSkillPath(command: AvailableCommand): string | null {
 }
 
 export const GROK_ACP_DIALECT: AcpDialect = {
-  skillDescription: (command) => (grokSkillPath(command) === null ? null : command.description),
   skillPath: grokSkillPath,
   subagentStop: grokSubagentStop,
   backgroundTaskStop: grokBackgroundTaskStop,

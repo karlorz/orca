@@ -4,6 +4,7 @@ import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent
 import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { AutomationService } from './automation-service'
+import type { AutomationServiceOptions } from './automation-service-options'
 import { createRuntimeRunTerminalRetention } from './terminal-retention/runtime-run-terminal-retention'
 import {
   getTuiAgentDetectCommands,
@@ -43,8 +44,9 @@ export function createRuntimeAutomationService(input: {
   /** Only server processes execute remote_host_service schedules. */
   allowRemoteHostScheduling: boolean
   isHostQuitting?: () => boolean
+  agentResultSource?: AutomationServiceOptions['agentResultSource']
 }): AutomationService {
-  const { store, runtime, claudeUsage, codexUsage } = input
+  const { store, runtime, claudeUsage, codexUsage, agentResultSource } = input
   // Launch handles remain usable before pane-key lookup resolves.
   const launchedHandles = new Map<string, string>()
   let chatLaunchDeps: ChatLaunchDeps | null = null
@@ -147,6 +149,7 @@ export function createRuntimeAutomationService(input: {
   const service = new AutomationService(store, {
     claudeUsage,
     codexUsage,
+    agentResultSource,
     terminalObserver: {
       ...observer,
       resolveRunTerminal: (run) => {

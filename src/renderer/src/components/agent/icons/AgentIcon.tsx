@@ -12,7 +12,6 @@ import {
   AgentLetterIcon,
   AiderIcon,
   CopilotIcon,
-  GrokIcon,
   KiloIcon,
   OmpIcon,
   OpenCodeIcon,
@@ -62,9 +61,6 @@ export function AgentIcon({
   }
   if (agent === 'copilot') {
     return <CopilotIcon size={size} className={className} />
-  }
-  if (agent === 'grok') {
-    return <GrokIcon size={size} className={className} />
   }
   if (agent === 'opencode' || agent === 'opencode2') {
     return <OpenCodeIcon size={size} className={className} />

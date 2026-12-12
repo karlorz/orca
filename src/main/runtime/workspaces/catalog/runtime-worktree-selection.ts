@@ -62,6 +62,10 @@ export type RemoveManagedWorktreeOptions = {
   /** Replies to a CLI caller inside the target before its terminal stops (replyBeforeCallerStop).
    * Runs after `beforePtyStop` on every path that stops terminals, retries included. */
   beforeCallerStop?: BeforeCallerStop
+  gcAcceptance?: {
+    examinedPath: string
+    explicitWorktreeId: string | null
+  }
 }
 
 export type RemovalPtyStopOptions = Pick<
@@ -78,6 +82,7 @@ export function getRuntimeWorktreeRemovalOptionsKey(
     | 'allowFailedArchiveHook'
     | 'deleteBranch'
     | 'archive'
+    | 'gcAcceptance'
     | 'requireMissingCheckout'
     | 'verifiedMergedBranch'
     | 'beforePtyStop'
