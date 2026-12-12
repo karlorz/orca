@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { admitLinuxValidation, reviewedSource, verifyCheckout } from './fork-linux-validation-admission.mjs'
+import {
+  admitLinuxValidation,
+  reviewedSource,
+  verifyCheckout
+} from './fork-linux-validation-admission.mjs'
 import { assertSuccessfulGates } from './fork-linux-validation-provenance.mjs'
 
 const workflow = 'b'.repeat(40)
@@ -10,7 +14,8 @@ const env = {
   GITHUB_EVENT_NAME: 'workflow_dispatch',
   GITHUB_RUN_ATTEMPT: '1',
   GITHUB_WORKFLOW_SHA: workflow,
-  GITHUB_WORKFLOW_REF: 'karlorz/orca/.github/workflows/fork-linux-validation.yml@refs/heads/ci/linux-validation',
+  GITHUB_WORKFLOW_REF:
+    'karlorz/orca/.github/workflows/fork-linux-validation.yml@refs/heads/ci/linux-validation',
   REVIEWED_WORKFLOW_SHA: workflow,
   SOURCE_SHA: reviewedSource.sha,
   SOURCE_TREE: reviewedSource.tree,
@@ -21,7 +26,8 @@ function readApi(overrides = {}) {
   const responses = {
     'repos/karlorz/orca': repository,
     'repos/karlorz/orca/branches/ci%2Flinux-validation': {
-      name: 'ci/linux-validation', commit: { sha: workflow }
+      name: 'ci/linux-validation',
+      commit: { sha: workflow }
     },
     'repos/karlorz/orca/pulls/60': {
       number: 60,
@@ -30,10 +36,12 @@ function readApi(overrides = {}) {
       head: { ref: reviewedSource.branch, sha: reviewedSource.sha, repo: repository }
     },
     'repos/karlorz/orca/branches/fix%2Fappimage-cli-catalog': {
-      name: reviewedSource.branch, commit: { sha: reviewedSource.sha }
+      name: reviewedSource.branch,
+      commit: { sha: reviewedSource.sha }
     },
     [`repos/karlorz/orca/git/commits/${reviewedSource.sha}`]: {
-      sha: reviewedSource.sha, tree: { sha: reviewedSource.tree }
+      sha: reviewedSource.sha,
+      tree: { sha: reviewedSource.tree }
     },
     ...overrides
   }
@@ -62,30 +70,46 @@ describe('Linux validation authority boundary', () => {
     ['GITHUB_RUN_ATTEMPT', '2'],
     ['REVIEWED_WORKFLOW_SHA', 'c'.repeat(40)],
     ['GITHUB_EVENT_NAME', 'push'],
-    ['GITHUB_WORKFLOW_REF', 'karlorz/orca/.github/workflows/fork-mac-validation.yml@refs/heads/ci/linux-validation']
+    [
+      'GITHUB_WORKFLOW_REF',
+      'karlorz/orca/.github/workflows/fork-mac-validation.yml@refs/heads/ci/linux-validation'
+    ]
   ])('rejects changed %s before API access', async (key, value) => {
     let calls = 0
-    await expect(admitLinuxValidation({ ...env, [key]: value }, async () => {
-      calls++
-      return repository
-    })).rejects.toThrow()
+    await expect(
+      admitLinuxValidation({ ...env, [key]: value }, async () => {
+        calls++
+        return repository
+      })
+    ).rejects.toThrow()
     expect(calls).toBe(0)
   })
   it('rejects a mismatched source tree returned by GitHub', async () => {
-    await expect(admitLinuxValidation(env, readApi({
-      [`repos/karlorz/orca/git/commits/${reviewedSource.sha}`]: {
-        sha: reviewedSource.sha, tree: { sha: 'd'.repeat(40) }
-      }
-    }))).rejects.toThrow(/tree/)
+    await expect(
+      admitLinuxValidation(
+        env,
+        readApi({
+          [`repos/karlorz/orca/git/commits/${reviewedSource.sha}`]: {
+            sha: reviewedSource.sha,
+            tree: { sha: 'd'.repeat(40) }
+          }
+        })
+      )
+    ).rejects.toThrow(/tree/)
   })
   it('rejects source and trusted workflow movement at admission', async () => {
     for (const [endpoint, name] of [
       ['fix%2Fappimage-cli-catalog', reviewedSource.branch],
       ['ci%2Flinux-validation', 'ci/linux-validation']
     ]) {
-      await expect(admitLinuxValidation(env, readApi({
-        [`repos/karlorz/orca/branches/${endpoint}`]: { name, commit: { sha: 'c'.repeat(40) } }
-      }))).rejects.toThrow(/changed/)
+      await expect(
+        admitLinuxValidation(
+          env,
+          readApi({
+            [`repos/karlorz/orca/branches/${endpoint}`]: { name, commit: { sha: 'c'.repeat(40) } }
+          })
+        )
+      ).rejects.toThrow(/changed/)
     }
   })
   it('accepts evidence only when every required gate succeeds', () => {
@@ -113,7 +137,9 @@ describe('Linux validation authority boundary', () => {
       expect(['HEAD', 'HEAD^{tree}']).toContain(args.at(-1))
       return args.at(-1) === 'HEAD' ? `${reviewedSource.sha}\n` : `${reviewedSource.tree}\n`
     }
-    expect(() => verifyCheckout('/source', reviewedSource.sha, reviewedSource.tree, readGit)).not.toThrow()
+    expect(() =>
+      verifyCheckout('/source', reviewedSource.sha, reviewedSource.tree, readGit)
+    ).not.toThrow()
     expect(() => verifyCheckout('/source', workflow, reviewedSource.tree, readGit)).toThrow()
     expect(() => verifyCheckout('/source', reviewedSource.sha, workflow, readGit)).toThrow()
   })

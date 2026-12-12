@@ -1,5 +1,5 @@
 name: Publication-disabled PR60 Linux validation
-run-name: "PR60 Linux | source ${{ inputs.source_sha }} | workflow ${{ github.workflow_sha }}"
+run-name: 'PR60 Linux | source ${{ inputs.source_sha }} | workflow ${{ github.workflow_sha }}'
 
 on:
   workflow_dispatch:

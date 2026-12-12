@@ -39,7 +39,9 @@ async function main() {
   if (process.platform !== 'linux' || process.arch !== 'x64') {
     throw new Error('Linux x64 provenance requires the admitted runner architecture')
   }
-  const gateOutcomes = assertSuccessfulGates(JSON.parse(process.env.VALIDATION_GATE_OUTCOMES ?? '{}'))
+  const gateOutcomes = assertSuccessfulGates(
+    JSON.parse(process.env.VALIDATION_GATE_OUTCOMES ?? '{}')
+  )
   const file = 'dist/orca-linux.AppImage'
   const size = (await stat(file)).size
   if (size === 0) {
@@ -53,7 +55,10 @@ async function main() {
   const lockfile = await readFile('pnpm-lock.yaml')
   const manifest = JSON.parse(await readFile('package.json', 'utf8'))
   for (const dependency of ['electron', 'electron-builder']) {
-    if (typeof manifest.devDependencies?.[dependency] !== 'string' || !manifest.devDependencies[dependency]) {
+    if (
+      typeof manifest.devDependencies?.[dependency] !== 'string' ||
+      !manifest.devDependencies[dependency]
+    ) {
       throw new Error(`Missing packaging toolchain version: ${dependency}`)
     }
   }
