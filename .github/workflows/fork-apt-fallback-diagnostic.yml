@@ -1,0 +1,58 @@
+name: Item71 APT fallback diagnostic
+run-name: Item71 APT fallback diagnostic | source ${{ github.sha }}
+
+on:
+  push:
+    branches: [ci/item71-apt-fallback-diagnostic]
+    paths:
+      - .github/workflows/fork-apt-fallback-diagnostic.yml
+      - config/diagnostics/item71-apt-fallback/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: item71-apt-fallback-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  apt_fallback_diagnostic:
+    if: >-
+      github.repository == 'karlorz/orca' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/ci/item71-apt-fallback-diagnostic' &&
+      github.event.created == true &&
+      github.event.forced == false &&
+      github.event.deleted == false &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact diagnostic commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          submodules: false
+          lfs: false
+
+      - name: Observe exact fallback commands
+        shell: bash
+        env:
+          PYTHONPATH: ''
+          PYTHONSTARTUP: ''
+          ITEM71_WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          python3 -I config/diagnostics/item71-apt-fallback/collect.py
+
+      - name: Upload complete or partial diagnostic evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: item71-apt-fallback-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/item71-apt-artifact/
+          if-no-files-found: error
+          retention-days: 3
+          include-hidden-files: false
+          overwrite: false

@@ -1,0 +1,195 @@
+#!/bin/sh
+# Route identity must match the complete expected sources.list bytes.
+set -eu
+
+EVID=/evidence
+FIX=/fixture
+
+mkdir -p "$EVID/calls" "$EVID/sources" "$EVID/lists"
+
+n=0
+if [ -f "$EVID/call-count" ]; then
+  n=$(cat "$EVID/call-count")
+fi
+n=$((n + 1))
+printf '%s\n' "$n" > "$EVID/call-count"
+
+finish() {
+  printf '%s\n' "$1" > "$EVID/calls/$n.exit"
+  exit "$1"
+}
+
+value() {
+  sed -n "s/^$1=//p" "$FIX/scenario.env"
+}
+
+verb=${1:-}
+printf '%s\n' "$verb" > "$EVID/calls/$n.verb"
+: > "$EVID/calls/$n.argv"
+for arg in "$@"; do
+  printf '%s\n' "$arg" >> "$EVID/calls/$n.argv"
+done
+printf '%s\n' "$#" > "$EVID/calls/$n.argc"
+
+if [ "$verb" != update ] && [ "$verb" != install ]; then
+  printf 'fixture: unsupported verb: %s\n' "$verb" >&2
+  finish 62
+fi
+
+src=/etc/apt/sources.list
+if [ ! -f "$src" ]; then
+  printf 'fixture: missing %s\n' "$src" >&2
+  finish 61
+fi
+cp "$src" "$EVID/sources/$n-before.list"
+
+official_hash=$(sed -n 's/^official=//p' "$FIX/expect/route.hashes")
+mit_hash=$(sed -n 's/^mit=//p' "$FIX/expect/route.hashes")
+if [ -z "$official_hash" ] || [ -z "$mit_hash" ]; then
+  printf 'fixture: route hashes missing\n' >&2
+  finish 62
+fi
+src_line=$(sha256sum "$src")
+src_hash=${src_line%% *}
+if [ "$src_hash" = "$official_hash" ]; then
+  route=official
+elif [ "$src_hash" = "$mit_hash" ]; then
+  route=mit
+else
+  printf 'fixture: sources.list matches neither expected route\n' >&2
+  finish 61
+fi
+printf '%s\n' "$route" > "$EVID/calls/$n.route"
+
+# Suites and components must be unchanged from the official baseline.
+awk '$1 == "deb" { $1 = ""; $2 = ""; sub(/^[[:space:]]+/, ""); print }' "$src" | sort > "$EVID/sources/$n-suites.txt"
+awk '$1 == "deb" { $1 = ""; $2 = ""; sub(/^[[:space:]]+/, ""); print }' "$FIX/expect/official.sources.list" | sort > "$EVID/sources/expected-suites.txt"
+suites_hash=$(sha256sum < "$EVID/sources/$n-suites.txt")
+expected_suites_hash=$(sha256sum < "$EVID/sources/expected-suites.txt")
+if [ "${suites_hash%% *}" != "${expected_suites_hash%% *}" ]; then
+  printf 'fixture: suites/components changed\n' >&2
+  finish 64
+fi
+
+# Only /etc/apt/sources.list may contribute routes.
+for extra in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+  if [ -e "$extra" ]; then
+    printf 'fixture: extra source file present: %s\n' "$extra" >&2
+    finish 61
+  fi
+done
+
+expected=$(value "${verb}_${route}")
+if [ -z "$expected" ]; then
+  printf 'fixture: no scenario for %s %s\n' "$verb" "$route" >&2
+  finish 62
+fi
+if [ "$expected" = deny ]; then
+  printf 'fixture: %s %s must not run\n' "$verb" "$route" >&2
+  finish 65
+fi
+
+start_hang() {
+  dir="$EVID/hang-$n"
+  mkdir -p "$dir"
+  printf '%s\n' "$$" > "$dir/parent.pid"
+  cat "/proc/$$/stat" > "$dir/parent.stat"
+  printf '%s\n' "$route" > "$dir/route"
+  canary=$(value canary_delay)
+  if [ -z "$canary" ]; then
+    printf 'fixture: canary_delay missing\n' >&2
+    finish 62
+  fi
+  sh "$FIX/bin/descendant.sh" "$dir" "$canary" &
+  i=0
+  while [ ! -s "$dir/child.pid" ] && [ "$i" -lt 50 ]; do
+    i=$((i + 1))
+    sleep 0.1
+  done
+  if [ ! -s "$dir/child.pid" ]; then
+    printf 'fixture: descendant did not start\n' >&2
+    finish 68
+  fi
+  printf 'hang\n' > "$EVID/calls/$n.hang"
+  while :; do
+    sleep 1
+  done
+}
+
+if [ "$verb" = update ]; then
+  for marker in /var/lib/apt/lists/item71-*.marker; do
+    if [ -e "$marker" ]; then
+      printf 'fixture: previous index marker present: %s\n' "$marker" >&2
+      finish 63
+    fi
+  done
+  ls -1 /var/lib/apt/lists > "$EVID/lists/$n-before.txt" 2>/dev/null || :
+  case "$expected" in
+    clean)
+      printf 'Get:1 fixture %s InRelease\nReading package lists...\n' "$route"
+      : > /var/lib/apt/lists/item71-index-clean.marker
+      printf 'clean\n' > "$EVID/calls/$n.marker"
+      printf 'call=%s route=%s marker=clean\n' "$n" "$route" >> "$EVID/markers.log"
+      finish 0
+      ;;
+    warn)
+      printf 'W: Failed to fetch fixture://%s/InRelease Some index files failed to download.\n' "$route"
+      : > /var/lib/apt/lists/item71-index-warn.marker
+      printf 'warn\n' > "$EVID/calls/$n.marker"
+      printf 'call=%s route=%s marker=warn\n' "$n" "$route" >> "$EVID/markers.log"
+      finish 0
+      ;;
+    fail)
+      printf 'E: Failed to fetch fixture://%s/InRelease 404 Not Found\n' "$route"
+      finish 100
+      ;;
+    hang)
+      start_hang
+      ;;
+    *)
+      printf 'fixture: unknown update outcome %s\n' "$expected" >&2
+      finish 62
+      ;;
+  esac
+fi
+
+# install
+for marker in /var/lib/apt/lists/item71-index-clean.marker; do
+  if [ ! -e "$marker" ]; then
+    printf 'fixture: clean index marker missing\n' >&2
+    finish 63
+  fi
+done
+expected_argv_hash=$(sha256sum < "$FIX/expect/install.argv")
+argv_hash=$(sha256sum < "$EVID/calls/$n.argv")
+if [ "${argv_hash%% *}" != "${expected_argv_hash%% *}" ]; then
+  printf 'fixture: install argv mismatch\n' >&2
+  finish 62
+fi
+while IFS= read -r package; do
+  if ! grep -Fxq "$package" "$EVID/calls/$n.argv"; then
+    printf 'fixture: missing cross package %s\n' "$package" >&2
+    finish 62
+  fi
+done < "$FIX/expect/cross.txt"
+printf '1\n' > "$EVID/calls/$n.clean-marker"
+
+case "$expected" in
+  clean)
+    printf 'Selecting previously unselected package fixture-package.\n'
+    printf 'route=%s argc=%s\n' "$route" "$#" > "$EVID/installed.marker"
+    : > "$EVID/calls/$n.installed"
+    finish 0
+    ;;
+  fail)
+    printf 'E: Failed to fetch fixture://%s/pool/fixture.deb 404 Not Found\n' "$route"
+    finish 100
+    ;;
+  hang)
+    start_hang
+    ;;
+  *)
+    printf 'fixture: unknown install outcome %s\n' "$expected" >&2
+    finish 62
+    ;;
+esac
