@@ -23,37 +23,41 @@ export function assertSuccessfulGates(gateOutcomes) {
   return gateOutcomes
 }
 
-async function main() {
-  verifyCheckout(process.cwd(), reviewedSource.sha, reviewedSource.tree)
+export async function recordLinuxValidationProvenance({
+  root = process.cwd(),
+  env = process.env,
+  platform = process.platform,
+  arch = process.arch,
+  readCommand = execFileSync
+} = {}) {
+  verifyCheckout(root, reviewedSource.sha, reviewedSource.tree, readCommand)
   if (
-    process.env.GITHUB_REPOSITORY !== 'karlorz/orca' ||
-    process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
-    process.env.GITHUB_RUN_ATTEMPT !== '1' ||
-    !/^[1-9]\d*$/.test(process.env.GITHUB_RUN_ID ?? '') ||
-    !/^[0-9a-f]{40}$/.test(process.env.GITHUB_WORKFLOW_SHA ?? '') ||
-    process.env.GITHUB_WORKFLOW_SHA !== process.env.REVIEWED_WORKFLOW_SHA ||
-    !/^[0-9a-f]{40}$/.test(process.env.VALIDATION_WORKFLOW_BLOB ?? '')
+    env.GITHUB_REPOSITORY !== 'karlorz/orca' ||
+    env.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
+    env.GITHUB_RUN_ATTEMPT !== '1' ||
+    !/^[1-9]\d*$/.test(env.GITHUB_RUN_ID ?? '') ||
+    !/^[0-9a-f]{40}$/.test(env.GITHUB_WORKFLOW_SHA ?? '') ||
+    env.GITHUB_WORKFLOW_SHA !== env.REVIEWED_WORKFLOW_SHA ||
+    !/^[0-9a-f]{40}$/.test(env.VALIDATION_WORKFLOW_BLOB ?? '')
   ) {
     throw new Error('Accepted provenance requires admitted workflow and run identities')
   }
-  if (process.platform !== 'linux' || process.arch !== 'x64') {
+  if (platform !== 'linux' || arch !== 'x64') {
     throw new Error('Linux x64 provenance requires the admitted runner architecture')
   }
-  const gateOutcomes = assertSuccessfulGates(
-    JSON.parse(process.env.VALIDATION_GATE_OUTCOMES ?? '{}')
-  )
-  const file = 'dist/orca-linux.AppImage'
-  const size = (await stat(file)).size
+  const gateOutcomes = assertSuccessfulGates(JSON.parse(env.VALIDATION_GATE_OUTCOMES ?? '{}'))
+  const artifactPath = resolve(root, 'dist/orca-linux.AppImage')
+  const size = (await stat(artifactPath)).size
   if (size === 0) {
     throw new Error('Accepted AppImage must be nonempty')
   }
   const digest = createHash('sha256')
-  for await (const chunk of createReadStream(file)) {
+  for await (const chunk of createReadStream(artifactPath)) {
     digest.update(chunk)
   }
   const sha256 = digest.digest('hex')
-  const lockfile = await readFile('pnpm-lock.yaml')
-  const manifest = JSON.parse(await readFile('package.json', 'utf8'))
+  const lockfile = await readFile(resolve(root, 'pnpm-lock.yaml'))
+  const manifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
   for (const dependency of ['electron', 'electron-builder']) {
     if (
       typeof manifest.devDependencies?.[dependency] !== 'string' ||
@@ -63,31 +67,31 @@ async function main() {
     }
   }
   const evidence = {
-    repository: process.env.GITHUB_REPOSITORY,
+    repository: env.GITHUB_REPOSITORY,
     source: reviewedSource,
     checkout: { sha: reviewedSource.sha, tree: reviewedSource.tree },
     workflow: {
-      sha: process.env.GITHUB_WORKFLOW_SHA,
-      reviewedSha: process.env.REVIEWED_WORKFLOW_SHA,
-      ref: process.env.GITHUB_WORKFLOW_REF,
-      blob: process.env.VALIDATION_WORKFLOW_BLOB
+      sha: env.GITHUB_WORKFLOW_SHA,
+      reviewedSha: env.REVIEWED_WORKFLOW_SHA,
+      ref: env.GITHUB_WORKFLOW_REF,
+      blob: env.VALIDATION_WORKFLOW_BLOB
     },
     run: {
-      id: process.env.GITHUB_RUN_ID,
-      attempt: process.env.GITHUB_RUN_ATTEMPT,
-      job: process.env.GITHUB_JOB,
-      event: process.env.GITHUB_EVENT_NAME,
-      url: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
+      id: env.GITHUB_RUN_ID,
+      attempt: env.GITHUB_RUN_ATTEMPT,
+      job: env.GITHUB_JOB,
+      event: env.GITHUB_EVENT_NAME,
+      url: `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`
     },
     runner: {
-      os: process.env.RUNNER_OS,
-      arch: process.env.RUNNER_ARCH,
-      image: process.env.ImageOS,
-      imageVersion: process.env.ImageVersion
+      os: env.RUNNER_OS,
+      arch: env.RUNNER_ARCH,
+      image: env.ImageOS,
+      imageVersion: env.ImageVersion
     },
     toolchain: {
       node: process.version,
-      pnpm: execFileSync('pnpm', ['--version'], { encoding: 'utf8', timeout: 30_000 }).trim(),
+      pnpm: readCommand('pnpm', ['--version'], { encoding: 'utf8', timeout: 30_000 }).trim(),
       electron: manifest.devDependencies.electron,
       electronBuilder: manifest.devDependencies['electron-builder'],
       lockfileSha256: createHash('sha256').update(lockfile).digest('hex')
@@ -114,10 +118,13 @@ async function main() {
     ],
     createdAt: new Date().toISOString()
   }
-  await writeFile('dist/linux-validation-provenance.json', `${JSON.stringify(evidence, null, 2)}\n`)
-  await writeFile('dist/AppImage-SHA256SUMS.txt', `${sha256}  orca-linux.AppImage\n`)
+  await writeFile(
+    resolve(root, 'dist/linux-validation-provenance.json'),
+    `${JSON.stringify(evidence, null, 2)}\n`
+  )
+  await writeFile(resolve(root, 'dist/AppImage-SHA256SUMS.txt'), `${sha256}  orca-linux.AppImage\n`)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  await main()
+  await recordLinuxValidationProvenance()
 }
