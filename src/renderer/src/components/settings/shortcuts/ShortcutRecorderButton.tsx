@@ -240,8 +240,10 @@ export function ShortcutRecorderButton({
             <ShortcutKeyCombo
               keys={keys}
               doubleTap={isDoubleTapBinding(binding)}
-              variant="inline"
-              className="whitespace-nowrap"
+              size="compact"
+              className="gap-0 whitespace-nowrap"
+              keyCapClassName="border-0 bg-transparent p-0 text-current"
+              separatorClassName="mx-0.5 text-2xs text-current"
             />
           ) : (
             <span className="flex flex-wrap items-center justify-end gap-1.5 overflow-hidden">

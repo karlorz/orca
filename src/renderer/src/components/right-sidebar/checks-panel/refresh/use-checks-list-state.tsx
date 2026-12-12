@@ -1,5 +1,4 @@
 import React, { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStore } from '@/store/index'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import type { GitLabProjectRef } from '../../../../../../shared/gitlab/gitlab-types'
 import type {
