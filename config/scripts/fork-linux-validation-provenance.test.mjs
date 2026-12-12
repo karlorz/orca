@@ -73,14 +73,20 @@ async function fixture({
     if (program === 'git') {
       expect(args.slice(0, 3)).toEqual(['-C', root, 'rev-parse'])
       expect(options).toEqual({ encoding: 'utf8' })
-      if (args.at(-1) === 'HEAD') return `${gitHead}\n`
-      if (args.at(-1) === 'HEAD^{tree}') return `${gitTree}\n`
+      if (args.at(-1) === 'HEAD') {
+        return `${gitHead}\n`
+      }
+      if (args.at(-1) === 'HEAD^{tree}') {
+        return `${gitTree}\n`
+      }
       throw new Error(`Unexpected git revision: ${args.at(-1)}`)
     }
     if (program === 'pnpm') {
       expect(args).toEqual(['--version'])
       expect(options).toEqual({ encoding: 'utf8', timeout: 30_000 })
-      if (pnpm instanceof Error) throw pnpm
+      if (pnpm instanceof Error) {
+        throw pnpm
+      }
       return pnpm
     }
     throw new Error(`Unexpected command: ${program}`)
