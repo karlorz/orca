@@ -10,7 +10,6 @@ import type { StructuredAgentLaunchBasis } from '../../runtime/agent-session/lau
 import { withoutCallerIdentity } from '../../runtime/agent-session/environment/structured-session-child-env'
 import type { AcpKeptLaunch, AcpLaunchSpec } from './acp-launch-contract'
 import type { AcpStructuredLaunchPartDeps } from './acp-structured-launch-resolution'
-import { withoutCallerIdentity } from '../../runtime/agent-session/environment/structured-session-child-env'
 
 export type AcpLaunchSettings = StructuredAgentCommandSettings &
   Partial<Pick<GlobalSettings, 'antigravityChatAuth'>>
@@ -42,17 +41,6 @@ export type AcpLaunchInvocation = StructuredAgentCommand & {
   envToDelete: string[]
   spec: AcpLaunchSpec
   antigravityChatAuth?: AntigravityChatAuthConfig
-}
-
-/** The environment a launch's process gets; see `AcpLaunchSpec.sharedToolProcess`. */
-export function acpProcessEnvironment(launch: {
-  spec: Pick<AcpLaunchSpec, 'sharedToolProcess'>
-  env: Record<string, string>
-  envToDelete: string[]
-}): { env: Record<string, string>; envToDelete: string[] } {
-  return launch.spec.sharedToolProcess
-    ? withoutCallerIdentity(launch.env, launch.envToDelete)
-    : { env: launch.env, envToDelete: launch.envToDelete }
 }
 
 /** The working directory a launch's process spawns in; see `AcpLaunchSpec.processCwd`. */

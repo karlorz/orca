@@ -120,7 +120,6 @@ export type {
   AcpLaunchInvocationDeps,
   AcpLaunchSettings
 } from './acp-launch-invocation'
-export { acpProcessEnvironment } from './acp-launch-invocation'
 import {
   resolveAcpLaunchUserOverrides,
   type AcpLaunchInvocation,
@@ -214,7 +213,7 @@ export function acpStructuredLaunchPart(
     const cwd = await basis.launchDirectory()
     const visuals = canLoadAcpVisuals(spec, basis) ? await basis.visuals() : null
     const linked = await basis.linkedSkills()
-    const { roots, linkedRoot } = acpVisualAndLinkedSkillRoots(visuals, linked)
+    const { roots } = acpVisualAndLinkedSkillRoots(visuals, linked)
     // PATH may have changed since chat creation; a kept-only reattach never runs the program.
     const versioned = await resolveAcpVersionedSpec(
       invocation,
