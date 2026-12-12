@@ -196,6 +196,9 @@ importers:
       '@noble/hashes':
         specifier: 1.8.0
         version: 1.8.0
+      '@orca/expo-pet-speech':
+        specifier: file:./packages/expo-pet-speech
+        version: file:packages/expo-pet-speech(expo@58.0.22)(react-native@0.88.1(patch_hash=421ceb99c80d69a601533b52fddf89690883eec999872e23e6d55ee25da30665)(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(@types/react@19.2.18)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@orca/expo-two-way-audio':
         specifier: file:./packages/expo-two-way-audio
         version: file:packages/expo-two-way-audio(@types/react@19.2.18)(expo-modules-core@58.0.29(1cfb6f7ce283a4348639c356e88e4864))(expo@58.0.22)(react-native@0.88.1(patch_hash=421ceb99c80d69a601533b52fddf89690883eec999872e23e6d55ee25da30665)(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(@types/react@19.2.18)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -283,6 +286,9 @@ importers:
       expo-secure-store:
         specifier: ^58.0.2
         version: 58.0.2(expo@58.0.22)
+      expo-speech:
+        specifier: ~58.0.3
+        version: 58.0.4(expo@58.0.22)
       expo-splash-screen:
         specifier: ^58.0.12
         version: 58.0.12(@types/babel__core@7.20.5)(expo@58.0.22)(supports-color@8.1.1)(typescript@7.0.2)
@@ -2256,6 +2262,13 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@orca/expo-pet-speech@file:packages/expo-pet-speech':
+    resolution: {directory: packages/expo-pet-speech, type: directory}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
 
   '@orca/expo-two-way-audio@file:packages/expo-two-way-audio':
     resolution: {directory: packages/expo-two-way-audio, type: directory}
@@ -4853,6 +4866,11 @@ packages:
   expo-server@58.0.6:
     resolution: {integrity: sha512-6DBlSZwxk3J0y1j2s4XebAWNiwGaMp32NcWX7b2kJC2+EFf1g+pCcVmx8ylawt2tyLmbDHswm4MHOfrd4bqfvA==}
     engines: {node: ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0}
+
+  expo-speech@58.0.4:
+    resolution: {integrity: sha512-AOwi6VkWfLh4OVUlK1bpvMqTgXHVMqcb+sqBu+mHfiCp4DZpsdDC7JGJEterXz7jdF9qPFwqwrtIarA2EaDHuQ==}
+    peerDependencies:
+      expo: '*'
 
   expo-splash-screen@58.0.12:
     resolution: {integrity: sha512-8TceS1bu1R0IuLP9VPa6cPeVytR/V/+NqhA4rOqwqDr5MIu6u4hryIxxLYWKwWXGLOzoPC6paaBiqnMsr+nLuw==}
@@ -9749,6 +9767,12 @@ snapshots:
   '@noxcturnal/noxcturnal-win32-x64-msvc@0.1.11':
     optional: true
 
+  '@orca/expo-pet-speech@file:packages/expo-pet-speech(expo@58.0.22)(react-native@0.88.1(patch_hash=421ceb99c80d69a601533b52fddf89690883eec999872e23e6d55ee25da30665)(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(@types/react@19.2.18)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
+    dependencies:
+      expo: 58.0.22(b5949561225fda07e78eedb16ed7a2dc)
+      react: 19.3.0
+      react-native: 0.88.1(patch_hash=421ceb99c80d69a601533b52fddf89690883eec999872e23e6d55ee25da30665)(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(@types/react@19.2.18)(react@19.3.0)(supports-color@8.1.1)
+
   '@orca/expo-two-way-audio@file:packages/expo-two-way-audio(@types/react@19.2.18)(expo-modules-core@58.0.29(1cfb6f7ce283a4348639c356e88e4864))(expo@58.0.22)(react-native@0.88.1(patch_hash=421ceb99c80d69a601533b52fddf89690883eec999872e23e6d55ee25da30665)(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(@types/react@19.2.18)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
       expo: 58.0.22(b5949561225fda07e78eedb16ed7a2dc)
@@ -12172,6 +12196,11 @@ snapshots:
       expo: 58.0.22(b5949561225fda07e78eedb16ed7a2dc)
 
   expo-server@58.0.6: {}
+
+  expo-speech@58.0.4(expo@58.0.22):
+    dependencies:
+      expo: 58.0.22(b5949561225fda07e78eedb16ed7a2dc)
+
 
   expo-splash-screen@58.0.12(@types/babel__core@7.20.5)(expo@58.0.22)(supports-color@8.1.1)(typescript@7.0.2):
     dependencies:
