@@ -1,0 +1,105 @@
+name: Orca renderer repair checks
+
+on:
+  push:
+    branches: [codex/renderer-ci-306bef4e]
+    paths:
+      - .github/workflows/one-shot-renderer-repair.yml
+      - src/renderer/**
+
+permissions:
+  contents: read
+
+jobs:
+  renderer:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Record the inputs and changed source files
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          mkdir -p "$RUNNER_TEMP/renderer-repair"
+          cat > "$RUNNER_TEMP/renderer-repair/changed-files.txt" <<'FILES'
+          src/renderer/src/components/agent/AgentLaunchSetupFooter.tsx
+          src/renderer/src/components/agent/icons/AgentIcon.tsx
+          src/renderer/src/components/native-chat/pane/actions/NativeChatPaneHeader.tsx
+          src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-list-state.tsx
+          src/renderer/src/components/settings/shortcuts/ShortcutRecorderButton.tsx
+          FILES
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+          cache-pnpm-store: 'false'
+          cache-pnpm-verification: 'false'
+          persist-native-cache: 'false'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Lint and check formatting of the five renderer files
+        shell: bash
+        run: |
+          mapfile -t sources < "$RUNNER_TEMP/renderer-repair/changed-files.txt"
+          node node_modules/oxlint/bin/oxlint --format github "${sources[@]}"
+          node node_modules/oxlint/bin/oxlint --config config/oxlint-js-plugins.json --format github "${sources[@]}"
+          node node_modules/oxfmt/bin/oxfmt --check "${sources[@]}"
+
+      - name: Run renderer typecheck and check the five modified files
+        shell: bash
+        run: |
+          output="$RUNNER_TEMP/renderer-repair"
+          node config/scripts/workspace-package-build/build-workspace-packages.mjs
+          set +e
+          node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs \
+            --project=config/tsconfig.tc.web.json --compiler=bun 2>&1 | tee "$output/renderer-typecheck.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "Renderer typecheck exit code: $rc"
+          if [ "$rc" -ne 0 ]; then
+            rg -q ': error TS[0-9]+:' "$output/renderer-typecheck.log"
+          fi
+          if rg 'error TS[0-9]+:' "$output/renderer-typecheck.log" | rg -F -f "$output/changed-files.txt"; then
+            echo 'TypeScript reported an error in a modified file.'
+            exit 1
+          fi
+          echo 'No TypeScript diagnostics in the modified renderer files.'
+
+      - name: Run the existing launch picker and shortcut tests
+        run: |
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts --maxWorkers=2 \
+            src/renderer/src/components/agent/AgentLaunchPickerDropdown.switcher.test.tsx \
+            src/renderer/src/components/settings/shortcuts/ShortcutCommandBlock.test.tsx
+
+      - name: Render existing launch, chat, and narrow shortcut fixtures
+        shell: bash
+        run: |
+          pnpm exec playwright install --only-shell chromium
+          pnpm fixtures:shot \
+            agent/AgentLaunchPicker:newTabSubmenu \
+            native-chat/pane/actions/NativeChatPaneHeader:splitShortcut \
+            settings/shortcuts/ShortcutRowsList:narrow600EnMac \
+            settings/shortcuts/ShortcutRowsList:narrow600FrWin \
+            --theme both --out "$RUNNER_TEMP/renderer-repair/screenshots"
+
+      - name: Save renderer evidence
+        if: '!cancelled()'
+        uses: actions/upload-artifact@v7
+        with:
+          name: orca-renderer-repair-evidence
+          path: ${{ runner.temp }}/renderer-repair
+          if-no-files-found: error
+          retention-days: 3
