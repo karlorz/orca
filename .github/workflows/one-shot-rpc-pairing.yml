@@ -1,0 +1,96 @@
+name: Orca owner mobile pairing RPC validation
+
+on:
+  push:
+    branches: [codex/rpc-pairing-ci-70fa375d]
+    paths:
+      - .github/workflows/one-shot-rpc-pairing.yml
+
+permissions:
+  contents: read
+
+jobs:
+  scoped:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_CI_BASE: 70fa375d28a76d1d60579c38b7985332f6df1387
+      ORCA_CI_SOURCE: 0eb710e2a58df8316d698d427eda5b61b4b128f9
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.ORCA_CI_SOURCE }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Record exact source and base revisions
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$ORCA_CI_SOURCE"
+          test "$(git rev-parse HEAD^)" = "$ORCA_CI_BASE"
+          mkdir -p "$RUNNER_TEMP/orca-batch"
+          printf '%s\n' "$ORCA_CI_BASE" "$ORCA_CI_SOURCE" "$GITHUB_SHA" > "$RUNNER_TEMP/orca-batch/revisions.txt"
+          git diff --name-status "$ORCA_CI_BASE" HEAD | tee "$RUNNER_TEMP/orca-batch/changed-files.txt"
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+          cache-pnpm-store: 'false'
+          cache-pnpm-verification: 'false'
+          persist-native-cache: 'false'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - uses: ./.github/actions/install-mobile-dependencies
+        id: install_mobile
+
+      - name: Capture compiler diagnostics and check the changed contract
+        shell: bash
+        run: |
+          output="$RUNNER_TEMP/orca-batch"
+          set +e
+          pnpm run typecheck:ci 2>&1 | tee "$output/typecheck.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$result" > "$output/typecheck-exit.txt"
+          if [ "$result" -ne 0 ]; then
+            test "$result" -eq 1
+            grep -Eq '^[^()]+\([0-9]+,[0-9]+\): error TS[0-9]+:' "$output/typecheck.log"
+          fi
+          if grep -E '^[^()]+\([0-9]+,[0-9]+\): error TS[0-9]+:.*(RpcDispatchStreamingOptions|MobilePairingOfferRpcContext|mobilePairingOffers|setMobilePairingOffers)' "$output/typecheck.log"; then
+            exit 1
+          fi
+
+      - name: Run the focused existing tests
+        if: ${{ !cancelled() && steps.install_mobile.outcome == 'success' }}
+        shell: bash
+        run: |
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts --maxWorkers=2 \
+            src/main/runtime/mobile-pairing-offer.test.ts \
+            src/main/runtime/runtime-rpc-mobile-offer.test.ts \
+            src/main/runtime/rpc/methods/pairing.test.ts \
+            src/main/runtime/rpc/rpc-caller-scope.test.ts \
+            src/main/runtime/rpc/server/pairing/paired-desktop-mobile-offers.test.ts \
+            2>&1 | tee "$RUNNER_TEMP/orca-batch/focused-tests.log"
+
+      - name: Run the repository changed-files gate
+        if: ${{ !cancelled() && steps.install_mobile.outcome == 'success' }}
+        shell: bash
+        run: |
+          pnpm check:changed --base="$ORCA_CI_BASE" --maxWorkers=2 --timeout=8 \
+            2>&1 | tee "$RUNNER_TEMP/orca-batch/check-changed.log"
+
+      - name: Save validation evidence
+        if: '!cancelled()'
+        uses: actions/upload-artifact@v7
+        with:
+          name: orca-rpc-batch-evidence
+          path: ${{ runner.temp }}/orca-batch
+          if-no-files-found: error
+          retention-days: 3
