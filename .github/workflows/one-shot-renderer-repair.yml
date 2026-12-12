@@ -70,12 +70,20 @@ jobs:
           set -e
           echo "Renderer typecheck exit code: $rc"
           if [ "$rc" -ne 0 ]; then
-            rg -q ': error TS[0-9]+:' "$output/renderer-typecheck.log"
+            test "$rc" -eq 1
+            grep -Eq '^[^()]+\([0-9]+,[0-9]+\): error TS[0-9]+:' "$output/renderer-typecheck.log"
           fi
-          if rg 'error TS[0-9]+:' "$output/renderer-typecheck.log" | rg -F -f "$output/changed-files.txt"; then
-            echo 'TypeScript reported an error in a modified file.'
-            exit 1
-          fi
+          awk '
+            NR == FNR { modified[$0] = 1; next }
+            /^[^()]+\([0-9]+,[0-9]+\): error TS[0-9]+:/ {
+              path = substr($0, 1, index($0, "(") - 1)
+              if (path in modified) {
+                print
+                failed = 1
+              }
+            }
+            END { exit failed }
+          ' "$output/changed-files.txt" "$output/renderer-typecheck.log"
           echo 'No TypeScript diagnostics in the modified renderer files.'
 
       - name: Run the existing launch picker and shortcut tests
