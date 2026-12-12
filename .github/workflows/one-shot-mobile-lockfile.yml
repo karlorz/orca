@@ -1,0 +1,60 @@
+name: Orca mobile lockfile generation
+
+on:
+  push:
+    branches: [codex/mobile-lockfile-verify-3840a854]
+    paths: [.github/workflows/one-shot-mobile-lockfile.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check out the failing source revision
+        uses: actions/checkout@v6
+        with:
+          ref: 3840a854179ee6b043d2bd3c5d3b43c199fd08e7
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          package-json-file: mobile/package.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          package-manager-cache: false
+
+      - name: Generate the mobile lockfile with the repository pin
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(pnpm --version)" = 12.18.0
+          git rev-parse HEAD
+          pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+
+      - name: Collect the candidate and exact input identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git diff --name-only)" = mobile/pnpm-lock.yaml
+          out="$RUNNER_TEMP/orca-mobile-lockfile"
+          mkdir -p "$out"
+          cp mobile/pnpm-lock.yaml "$out/pnpm-lock.yaml"
+          git diff --binary -- mobile/pnpm-lock.yaml > "$out/lockfile.patch"
+          git rev-parse HEAD > "$out/source.sha"
+          (cd "$out" && sha256sum pnpm-lock.yaml > pnpm-lock.sha256)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-mobile-lockfile
+          path: ${{ runner.temp }}/orca-mobile-lockfile
+          if-no-files-found: error
+          retention-days: 3
+
