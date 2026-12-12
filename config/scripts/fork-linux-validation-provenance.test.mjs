@@ -110,9 +110,11 @@ async function readEvidence(root) {
 }
 
 async function expectNoAcceptedOutput(root) {
-  await expect(readFile(join(root, 'dist/linux-validation-provenance.json'))).rejects.toMatchObject({
-    code: 'ENOENT'
-  })
+  await expect(readFile(join(root, 'dist/linux-validation-provenance.json'))).rejects.toMatchObject(
+    {
+      code: 'ENOENT'
+    }
+  )
   await expect(readFile(join(root, 'dist/AppImage-SHA256SUMS.txt'))).rejects.toMatchObject({
     code: 'ENOENT'
   })
