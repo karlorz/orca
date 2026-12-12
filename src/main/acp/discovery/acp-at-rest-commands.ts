@@ -164,13 +164,11 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
               throw new Error('ACP command discovery unavailable')
             }
             const listing = acpModelListingForRelease(launchSpec.modelDiscovery, version.version)
-            const sessionFree = launchSpec.sessionFreeCommands
             // Releases that list without a session (OpenCode 1.x) report commands only in chats.
-            if (!sessionFree && listing?.kind !== 'session') {
+            if (listing?.kind !== 'session') {
               answer({ commands: undefined, fromAgent: false })
               return
             }
-            const sessionListing = listing?.kind === 'session' ? listing : undefined
             const location = launchSpec.skillRoots
               ? await awaitAcpDiscovery(
                   (deps.resolveVisualsSkill ?? resolveNativeChatVisualsSkillLocation)(),
@@ -195,20 +193,26 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
             const auth = invocation.antigravityChatAuth
             gate = await enterAcpListingAccount(launch, signal, check, accountHome)
             const gated = gate.signal
-            discardSessions = sessionListing
-              ? acpListingSessionDiscard(spec.agent, sessionListing, accountHome, cwd, launch)
-              : null
+            discardSessions = acpListingSessionDiscard(
+              spec.agent,
+              listing,
+              accountHome,
+              cwd,
+              launch
+            )
             let args = [
               ...launchSpec.args({ fullAccess: false, pluginDirs: skill?.pluginDirs ?? [] }),
               ...(skill?.args ?? [])
             ]
-            if (sessionListing?.argsInSessionFolder) {
-              folder = await (sessionListing.createSessionFolder?.(deps.dataDirectory) ??
+            if (listing.argsInSessionFolder) {
+              folder = await (listing.createSessionFolder?.(deps.dataDirectory) ??
                 acpRunFolder(
                   join(deps.dataDirectory, 'acp-command-sessions', spec.agent),
                   deps.logger
                 ))
-              args = await sessionListing.argsInSessionFolder(folder.path, args, launch.env)
+              args = await listing.argsInSessionFolder(folder.path, args, launch.env, {
+                antigravityChatAuth: auth
+              })
               gated.throwIfAborted()
               check()
             }
@@ -228,7 +232,6 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
               readAcpSessionCommands({
                 connection,
                 dialect: launchSpec.dialect,
-                sessionFree,
                 onInitialize: (initialized) => observeAcpForkSupport(spec.agent, initialized),
                 cwd,
                 signal: gated,

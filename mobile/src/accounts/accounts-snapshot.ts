@@ -1,109 +1,19 @@
 import * as z from 'zod'
 import { translate } from '../i18n/mobile-i18n'
 import {
-  HostRateLimitRuntimeTarget,
-  RateLimitRuntimeTargetSchema
-} from './accounts-snapshot-rate-limit-target'
+  AccountIdSchema,
+  AccountProviderRateLimitsSchema,
+  ProviderRateLimitsSchema,
+  type RateLimitWindowSchema,
+  TimestampSchema
+} from './accounts-snapshot-usage-schema'
 
-export { RateLimitRuntimeTargetSchema }
-
-export const TimestampSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-export const AccountIdSchema = z.string().min(1)
-
-const RateLimitWindowSchema = z
-  .object({
-    usedPercent: z.number().finite().min(0).max(100),
-    // A window of unknown length arrives as 0; rejecting it would fail the whole snapshot.
-    windowMinutes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-    resetsAt: TimestampSchema.nullable(),
-    resetDescription: z.string().nullable()
-  })
-  .passthrough()
-
-const RateLimitResetCreditSchema = z
-  .object({
-    status: z.string().min(1),
-    expiresAt: TimestampSchema.nullable(),
-    grantedAt: TimestampSchema.nullable()
-  })
-  .passthrough()
-
-const RateLimitResetCreditsSchema = z
-  .object({
-    availableCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-    totalEarnedCount: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
-    nextExpiresAt: TimestampSchema.nullable().optional(),
-    credits: z.array(RateLimitResetCreditSchema).optional()
-  })
-  .passthrough()
-
-// Names whose login a reading (or failed attempt) used; null id is System default. Malformed stamps name no one.
-const UsageReadingAccountSchema = z.object({
-  accountId: AccountIdSchema.nullable(),
-  runtime: z.enum(['host', 'wsl']),
-  wslDistro: z.string().min(1).nullable()
-})
-
-const ManagedUsageReadingAccountSchema = UsageReadingAccountSchema.extend({
-  accountId: AccountIdSchema
-})
-
-const AntigravityUsageAccountSchema = z.object({
-  id: AccountIdSchema.nullable(),
-  email: z.string().nullable()
-})
-
-const UsageMetadataSchema = z
-  .object({
-    readingAccount: UsageReadingAccountSchema.optional().catch(undefined),
-    attemptedAccount: UsageReadingAccountSchema.optional().catch(undefined),
-    authFailureAccount: ManagedUsageReadingAccountSchema.optional().catch(undefined),
-    // Malformed stamps stay present as unattributed so callers never treat them as legacy unstamped readings.
-    account: AntigravityUsageAccountSchema.optional().catch({ id: null, email: null }),
-    unverifiableOwner: z.boolean().optional().catch(true)
-  })
-  .passthrough()
-
-const PrepaidBalanceEntrySchema = z
-  .object({
-    currencyCode: z.string().min(1),
-    total: z.number().finite(),
-    granted: z.number().finite(),
-    toppedUp: z.number().finite()
-  })
-  .passthrough()
-
-const PrepaidAccountBalanceSchema = z
-  .object({
-    available: z.boolean(),
-    entries: z.array(PrepaidBalanceEntrySchema)
-  })
-  .passthrough()
-
-export const ProviderRateLimitsSchema = z
-  .object({
-    // Any provider the host polls, so a provider added on desktop decodes here too.
-    provider: z.string().min(1),
-    session: RateLimitWindowSchema.nullable(),
-    weekly: RateLimitWindowSchema.nullable(),
-    fableWeekly: RateLimitWindowSchema.nullable().optional(),
-    monthly: RateLimitWindowSchema.nullable().optional(),
-    prepaidBalance: PrepaidAccountBalanceSchema.nullable().optional().catch(undefined),
-    buckets: z
-      .array(RateLimitWindowSchema.extend({ name: z.string().min(1) }).passthrough())
-      .optional(),
-    rateLimitResetCredits: RateLimitResetCreditsSchema.nullable().optional(),
-    updatedAt: TimestampSchema,
-    error: z.string().nullable(),
-    status: z.enum(['idle', 'fetching', 'ok', 'error', 'unavailable']),
-    usageMetadata: UsageMetadataSchema.optional().catch(undefined)
-  })
-  .passthrough()
-
-// The slots that carry accounts; their exact identity is checked against the slot below.
-export const AccountProviderRateLimitsSchema = ProviderRateLimitsSchema.extend({
-  provider: z.enum(['claude', 'codex'])
-})
+export {
+  AccountIdSchema,
+  AccountProviderRateLimitsSchema,
+  ProviderRateLimitsSchema,
+  TimestampSchema
+}
 
 const InactiveAccountUsageSchema = z
   .object({
@@ -118,6 +28,7 @@ const AntigravityAccountUsageSchema = z
   .object({
     accountId: AccountIdSchema,
     email: z.string().nullable(),
+    displayName: z.string().optional(),
     active: z.boolean(),
     selected: z.boolean().optional(),
     rateLimits: ProviderRateLimitsSchema.nullable()
@@ -131,19 +42,37 @@ const RuntimeSelectionSchema = z
   })
   .passthrough()
 
-const DisplayOnlyProviderRateLimitsSchema = ProviderRateLimitsSchema.nullable().optional()
+export const RateLimitRuntimeTargetSchema = z
+  .object({
+    runtime: z.enum(['host', 'wsl']),
+    wslDistro: z.string().min(1).nullable()
+  })
+  .passthrough()
+  .superRefine((target, context) => {
+    if (target.runtime === 'host' && target.wslDistro !== null) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Host rate-limit targets cannot name a WSL distro',
+        path: ['wslDistro']
+      })
+    }
+    if (
+      target.runtime === 'wsl' &&
+      target.wslDistro !== null &&
+      target.wslDistro.trim() !== target.wslDistro
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'WSL rate-limit targets require an exact distro',
+        path: ['wslDistro']
+      })
+    }
+  })
 
-const RateLimitProviderFields = [
-  ['claude', 'claude'],
-  ['codex', 'codex'],
-  ['gemini', 'gemini'],
-  ['opencodeGo', 'opencode-go'],
-  ['kimi', 'kimi'],
-  ['minimax', 'minimax'],
-  ['grok', 'grok'],
-  ['antigravity', 'antigravity'],
-  ['cursor', 'cursor']
-] as const
+const HostRateLimitRuntimeTarget = {
+  runtime: 'host' as const,
+  wslDistro: null
+}
 
 const ClaudeAccountSummarySchema = z
   .object({
@@ -239,15 +168,7 @@ export const AccountsSnapshotSchema = z
       .object({
         claude: AccountProviderRateLimitsSchema.nullable(),
         codex: AccountProviderRateLimitsSchema.nullable(),
-        gemini: DisplayOnlyProviderRateLimitsSchema,
-        opencodeGo: DisplayOnlyProviderRateLimitsSchema,
-        kimi: DisplayOnlyProviderRateLimitsSchema,
-        minimax: DisplayOnlyProviderRateLimitsSchema,
-        grok: DisplayOnlyProviderRateLimitsSchema,
-        antigravity: DisplayOnlyProviderRateLimitsSchema,
-        cursor: DisplayOnlyProviderRateLimitsSchema,
-        // Why: protocol-compatible hosts from before runtime targeting omit
-        // these fields; their account selection semantics were host-only.
+        // Older compatible hosts omit runtime target fields and retain host-only selection semantics.
         claudeTarget: RateLimitRuntimeTargetSchema.default(HostRateLimitRuntimeTarget),
         codexTarget: RateLimitRuntimeTargetSchema.default(HostRateLimitRuntimeTarget),
         antigravityTarget: RateLimitRuntimeTargetSchema.default(HostRateLimitRuntimeTarget),
@@ -259,15 +180,19 @@ export const AccountsSnapshotSchema = z
   })
   .passthrough()
   .superRefine((snapshot, context) => {
-    for (const [field, provider] of RateLimitProviderFields) {
-      const limits = snapshot.rateLimits[field]
-      if (limits && limits.provider !== provider) {
-        context.addIssue({
-          code: 'custom',
-          message: `${provider} limits use the wrong provider identity`,
-          path: ['rateLimits', field, 'provider']
-        })
-      }
+    if (snapshot.rateLimits.claude && snapshot.rateLimits.claude.provider !== 'claude') {
+      context.addIssue({
+        code: 'custom',
+        message: 'Claude limits use the wrong provider identity',
+        path: ['rateLimits', 'claude', 'provider']
+      })
+    }
+    if (snapshot.rateLimits.codex && snapshot.rateLimits.codex.provider !== 'codex') {
+      context.addIssue({
+        code: 'custom',
+        message: 'Codex limits use the wrong provider identity',
+        path: ['rateLimits', 'codex', 'provider']
+      })
     }
     for (const [index, entry] of snapshot.rateLimits.inactiveClaudeAccounts.entries()) {
       if (entry.rateLimits && entry.rateLimits.provider !== 'claude') {

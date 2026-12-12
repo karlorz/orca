@@ -2,10 +2,13 @@ import { net } from 'electron'
 import { parse } from 'yaml'
 import {
   getUpdateManifestNamesForPlatform,
-  WINDOWS_ARM64_UPDATE_CHANNEL
+  WINDOWS_ARM64_UPDATE_CHANNEL,
+  WINDOWS_X64_UPDATE_CHANNEL
 } from '../../../shared/updater/release-channel'
 import type { RemoteServerUpdateInstallMode } from '../../../shared/remote-runtime/host-catalog/remote-server-update'
 import { readManifestDaemonProtocolVersion } from '../../../shared/updater/daemon-protocol-downgrade'
+import { answerProxyLoginOnce } from '../../network/electron-proxy-credentials'
+import { getMainHttpClient } from '../../network/http-client'
 import { isWindowsArm64 } from '../../windows-arm64'
 import { STABLYAI_RELEASE_FEED, type ReleaseFeedConfig } from '../../updater-release-feeds'
 import { raceWithAbort } from './updater-release-delay'
@@ -22,7 +25,7 @@ export function getReleaseDownloadUrlForFeed(feed: ReleaseFeedConfig, tag: strin
   return `${feed.releaseDownloadBase}/${encodeURIComponent(tag)}`
 }
 
-function getPlatformManifestName(): string {
+export function getPlatformManifestName(): string {
   if (process.platform === 'darwin') {
     return 'latest-mac.yml'
   }
@@ -33,7 +36,7 @@ function getPlatformManifestName(): string {
   if (isWindowsArm64()) {
     return `${WINDOWS_ARM64_UPDATE_CHANNEL}.yml`
   }
-  return 'latest.yml'
+  return `${WINDOWS_X64_UPDATE_CHANNEL}.yml`
 }
 
 function getReleaseManifestUrl(tag: string, feed: ReleaseFeedConfig): string {
@@ -94,6 +97,10 @@ export function requestReleaseHead(
   }
   return new Promise((resolve) => {
     const request = net.request({ method: 'HEAD', url: assetUrl, redirect })
+    const proxySession = getMainHttpClient().proxySession()
+    if (proxySession) {
+      answerProxyLoginOnce(request, proxySession)
+    }
     let settled = false
     const onAbort = (): void => {
       try {
@@ -198,11 +205,9 @@ export async function probeRemoteServerTagReadiness(
 ): Promise<PlatformManifestStatus> {
   const assetNames = isLinuxHeadlessServerTarget(target)
     ? [ORCA_SERVER_SHA256SUMS_ASSET]
-    : target.hostPlatform === 'win32'
-      ? ['latest.yml', `${WINDOWS_ARM64_UPDATE_CHANNEL}.yml`]
-      : target.hostPlatform
-        ? getUpdateManifestNamesForPlatform(target.hostPlatform)
-        : []
+    : target.hostPlatform
+      ? getUpdateManifestNamesForPlatform(target.hostPlatform)
+      : []
   if (assetNames.length === 0) {
     return { readiness: 'ready', daemonProtocolVersion: null }
   }
@@ -256,7 +261,7 @@ export async function readPlatformManifestReadiness(
     const fetchSignal = signal
       ? AbortSignal.any([AbortSignal.timeout(FETCH_TIMEOUT_MS), signal])
       : AbortSignal.timeout(FETCH_TIMEOUT_MS)
-    const res = await net.fetch(manifestUrl, { signal: fetchSignal })
+    const res = await getMainHttpClient().fetch(manifestUrl, { signal: fetchSignal })
     if (res.status === 404) {
       return { readiness: 'not-ready' }
     }

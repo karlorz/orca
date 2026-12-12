@@ -1542,3 +1542,121 @@
 10 src/shared/shell/command-resolution/node-cli-command-resolution.ts
 1 src/shared/shell/command-resolution/nvm-version-directories.ts
 1 src/shared/shell/launch/startup-command-staging.ts
+8 src/main/agent-hooks/installation/configuration/hooks-json-write.ts # renameFileWithWindowsRetry replaces bare renameSync (main-sync-fs 6 -> 5)
+4 src/main/agent-hooks/installation/scripts/locked-executable-rename.ts # renameFileWithWindowsRetry replaces bare renameSync (main-sync-fs 6 -> 2)
+20 src/main/ai-vault/parse-cache/session-parse-cache-persistence.ts # +1: pruneOtherSessionParseCacheVersions once per scanner-child database open; +5: resume-point side table access, orphan prune and delete with its row, scanner child only
+1 src/main/ai-vault/parse-cache/session-resume-points-table.ts # scanner child only: side-table setup at database open
+4 src/main/ai-vault/parse-cache/session-resume-points.ts # scanner child only: one resume-point read on a restart restore, one write per grown >=8 MB Codex rollout
+2 src/main/ai-vault/parse-cache/session-scanner-parse-cache.ts # scanner child only: restore and persist of large Codex resume points, never on Electron main
+2 src/main/backend/backend-runtime-host.ts # one-shot backend utility startup via activateBackendRuntime + acquireProfileStateRuntimeAdmission
+2 src/main/backend/backend-wsl-startup.ts # one-shot backend core startup: main's WSL steps (UNC conversion, move recovery), run here when main skips its foundation
+11 src/main/backend/core-runtime-activation.ts
+1 src/main/bots/bot-items-linked-worker-prints.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
+3 src/main/bots/bot-items-linked-worker-states.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
+2 src/main/bots/bot-tool-secret-scrub.ts
+6 src/main/bots/bot-tools-host.ts # +1 botOwnTools and botToolCredentialsReader: one credential store read per tools list and check instead of one per row
+3 src/main/bots/tool-oauth/bot-tool-owned-sign-in.ts # +1 botOwnTool now reads the credential store in its own file; it always did, through botToolSignInState
+1 src/main/browser/cookies/route-partition/browser-route-partition-cookie-import.ts # browser cookie source detection moved here from the import IPC and client-route import
+3 src/main/browser/cookies/sources/browser-cookie-detection.ts
+1 src/main/browser/cookies/sources/resolve-cookie-import-browser.ts # source profile lookup moved here from browser-route-partition-cookie-import.ts, shared with the site-list worker
+1 src/main/browser/import/browser-data-import-categories.ts # user-initiated import orchestrates existing cookie importer and off-main-thread history worker
+1 src/main/browser/import/import-browser-data.ts # user-initiated import looks up one browser family and shares one keychain lookup across categories
+1 src/main/browser/routing/partitions/browser-route-partition-storage-runtime.ts
+10 src/main/claude-accounts/profiles/routing/claude-profile-router.ts
+1 src/main/claude-accounts/sign-in/claude-account-folder.ts
+14 src/main/cli/appimage/appimage-copy-pre-extraction.ts # one-shot AppImage pre-extraction opens O_NOFOLLOW descriptor before extracting (#17321)
+4 src/main/cli/appimage/appimage-extract-runner.ts # one-shot AppImage extraction runner split out of appimage-extracted-root.ts (whose row shrank by 14, #17321)
+15 src/main/cli/appimage/appimage-extracted-root.ts
+4 src/main/cli/appimage/appimage-serve-preparation.ts # one-shot AppImage serve preparation opens O_NOFOLLOW descriptor before extracting (#17321)
+1 src/main/codex-accounts/service.ts
+23 src/main/codex/configuration/homes/codex-home-paths.ts # +1 once per Codex launch prep: holdsOnlyCodexSystemSkills lists a present skills dir (#64387)
+9 src/main/codex/history/index/codex-session-index-heal.ts
+2 src/main/codex/history/index/codex-state-db-backfill-recovery.ts
+3 src/main/codex/history/resume/codex-session-resume-launch-preparation.ts
+4 src/main/codex/trust/grants/codex-hook-trust-grant.ts
+5 src/main/composio/composio-bot-tool.ts
+2 src/main/daemon/admission/automatic-work-run-marker-store.ts
+14 src/main/daemon/launch/daemon-out-of-process-launcher.ts
+2 src/main/daemon/launch/daemon-preserved-handle.ts # moved unchanged from daemon-out-of-process-launcher.ts (total unchanged at 16)
+10 src/main/daemon/process-scopes/daemon-cgroup-scope.ts
+2 src/main/daemon/process-scopes/terminal-scopes-runtime.ts
+8 src/main/daemon/providers/lifecycle/daemon-provider-restart.ts # one-shot manual restart also stops the provider-relay daemon (second cleanupDaemonForProtocol call)
+4 src/main/daemon/providers/lifecycle/daemon-provider-state.ts
+1 src/main/daemon/pty-subprocess/native-pty-spawn.ts
+9 src/main/dsh/hook-service.ts
+2 src/main/foreign-sqlite-readers/foreign-sqlite-reader-spawn.ts # +1: readOpenCodeGoCredential; +1: readForeignBrowserHistory moves browser history SQLite reads off main; only sync step is the entry stat at worker spawn
+1 src/main/git/command-runner/process-capture/command-exec-file.ts
+17 src/main/git/repositories/discovery/repo-detection.ts # main-checkout root lookup moved here from local-repo-registration.ts, which dropped to 1
+2 src/main/git/worktrees/content-paths/worktree-shared-directories.ts
+9 src/main/hermes/hermes-home-filesystem.ts # install-time profile enumeration (startup/hooks toggle/Hermes launch-settings change)
+29 src/main/hermes/hook-service.ts # install-time active-profile and Arguments-profile lookup (startup/hooks toggle/Arguments-profile change)
+12 src/main/index.ts # one-shot Linux AppImage exit hook registered before preflight can exit (moved from crashpad-capture.ts, net -1 across startup/crashpad; #18200)
+2 src/main/ipc/browser/browser-session-profile-ipc.ts
+6 src/main/ipc/cli.ts
+4 src/main/ipc/ephemeral-vm/ephemeral-vm-provision-handler.ts # split out of ephemeral-vm.ts; runs only on invoked provisions, never at boot
+1 src/main/ipc/ephemeral-vm/ephemeral-vm-recipe-context.ts
+4 src/main/ipc/ephemeral-vm/ephemeral-vm.ts
+7 src/main/ipc/filesystem/source-control/filesystem-git-index-handlers.ts
+4 src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts
+1 src/main/ipc/hooks/register-worktree-hook-file-handlers.ts
+2 src/main/ipc/source-control/hosted-review.ts
+1 src/main/ipc/worktrees.ts
+2 src/main/ipc/worktrees/create/register-worktree-create-handlers.ts
+2 src/main/ipc/worktrees/worktree-remote.ts
+1 src/main/ipc/wsl/wsl-move-new-host-folders.ts # per user Move to a replaced distro's host: one wsl.exe transport as the host's account; its only sync step is the cached wsl.exe existsSync
+1 src/main/ipc/wsl/wsl-move-worktree-repair-handler.ts # runWslProcess for git worktree repair, once per user click on Repair (wsl.exe path lookup is cached)
+8 src/main/mcp-servers/mcp-host-list.ts # the host MCP list reuses the bot tools file and its synchronous credential store, read per user action as bots-tools.ts does
+4 src/main/observability/local-file-sink.ts
+3 src/main/orcad/account-launch/orcad-account-services.ts
+13 src/main/orcad/credentials/orcad-secret-key-resolution.ts # one-shot orcad startup: adopts the pre-machine-id key record once
+2 src/main/orcad/instance-lock/orcad-instance-lock-hold.ts # journal legacy retirement: <=2 reads of the small (64 KiB-capped) profile lock file per attempt; attempts back off 1m->1h and stop once retired or refused
+10 src/main/orcad/main.ts # +1 one-shot: `--orcad-native-preflight` prints one report and exits; the same node-pty check ran before behind a dynamic import this ratchet could not see
+4 src/main/orcad/native-runtime/orcad-native-preflight.ts # +1 one-shot: evaluateOrcadNativePreflightReport is the `--orcad-native-preflight` probe process's node-pty fallback, moved here from main.ts
+1 src/main/orcad/updates/orcad-terminal-restart-safety.ts # user-started update install only, never startup or a poll: the per-generation daemon probe before the server stops
+1 src/main/persistence/atomic-snapshot-writer.ts # quit-time writeSync: renameFileWithWindowsRetry replaces bare renameSync (main-sync-fs 6 -> 5)
+10 src/main/persistence/migrating-orcad-catalog/blob-transfer/orcad-migration-blob-installers.ts
+1 src/main/persistence/migrating-orcad-catalog/terminal-history/orcad-terminal-history-installer.ts
+1 src/main/persistence/moving-wsl-projects/startup/wsl-move-main-startup.ts # one-shot main startup: the same startWslMoveStartup call the foundation made via a dynamic import, which this ratchet does not count
+2 src/main/persistence/profile-state/database/profile-state-database-snapshot.ts
+15 src/main/persistence/profile-state/profile-state-sqlite-authority.ts
+4 src/main/persistence/profile-state/startup/profile-state-live-store-factory.ts # +2: pre-repair profile copy once per startup, switch-on only; +1: fatal pre-ready worker-crash fallback verifies integrity before exit so corrupt DBs keep recovery guidance
+1 src/main/providers/local-pty/local-pty-termination.ts
+3 src/main/rate-limits/providers/codex/codex-app-server-spawn.ts # runCodexAppServerProbe moved here unchanged from codex-fetcher.ts, whose row dropped by more
+4 src/main/rate-limits/providers/codex/codex-fetcher.ts # app-server-first consume and System default share existing Codex app-server probe helpers
+3 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
+1 src/main/rate-limits/providers/copilot/copilot-wsl-usage.ts # WSL host Copilot usage read calls runWslProcess; its only sync call is the once-cached wsl.exe path probe
+1 src/main/rate-limits/providers/opencode-go/opencode-go-api-key-source.ts
+2 src/main/runtime/agent-senders/agent-sender-principals.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
+3 src/main/runtime/agent-senders/agent-sender-refresh-gate.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
+4 src/main/runtime/agent-senders/runtime-agent-sender-history-triggers.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
+1 src/main/runtime/agent-senders/runtime-agent-sender-worker-history.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
+1 src/main/runtime/agent-session/installation/structured-agent-runtime-registrations.ts
+1 src/main/runtime/browser/commands/browser-profiles.ts
+2 src/main/runtime/mobile-cloud-relay/authentication/relay-auth-context.ts
+2 src/main/runtime/orca-runtime-bots.ts
+1 src/main/runtime/orchestration/crew/orchestration-projection-debt.ts # scoped revision and the existing TEMP debt share a read
+17 src/main/runtime/orchestration/db/cache-revisions/orchestration-cache-revisions.ts # one-time install and scoped cache reads, with the moved TEMP debt query needed separately only on fallback
+1 src/main/runtime/orchestration/db/dispatch-context/presentation-completion-source.ts # scoped revision lookup replaces database-wide data_version invalidation
+15 src/main/runtime/orchestration/db/orchestration-db.ts # installs unread_worker_report_dispatches and open_bot_requests side tables and triggers, runs one-shot paired_server_access carryover migration once at database open, and installs cache revision triggers
+1 src/main/runtime/orchestration/mailbox/senders/sender-dispatch-launch.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
+1 src/main/runtime/orchestration/workers/turn-stops/worker-turn-failure-settlement.ts # one savepoint per worker turn that ended on an unrecoverable provider failure, around orchestration DB writes that were already synchronous, so the settlement and its mail commit together
+1 src/main/runtime/repositories/runtime-repository-issue-command.ts
+5 src/main/runtime/rpc/methods/bots-tools.ts # +1 botOwnTool now reads the credential store in its own file; it always did, through botToolSignInState
+1 src/main/runtime/workspaces/creation/created-worktree-approved-setup.ts
+1 src/main/runtime/workspaces/creation/runtime-local-worktree-setup.ts
+22 src/main/startup/main-process-preflight.ts
+7 src/main/startup/main-process-ready-backend.ts # one-shot startup foundation + linux realtime scheduling guard for backend-owned desktop mode
+2 src/main/startup/main-process-ready.ts # one-shot startup dispatch to initializeBackendOwnedMainProcessReady
+4 src/main/startup/quit/appimage-mount-exit.ts # moved from appimage-crashpad-handler-exit.ts (net -2 across quit/crashpad); Node exit hook requires sync /proc reads (#18200)
+14 src/main/updater/linux-package/appimage-descriptor.ts # one-shot AppImage O_NOFOLLOW descriptor helpers split out of appimage-runtime-identity.ts (#17321)
+13 src/main/windows/windows-process-table.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check); 13th is readWindowsProcessCreationTimeAnyOwner (#61561), same cached loader, no new sync fs
+3 src/main/windows/windows-process-tree-identity.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check); snapshot and verify around a relay close
+4 src/main/workspace-hooks/hooks.ts
+4 src/main/workspace-hooks/issue-command-file.ts
+1 src/main/workspace-hooks/worktree-runner-script.ts
+1 src/main/workspaces/cleanup/chat-history/deleted-workspace-chat-history-host.ts
+1 src/main/workspaces/space-analysis/workspace-space-scan-worker-client.ts
+4 src/main/wsl/discovery/distro-catalog.ts
+2 src/main/wsl/discovery/wsl-availability.ts
+1 src/main/wsl/discovery/wsl-home-probe.ts # moved from distro-catalog.ts with the async home probe; total unchanged
+20 src/shared/secure-storage/secure-file.ts # renameFileWithWindowsRetry replaces bare renameSync (main-sync-fs 14 -> 13)

@@ -1,7 +1,3 @@
-import {
-  effectiveSttModel,
-  isMacSpeechSelected
-} from '../../../../shared/voice-dictation-selection'
 import { useRef, useCallback, useState } from 'react'
 import { useAppStore } from '@/store'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
@@ -28,13 +24,14 @@ import {
   type DictationFailureKind,
   showMicrophoneDisconnectedToast,
   showMicrophoneFallbackToast,
-  showNoSpeechDetectedToast
+  showNoSpeechDetectedToast,
+  showSpeechErrorToast
 } from './dictation-toasts'
 import { useHoldDictationGesture } from './use-hold-dictation-gesture'
 import { publishDictationMeter } from './dictation-meter-store'
 import { useDictationSilenceStop } from './use-dictation-silence-stop'
 import { stopAfterSilenceSeconds } from '../../../../shared/speech/dictation/dictation-silence-stop'
-import { useDictationSessionSpeechEvents } from './use-dictation-session-speech-events'
+import { useDictationSpeechEvents } from './use-dictation-speech-events'
 import { useDictationSpeechModelSetup } from './use-dictation-speech-model-setup'
 import { shouldHoldForCleanup, useDictationCleanup } from './use-dictation-cleanup'
 import { NO_DICTATION_LIVE_TEXT } from '@/store/slices/dictation/dictation'
@@ -46,13 +43,15 @@ import {
   type DictationSession,
   type DictationSessionEvent
 } from './dictation-session-machine'
+import { appStoreActions } from '@/store/actions'
 
 export function DictationController() {
   const dictationState = useAppStore((s) => s.dictationState)
-  const setDictationState = useAppStore((s) => s.setDictationState)
-  const setLiveText = useAppStore((s) => s.setLiveText)
-  const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
-  const settings = useAppStore((s) => s.settings)
+  const setDictationState = appStoreActions.setDictationState
+  const setLiveText = appStoreActions.setLiveText
+  const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
+  const voice = useAppStore((s) => s.settings?.voice)
+  const terminalShortcutPolicy = useAppStore((s) => s.settings?.terminalShortcutPolicy)
   const keybindings = useAppStore((s) => s.keybindings)
   const {
     start: startCapture,
@@ -64,7 +63,6 @@ export function DictationController() {
     getLastSpeechAt
   } = useAudioCapture(publishDictationMeter)
 
-  const liveSessionRef = useRef<{ sessionId: string; tentative: string } | null>(null)
   const sessionRef = useRef<DictationSession>(initialDictationSession)
   // Inserts the current session's finals where dictation started.
   const deliverRef = useRef<((text: string) => void) | null>(null)
@@ -81,7 +79,7 @@ export function DictationController() {
   const [recordingKey, setRecordingKey] = useState(0)
   const isIdle = useCallback(() => sessionRef.current.phase === 'idle', [])
   const { setupTarget, closeSetup, hasPendingStart, invalidatePendingStart, readyToRecord } =
-    useDictationSpeechModelSetup(settings?.voice, isIdle, setPillAnchor)
+    useDictationSpeechModelSetup(voice, isIdle, setPillAnchor)
   const queuedSend = useDictationQueuedSend(sessionRef, keptRef)
   const { clear: clearQueuedSend, release: releaseQueuedSend } = queuedSend
   const cleanup = useDictationCleanup(keptRef)
@@ -136,14 +134,6 @@ export function DictationController() {
       if (sessionRef.current.run !== run) {
         return
       }
-      const live = liveSessionRef.current
-      if (live?.sessionId === sessionId && live.tentative.trim()) {
-        dispatch({ type: 'final-text' })
-        deliverRef.current?.(live.tentative)
-        live.tentative = ''
-      }
-      await keptRef.current?.deliver.settled()
-      liveSessionRef.current = null
       if (!sessionRef.current.heardFinalText && getCapturedChunkCount() > 0) {
         showNoSpeechDetectedToast()
       }
@@ -219,18 +209,18 @@ export function DictationController() {
       return
     }
 
-    const modelId = effectiveSttModel(settings?.voice)
+    const modelId = voice?.sttModel
     if (!modelId) {
       showDictationNoModelToast()
       return
     }
 
-    if (!settings?.voice?.enabled) {
+    if (!voice?.enabled) {
       showDictationDisabledToast()
       return
     }
 
-    if (!(await readyToRecord(settings.voice)) || !canStartDictation(sessionRef.current.phase)) {
+    if (!(await readyToRecord(voice)) || !canStartDictation(sessionRef.current.phase)) {
       return
     }
 
@@ -240,12 +230,7 @@ export function DictationController() {
     }
     const isCurrent = (): boolean => sessionRef.current.run === run
     const insertionTarget = captureInsertionTarget()
-    const liveSpeech = isMacSpeechSelected(settings?.voice) && !shouldHoldForCleanup()
-    liveSessionRef.current = liveSpeech ? { sessionId, tentative: '' } : null
-    const deliver = createDictationTranscriptDelivery(
-      shouldHoldForCleanup(),
-      liveSpeech ? insertionTarget : null
-    )
+    const deliver = createDictationTranscriptDelivery(shouldHoldForCleanup())
     deliverRef.current = (text) => deliver(text, insertionTarget)
     const context = captureDictationContext()
     const kept = createDictationKeptRecording(insertionTarget, deliver, context)
@@ -271,12 +256,12 @@ export function DictationController() {
 
     try {
       // Capture and buffer before slow worker startup so speech during model load is retained.
-      const preferredMicrophoneDeviceId = settings?.voice?.microphoneDeviceId ?? null
+      const preferredMicrophoneDeviceId = voice?.microphoneDeviceId ?? null
       const captureResult = await startCapture({
         bufferAudio: true,
         sessionId,
         microphoneDeviceId: preferredMicrophoneDeviceId,
-        microphoneDeviceLabel: settings?.voice?.microphoneDeviceLabel ?? null,
+        microphoneDeviceLabel: voice?.microphoneDeviceLabel ?? null,
         onFrame: kept.keep,
         onCaptureLost: () => {
           if (isCurrent()) {
@@ -343,7 +328,7 @@ export function DictationController() {
       showFailure(dictationStartFailureKind(message), () => showDictationStartErrorToast(message))
     }
   }, [
-    settings,
+    voice,
     dispatch,
     startCapture,
     flushBufferedAudio,
@@ -358,7 +343,7 @@ export function DictationController() {
   ])
 
   const retryDictation = useDictationRetry({
-    modelId: effectiveSttModel(settings?.voice),
+    modelId: voice?.sttModel,
     sessionRef,
     keptRef,
     deliverRef,
@@ -380,7 +365,7 @@ export function DictationController() {
     }
   }, [startDictation, stopDictation, hasPendingStart, invalidatePendingStart])
 
-  useDictationControls(settings?.voice, dictationState, {
+  useDictationControls(voice, dictationState, {
     start: () => void startDictation(),
     stop: () => void stopDictation(),
     cancel: cancelDictation,
@@ -395,32 +380,42 @@ export function DictationController() {
     canStartDictation: () => canStartDictation(sessionRef.current.phase),
     isDictationUnderway: () => isDictationUnderway(sessionRef.current.phase),
     keybindings,
-    settings,
+    voice,
+    terminalShortcutPolicy,
     startDictation,
     stopDictation
   })
 
   useDictationSilenceStop(
     dictationState === 'listening',
-    settings?.voice?.dictationMode,
-    stopAfterSilenceSeconds(settings?.voice),
+    voice?.dictationMode,
+    stopAfterSilenceSeconds(voice),
     getLastSpeechAt,
     isHolding,
     () => void stopDictation()
   )
 
-  useDictationSessionSpeechEvents({
-    sessionRef,
-    liveSessionRef,
-    keptRef,
-    deliverRef,
-    stoppedSessions,
-    setLiveText,
-    dispatch,
-    stopDictation,
-    stopCapture,
-    discardBufferedAudio,
-    showFailure
+  useDictationSpeechEvents({
+    currentSessionId: () => sessionRef.current.sessionId,
+    onLiveText: setLiveText,
+    onFinal: (text) => {
+      dispatch({ type: 'final-text' })
+      deliverRef.current?.(text)
+    },
+    onStopped: (sessionId) => stoppedSessions.record(sessionId),
+    onError: (sessionId, error) => {
+      const { run } = dispatch({ type: 'abandon' })
+      stopCapture()
+      discardBufferedAudio()
+      void (async () => {
+        await window.api.speech.stopDictation(sessionId).catch(() => undefined)
+        await stoppedSessions.wait(sessionId)
+        if (sessionRef.current.run !== run) {
+          return
+        }
+        showFailure('transcribe', () => showSpeechErrorToast(error))
+      })()
+    }
   })
 
   return (

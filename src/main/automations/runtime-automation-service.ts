@@ -1,5 +1,3 @@
-import type { AutomationAgentResultSource } from './automation-run-agent-result-source'
-import { readAutomationRunAgentCompletion } from './automation-run-agent-verdict'
 import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
 import { readAutomationRunReceipt } from './launch/automation-run-receipt'
 import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent-display-names'
@@ -16,6 +14,7 @@ import {
   AGENT_HOOKS_REVIEW_BLOCKED_ERROR,
   createRuntimeAutomationRunTerminalObserver
 } from './observation/runtime-terminal-run-observer'
+import { createRuntimeTerminalBlockedNotifier } from './observation/automation-run-owner-notice'
 import { bindBotAutomations, botAutomationServiceOptions } from './bot-automation-service-wiring'
 import { runtimeBotRunsNotLaunched } from '../bots/bot-could-not-finish'
 import { automationSystemSettled } from './dispatch/automation-wake-settle'
@@ -42,7 +41,6 @@ export function createRuntimeAutomationService(input: {
   claudeUsage?: AutomationUsageClient
   codexUsage?: AutomationUsageClient
   /** Only server processes execute remote_host_service schedules. */
-  agentResultSource?: AutomationAgentResultSource
   allowRemoteHostScheduling: boolean
   isHostQuitting?: () => boolean
 }): AutomationService {
@@ -52,24 +50,31 @@ export function createRuntimeAutomationService(input: {
   let chatLaunchDeps: ChatLaunchDeps | null = null
   let terminalLaunchDeps: TerminalLaunchDeps | null = null
   const loadChatLaunchDeps = async (): Promise<ChatLaunchDeps> => {
-    const [chat, setup] = await Promise.all([
-      import('./launch/automation-chat-agent-launch'),
-      import('./launch/automation-run-setup-skip')
-    ])
-    return (chatLaunchDeps ??= {
-      launchAutomationChatAgent: chat.launchAutomationChatAgent,
-      automationRunSetupSkip: setup.automationRunSetupSkip
-    })
+    if (chatLaunchDeps) {
+      return chatLaunchDeps
+    }
+    const [{ launchAutomationChatAgent: launch }, { automationRunSetupSkip: setupSkip }] =
+      await Promise.all([
+        import('./launch/automation-chat-agent-launch'),
+        import('./launch/automation-run-setup-skip')
+      ])
+    chatLaunchDeps = { launchAutomationChatAgent: launch, automationRunSetupSkip: setupSkip }
+    return chatLaunchDeps
   }
   const loadTerminalLaunchDeps = async (): Promise<TerminalLaunchDeps> => {
-    const [terminal, setup] = await Promise.all([
-      import('./launch/automation-terminal-launch'),
-      import('./launch/automation-run-setup-skip')
-    ])
-    return (terminalLaunchDeps ??= {
-      launchAutomationTerminalAgent: terminal.launchAutomationTerminalAgent,
-      automationRunSetupSkip: setup.automationRunSetupSkip
-    })
+    if (terminalLaunchDeps) {
+      return terminalLaunchDeps
+    }
+    const [{ launchAutomationTerminalAgent: launch }, { automationRunSetupSkip: setupSkip }] =
+      await Promise.all([
+        import('./launch/automation-terminal-launch'),
+        import('./launch/automation-run-setup-skip')
+      ])
+    terminalLaunchDeps = {
+      launchAutomationTerminalAgent: launch,
+      automationRunSetupSkip: setupSkip
+    }
+    return terminalLaunchDeps
   }
   /** The agent started: the run keeps it even if the step limit ends during the setup lookup. */
   const finishLaunch = async (
@@ -125,23 +130,21 @@ export function createRuntimeAutomationService(input: {
       }
     }
   )
-  const observer = createRuntimeAutomationRunTerminalObserver(runtime, {
-    readCompletion: (run, handle) =>
-      readAutomationRunAgentCompletion(
-        run,
-        handle,
-        run.terminalPaneKey ? runtime.getAgentStatusRowsForPane(run.terminalPaneKey) : []
-      ),
-    getAgentStatusRowsForPane: (paneKey) => runtime.getAgentStatusRowsForPane(paneKey),
-    getAcceptedReply: (paneKey, leadTurnKey) => runtime.getAcceptedAgentReply(paneKey, leadTurnKey),
-    subscribeStatusChanges: (listener) => runtime.subscribeAgentStatusRowChanges(listener),
-    agentCommandsForRun: (run) =>
-      automationAgentCommands(
-        store.listAutomations().find((entry) => entry.id === run.automationId)?.agentId
-      )
-  })
+  const observer = createRuntimeAutomationRunTerminalObserver(
+    runtime,
+    {
+      getAgentStatusRowsForPane: (paneKey) => runtime.getAgentStatusRowsForPane(paneKey),
+      getAcceptedReply: (paneKey, leadTurnKey) =>
+        runtime.getAcceptedAgentReply(paneKey, leadTurnKey),
+      subscribeStatusChanges: (listener) => runtime.subscribeAgentStatusRowChanges(listener),
+      agentCommandsForRun: (run) =>
+        automationAgentCommands(
+          store.listAutomations().find((entry) => entry.id === run.automationId)?.agentId
+        )
+    },
+    createRuntimeTerminalBlockedNotifier(runtime, () => store.listAutomations())
+  )
   const service = new AutomationService(store, {
-    agentResultSource: input.agentResultSource,
     claudeUsage,
     codexUsage,
     terminalObserver: {
@@ -192,11 +195,7 @@ export function createRuntimeAutomationService(input: {
                     await import('./observation/self-sent-run-restart-recovery')
                   ).selfSentRunReceipt(runtime, run)
                 : null)
-            const agent =
-              tuiAgentDisplayName(
-                store.listAutomations().find((entry) => entry.id === run?.automationId)?.agentId ??
-                  'Agent'
-              ) ?? 'Agent'
+            const agent = tuiAgentDisplayName(automation?.agentId ?? 'Agent') ?? 'Agent'
             if (!receipt) {
               if (automation && bot) {
                 runtimeBotRunsNotLaunched(runtime)(automation)
@@ -241,16 +240,19 @@ export function createRuntimeAutomationService(input: {
           if (run.sessionKind === 'chat') {
             try {
               // A bot automation sends its own prompt; any other chat run is launched with a receipt.
-              const sentByRun = Boolean(
-                store.listAutomations().find((entry) => entry.id === run?.automationId)?.bot
-              )
+              const automation = store
+                .listAutomations()
+                .find((entry) => entry.id === run?.automationId)
+              const sentByRun = Boolean(automation?.bot)
               const { observeAutomationChatRun } =
                 await import('./observation/runtime-chat-run-observer')
               if (sentByRun) {
                 const recovery = await import('./observation/self-sent-run-restart-recovery')
                 await recovery.sendRunPromptKeptAtRestart(runtime, run, options.signal)
               }
-              return await observeAutomationChatRun(runtime, run, options.signal, sentByRun)
+              return await observeAutomationChatRun(runtime, run, options.signal, sentByRun, {
+                automation
+              })
             } catch (error) {
               if (options.signal.aborted) {
                 throw error

@@ -31,6 +31,7 @@ import { observeActiveTeamProfile } from './cloud-auth/active-team-capabilities'
 import { profileStateJsonExportPaths } from '../persistence/profile-state/legacy-json/profile-state-export-path'
 import { hasProfileStateAuthorityMarker } from '../persistence/profile-state/database/profile-state-authority-marker'
 import { profileStateDatabaseBackups } from '../persistence/profile-state/backup/profile-state-backup-path'
+import { normalizeProfileIndex, sanitizeProfileName } from './profile-index-schema'
 
 export type ActiveOrcaProfileState = {
   index: OrcaProfileIndex
@@ -101,9 +102,41 @@ function readProfileIndexFile(indexPath: string): OrcaProfileIndex | null {
   }
 }
 
+type OwnedProfileIndexState = {
+  indexPath: string
+  index: OrcaProfileIndex | null
+  ensuredProfileId: string | null
+}
+
+let owned: OwnedProfileIndexState | null = null
+
+export function ownProfileIndexInThisProcess(userDataPath: string): void {
+  owned = {
+    indexPath: getOrcaProfileIndexPath(userDataPath),
+    index: null,
+    ensuredProfileId: null
+  }
+}
+
+export function releaseProfileIndexInThisProcess(): void {
+  owned = null
+}
+
+function getOwnedState(indexPath: string): OwnedProfileIndexState | null {
+  return owned !== null && owned.indexPath === indexPath ? owned : null
+}
+
 export function readProfileIndex(indexPath: string): OrcaProfileIndex | null {
+  const ownedState = getOwnedState(indexPath)
+  if (ownedState?.index) {
+    return ownedState.index
+  }
   // Recover from backup rather than orphan other profiles by resetting a corrupt index.
-  return readProfileIndexFile(indexPath) ?? readProfileIndexFile(`${indexPath}.bak`)
+  const index = readProfileIndexFile(indexPath) ?? readProfileIndexFile(`${indexPath}.bak`)
+  if (ownedState && index) {
+    ownedState.index = index
+  }
+  return index
 }
 
 function readExistingProfileIndex(indexPath: string): OrcaProfileIndex | null {
@@ -115,6 +148,7 @@ function readExistingProfileIndex(indexPath: string): OrcaProfileIndex | null {
 }
 
 export function writeProfileIndex(indexPath: string, index: OrcaProfileIndex): void {
+  const ownedState = getOwnedState(indexPath)
   mkdirSync(dirname(indexPath), { recursive: true })
   // Never replace the recovery backup with a corrupt primary index.
   if (existsSync(indexPath) && readProfileIndexFile(indexPath)) {
@@ -128,6 +162,9 @@ export function writeProfileIndex(indexPath: string, index: OrcaProfileIndex): v
   writeFileSync(tmpPath, JSON.stringify(index, null, 2), 'utf-8')
   fsyncFileSync(tmpPath)
   renameSync(tmpPath, indexPath)
+  if (ownedState) {
+    ownedState.index = index
+  }
   const active = index.profiles.find((profile) => profile.id === index.activeProfileId)
   if (active) {
     observeActiveTeamProfile(dirname(indexPath), active)
@@ -163,10 +200,36 @@ function getActiveProfile(index: OrcaProfileIndex): OrcaProfileSummary {
   )
 }
 
+function buildActiveOrcaProfileState(
+  index: OrcaProfileIndex,
+  profile: OrcaProfileSummary,
+  userDataPath: string
+): ActiveOrcaProfileState {
+  return {
+    index,
+    profile,
+    dataFile: getOrcaProfileDataFile(profile.id, userDataPath),
+    stateDatabaseFile: getOrcaProfileStateDatabaseFile(profile.id, userDataPath),
+    profileDirectory: getOrcaProfileDirectory(profile.id, userDataPath)
+  }
+}
+
 export function ensureActiveOrcaProfile(
   userDataPath = getProfileUserDataPath()
 ): ActiveOrcaProfileState {
   const indexPath = getOrcaProfileIndexPath(userDataPath)
+  const ownedState = getOwnedState(indexPath)
+  if (
+    ownedState?.index &&
+    ownedState.ensuredProfileId !== null &&
+    ownedState.index.activeProfileId === ownedState.ensuredProfileId
+  ) {
+    const activeProfile = getActiveProfile(ownedState.index)
+    if (activeProfile.id === ownedState.ensuredProfileId) {
+      return buildActiveOrcaProfileState(ownedState.index, activeProfile, userDataPath)
+    }
+  }
+
   let index = readExistingProfileIndex(indexPath)
   let shouldWriteIndex = !existsSync(indexPath)
 
@@ -207,13 +270,11 @@ export function ensureActiveOrcaProfile(
     writeProfileIndex(indexPath, index)
   }
 
-  return {
-    index,
-    profile: activeProfile,
-    dataFile: profileDataFile,
-    stateDatabaseFile: profileDatabaseFile,
-    profileDirectory
+  if (ownedState) {
+    ownedState.ensuredProfileId = activeProfile.id
   }
+
+  return buildActiveOrcaProfileState(index, activeProfile, userDataPath)
 }
 
 export function isDefaultLocalOrcaProfileId(profileId: string): boolean {

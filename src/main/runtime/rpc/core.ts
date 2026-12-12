@@ -2,6 +2,8 @@ import type {
   DelegatedPhoneServerOfferParams,
   DelegatedPhoneServerOfferResult
 } from '../../../shared/remote-runtime/pairing/delegated-phone-server-offer-contract'
+import type { PairedDesktopMobileOffersRpcContext } from '../../../shared/remote-runtime/pairing/paired-desktop-mobile-offer-contract'
+import type { DeclareOrcaAccountParams } from '../../../shared/remote-runtime/pairing/paired-desktop-account-contract'
 import type { RuntimeClientCapabilities } from './callers/runtime-client-capabilities'
 import type { ZodType } from 'zod'
 import type { AgentLaunchResult } from '../../../shared/agent-launch/contracts/agent-launch-intent'
@@ -10,10 +12,18 @@ import type { OrcaRuntimeService } from '../orca-runtime'
 import type { RelayPhoneReader } from '../mobile-desktop-relay/mobile-relay-host-rows-announcer'
 import type { OrchestrationCompatibilityCallerAuthority } from '../orchestration/terminal-authority/orchestration-compatibility-authority'
 import type { StructuredAgentCliSourceEvidence } from '../../native-chat/conversation-adoption/structured-agent-cli-source'
+import type {
+  DeviceCredentialInstalled,
+  PairingGetEndpointsParams,
+  PairingGetEndpointsResult,
+  PairingProvisionRelayParams
+} from '../../../shared/remote-runtime/relay/mobile-relay-credential-contract'
 import type { RuntimeCapability } from '../../../shared/remote-runtime/protocol/protocol-version'
+import type { PairedServerCatalog } from '../../../shared/sidebar-list/catalog/sidebar-project-catalog'
 import type {
   MobileRelayHostsListResult,
-  MobileRelayHostWorktreesResult
+  MobileRelayHostWorktreesResult,
+  RelayHostWorktreesOptions
 } from '../../../shared/remote-runtime/relay/mobile-relay-hosts-contract'
 import type {
   DelegatedPhone,
@@ -33,25 +43,107 @@ import {
   type OrchestrationMethodAccessDeclaration
 } from './methods/orchestration/access/orchestration-method-access'
 import type {
-  DeviceSelfRpcContext,
-  PairingRpcContext,
-  MobilePairingOfferRpcContext,
-  PairingAdminRpcContext,
-  LegacyCoordinatorAuthorityProof
-} from './rpc-envelope-types'
+  RegisterDeviceKeyParams,
+  RegisterDeviceKeyResult
+} from '../../../shared/remote-runtime/pairing/device-key-registration-contract'
+import type {
+  PairingCreateOfferParams,
+  PairingCreateOfferResult
+} from '../../../shared/remote-runtime/pairing/pairing-create-offer-contract'
+import type {
+  PairingListDevicesResult,
+  PairingRevokeDeviceResult
+} from '../../../shared/remote-runtime/pairing/pairing-device-admin-contract'
+import type {
+  ExchangePairingTicketParams,
+  ExchangePairingTicketResult
+} from '../../../shared/remote-runtime/pairing/ticket-exchange-contract'
 
-export type {
-  DeviceSelfRpcContext,
-  PairingRpcContext,
-  MobilePairingOfferRpcContext,
-  PairingAdminRpcContext,
-  RpcEnvelopeMeta,
-  RpcSuccess,
-  RpcFailure,
-  RpcResponse,
-  RpcRequest,
-  LegacyCoordinatorAuthorityProof
-} from './rpc-envelope-types'
+// Bind key rotation to the authenticated socket so callers can re-key only themselves.
+export type DeviceSelfRpcContext = {
+  registerDeviceKey(params: RegisterDeviceKeyParams): RegisterDeviceKeyResult
+  exchangePairingTicket(params: ExchangePairingTicketParams): ExchangePairingTicketResult
+  /** A paired desktop's claimed Orca account; ignored for any other device. */
+  declareOrcaAccount(
+    account: DeclareOrcaAccountParams['account'],
+    clientInstanceId?: DeclareOrcaAccountParams['clientInstanceId']
+  ): void
+  /** What this connection declared, so desktops sharing one paired row each name their own. */
+  orcaAccount(): DeclareOrcaAccountParams['account']
+  /** The desktop installation this connection declared, if any. */
+  clientInstanceId(): string | undefined
+}
+
+export type PairingRpcContext = {
+  getEndpoints(params: PairingGetEndpointsParams): Promise<PairingGetEndpointsResult>
+  provisionRelay(params: PairingProvisionRelayParams): Promise<DeviceCredentialInstalled>
+}
+
+// Only the host owner's local transport provides pairing administration.
+export type PairingAdminRpcContext = {
+  create(
+    params: PairingCreateOfferParams,
+    createdByDeviceId?: string,
+    /** The desktop installation whose terminal asked: the phone that pairs is named by it. */
+    createdByClientInstanceId?: string
+  ): Promise<PairingCreateOfferResult>
+  listDevices(): PairingListDevicesResult
+  revokeDevice(deviceId: string): PairingRevokeDeviceResult
+}
+
+export type RpcEnvelopeMeta = {
+  runtimeId: string
+}
+
+export type RpcSuccess = {
+  id: string
+  ok: true
+  result: unknown
+  streaming?: true
+  _meta: RpcEnvelopeMeta
+}
+
+export type RpcFailure = {
+  id: string
+  ok: false
+  error: {
+    code: string
+    message: string
+    data?: unknown
+  }
+  _meta: RpcEnvelopeMeta
+}
+
+export type RpcResponse = RpcSuccess | RpcFailure
+
+export type RpcRequest = {
+  id: string
+  authToken: string
+  method: string
+  params?: unknown
+  orchestrationContractVersion?: number
+  orchestrationRequestId?: string
+  // Untrusted wire input; only a paired Orca's runtime pairing admits it (orchestration-peer-caller).
+  orchestrationPeerRun?: unknown
+  compatibilityInvocationId?: string
+  orchestrationCompatibilityEvidence?: OrchestrationCompatibilityEvidence
+  // Untrusted wire evidence; runtime-source-admission validates it.
+  expectedRuntimeSource?: unknown
+  // Phone-supplied runtime target; validate at its point of use.
+  executionHost?: unknown
+  // Untrusted: the binary channel this stream's frames ride (runtime-binary-channel.ts).
+  binaryChannel?: unknown
+  binaryChannelCapabilities?: unknown
+  stream?: boolean
+}
+
+export type LegacyCoordinatorAuthorityProof = Readonly<{
+  runId: string
+  principalId: string | null
+  terminalHandle: string
+  paneKey: string
+  consumerGeneration: number
+}>
 
 export type RpcContext = {
   runtime: OrcaRuntimeService
@@ -119,8 +211,6 @@ export type RpcContext = {
   // Pin authenticated federation identity without exposing its token to handlers or storage.
   authenticatedCallerFingerprint?: string
   pairing?: PairingRpcContext
-  // Why: owner-only desktop hook; local Unix dispatch attaches it, WebSocket/serve never do.
-  mobilePairingOffers?: MobilePairingOfferRpcContext
   // Authenticated phones only: this host's current direct endpoints, so a moved address can be followed.
   pairingDirectEndpoints?: () => Promise<string[]>
   pairingAdmin?: PairingAdminRpcContext
@@ -133,8 +223,10 @@ export type RpcContext = {
     worktrees(
       hostId: string,
       reader?: RelayPhoneReader,
-      options?: { coarseActivity: true }
+      options?: RelayHostWorktreesOptions
     ): Promise<MobileRelayHostWorktreesResult>
+    projectCatalogs(onCatalogsChanged?: () => void): Promise<PairedServerCatalog[]>
+    pauseProjectCatalogs?(): void
     releaseRowHolds?(connectionId: string): void
   }
   // Authenticated runtime devices see which other desktops share this server.
@@ -155,6 +247,8 @@ export type RpcContext = {
   delegatedPhoneServerOffers?: {
     create(params: DelegatedPhoneServerOfferParams): Promise<DelegatedPhoneServerOfferResult>
   }
+  // A top-level runtime-paired desktop only: mint phone offers on this host and manage phones it added.
+  pairedDesktopMobileOffers?: PairedDesktopMobileOffersRpcContext
   // Binary terminal transport is absent on Unix and non-E2EE WebSocket paths.
   sendBinary?: RpcBinarySender
   // Register only handler-owned stream ids; binary frames arrive outside JSON-RPC.
@@ -242,8 +336,7 @@ type RpcStreamingMethodWithParams<P> = {
 
 // never makes declarations supertypes of parsed handlers until registry erasure.
 export type RpcMethodDeclaration = RpcMethodWithParams<never>
-type RpcStreamingMethodDeclaration = RpcStreamingMethodWithParams<never>
-export type RpcAnyMethodDeclaration = RpcMethodDeclaration | RpcStreamingMethodDeclaration
+export type RpcAnyMethodDeclaration = RpcMethodDeclaration | RpcStreamingMethodWithParams<never>
 
 // The erased registry accepts unknown; the dispatcher always parses before invoking handlers.
 export type RpcMethod = RpcMethodWithParams<unknown>
@@ -253,7 +346,7 @@ type RpcAnyMethod = RpcMethod | RpcStreamingMethod
 // Erasure drops params types while preserving one-shot versus streaming dispatch.
 export function eraseRpcMethods(methods: readonly RpcMethodDeclaration[]): readonly RpcMethod[]
 export function eraseRpcMethods(
-  methods: readonly RpcStreamingMethodDeclaration[]
+  methods: readonly RpcStreamingMethodWithParams<never>[]
 ): readonly RpcStreamingMethod[]
 export function eraseRpcMethods(
   methods: readonly RpcAnyMethodDeclaration[]

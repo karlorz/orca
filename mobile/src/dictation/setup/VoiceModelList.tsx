@@ -10,6 +10,7 @@ import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
 import {
   cloudModelNeedsKey,
+  dictationModelLabel,
   dictationModelRowAction,
   isModelInFlight,
   type MobileSpeechModel,
@@ -99,7 +100,7 @@ export function VoiceModelList({
           const ready = action === 'in-use' || action === 'use'
           // Fork Mac speech: a system model that is not ready only exists on a Mac host, so it is not tappable.
           const macOnly = model.provider === 'system' && model.status !== 'ready'
-          const label = model.label ?? model.id
+          const label = dictationModelLabel(model, t)
           const row = (guardPress: (onPress: () => void) => () => void) => (
             <ListRow
               title={label}

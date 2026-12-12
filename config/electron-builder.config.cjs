@@ -23,6 +23,9 @@ const {
   verifyPackagedMacTerminalHostBoots
 } = require('./scripts/desktop-distribution/runtime-verification/verify-packaged-daemon-entry.cjs')
 const {
+  verifyPackagedRustTerminalHostBoots
+} = require('./scripts/desktop-distribution/runtime-verification/verify-packaged-rust-terminal-host.cjs')
+const {
   verifyPackagedMainChunks
 } = require('./scripts/desktop-distribution/runtime-verification/verify-packaged-main-chunks.cjs')
 const {
@@ -87,6 +90,9 @@ const {
   verifyPackagedWindowsNodePty
 } = require('./scripts/desktop-distribution/runtime-verification/verify-packaged-node-pty-job-ownership.cjs')
 const {
+  assertPackagedWindowsRegistryAddon
+} = require('./scripts/native-build/windows/windows-registry-contract.cjs')
+const {
   assertOrcadTemplateBuilt,
   finalizePackagedOrcadTemplate,
   orcadTemplateExtraResource,
@@ -109,6 +115,10 @@ const {
   verifyStaticAppImagePackage
 } = require('./scripts/desktop-distribution/appimage/static-appimage-package-contract.cjs')
 const {
+  appImageServeLauncherFpmArgs,
+  writeAppImageServeLauncher
+} = require('./scripts/desktop-distribution/appimage/appimage-serve-launcher.cjs')
+const {
   appImageNodeRuntimeFpmArgs,
   placeAppImageNodeRuntime,
   verifyAppImageNodeRuntimeServesPty
@@ -116,6 +126,13 @@ const {
 const {
   signWindowsUninstallerViaSignPath
 } = require('./scripts/desktop-distribution/windows/windows-uninstaller-signing.cjs')
+const {
+  buildElectronBuilderExtraMetadata,
+  isWindowsElectronBuilderTarget
+} = require('./scripts/desktop-distribution/windows/windows-pe-short-version.cjs')
+const {
+  verifyWindowsInstallerArchive
+} = require('./scripts/desktop-distribution/windows/verify-windows-installer-archive.cjs')
 const {
   buildMacShipItScheduling
 } = require('./scripts/desktop-distribution/macos/macos-shipit-scheduling.cjs')
@@ -129,6 +146,10 @@ const {
 const {
   thinMacFatResourceBinaries
 } = require('./scripts/desktop-distribution/macos/thin-macos-fat-binaries.cjs')
+const { generateNodeCompileCache } = require('./scripts/generate-node-compile-cache.cjs')
+
+// Accept both the current SignPath certificate and Azure Artifact Signing so every release is a valid bridge.
+const WINDOWS_RELEASE_PUBLISHER_NAMES = ['SignPath Foundation', 'Lovecast Inc. d/b/a Stably AI']
 
 // Dev channels need release bundle ID/signature/notarization so Squirrel.Mac accepts updates and macOS retains app identity.
 const isMacHourly = process.env.ORCA_MAC_HOURLY === '1'
@@ -154,24 +175,23 @@ if (isForkVoiceBuild) {
     )
   }
 }
-// Why a second set of variables rather than making the mac ones platform-neutral:
-// the mac ones gate `isMacRelease` below, which turns on hardened runtime,
-// notarization, and root-level `forceCodeSigning`. A Windows dev build that
-// reused them would fail packaging outright for want of a cert it is
-// deliberately not using.
+// Keep Windows/Linux dev flags separate: mac flags enable hardened runtime/notarization/global signing, which would demand an unavailable cert.
 const isWinHourly = process.env.ORCA_WIN_HOURLY === '1'
 const isWinAdhoc = process.env.ORCA_WIN_ADHOC === '1'
 const isWinDevChannel = isWinHourly || isWinAdhoc
+const isLinuxHourly = process.env.ORCA_LINUX_HOURLY === '1'
+const isLinuxAdhoc = process.env.ORCA_LINUX_ADHOC === '1'
+const isLinuxDevChannel = isLinuxHourly || isLinuxAdhoc
 const isMacRelease =
   !isForkVoiceBuild && (process.env.ORCA_MAC_RELEASE === '1' || isMacHourly || isMacAdhoc)
 const isLinuxArm64Release = process.env.ORCA_LINUX_ARM64_RELEASE === '1'
 const localBuildVersion = isForkVoiceBuild
   ? process.env.ORCA_FORK_VOICE_BUILD_VERSION
-  : isMacRelease || isWinDevChannel
+  : isMacRelease || isWinDevChannel || isLinuxDevChannel
     ? undefined
     : process.env.ORCA_LOCAL_BUILD_VERSION
-const isHourlyChannel = isMacHourly || isWinHourly
-const isAdhocChannel = isMacAdhoc || isWinAdhoc
+const isHourlyChannel = isMacHourly || isWinHourly || isLinuxHourly
+const isAdhocChannel = isMacAdhoc || isWinAdhoc || isLinuxAdhoc
 const devChannelBuildVersion = isForkVoiceBuild
   ? undefined
   : isHourlyChannel
@@ -179,7 +199,15 @@ const devChannelBuildVersion = isForkVoiceBuild
     : isAdhocChannel
       ? process.env.ORCA_ADHOC_BUILD_VERSION
       : undefined
-// Separate dev-channel repos keep hourly and adhoc tags out of the stable release feed.
+const rootPackageVersion = JSON.parse(
+  readFileSync(join(__dirname, '..', 'package.json'), 'utf8')
+).version
+const isWindowsBuild = isWindowsElectronBuilderTarget()
+const extraMetadata = buildElectronBuilderExtraMetadata({
+  versionOverride: devChannelBuildVersion ?? localBuildVersion,
+  packageVersion: rootPackageVersion
+})
+// Separate dev-channel repos: 24 hourly tags/day would evict stable/RC from the ten-entry release feed; isolate adhoc from hourly subscribers too.
 const devChannelRepo = isHourlyChannel ? 'orca-hourly' : isAdhocChannel ? 'orca-adhoc' : null
 const appId = 'com.stablyai.orca'
 const featureWallResources = {
@@ -218,9 +246,9 @@ const pluginAuthorTypingsResources = {
   filter: ['declarative/*.d.ts', 'types/*.d.ts']
 }
 // Packaged main/CLI/SSH/speech paths lack pnpm links; copy runtime closure so bare requires cannot fall through to checkout dependencies.
-// Ship only the 166KB emoji dataset used by worktree naming, not all 49MB of emojibase-data.
+// Ship the vendored 166KB emoji dataset used by worktree naming at the same runtime require path.
 const emojiShortcodeDatasetResource = {
-  from: 'node_modules/emojibase-data/en/shortcodes/emojibase.json',
+  from: 'src/shared/text/emojibase-en-shortcodes.json',
   to: 'node_modules/emojibase-data/en/shortcodes/emojibase.json'
 }
 // The native dependency rebuild runs after beforePack and replaces node-pty/build.
@@ -344,11 +372,12 @@ module.exports = {
   protocols: [{ name: 'Orca', schemes: ['orca'] }],
   releaseInfo: createUpdateManifestReleaseInfo(),
   toolsets: { appimage: '1.0.3' },
-  ...(devChannelBuildVersion
-    ? { extraMetadata: { version: devChannelBuildVersion } }
-    : localBuildVersion
-      ? { extraMetadata: { version: localBuildVersion } }
-      : {}),
+  // Temporary while on SignPath quota: omit the INTEGRITY/ELECTRONASAR resource from Orca.exe
+  // so Orca.exe stays byte-identical across patch releases and hits the signed PE cache.
+  // Re-enable once Windows signing moves to Azure Artifact Signing.
+  // electron-builder only accepts disableAsarIntegrity at top level, so scope it to Windows builds.
+  ...(isWindowsBuild ? { disableAsarIntegrity: true } : {}),
+  ...(Object.keys(extraMetadata).length > 0 ? { extraMetadata } : {}),
   directories: {
     buildResources: 'resources/build'
   },
@@ -371,15 +400,11 @@ module.exports = {
     // Worktree-local build, typecheck, test, and lint caches are development inputs.
     '!.cache{,/**/*}',
     '!.tmp{,/**/*}',
-    '!.anti-slop-plugin{,/**/*}',
     '!.mcp.json',
     '!docs{,/**/*}',
     '!mobile{,/**/*}',
     '!native{,/**/*}',
     '!skills{,/**/*}',
-    // Authoring guides/stubs compile into runtime artifacts; source trees only duplicate content.
-    '!skill-guides{,/**/*}',
-    '!skill-stubs{,/**/*}',
     '!tests{,/**/*}',
     // Examples have no runtime consumer and include adversarial hostile-panel; ship only resources/plugins/launch.
     '!examples{,/**/*}',
@@ -409,7 +434,7 @@ module.exports = {
     // extraResources already ships relay; duplicating it in asar added 14MB and let script-heuristic quarantine gut the whole archive (#20966/#20972).
     '!out/relay{,/**/*}',
     '!electron.vite.config.{js,ts,mjs,cjs}',
-    '!{.oxlintrc.json,.oxfmtrc.json,components.json,opencode.json,orca.yaml,pnpm-workspace.yaml,vite.web.config.ts}',
+    '!{.oxlintrc.json,.oxfmtrc.json,components.json,opencode.json,orca.yaml,pnpm-workspace.yaml}',
     '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,CHANGELOG.md,README.md}',
     '!{.env,.env.*,.npmrc,pnpm-lock.yaml}',
     '!tsconfig.json',
@@ -444,7 +469,6 @@ module.exports = {
     'out/main/agent-hooks/**',
     'out/main/antigravity/**',
     'out/main/claude/**',
-    'out/main/daemon/endpoint/identity/daemon-pid-file-parse.js',
     'out/main/codex/**',
     // The CLI loads the socket-dir check; tsc-emitted output also needs its mode constants beside it.
     'out/main/daemon/endpoint/publication/daemon-{socket-endpoint-path,private-file-modes}.js',
@@ -453,9 +477,6 @@ module.exports = {
     'out/main/droid/**',
     'out/main/gemini/**',
     'out/main/gitlab/projects/project-ref-parser.js',
-    'out/main/home-appimage-*.js',
-    'out/main/orca-home-appimage-*.js',
-    'out/main/linux-home-update-policy.js',
     'out/main/grok/**',
     'out/main/hermes/**',
     'out/main/filesystem/asar-transparent-fs.js',
@@ -502,9 +523,12 @@ module.exports = {
     'out/mobile-web/**',
     'resources/**'
   ],
-  artifactBuildCompleted: ({ file, arch }) => {
+  artifactBuildCompleted: async ({ file, arch, target }) => {
     if (file.endsWith('.AppImage')) {
       verifyStaticAppImagePackage(file, arch)
+    }
+    if (file.endsWith('.exe') && (!target || target.name === 'nsis')) {
+      await verifyWindowsInstallerArchive(file)
     }
   },
   // electron-builder calls this with the context alone. The second parameter is the bundle root,
@@ -607,6 +631,7 @@ module.exports = {
     // FpmTarget replaces this with deb/rpm while building those artifacts from the shared app tree.
     if (context.electronPlatformName === 'linux') {
       writeFileSync(join(resourcesDir, 'package-type'), 'AppImage')
+      writeAppImageServeLauncher(context)
     }
     if (context.electronPlatformName === 'darwin') {
       applyMacHelperFolderUsageDescriptions(
@@ -634,6 +659,17 @@ module.exports = {
         'orca_menu_dead_key.node'
       )
       await signMacStandaloneHelper(menuDeadKeyAddon, 'Menu dead-key guard', context.packager)
+      const historySwipeAddon = buildMacNativeAddon(
+        resourcesDir,
+        architecture,
+        'macos-history-swipe',
+        'orca_history_swipe.node'
+      )
+      await signMacStandaloneHelper(
+        historySwipeAddon,
+        'History swipe lift monitor',
+        context.packager
+      )
       const version = context.packager.appInfo.version
       let commit = process.env.ORCA_BUILD_COMMIT || process.env.GITHUB_SHA || 'unknown'
       if (commit === 'unknown') {
@@ -693,6 +729,7 @@ module.exports = {
     if (context.electronPlatformName === 'win32') {
       verifyPackagedWindowsNodePty(resourcesDir, context.arch, { canExecuteTargetArch })
       verifyPackagedWindowsAgentHook(resourcesDir, context.arch)
+      assertPackagedWindowsRegistryAddon(resourcesDir, context.arch)
     }
     verifySkillsCliRuntime(join(resourcesDir, 'app.asar.unpacked', 'out'), resourcesDir, {
       executeCommands: canExecuteTargetArch
@@ -803,11 +840,6 @@ module.exports = {
         context.packager
       )
       await signMacStandaloneHelper(
-        join(resourcesDir, '..', 'MacOS', 'orca-speech'),
-        'orca-speech',
-        context.packager
-      )
-      await signMacStandaloneHelper(
         join(resourcesDir, '..', 'MacOS', 'orca-keyboard-layout'),
         'orca-keyboard-layout',
         context.packager
@@ -828,35 +860,38 @@ module.exports = {
         context.packager
       )
       await packageMacTerminalHost(join(resourcesDir, '..', '..'), context)
-      signForkSelfSignedApp(context.appOutDir, context.packager.appInfo.productFilename)
     }
+    const packagedArch = normalizeElectronArchitecture(context.arch)
+    verifyPackagedRustTerminalHostBoots(resourcesDir, {
+      platform: context.electronPlatformName,
+      arch: packagedArch,
+      required:
+        context.electronPlatformName === 'darwin'
+          ? isMacRelease || process.env.CI === 'true'
+          : context.electronPlatformName === process.platform && packagedArch === process.arch
+    })
     if (context.electronPlatformName === 'linux') {
       // Strip group/world write bits so deb/rpm/AppImage never unpack 0777/0666 runtime binaries or chrome-sandbox.
       stripGroupWorldWritePermissions(context.appOutDir)
     }
+    // Before app signing/packaging so the read-only compile cache is sealed into the bundle and flows into all formats.
+    await generateNodeCompileCache({
+      appOutDir: context.appOutDir,
+      resourcesDir,
+      platform: context.electronPlatformName,
+      arch: normalizeElectronArchitecture(context.arch),
+      productFilename: context.packager.appInfo.productFilename,
+      executableName: context.packager.executableName
+    })
   },
   win: {
     executableName: 'Orca',
-    // Why: Windows installers are signed after electron-builder packaging by
-    // SignPath, so the packager cannot infer the updater publisherName.
-    //
-    // Why dev channels drop it instead: they ship unsigned, because SignPath's
-    // approval waits are budgeted in hours and cannot fit an hourly cadence.
-    // electron-updater Authenticode-verifies every installer it downloads
-    // against the publisherName baked into the *installed* app's app-update.yml
-    // (NsisUpdater.verifySignature), and skips verification entirely when that
-    // name is absent. An unsigned build that still claimed 'SignPath Foundation'
-    // would therefore reject its own channel's next build — and its way back to
-    // stable with it. Dropping it is what makes dev→dev and dev→stable work.
-    // Why a sign hook on a build that does not sign: it is the only moment
-    // electron-builder exposes the NSIS uninstaller (built in its own makensis
-    // pass, embedded, then deleted). The hook signs nothing — it relays the file
-    // to and from the CI SignPath request, and is inert when the relay env vars are
-    // unset, so local, dev, and fork builds are unaffected. publisherName stays on
-    // the signed stable channel only.
+    // SignPath signs Windows installers after packaging, so set release publisherName explicitly.
+    // Unsigned dev channels omit it or updater signature checks reject dev updates and return to stable.
+    // Sign hook signs nothing: it relays transient NSIS uninstaller files to CI SignPath; unset relay env leaves local/dev builds inert.
     signtoolOptions: {
       sign: signWindowsUninstallerViaSignPath,
-      ...(isWinDevChannel || isForkVoiceBuild ? {} : { publisherName: 'SignPath Foundation' })
+      ...(isWinDevChannel || isForkVoiceBuild ? {} : { publisherName: WINDOWS_RELEASE_PUBLISHER_NAMES })
     },
     ...(isWinDevChannel || isForkVoiceBuild ? { verifyUpdateCodeSignature: false } : {}),
     extraResources: [
@@ -902,6 +937,7 @@ module.exports = {
     include: resolve(__dirname, 'nsis', 'orca-installer-hooks.nsh')
   },
   mac: {
+    ...forkMacSigningIdentity(),
     // Alternate rank preserves Finder’s default; one entry per extension because app-builder globs the value as a string.
     fileAssociations: [
       ...MARKDOWN_FILE_EXTENSIONS.map((ext) => ({
@@ -925,7 +961,6 @@ module.exports = {
     icon: 'resources/build/icon.icns',
     entitlements: 'resources/build/entitlements.mac.plist',
     entitlementsInherit: 'resources/build/entitlements.mac.plist',
-    ...forkMacSigningIdentity(),
     ...(isMacRelease
       ? { sign: resolve(__dirname, './scripts/desktop-distribution/macos/sign-mac-app.mjs') }
       : {}),
@@ -941,14 +976,8 @@ module.exports = {
       '/Contents/MacOS/orca-(notification-status|keyboard-layout|process-footprint|socket-owner|provider-exec)$',
       ...macTerminalHostSignIgnore
     ],
-    extendInfo: {
-      ...macUsageDescriptions,
-      NSSpeechRecognitionUsageDescription: 'Orca uses speech recognition for dictation.'
-    },
-    // Why: local macOS validation builds should launch without Apple release
-    // credentials. Hardened runtime + notarization stay enabled only on the
-    // explicit release path so production artifacts remain strict while dev
-    // artifacts do not fail with broken ad-hoc launch behavior.
+    extendInfo: macUsageDescriptions,
+    // Local macOS builds need no release credentials; hardening/notarization stay on explicit release paths.
     hardenedRuntime: isMacRelease,
     // Dev notarization preserves TCC identifier/team identity across cdhash changes; unticketed hourly updates otherwise lose folder grants with EPERM and no prompt.
     notarize: isMacRelease,
@@ -981,10 +1010,6 @@ module.exports = {
         to: 'MacOS/orca-notification-status'
       },
       {
-        from: 'native/speech-macos/.build/release/orca-speech',
-        to: 'MacOS/orca-speech'
-      },
-      {
         from: 'native/keyboard-layout-macos/.build/release/orca-keyboard-layout',
         to: 'MacOS/orca-keyboard-layout'
       },
@@ -1002,9 +1027,6 @@ module.exports = {
         to: 'MacOS/orca-provider-exec'
       }
     ],
-    // Why: electron-builder 26 has no root `zip` config key. Name zip/dmg
-    // as orca-macos-${arch}.ext here; dmg.artifactName below keeps the same pattern.
-    artifactName: 'orca-macos-${arch}.${ext}',
     target: [
       {
         target: 'dmg',
@@ -1025,18 +1047,17 @@ module.exports = {
     format: 'ULFO'
   },
   linux: {
-    // shared-mime-info already maps md/markdown: advertise handler only, leaving mimeapps.list defaults intact.
-    // Omit mdx because Ubuntu 24.04 maps it to application/x-genesis-32x-rom; claiming it would need a glob override.
-    mimeTypes: ['text/markdown', 'text/csv', 'text/tab-separated-values'],
+    // No document MIME types: registering a handler for a subtype no other app claims (like text/markdown on stock GNOME)
+    // makes Orca the double-click default because GLib picks the first registered handler before parent-type defaults (#33916).
+    // The orca:// scheme still registers via `protocols`.
     // Avoid GNOME Orca’s orca package and /usr/bin/orca names.
     executableName: 'orca-ide',
+    // Keep the desktop filename aligned with Electron's Wayland app_id and X11 WM_CLASS (#29171).
+    syncDesktopName: true,
     // Use icns to generate hicolor sizes; some Linux docks ignore a lone 1024px PNG.
     icon: 'resources/build/icon.icns',
     desktop: {
       entry: {
-        // Why: Electron reports WM_CLASS=orca for the visible Linux window;
-        // GNOME docks need an exact match to group it with orca-ide.desktop.
-        StartupWMClass: 'orca',
         // Why: without GenericName/Keywords, searches like "coding" or "agent" miss Orca,
         // and the bare name collides with the GNOME screen reader.
         GenericName: 'IDE',
@@ -1067,6 +1088,10 @@ module.exports = {
         from: 'native/computer-use-linux/runtime.py',
         to: 'computer-use-linux/runtime.py'
       },
+      {
+        from: 'native/linux-launcher-badge/launcher-badge.py',
+        to: 'linux-launcher-badge/launcher-badge.py'
+      },
       featureWallResources
     ],
     // Keep local artifacts aligned with the release pipeline.
@@ -1095,7 +1120,7 @@ module.exports = {
     afterInstall: 'resources/linux/packaging/after-install.sh',
     afterRemove: 'resources/linux/packaging/after-remove.sh',
     // Why: only an AppImage's files can vanish under a running daemon (see appimage-node-runtime.cjs).
-    fpm: appImageNodeRuntimeFpmArgs
+    fpm: [...appImageNodeRuntimeFpmArgs, ...appImageServeLauncherFpmArgs]
   },
   rpm: {
     packageName: 'orca-ide',
@@ -1116,7 +1141,11 @@ module.exports = {
     // Why: only an AppImage's files can vanish under a running daemon (see appimage-node-runtime.cjs).
     // Why: Electron's prebuilt ELFs share build-ids with every app on the same Electron version, so
     // rpmbuild's /usr/lib/.build-id links conflict with those apps' RPMs (e.g. Slack) on install.
-    fpm: [...appImageNodeRuntimeFpmArgs, '--rpm-rpmbuild-define=_build_id_links none']
+    fpm: [
+      ...appImageNodeRuntimeFpmArgs,
+      ...appImageServeLauncherFpmArgs,
+      '--rpm-rpmbuild-define=_build_id_links none'
+    ]
   },
   beforeBuild: electronBuilderNativeRebuild,
   // Dual-arch builds need target node-pty rebuilds or Intel Macs get arm64 binaries and posix_spawnp failure.
@@ -1134,10 +1163,7 @@ module.exports = {
         provider: 'github',
         owner: 'stablyai',
         repo: devChannelRepo ?? 'orca',
-        // Why draft on the main repo: `--publish always` otherwise creates a
-        // public GitHub release as soon as the first platform uploads, and
-        // /releases/latest serves a missing Windows exe. release-cut undrafts
-        // only after every required asset exists.
+        // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
         releaseType: devChannelRepo ? 'prerelease' : 'draft',
         ...getWindowsUpdateChannelPublishOptions()
       }
@@ -1167,24 +1193,6 @@ function chmodUnixCliLaunchers(resourcesDir, electronPlatformName) {
   }
 }
 
-function signForkSelfSignedApp(appOutDir, productFilename) {
-  if (!isForkSelfSigned) {
-    return
-  }
-  const identity = process.env.CSC_NAME
-  if (!identity) {
-    throw new Error('Missing CSC_NAME for fork self-signed pack')
-  }
-  const appPath = join(appOutDir, `${productFilename}.app`)
-  if (!existsSync(appPath)) {
-    throw new Error(`Missing packed app at ${appPath}`)
-  }
-  execFileSync('codesign', ['--force', '--deep', '--sign', identity, appPath], {
-    stdio: 'inherit'
-  })
-  execFileSync('codesign', ['--verify', appPath], { stdio: 'inherit' })
-}
-
 function stripGroupWorldWritePermissions(rootDir) {
   const stack = [rootDir]
   while (stack.length > 0) {
@@ -1207,31 +1215,29 @@ function stripGroupWorldWritePermissions(rootDir) {
 
 async function signMacComputerUseHelper(helperAppPath, packager) {
   if (!existsSync(helperAppPath)) {
-    if (isMacRelease) {
+    if (isMacRelease || isForkVoiceBuild) {
       throw new Error(`Missing Orca Computer Use helper app at ${helperAppPath}`)
     }
     return
   }
   const codeSigningInfo =
-    (isMacRelease || isForkSelfSigned) && process.env.CSC_LINK && packager?.codeSigningInfo?.value
+    isMacRelease && process.env.CSC_LINK && packager?.codeSigningInfo?.value
       ? await packager.codeSigningInfo.value
       : null
   const identity =
     process.env.ORCA_COMPUTER_MACOS_SIGN_IDENTITY ??
     process.env.CSC_NAME ??
     findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
-    (isMacRelease || isForkSelfSigned ? null : '-')
+    (isMacRelease ? null : '-')
   if (!identity) {
     throw new Error('Missing signing identity for Orca Computer Use helper app')
   }
   // Why: TCC grants attach to this nested app's code identity. Sign it before
   // the outer Orca.app is sealed so production builds preserve that identity.
   execFileSync('codesign', codesignArgs(identity, helperAppPath), { stdio: 'inherit' })
-  execFileSync(
-    'codesign',
-    isMacRelease ? ['--verify', '--deep', '--strict', helperAppPath] : ['--verify', helperAppPath],
-    { stdio: 'inherit' }
-  )
+  execFileSync('codesign', ['--verify', '--deep', '--strict', helperAppPath], {
+    stdio: 'inherit'
+  })
 }
 
 // electron-builder `Arch` enum: x64=1, arm64=3. A universal (4) slice has no single arch.
@@ -1276,19 +1282,19 @@ async function signMacStandaloneHelper(helperPath, helperName, packager, entitle
     return
   }
   const codeSigningInfo =
-    (isMacRelease || isForkSelfSigned) && process.env.CSC_LINK && packager?.codeSigningInfo?.value
+    isMacRelease && process.env.CSC_LINK && packager?.codeSigningInfo?.value
       ? await packager.codeSigningInfo.value
       : null
   const identity =
     process.env.CSC_NAME ??
     findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
-    (isMacRelease || isForkSelfSigned ? null : '-')
+    (isMacRelease ? null : '-')
   if (!identity) {
     throw new Error(`Missing signing identity for ${helperName} helper`)
   }
   // Why: nested executables must be signed before the outer app bundle is sealed.
   const args = ['--force', '--sign', identity]
-  if (isMacRelease) {
+  if (isMacRelease || isForkVoiceBuild) {
     args.push('--options', 'runtime', '--timestamp')
   }
   if (entitlements) {
@@ -1296,16 +1302,12 @@ async function signMacStandaloneHelper(helperPath, helperName, packager, entitle
   }
   args.push(helperPath)
   execFileSync('codesign', args, { stdio: 'inherit' })
-  execFileSync(
-    'codesign',
-    isMacRelease ? ['--verify', '--strict', helperPath] : ['--verify', helperPath],
-    { stdio: 'inherit' }
-  )
+  execFileSync('codesign', ['--verify', '--strict', helperPath], { stdio: 'inherit' })
 }
 
 function codesignArgs(identity, targetPath) {
   const args = ['--force', '--deep', '--sign', identity]
-  if (isMacRelease) {
+  if (isMacRelease || isForkVoiceBuild) {
     args.push(
       '--options',
       'runtime',

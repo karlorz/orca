@@ -75,6 +75,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
   const routeShownRef = useRef(true)
   const terminalRefs = useRef<Map<string, TerminalWebViewHandle>>(new Map())
   const liveInputRef = useRef<MobileTextInputHandle>(null)
+  const liveInputHiddenRef = useRef(false)
   const liveInputFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const sendLiveTerminalInputRef = useRef<TerminalLiveInputSender>(async () => false)
   const onLiveInputSendFailureRef = useRef<(failure: TerminalLiveInputFailure) => void>(() => {})
@@ -89,6 +90,8 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
   const dictationRouteContextRef = useRef<{ readonly handle: string } | null>(null)
   const terminalUnsubsRef = useRef<Map<string, () => void>>(new Map())
   const subscribingHandlesRef = useRef<Set<string>>(new Set())
+  // Track explicit user terminal opens across deferred WebView-ready/layout retries until subscribe sends.
+  const explicitOpenHandlesRef = useRef<Set<string>>(new Set())
   const leaseOnlyHandlesRef = useRef<Set<string>>(new Set())
   const initializedHandlesRef = useRef<Set<string>>(new Set())
   const terminalDiagnosticsRef = useRef(new MobileTerminalDiagnostics())
@@ -138,6 +141,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
     framesLivePaste,
     onSendFailure: handleLiveInputSendFailure,
     connected: connState === 'connected',
+    fieldHiddenRef: liveInputHiddenRef,
     liveInputRef,
     sendLiveTerminalInputRef,
     setLiveInputCapture
@@ -149,7 +153,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
   })
   const canCompose = inputGate.canCompose
   const canSend = inputGate.canSend && clientId !== null
-  const { handleTerminalTap, resetLiveInputFocus } = useTerminalLiveInputFocus({
+  const { focusLiveInput, handleTerminalTap, resetLiveInputFocus } = useTerminalLiveInputFocus({
     activeHandleRef,
     canSend,
     inputRef: liveInputRef,
@@ -189,6 +193,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
     routeShownRef,
     terminalRefs,
     liveInputRef,
+    liveInputHiddenRef,
     liveInputFocusTimerRef,
     sendLiveTerminalInputRef,
     onLiveInputSendFailureRef,
@@ -197,6 +202,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
     dictationRouteContextRef,
     terminalUnsubsRef,
     subscribingHandlesRef,
+    explicitOpenHandlesRef,
     leaseOnlyHandlesRef,
     initializedHandlesRef,
     terminalDiagnosticsRef,
@@ -227,6 +233,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
     sendLiveInputClick,
     canCompose,
     canSend,
+    focusLiveInput,
     handleTerminalTap,
     resetLiveInputFocus,
     terminalInventoryRecoveryScope,

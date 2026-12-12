@@ -12,6 +12,7 @@ import { dispatchAutomationReread } from '../hosts/automation-row-action-dispatc
 import { listAutomationsForTarget } from '../hosts/automation-host-client'
 import { automationCreateHostFor } from './automation-create-destination'
 import type { AutomationDraft } from './AutomationEditorDialog'
+import { preloadAutomationsEditorDialog } from '../LazyAutomationsPageEditorDialog'
 import type { AutomationListRow } from '../listing/automation-list-row-identity'
 import type { AutomationsPageDestinationState } from './use-automations-page-destination-state'
 import type { AutomationsPageDestinationFormState } from './use-automations-page-destination-form'
@@ -51,6 +52,7 @@ export function useAutomationEditorActions({
     destinationForm
 
   const openCreateDialog = (template?: AutomationTemplate): void => {
+    preloadAutomationsEditorDialog()
     editRequestRef.current += 1
     const target = getDefaultTarget()
     setEditingAutomationId(null)
@@ -106,6 +108,9 @@ export function useAutomationEditorActions({
     row: AutomationListRow,
     { headless = false }: { headless?: boolean } = {}
   ): Promise<boolean> => {
+    if (!headless) {
+      preloadAutomationsEditorDialog()
+    }
     const requestId = (editRequestRef.current += 1)
     const automationId = row.automation.id
     const reread = await dispatchAutomationReread(

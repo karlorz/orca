@@ -1,13 +1,15 @@
-import { readGrokAutomationAssistantResult } from '../../automation-assistant-result'
-import { isLateGrokSessionStart } from '../grok-session-start-order'
 import { readHookAgentProcess } from '../../agent-status/process/agent-process-presence'
 import { isInheritedHookStatus } from '../presence/agent-hook-presence-transition'
 import { readHookProcessAdmission } from '../presence/agent-hook-owner-presence'
 import { normalizeAgentStatusPayload } from '../../agent-status/contracts/agent-status-types'
-import type { HookNormalizationOptions } from './hook-normalization-options'
+import type { AgentMainAgentStatus } from '../../agent-status/lifecycle/main-agent-status'
 import type { AgentHookSource } from '../transport/agent-hook-relay'
-import { admitNormalizedClaudeCompactCompletion } from '../providers/claude/lifecycle/claude-compact-completion'
-import { isProcessExitSessionEnd, parseHookEnvelope } from '../hook-envelope'
+import {
+  canAcceptClaudeCompactCompletion,
+  isClaudeCompactCompletionConsumed,
+  markClaudeCompactCompletionConsumed
+} from '../providers/claude/lifecycle/claude-compact-completion'
+import { isProcessExitSessionEnd, isUserEndedSessionEnd, parseHookEnvelope } from '../hook-envelope'
 import { readFirstString } from '../interactive-tool'
 import type { AgentHookEventPayload } from '../listener-event'
 import { normalizeClaudePromptId, normalizeGrokPromptId } from '../listener-limits'
@@ -36,9 +38,23 @@ export function normalizeHookPayload(
   source: AgentHookSource,
   body: unknown,
   expectedEnv: string,
-  options: HookNormalizationOptions = {}
+  options: {
+    deferCompactOwnershipToClient?: boolean
+    /** A restarted relay has no row to restate, but its client may. */
+    deferRowRestatementToClient?: boolean
+    previousOpenCodeMainAgent?: AgentMainAgentStatus
+    bindingStatusByPaneKey?: ReadonlyMap<string, AgentHookEventPayload>
+    /** Spool replay restates recorded evidence; it never advances turn identity. */
+    isReplay?: boolean
+    admitOpenCodeTui?: (
+      identity: Pick<
+        AgentHookEventPayload,
+        'paneKey' | 'launchToken' | 'hookEventName' | 'hasExplicitPrompt'
+      >
+    ) => boolean | 'preserve-poster'
+  } = {}
 ): AgentHookEventPayload | null {
-  const envelope = parseHookEnvelope(state, source, body, expectedEnv)
+  const envelope = parseHookEnvelope(state, source, body, expectedEnv, options.isReplay)
   if (!envelope) {
     return null
   }
@@ -128,20 +144,6 @@ export function normalizeHookPayload(
     return null
   }
   const previousStatus = state.lastStatusByPaneKey.get(paneKey)
-  if (
-    isLateGrokSessionStart(previousStatus, {
-      source,
-      hookEventName: typeof eventName === 'string' ? eventName : undefined,
-      paneKey,
-      tabId,
-      worktreeId,
-      connectionId: null,
-      launchToken,
-      providerSession: providerSession ?? undefined
-    })
-  ) {
-    return null
-  }
   const agentProcess = readHookAgentProcess(source, record.agentProcess)
   const admissionStatus =
     hasSeparateHookSessionAdmission(source) && options.bindingStatusByPaneKey
@@ -171,27 +173,36 @@ export function normalizeHookPayload(
   ) {
     return null
   }
-  // Why: only a MANUAL completion claims anything, so only it may write compact-scoped state. An
-  // auto compact runs inside a turn that resumes and emits its own Stop; running the ownership
-  // guard for it would burn the pane's consumed-compact slot on an event that maps to nothing.
+  // Only manual PostCompact clears a turn; auto compaction must not consume its ownership slot.
   const isCompactCompletion =
     source === 'claude' && eventName === 'PostCompact' && compactTrigger === 'manual'
   if (isCompactCompletion) {
-    if (
-      !admitNormalizedClaudeCompactCompletion(
-        state,
-        paneKey,
-        previousStatus,
-        {
+    // Relay restarts/evictions lose ownership evidence; defer the guard to client ingest, which owns pane retirement and hydrated rows.
+    if (options.deferCompactOwnershipToClient !== true) {
+      if (
+        isClaudeCompactCompletionConsumed(
+          state.claudeConsumedCompactPromptIdByPaneKey,
+          paneKey,
+          providerPromptId
+        ) ||
+        !canAcceptClaudeCompactCompletion(previousStatus, {
           source,
           connectionId: null,
           providerPromptId,
           providerSession: providerSession ?? undefined
-        },
-        options.deferCompactOwnershipToClient === true
+        })
+      ) {
+        return null
+      }
+      markClaudeCompactCompletionConsumed(
+        state.claudeConsumedCompactPromptIdByPaneKey,
+        paneKey,
+        providerPromptId
       )
-    ) {
-      return null
+    }
+    // Compacts have no prompt; retain the summarized turn's label.
+    if (previousStatus?.payload.prompt && !state.lastPromptByPaneKey.has(paneKey)) {
+      state.lastPromptByPaneKey.set(paneKey, previousStatus.payload.prompt)
     }
   }
 
@@ -215,6 +226,7 @@ export function normalizeHookPayload(
       providerSession: providerSession ?? undefined,
       hookEventName: 'SessionEnd',
       agentPresence: { ...agentPresence, ended: true as const },
+      endedByUser: isUserEndedSessionEnd(eventName, hookPayloadRecord) || undefined,
       payload
     }
   }
@@ -254,9 +266,6 @@ export function normalizeHookPayload(
       : undefined
 
   return {
-    ...(source === 'grok' && typeof hookPayloadRecord.timestamp === 'string'
-      ? { grokEventAt: Date.parse(hookPayloadRecord.timestamp) }
-      : {}),
     paneKey,
     source,
     agentPresence,
@@ -301,10 +310,6 @@ export function normalizeHookPayload(
     ...(statusAdmissionSession ? { statusAdmissionSession } : {}),
     ...turnlessPost.markers,
     ...dispatched.hostTurnSignals,
-    automationAssistantResult:
-      source === 'grok' && (transportPayload.mainAgent?.state ?? transportPayload.state) === 'done'
-        ? readGrokAutomationAssistantResult(hookPayloadRecord, record, grokActiveTurn)
-        : undefined,
     ...turnOrder.hostTurnSignals,
     ...(dispatched.replyCandidate ? { replyCandidate: dispatched.replyCandidate } : {}),
     payload: transportPayload

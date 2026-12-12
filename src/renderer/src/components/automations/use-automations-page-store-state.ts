@@ -20,6 +20,7 @@ import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
+import { appStoreActions } from '@/store/actions'
 
 const AGENTS = getAgentCatalog().map((agent) => agent.id)
 
@@ -35,14 +36,14 @@ export function useAutomationsPageStoreState() {
   const terminalLayoutsByTabId = useAppStore((s) => s.terminalLayoutsByTabId)
   const ptyIdsByTabId = useAppStore((s) => s.ptyIdsByTabId)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const fetchWorktrees = useAppStore((s) => s.fetchWorktrees)
-  const fetchRuntimeEnvironmentRepos = useAppStore((s) => s.fetchRuntimeEnvironmentRepos)
-  const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
+  const fetchWorktrees = appStoreActions.fetchWorktrees
+  const fetchRuntimeEnvironmentRepos = appStoreActions.fetchRuntimeEnvironmentRepos
+  const fetchAllWorktrees = appStoreActions.fetchAllWorktrees
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
-  const updateSettings = useAppStore((s) => s.updateSettings)
-  const openSettingsPage = useAppStore((s) => s.openSettingsPage)
-  const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
-  const closeAutomationsPage = useAppStore((s) => s.closeAutomationsPage)
+  const updateSettings = appStoreActions.updateSettings
+  const openSettingsPage = appStoreActions.openSettingsPage
+  const openSettingsTarget = appStoreActions.openSettingsTarget
+  const closeAutomationsPage = appStoreActions.closeAutomationsPage
   const activeModal = useAppStore((s) => s.activeModal)
   const sshConnectionStates = useAppStore((s) => s.sshConnectionStates)
   const sshStateByEnvironment = useAppStore((s) => s.sshStateByEnvironment)
@@ -51,9 +52,9 @@ export function useAutomationsPageStoreState() {
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
   const settings = useAppStore((s) => s.settings)
   const selectedId = useAppStore((s) => s.selectedAutomationId)
-  const setSelectedId = useAppStore((s) => s.setSelectedAutomationId)
+  const setSelectedId = appStoreActions.setSelectedAutomationId
   const pendingAutomationRunNavigation = useAppStore((s) => s.pendingAutomationRunNavigation)
-  const setPendingAutomationRunNavigation = useAppStore((s) => s.setPendingAutomationRunNavigation)
+  const setPendingAutomationRunNavigation = appStoreActions.setPendingAutomationRunNavigation
   const repoMap = useRepoMap()
   const worktreeMap = useWorktreeMap()
   const repoForRow = useCallback(

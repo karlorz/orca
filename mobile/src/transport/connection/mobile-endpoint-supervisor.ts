@@ -5,8 +5,7 @@ import {
   createDialAbortController,
   createSupervisorDirectReturnProbe,
   createSupervisorNudgeRouter,
-  isForegroundHedgeSuperseded,
-  runForegroundHedgeResume,
+  trackForegroundHedge,
   type SupervisorOperationOwner
 } from './mobile-endpoint-direct-probe-wiring'
 import { RelayReconnectController } from '../relay/mobile-relay-reconnect-controller'
@@ -15,8 +14,7 @@ import { MobileEndpointHysteresis } from './mobile-endpoint-hysteresis'
 import {
   createSupervisorCredentialRotator,
   createSupervisorSessionEstablisher,
-  executeRelayRecoveryDial,
-  createRelayRecoveryDemand
+  executeRelayRecoveryDial
 } from './mobile-endpoint-recovery-dial'
 import {
   createRelayRecoveryLog,
@@ -44,6 +42,7 @@ export class MobileEndpointSupervisor {
   private readonly dialAbort = createDialAbortController()
   private readonly nudgeRouter: MobileEndpointNudgeRouter
   private relayRotationPending = false
+  private lastDemandAt = Number.NEGATIVE_INFINITY
   private unsubscribeState: (() => void) | null = null
   private readonly hysteresis: MobileEndpointHysteresis
   private readonly relayReconnect: RelayReconnectController
@@ -63,7 +62,7 @@ export class MobileEndpointSupervisor {
     relay: MobileRelayEndpoint,
     private readonly dependencies: MobileEndpointSupervisorDependencies
   ) {
-    this.hysteresis = new MobileEndpointHysteresis(dependencies.now())
+    this.hysteresis = new MobileEndpointHysteresis()
     this.logRelay = createRelayRecoveryLog(dependencies.now, dependencies.onLog)
     this.relayReconnect = new RelayReconnectController(
       dependencies,
@@ -79,7 +78,6 @@ export class MobileEndpointSupervisor {
       isStopped: () => this.stopped,
       isActive: () => this.isActive(),
       isForeground: () => this.backgroundGrace.isForeground(),
-      shouldRetainHostConnection: () => this.backgroundGrace.isRetainingHostConnection(),
       directProbe: () => this.directProbe,
       directGrace: () => this.directGrace,
       hysteresis: this.hysteresis,
@@ -136,7 +134,6 @@ export class MobileEndpointSupervisor {
       () => this.nudgeRouter.onForegroundReturn(),
       (inbound, gen) => void this.hedgeForegroundResume(inbound, gen)
     )
-    this.backgroundGrace.watchHostConnectionRetainRuntime()
   }
 
   async start(): Promise<void> {
@@ -173,7 +170,7 @@ export class MobileEndpointSupervisor {
     }
   }
 
-  private isActive = (): boolean => !this.stopped && this.backgroundGrace.isActive()
+  private isActive = (): boolean => !this.stopped && this.backgroundGrace.isForeground()
   nudge = (reason: ForegroundNudgeReason): void => this.nudgeRouter.nudge(reason)
   setHeld = (held: boolean): void => this.relayReconnect.setHeld(held)
 
@@ -193,11 +190,13 @@ export class MobileEndpointSupervisor {
     }
   }
 
-  demand = createRelayRecoveryDemand(
-    this.isActive,
-    () => this.dependencies.now(),
-    () => this.relayReconnect.handleDemand(this.logical)
-  )
+  demand = (): void => {
+    const now = this.dependencies.now()
+    const eligible = this.isActive() && now - this.lastDemandAt >= 5_000
+    if (eligible && this.relayReconnect.handleDemand(this.logical)) {
+      this.lastDemandAt = now
+    }
+  }
 
   stop(): void {
     this.stopped = true
@@ -212,9 +211,11 @@ export class MobileEndpointSupervisor {
     this.operationOwner = 'none'
     const hedge = this.pendingHedge
     this.pendingHedge = null
-    const shouldRecover =
-      this.pendingReplace || this.relayRotationPending || this.logical.getState() !== 'connected'
-    if (shouldRecover) {
+    if (
+      this.pendingReplace ||
+      this.relayRotationPending ||
+      this.logical.getState() !== 'connected'
+    ) {
       void this.recoverRelay(this.relayRotationPending)
     } else if (hedge) {
       void this.hedgeForegroundResume(hedge.inboundBefore, hedge.resumeGeneration)
@@ -222,18 +223,16 @@ export class MobileEndpointSupervisor {
   }
 
   private hedgeForegroundResume(inboundBefore: number, resumeGeneration: number): Promise<void> {
-    return runForegroundHedgeResume(
-      this.isActive(),
-      this.operationOwner,
-      () => {
-        this.pendingHedge = { inboundBefore, resumeGeneration }
-        this.directProbe.abort()
-      },
-      () =>
-        this.recoverRelay(true, false, () =>
-          isForegroundHedgeSuperseded(this.logical, inboundBefore, resumeGeneration)
-        )
-    )
+    if (!this.isActive()) {
+      return Promise.resolve()
+    }
+    if (this.operationOwner === 'direct-probe') {
+      this.pendingHedge = { inboundBefore, resumeGeneration }
+      this.directProbe.abort()
+      return Promise.resolve()
+    }
+    const hedge = trackForegroundHedge(this.logical, inboundBefore, resumeGeneration, this.logRelay)
+    return this.recoverRelay(true, false, hedge.superseded).finally(hedge.finish)
   }
 
   // forceReplacement bypasses live-direct guards; ownsRecovery books cooldown and retires stale sessions on failure.
@@ -268,6 +267,7 @@ export class MobileEndpointSupervisor {
     if (deferral) {
       this.pendingReplace ||= ownsRecovery
       this.logDeferral(deferral)
+      this.leaseRotation.rearmAfterCooldown(deferral, this.relayRotationPending)
       return
     }
     this.operationOwner = 'relay'

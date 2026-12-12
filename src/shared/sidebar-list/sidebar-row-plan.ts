@@ -1,5 +1,3 @@
-import { collapseRuntimeOwnerWorktrees } from './runtime-owner-worktrees'
-import type { RuntimeOwnerEnvironment, RuntimeOwnerStatus } from '../runtime-environment-owner'
 import type { FolderWorkspace } from '../folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../project/groups/project-group-types'
 import type { Repo } from '../repository/repo-types'
@@ -8,8 +6,11 @@ import type { WorktreeLineage } from '../worktree/lineage-types'
 import type { SidebarLineageParentIdentities } from './lineage/worktree-lineage-projection'
 import type { WorkspaceStatusDefinition, Worktree } from '../worktree/types'
 import type { ExecutionHostId } from '../execution-host/execution-host'
-import type { HiddenProjects } from '../project/catalog/hidden-projects'
-import { shouldHideEmptyRepoGroups } from './sections/hide-empty-repo-groups'
+import {
+  NO_HIDDEN_PROJECTS,
+  withoutHiddenFilterRepoIds,
+  type HiddenProjects
+} from '../project/catalog/hidden-projects'
 import { ALL_GROUP_KEY, PINNED_GROUP_KEY } from './sections/group-keys'
 import { appendOrderedGroups, type SectionAppendContext } from './sections/group-sections'
 
@@ -58,8 +59,6 @@ import type { WorkspaceSortBy } from '../workspace-view/workspace-row-sort'
 /** Everything the row builder reads. Pure data: no store, clock or client-specific state. */
 export type SidebarRowPlanInputs = {
   groupBy: WorktreeGroupBy
-  runtimeEnvironments?: readonly RuntimeOwnerEnvironment[]
-  runtimeStatusByEnvironmentId?: ReadonlyMap<string, RuntimeOwnerStatus>
   sortBy: WorkspaceSortBy
   /** Visible worktrees in the frozen sort order. */
   worktrees: Worktree[]
@@ -100,7 +99,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
   const {
     groupBy,
     sortBy,
-    worktrees: publishedWorktrees,
+    worktrees,
     repoMap,
     repos,
     repoOfWorktree,
@@ -121,16 +120,13 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
     folderWorkspaces,
     hostLabelById,
     defaultHostId,
-    pinnedDisplayPolicy,
-    filterRepoIds
+    pinnedDisplayPolicy
   } = inputs
-  const worktrees = inputs.runtimeEnvironments
-    ? collapseRuntimeOwnerWorktrees(
-        publishedWorktrees,
-        inputs.runtimeEnvironments,
-        inputs.runtimeStatusByEnvironmentId
-      )
-    : publishedWorktrees
+  const filterRepoIds = withoutHiddenFilterRepoIds(
+    inputs.filterRepoIds,
+    inputs.hiddenProjects ?? NO_HIDDEN_PROJECTS
+  )
+  const hideEmptyGroups = groupBy === 'repo' && projectGroups.length > 0 && filterRepoIds.length > 0
   const projectIndex = buildProjectGroupingIndex(projectGrouping)
   const repoOf = repoOfWorktree ?? ((worktree: Worktree) => repoMap.get(worktree.repoId))
   // Resolve folder membership before groupBy; every mode renders the same set (#15362).
@@ -220,10 +216,13 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
     // Project ambiguity is independent of section/host filters; repoMap decides it, candidate maps gate notice eligibility.
     let noticeHostContextLabelByRepoId: ReturnType<typeof getNoticeHostContextLabels>
     if (importedWorktreesByRepo.size > 0 || newExternalWorktreesInboxByRepo.size > 0) {
-      const noticeRepoIds = new Set([
-        ...importedWorktreesByRepo.keys(),
-        ...newExternalWorktreesInboxByRepo.keys()
-      ])
+      const noticeRepoIds = new Set<string>()
+      for (const repoId of importedWorktreesByRepo.keys()) {
+        noticeRepoIds.add(repoId)
+      }
+      for (const repoId of newExternalWorktreesInboxByRepo.keys()) {
+        noticeRepoIds.add(repoId)
+      }
       noticeHostContextLabelByRepoId = getNoticeHostContextLabels(
         noticeRepoIds,
         repoMap.keys(),
@@ -309,7 +308,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
       orderedGroups,
       projectGroups,
       folderWorkspaces: renderableFolderWorkspaces,
-      hideEmptyGroups: shouldHideEmptyRepoGroups(inputs),
+      hideEmptyGroups,
       projectOrderBy,
       repoOrder
     })

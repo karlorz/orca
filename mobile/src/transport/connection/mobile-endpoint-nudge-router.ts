@@ -22,6 +22,7 @@ export class MobileEndpointNudgeRouter {
       scheduleDirectProbe: () => void
       readLocalNetwork: () => Promise<string | null>
       onNetworkChange: () => void
+      onNetworkMoved?: () => void
       onLocalNetworkArrival: () => void
     }
   ) {
@@ -98,6 +99,7 @@ export class MobileEndpointNudgeRouter {
     }
     this.lastLocalNetwork = network
     this.args.onNetworkChange()
+    this.args.onNetworkMoved?.()
     if (network === null) {
       this.args.scheduleDirectProbe()
     } else {

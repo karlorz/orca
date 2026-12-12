@@ -19,6 +19,7 @@ export const AGENT_KIND_VALUES = [
   'opencode',
   'opencode2',
   'mimo-code',
+  'minimax-code',
   'pi',
   'omp',
   'prime-agent',
@@ -213,10 +214,8 @@ export const SETTINGS_CHANGED_WHITELIST = [
   'experimentalActivity',
   'experimentalActivityCenter',
   'experimentalAgentDashboardPopout',
-  'experimentalTerminalAttention',
   'experimentalAgentHibernation',
   'experimentalEphemeralVms',
-  'experimentalRustTerminalHost',
   'botsEnabled',
   'geminiCliOAuthEnabled'
 ] as const satisfies readonly BooleanGlobalSettingsKey[]

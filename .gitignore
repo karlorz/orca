@@ -208,3 +208,6 @@ ci-shards/
 /.build/windows-native-benchmark/
 
 .local/static-analysis-research/
+# Planning docs stay local; allow durable documentation below.
+!docs/connectors/
+!docs/connectors/**

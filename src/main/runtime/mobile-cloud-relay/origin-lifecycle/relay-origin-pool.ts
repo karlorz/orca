@@ -84,6 +84,24 @@ export class RelayOriginPool {
     return this.isCurrent() && retrying && this.recovery.trusted
   }
 
+  /** Why the control went down (close code or failed recovery), while it is not live. */
+  get controlFailure(): RelayRecoveryEpisode['failure'] {
+    return this.hasLiveControl() ? null : this.recovery.failure
+  }
+
+  /** Settles once the in-flight or scheduled recovery attempt ends, either way, or the pool closes. */
+  recoveryAttemptSettled(signal?: AbortSignal): Promise<void> {
+    return this.isRecovering() ? this.recovery.nextAttemptEnd(signal) : Promise.resolve()
+  }
+
+  expediteRecovery(): boolean {
+    return this.isRecovering() && this.drainRetry.runNow()
+  }
+
+  get recoveryRetryAt(): number | null {
+    return this.rotationPromise ? null : this.drainRetry.retryAt
+  }
+
   applyAssignmentMetadata(assignment: RelayAssignment): boolean {
     const current = this.assignment
     if (!this.isCurrent() || !current || assignment.assignmentEpoch < current.assignmentEpoch) {
@@ -130,13 +148,14 @@ export class RelayOriginPool {
     }
     this.closed = true
     this.rotation.cancel()
-    this.drainRetry.reset()
+    this.drainRetry.cancel()
     this.retirement.clear()
     for (const origin of this.origins) {
       origin.closeNow(hostCloseReason)
     }
     this.origins.clear()
     this.activeOrigin = null
+    this.recovery.attemptEnded()
   }
 
   private createOrigin(assignment: RelayAssignment, relayJwt: string): RelayControlOrigin {
@@ -160,6 +179,7 @@ export class RelayOriginPool {
       onPendingChanged: (origin) => this.retirement.maybeClose(origin),
       onClose: (origin, code) => {
         if (origin === this.activeOrigin && this.isCurrent()) {
+          this.recovery.controlClosed(code)
           this.options.onStatus('offline')
           if (code === MOBILE_RELAY_CLOSE_CODE.BAD_OUTER_CREDENTIAL) {
             // Why: the relay token's parent session is dead; drain-retry would
@@ -209,6 +229,7 @@ export class RelayOriginPool {
       this.recovery.begin()
       this.rotationPromise = this.resolveDrainTarget(origin, message).finally(() => {
         this.rotationPromise = null
+        this.recovery.attemptEnded()
       })
     }
   }
@@ -224,13 +245,16 @@ export class RelayOriginPool {
       }
       const preferredRegion = await this.options.resolvePreferredRegion?.().catch(() => undefined)
       this.assertCurrent()
-      // Migration targets must come from the configured director.
+      // Migration targets come from the configured director; the front-door fallback only ever
+      // confirms the origin it was asked at (requestRelayAssignment pins it).
       let assignment = await requestRelayAssignment({
         directorUrl: this.options.directorUrl,
         relayToken: this.relayJwt,
         relayHostId: this.options.relayHostId,
         reconnect: true,
         preferredRegion,
+        // Where the director's hostname is unreachable, the front door this host was last handed.
+        fallbackOrigin: this.assignment?.authOrigin ?? this.assignment?.cellUrl,
         isCurrent: () => this.isCurrent(),
         fetch: this.options.fetch
       })

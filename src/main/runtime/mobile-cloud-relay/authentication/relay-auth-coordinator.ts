@@ -12,19 +12,32 @@ import {
   relayRetryFloorMs,
   relayUnavailableAfterEntitledRead,
   relayUnavailableFor,
+  type RelayRecoveryWait,
   type RelayUnavailable
 } from './relay-readiness'
 import { RelayRetrySchedule } from './relay-retry-schedule'
 import { RelayLingerTimer } from './relay-linger-timer'
+import type { CoordinatedRelayBroker, RelayReadiness } from './relay-coordinated-broker'
 import { authLossCloseReason, relayIdentityKey, type RelayAuthContext } from './relay-auth-identity'
-import type {
-  BrokerOwnership,
-  CoordinatedRelayBroker,
-  RelayAuthCoordinatorOptions,
-  RelayReadiness
-} from './relay-auth-coordinator-types'
 
-export type { CoordinatedRelayBroker, RelayReadiness } from './relay-auth-coordinator-types'
+type RelayAuthCoordinatorOptions = {
+  readContext: (authOrigin?: string) => Promise<RelayAuthContext | null>
+  hasDemand?: (context: RelayAuthContext) => boolean
+  openBroker: (input: {
+    context: RelayAuthContext
+    isCurrent: () => boolean
+    refreshAccessToken: (authOrigin?: string) => Promise<RelayAccessTokenRefresh>
+  }) => Promise<CoordinatedRelayBroker>
+  onStatus: RelayStatus.MobileRelayStatusPublisher
+  lingerMs?: number
+  random?: () => number
+}
+
+type BrokerOwnership = {
+  identityKey: string
+  broker: CoordinatedRelayBroker | null
+  valid: boolean
+}
 
 export class RelayAuthCoordinator {
   private authEpoch = 0
@@ -35,9 +48,6 @@ export class RelayAuthCoordinator {
   private readonly retry: RelayRetrySchedule
   private unavailable: Omit<RelayUnavailable, 'retryAt'> = { reason: 'control_not_active' }
   private readonly readinessWaiters = new RelayReadinessWaiters()
-  // Why: sticky until a current reconcile completes a force-refreshed read, so a
-  // plain reconcile or retry that supersedes the 4401 remint still rotates first.
-  private forceRefreshPending = false
   private stopped = false
 
   constructor(private readonly options: RelayAuthCoordinatorOptions) {
@@ -45,15 +55,6 @@ export class RelayAuthCoordinator {
   }
 
   reconcile(): void {
-    this.beginReconcile(true)
-  }
-
-  // Why: a 4401 control close means the relay token's parent session is dead.
-  // Fencing closes the dead broker and clears any scheduled retry so the
-  // remint runs now on a force-refreshed session, not after retry jitter.
-  reconcileAfterBadOuterCredential(): void {
-    this.fenceAndCloseNow()
-    this.forceRefreshPending = true
     this.beginReconcile(true)
   }
 
@@ -120,29 +121,34 @@ export class RelayAuthCoordinator {
 
   readiness(): RelayReadiness {
     const broker = this.getLiveBroker()
+    // A broker whose control dropped knows the real cause (e.g. its close code); prefer it.
+    const controlFailure = this.getActiveBroker()?.controlRecovery?.controlFailure
+    const unavailable = controlFailure ? { reason: controlFailure } : this.unavailable
     return broker
       ? { ready: true, broker }
-      : { ready: false, ...this.unavailable, retryAt: this.retry.retryAt }
-  }
-
-  async waitForLiveBroker(): Promise<CoordinatedRelayBroker | null> {
-    let pending: Promise<void> | null = null
-    while (!this.stopped && !this.getLiveBroker() && pending !== this.latestReconcile) {
-      pending = this.latestReconcile
-      await pending
-    }
-    return this.stopped ? null : this.getLiveBroker()
+      : { ready: false, ...unavailable, retryAt: this.retry.retryAt }
   }
 
   // Wait through scheduled cold-start recovery when budget permits; fences release immediately.
-  async waitForReadiness(waitMs: number): Promise<RelayReadiness> {
+  // throughRecovery: false answers at once while a live broker's control is reconnecting.
+  async waitForReadiness(waitMs: number, throughRecovery = true): Promise<RelayReadiness> {
     const deadline = Date.now() + waitMs
+    // Pull a backed-off reconnect forward once per wait, never into a loop against the director.
+    let recoveryWait: RelayRecoveryWait = throughRecovery ? 'expedite' : 'none'
     while (!this.stopped && !this.getLiveBroker()) {
       const pending = this.latestReconcile
       if (!(await this.readinessWaiters.until(pending, deadline))) {
         break
       }
       if (pending !== this.latestReconcile) {
+        continue
+      }
+      const recovery = this.getActiveBroker()?.controlRecovery
+      if (recovery?.isRecovering()) {
+        if (!(await this.readinessWaiters.untilAttempt(recovery, deadline, recoveryWait))) {
+          break
+        }
+        recoveryWait = 'wait'
         continue
       }
       const retryAt = this.retry.retryAt
@@ -165,17 +171,9 @@ export class RelayAuthCoordinator {
   private async reconcileEpoch(epoch: number, expectedIdentityKey?: string): Promise<void> {
     let retryIdentityKey: string | undefined
     try {
-      // Why: the forced remint must rotate the cloud session before the next
-      // relay exchange, or it reproduces the 401 the cell just sent on 4401.
-      const forced = this.forceRefreshPending
-      const context = forced
-        ? await this.options.readContext({ forceRefresh: true })
-        : await this.options.readContext()
+      const context = await this.options.readContext()
       if (!this.isEpochCurrent(epoch)) {
         return
-      }
-      if (forced) {
-        this.forceRefreshPending = false
       }
       if (!context || !context.relayEntitled) {
         this.linger.cancel()
@@ -206,11 +204,16 @@ export class RelayAuthCoordinator {
         return
       }
       this.linger.cancel()
-      if (
-        this.ownership?.valid &&
-        this.ownership.identityKey === nextIdentityKey &&
-        (this.ownership.broker?.isLive?.() ?? true)
-      ) {
+      const kept =
+        this.ownership?.valid && this.ownership.identityKey === nextIdentityKey
+          ? this.ownership.broker
+          : null
+      // A trusted pool retry keeps its broker, as ensureLive does: a rebuild loses its close cause.
+      if (kept?.isRecovering?.()) {
+        this.retry.reset()
+        return
+      }
+      if (kept && (kept.isLive?.() ?? true)) {
         this.retry.reset()
         this.unavailable = { reason: 'control_not_active' }
         this.publish('registered')
@@ -285,8 +288,7 @@ export class RelayAuthCoordinator {
       return { accessToken: null }
     }
     const epoch = this.authEpoch
-    const context = await this.options.readContext({ forceRefresh: true, authOrigin })
-    // A superseded refresh names no reason: whoever superseded it owns the close.
+    const context = await this.options.readContext(authOrigin)
     if (!ownership.valid || !this.isEpochCurrent(epoch)) {
       return { accessToken: null }
     }

@@ -13,6 +13,7 @@ import { startSurfaceTouchGestures } from './surface-input/surface-touch-gesture
 import { stopSurfaceTouchGestures } from './surface-input/surface-touch-gesture-stop'
 import { startTapDispatch, stopTapDispatch } from './surface-input/tap-dispatch'
 import { stopTerminalInit } from './engine/terminal-init'
+import { stopDocumentPredictiveEcho } from './engine/predictive-echo'
 import { startTextScaling } from './viewport/text-scaling'
 import { stopViewportTransform } from './viewport/viewport-transform'
 import { startWebglRecovery, stopWebglRecovery } from './engine/webgl-recovery'
@@ -75,6 +76,7 @@ export function stopTerminalDocument(scope: TerminalDocumentScope) {
   stopSelectionOverlay(scope)
   stopNormalBufferSmoothScroll(scope)
   stopHostNotify(scope)
+  stopDocumentPredictiveEcho(scope)
   stopTerminalInit(scope)
   stopWebglRecovery(scope)
   stopFitScale(scope)

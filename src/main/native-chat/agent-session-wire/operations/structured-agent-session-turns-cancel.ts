@@ -9,9 +9,8 @@ import type {
   AgentSessionCancelOutcome
 } from '../providers/structured-agent-session-adapter-stop'
 
-import { isAgentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { isStructuredAgentSessionCommandTurnId } from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
 import {
-  isStructuredAgentSessionCommandTurnId,
   structuredAgentSessionCommandWasStopped,
   structuredAgentSessionStopNoteIdentity
 } from './structured-agent-session-command-turn'
@@ -200,7 +199,6 @@ async function cancelAndNote(
       ? { cancelled: false }
       : await ctx.adapter.cancelTurn({
           sessionId: ctx.sessionId,
-          ...(ctx.beforeCancel ? { beforeCancel: ctx.beforeCancel } : {}),
           ...(input.turnId !== undefined ? { turnId: input.turnId } : {}),
           fence: ctx.fence,
           ...(endsSession ? { stoppedAt } : {}),
@@ -227,7 +225,7 @@ async function cancelAndNote(
       note = stopRefusedNote(ctx, refusal)
     }
   } catch (error) {
-    if (input.prompt || isAgentSessionRefusalError(error)) {
+    if (input.prompt) {
       throw error
     }
     interruptFailed = true

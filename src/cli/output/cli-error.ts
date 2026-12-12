@@ -18,7 +18,11 @@ import {
 import type { RuntimeRpcFailure } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { RuntimeClientError, RuntimeRpcFailureError } from '../runtime/connection/types'
 import { readableWslDistroCliRefusal } from '../hosts/wsl-distro-cli-refusal'
-import { resolveInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
+import {
+  resolveInvokedCliCommand,
+  withInvokedCliCommandInErrorData,
+  withInvokedCliCommandInNextStep
+} from '../orchestration/recovery/runtime-compatibility'
 import { linearNotConnectedRecovery } from '../linear/linear-not-connected-recovery'
 
 type ContextRecovery = { nextSteps: readonly string[] } & Record<string, unknown>
@@ -77,8 +81,8 @@ export function cliErrorCode(error: unknown): string | undefined {
 }
 
 export function formatCliError(error: unknown, context: CliErrorContext = {}): string {
-  const message = readableWslDistroCliRefusal(
-    error instanceof Error ? error.message : String(error)
+  const message = withInvokedCliCommandInNextStep(
+    readableWslDistroCliRefusal(error instanceof Error ? error.message : String(error))
   )
   const selector = contextRecovery(error, context)
   const workspaceChoices =
@@ -202,15 +206,11 @@ function cliErrorJsonResponse(
     const response = sidecarExit
       ? { ...error.response, error: { ...error.response.error, data: sidecarExit } }
       : withAutomationOwnerConflictRecovery(error.response)
-    return selector
-      ? {
-          ...response,
-          error: {
-            ...response.error,
-            data: mergeContextRecovery(response.error.data, selector)
-          }
-        }
-      : response
+    const message = withInvokedCliCommandInNextStep(response.error.message)
+    const data = withInvokedCliCommandInErrorData(
+      selector ? mergeContextRecovery(response.error.data, selector) : response.error.data
+    )
+    return { ...response, error: { ...response.error, message, data } }
   }
   return {
     id: 'local',
@@ -219,10 +219,10 @@ function cliErrorJsonResponse(
       code:
         matchAutomationOwnerConflict(error) ??
         (error instanceof RuntimeClientError ? error.code : 'runtime_error'),
-      message: stripAutomationOwnerConflictCode(
-        error instanceof Error ? error.message : String(error)
+      message: withInvokedCliCommandInNextStep(
+        stripAutomationOwnerConflictCode(error instanceof Error ? error.message : String(error))
       ),
-      data: localCliErrorData(error, context)
+      data: withInvokedCliCommandInErrorData(localCliErrorData(error, context))
     },
     _meta: {
       runtimeId: null
@@ -246,6 +246,56 @@ function withAutomationOwnerConflictRecovery(response: RuntimeRpcFailure): Runti
       data: response.error.data ?? conflict
     }
   }
+}
+
+function formatMessageWithNextSteps(message: string, nextSteps: readonly string[]): string {
+  if (nextSteps.length === 0) {
+    return message
+  }
+  return `${message}\n${nextSteps.map((step) => `Next step: ${withInvokedCliCommandInNextStep(step)}`).join('\n')}`
+}
+
+// Preserve both mutation request IDs and selector recovery hints.
+function mergeContextRecovery(
+  data: unknown,
+  selector: ReturnType<typeof contextRecovery>
+): unknown {
+  if (!selector) {
+    return data
+  }
+  if (
+    data &&
+    typeof data === 'object' &&
+    'validSelectorForms' in data &&
+    'nextSteps' in data &&
+    Array.isArray(data.validSelectorForms) &&
+    data.validSelectorForms.every((form: unknown) => typeof form === 'string') &&
+    Array.isArray(data.nextSteps) &&
+    data.nextSteps.every((step: unknown) => typeof step === 'string')
+  ) {
+    return data
+  }
+  if (data === null || typeof data !== 'object') {
+    return selector
+  }
+  return {
+    ...selector,
+    ...data,
+    nextSteps: [...selector.nextSteps, ...nextStepsFromData(data)]
+  }
+}
+
+function nextStepsFromData(data: unknown): string[] {
+  if (
+    data &&
+    typeof data === 'object' &&
+    Array.isArray((data as { nextSteps?: unknown }).nextSteps)
+  ) {
+    return (data as { nextSteps: unknown[] }).nextSteps.filter(
+      (step): step is string => typeof step === 'string'
+    )
+  }
+  return []
 }
 
 // Older servers do not include this recovery hint in error data.
