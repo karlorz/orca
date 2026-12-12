@@ -171,6 +171,7 @@ overrides:
 pnpmfileChecksum: sha256-6l6qdgUHKyTLYIQLx/UGfGRnEiFXxIaSlGMgK4mttEw=
 
 patchedDependencies:
+  '@react-native/codegen@0.88.1': ba8ab8c32f49709ae727760018305ce1914916b75d26929e741d77f6c2464f99
   '@xterm/addon-webgl@0.20.0-beta.333': faa812df61708f22d551502fb599839db2521c07ab9d7401a554fd6ca2d75383
   braces@3.0.3: c07bb14cec04bc891e1fe529720444cc9729a25117f9aaf24253cfe3132a34fd
   deepmerge@4.3.1: 5371a4fe16a3e7446d4718575820cf706b1ccafa19d2f5eeea9225df692f07b5
@@ -10021,7 +10022,7 @@ snapshots:
   '@react-native/babel-plugin-codegen@0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(supports-color@8.1.1)':
     dependencies:
       '@babel/traverse': 7.29.8(supports-color@8.1.1)
-      '@react-native/codegen': 0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)
+      '@react-native/codegen': 0.88.1(patch_hash=ba8ab8c32f49709ae727760018305ce1914916b75d26929e741d77f6c2464f99)(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)
     transitivePeerDependencies:
       - '@babel/core'
       - '@types/babel__core'
@@ -10070,7 +10071,7 @@ snapshots:
       - '@types/picomatch'
       - supports-color
 
-  '@react-native/codegen@0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)':
+  '@react-native/codegen@0.88.1(patch_hash=ba8ab8c32f49709ae727760018305ce1914916b75d26929e741d77f6c2464f99)(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)':
     dependencies:
       '@babel/core': 7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1)
       '@babel/parser': 7.29.9
@@ -14449,7 +14450,7 @@ snapshots:
   react-native@0.88.1(patch_hash=421ceb99c80d69a601533b52fddf89690883eec999872e23e6d55ee25da30665)(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(@types/react@19.2.18)(react@19.3.0)(supports-color@8.1.1):
     dependencies:
       '@react-native/asset-utils': 0.88.1
-      '@react-native/codegen': 0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)
+      '@react-native/codegen': 0.88.1(patch_hash=ba8ab8c32f49709ae727760018305ce1914916b75d26929e741d77f6c2464f99)(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)
       '@react-native/community-cli-plugin': 0.88.1(@react-native/metro-config@0.88.1(@babel/core@7.29.7(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(supports-color@8.1.1))(@types/babel__core@7.20.5)(supports-color@8.1.1)
       '@react-native/gradle-plugin': 0.88.1
       '@react-native/normalize-colors': 0.88.1
