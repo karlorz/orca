@@ -7,14 +7,17 @@ const REPOSITORY = 'karlorz/orca'
 const SHA = /^[0-9a-f]{40}$/
 const BRANCH = /^(?!.*(?:\.\.|@\{|\/\/))[A-Za-z0-9][A-Za-z0-9._/-]*$/
 
-export function validationInputs(env) {
+export function validationInputs(
+  env,
+  { workflowPath = 'fork-mac-validation.yml', requireBuildLabel = true } = {}
+) {
   for (const key of [
     'SOURCE_SHA',
     'REVIEWED_WORKFLOW_SHA',
     'GITHUB_WORKFLOW_SHA',
     'SOURCE_PR',
     'SOURCE_BRANCH',
-    'BUILD_LABEL'
+    ...(requireBuildLabel ? ['BUILD_LABEL'] : [])
   ]) {
     if (typeof env[key] !== 'string' || /\s/.test(env[key])) {
       throw new Error('Exact input format required')
@@ -31,7 +34,7 @@ export function validationInputs(env) {
   if (env.REVIEWED_WORKFLOW_SHA !== env.GITHUB_WORKFLOW_SHA) {
     throw new Error('Trusted workflow revision differs from reviewed workflow SHA')
   }
-  const prefix = `${REPOSITORY}/.github/workflows/fork-mac-validation.yml@refs/heads/`
+  const prefix = `${REPOSITORY}/.github/workflows/${workflowPath}@refs/heads/`
   if (!env.GITHUB_WORKFLOW_REF?.startsWith(prefix)) {
     throw new Error('Unsupported trusted workflow reference')
   }
@@ -48,7 +51,7 @@ export function validationInputs(env) {
       throw new Error('Unsupported branch reference')
     }
   }
-  if (!/^v\d+\.\d+\.\d+-\d+$/.test(env.BUILD_LABEL ?? '')) {
+  if (requireBuildLabel && !/^v\d+\.\d+\.\d+-\d+$/.test(env.BUILD_LABEL ?? '')) {
     throw new Error('Strict fork build label required; label is local metadata only')
   }
   const pr = env.SOURCE_PR ?? ''
@@ -71,8 +74,8 @@ export function validationInputs(env) {
   }
 }
 
-export async function admitValidation(env, readApi) {
-  const input = validationInputs(env)
+export async function admitValidation(env, readApi, options) {
+  const input = validationInputs(env, options)
   const repo = await readApi(`repos/${REPOSITORY}`)
   const trustedRepo = (candidate) =>
     candidate?.full_name === REPOSITORY &&

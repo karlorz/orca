@@ -1,0 +1,323 @@
+name: Publication-disabled PR60 Linux validation
+run-name: "PR60 Linux | source ${{ inputs.source_sha }} | workflow ${{ github.workflow_sha }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Reviewed PR60 commit
+        required: true
+        type: string
+      source_tree:
+        description: Reviewed PR60 tree
+        required: true
+        type: string
+      workflow_sha:
+        description: Independently reviewed workflow revision selected with --ref
+        required: true
+        type: string
+      source_pr:
+        description: Reviewed open same-repository PR number
+        required: true
+        type: string
+      source_branch:
+        description: Reviewed PR branch
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: fork-linux-validation-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  SOURCE_SHA: ${{ inputs.source_sha }}
+  SOURCE_TREE: ${{ inputs.source_tree }}
+  SOURCE_PR: ${{ inputs.source_pr }}
+  SOURCE_BRANCH: ${{ inputs.source_branch }}
+  REVIEWED_WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+  GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
+  GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+
+jobs:
+  package:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    steps:
+      - name: Checkout reviewed workflow
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Admit reviewed workflow and PR60 source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node config/scripts/fork-linux-validation-admission.mjs admit
+          mkdir -p "$RUNNER_TEMP/linux-validation-trusted"
+          cp config/scripts/fork-{mac,linux}-validation-admission.mjs "$RUNNER_TEMP/linux-validation-trusted/"
+          cp config/scripts/fork-linux-validation-provenance.mjs "$RUNNER_TEMP/linux-validation-trusted/"
+          echo "VALIDATION_WORKFLOW_BLOB=$(git rev-parse HEAD:.github/workflows/fork-linux-validation.yml)" >> "$GITHUB_ENV"
+
+      - name: Checkout immutable source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+
+      - name: Verify immutable source before candidate execution
+        run: node "$RUNNER_TEMP/linux-validation-trusted/fork-linux-validation-admission.mjs" checkout
+
+      # Electron and builder releases fix what this downloads; the lockfile churns far more often.
+      - name: Resolve electron-builder download versions
+        id: eb-versions
+        shell: bash
+        run: node -p "const d = require('./package.json').devDependencies; 'versions=electron' + d.electron + '-builder' + d['electron-builder']" >> "$GITHUB_OUTPUT"
+
+      # The platform warmup seeds this on main.
+      - name: Cache electron-builder downloads
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/electron-builder
+          key: electron-builder-linux-${{ steps.eb-versions.outputs.versions }}
+          restore-keys: |
+            electron-builder-linux-
+
+      # Restore in the foreground: background steps may only be single run steps.
+      - uses: ./.github/actions/prepare-linux-package-fixture
+        id: daemon-fixture-cache-restore
+        with:
+          fixture: daemon-shutdown-descendants
+          load: 'false'
+
+      - name: Load daemon shutdown fixture image
+        id: daemon-fixture-cache
+        background: true
+        env:
+          FIXTURE: daemon-shutdown-descendants
+          CACHE_HIT: ${{ steps.daemon-fixture-cache-restore.outputs.cache-hit }}
+        run: bash .github/actions/prepare-linux-package-fixture/load-fixture.sh
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: electron
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - name: Restore native components
+        id: linux-native-restore
+        uses: ./.github/actions/prepare-wayland-clipboard
+        with:
+          build: 'false'
+
+      # A helper-cache miss rebuilds in this Ubuntu 20.04 image (~70s); running toolchain build +
+      # helper compilation in one background step overlaps the fixture checks and JS package builds.
+      - name: Build native components
+        id: linux-native
+        background: true
+        env:
+          CACHE_HIT: ${{ steps.linux-native-restore.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" != true ]; then
+            node --input-type=module -e "import { spawnSync } from 'node:child_process';
+            import { linuxNativeToolchainImage } from './config/scripts/native-build/linux/build-wayland-clipboard.mjs';
+            linuxNativeToolchainImage(process.cwd(), (args) => { if (spawnSync('docker', args, { stdio: 'inherit' }).status !== 0) process.exit(1) })"
+          fi
+          bash .github/actions/prepare-wayland-clipboard/build-or-validate.sh
+
+      # Why here: electron-builder's beforePack requires out/mobile-web, and the bundle
+      # build resolves React Native and Expo from mobile/node_modules.
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      # The checkout must pass without depending on a historical baseline that leaks.
+      - wait: daemon-fixture-cache
+
+      - name: Verify Linux daemon shutdown descendant cleanup
+        id: daemon-descendants
+        env:
+          ORCA_BACKGROUND_LAUNCH: '1'
+          ORCA_DAEMON_SHUTDOWN_FIXTURE_CACHE_IMAGE: ${{ steps.daemon-fixture-cache.outputs.image }}
+        run: node config/scripts/runtime-verification/daemon-lifecycle/run-daemon-shutdown-descendants-docker.mjs
+
+      # Load independent fixtures during builds; keep native lifecycle probes serial.
+      - uses: ./.github/actions/prepare-linux-package-fixture
+        id: shutdown-fixture-cache-restore
+        with:
+          fixture: headless-serve-shutdown
+          load: 'false'
+
+      - name: Load headless serve shutdown fixture image
+        id: shutdown-fixture-cache
+        background: true
+        env:
+          FIXTURE: headless-serve-shutdown
+          CACHE_HIT: ${{ steps.shutdown-fixture-cache-restore.outputs.cache-hit }}
+        run: bash .github/actions/prepare-linux-package-fixture/load-fixture.sh
+
+      - uses: ./.github/actions/prepare-linux-package-fixture
+        id: cli-fixture-cache-restore
+        with:
+          fixture: cli-launch-contract
+          load: 'false'
+
+      - name: Load CLI launch contract fixture image
+        id: cli-fixture-cache
+        background: true
+        env:
+          FIXTURE: cli-launch-contract
+          CACHE_HIT: ${{ steps.cli-fixture-cache-restore.outputs.cache-hit }}
+        run: bash .github/actions/prepare-linux-package-fixture/load-fixture.sh
+
+      - name: Install Linux package tooling
+        id: linux-package-tools
+        background: true
+        run: |
+          # Use the shell lane's bounded refresh; required tooling installation stays fatal.
+          sudo tee /etc/apt/apt.conf.d/99-orca-package-tools >/dev/null <<'APTCONF'
+          Acquire::http::Timeout "15";
+          Acquire::https::Timeout "15";
+          Acquire::Retries "1";
+          APTCONF
+          timeout 120 sudo apt-get update || true
+          timeout 300 sudo apt-get install -y cpio rpm
+
+      - name: Build package inputs
+        env:
+          ORCA_CI_MAIN_SOURCEMAPS: '0'
+        run: |
+          status=0
+          pnpm run build:packages || exit 1
+
+          # CLI emission writes out/main entries that electron-vite replaces, so keep CLI before
+          # electron-vite while overlapping WSL guest and mobile-web builds. beforePack validates
+          # out/mobile-web (and mobile_web_app checks determinism), so skip the duplicate rebuild.
+          pids=()
+          (node config/scripts/cli-build/build-cli.mjs && pnpm run prepare:cli-output && node config/scripts/development/launch/run-electron-vite-targets-in-parallel.mjs) &
+          pids+=("$!")
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/remote-host-build/wsl-guest/build-wsl-guest.mjs &
+          pids+=("$!")
+          node config/scripts/build/mobile-web-app/build-mobile-web-app-bundle.mjs &
+          pids+=("$!")
+
+          for pid in "${pids[@]}"; do
+            wait "$pid" || status=1
+          done
+          exit "$status"
+
+      - name: Project web client from renderer build
+        id: web-client
+        background: true
+        run: pnpm run build:web-from-renderer
+
+      - wait: [linux-native, linux-package-tools, web-client]
+
+      - name: Package unpacked app
+        id: package-formats
+        env:
+          ORCA_BACKGROUND_LAUNCH: '1'
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+        # Prepare once with every hook, then isolate the format-specific mutations.
+        run: |
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --linux dir --x64 --publish never
+          node config/scripts/desktop-distribution/linux/package-linux-formats.mjs
+
+      - wait: shutdown-fixture-cache
+
+      # The ~60s container gate overlaps the remaining package checks.
+      - name: Verify headless serve signal shutdown
+        if: '!cancelled()'
+        id: headless-serve-shutdown
+        background: true
+        env:
+          ORCA_SHUTDOWN_FIXTURE_CACHE_IMAGE: ${{ steps.shutdown-fixture-cache.outputs.image }}
+          PACKAGE_PRIOR_SUCCESS: ${{ job.status == 'success' }}
+        run: |
+          if [ "$PACKAGE_PRIOR_SUCCESS" != true ]; then exit 1; fi
+          node config/scripts/runtime-verification/daemon-lifecycle/run-headless-serve-shutdown-docker.mjs \
+            --appimage dist/orca-linux.AppImage --all-entrypoints
+
+      - name: Verify root-package marker payloads
+        id: package-markers
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          deb="dist/orca-ide_${version}_amd64.deb"
+          rpm="dist/orca-ide-${version}.x86_64.rpm"
+          test -s "$deb"
+          test -s "$rpm"
+          deb_marker="$(dpkg-deb --fsys-tarfile "$deb" | tar -xOf - ./opt/Orca/resources/package-type)"
+          rpm_marker="$(rpm2cpio "$rpm" | cpio --quiet --extract --to-stdout ./opt/Orca/resources/package-type)"
+          [[ "$deb_marker" == deb ]] || { echo "Expected deb marker, got: $deb_marker"; exit 1; }
+          [[ "$rpm_marker" == rpm ]] || { echo "Expected rpm marker, got: $rpm_marker"; exit 1; }
+          # Only the AppImage carries the pinned Node (config/scripts/desktop-distribution/linux/appimage-node-runtime.cjs).
+          if dpkg-deb --fsys-tarfile "$deb" | tar -t | grep '/resources/node-runtime' >/dev/null; then
+            echo "The deb must not carry the AppImage's Node"; exit 1
+          fi
+          if rpm2cpio "$rpm" | cpio --quiet -t | grep '/resources/node-runtime' >/dev/null; then
+            echo "The rpm must not carry the AppImage's Node"; exit 1
+          fi
+          if rpm2cpio "$rpm" | cpio --quiet -t | grep -F 'usr/lib/.build-id' >/dev/null; then
+            echo "The rpm must not carry /usr/lib/.build-id links; they clash with other Electron RPMs (#53086)"; exit 1
+          fi
+          appimage_root="$(mktemp -d)"
+          (cd "$appimage_root" && "$GITHUB_WORKSPACE/dist/orca-linux.AppImage" --appimage-extract 'resources/node-runtime/bin/node' >/dev/null)
+          test -x "$appimage_root/squashfs-root/resources/node-runtime/bin/node"
+          "$appimage_root/squashfs-root/resources/node-runtime/bin/node" --version
+          rm -rf "$appimage_root"
+          ls -l dist/orca-linux.AppImage "$deb" "$rpm"
+
+      # A default container reproduces the hostile AppImage launch environment.
+      - wait: cli-fixture-cache
+
+      - name: Verify Linux CLI launch contract
+        id: cli-contract
+        env:
+          ORCA_CLI_FIXTURE_CACHE_IMAGE: ${{ steps.cli-fixture-cache.outputs.image }}
+        run: node config/scripts/runtime-verification/desktop-transport/run-linux-cli-launch-contract-docker.mjs --appimage dist/orca-linux.AppImage
+
+      - name: Smoke packaged CLI
+        id: cli-smoke
+        run: node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs --app-dir=dist/linux-unpacked
+
+      - name: Smoke packaged hang watchdog worker
+        id: watchdog-smoke
+        run: xvfb-run --auto-servernum node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-hang-watchdog-worker.mjs --app-dir=dist/linux-unpacked
+
+      - wait: headless-serve-shutdown
+
+      - name: Record accepted AppImage provenance
+        env:
+          VALIDATION_GATE_OUTCOMES: >-
+            {"daemonShutdownDescendants":"${{ steps.daemon-descendants.outcome }}",
+            "nativeHelperValidation":"${{ steps.linux-native.outcome }}",
+            "packageFormats":"${{ steps.package-formats.outcome }}",
+            "packageMarkerPayloads":"${{ steps.package-markers.outcome }}",
+            "headlessServeSignalShutdown":"${{ steps.headless-serve-shutdown.outcome }}",
+            "appImageCliLaunchContract":"${{ steps.cli-contract.outcome }}",
+            "unpackedCliSmoke":"${{ steps.cli-smoke.outcome }}",
+            "unpackedHangWatchdogSmoke":"${{ steps.watchdog-smoke.outcome }}"}
+        run: node "$RUNNER_TEMP/linux-validation-trusted/fork-linux-validation-provenance.mjs"
+
+      - name: Upload accepted AppImage and provenance
+        uses: actions/upload-artifact@v7
+        with:
+          name: orca-linux-appimage-${{ inputs.source_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            dist/orca-linux.AppImage
+            dist/linux-validation-provenance.json
+            dist/AppImage-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
