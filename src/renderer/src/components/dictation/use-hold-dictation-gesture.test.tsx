@@ -3,11 +3,17 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DictationState } from '../../../../shared/speech/speech-types'
-import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { getDefaultVoiceSettings } from '../../../../shared/orca-profiles/constants'
+import type { DictationState, VoiceSettings } from '../../../../shared/speech/speech-types'
 import { useHoldDictationGesture } from './use-hold-dictation-gesture'
 
 const originalUserAgent = navigator.userAgent
+const HOLD_VOICE: VoiceSettings = {
+  ...getDefaultVoiceSettings(),
+  enabled: true,
+  sttModel: 'test-model',
+  dictationMode: 'hold'
+}
 
 let root: Root | null = null
 let container: HTMLDivElement | null = null
@@ -23,22 +29,13 @@ function setUserAgent(userAgent: string): void {
   })
 }
 
-function holdSettings(): GlobalSettings {
-  return {
-    voice: {
-      enabled: true,
-      sttModel: 'test-model',
-      dictationMode: 'hold'
-    }
-  } as GlobalSettings
-}
-
-function Probe(): null {
+function Probe({ voice = HOLD_VOICE }: { voice?: VoiceSettings }): null {
   const gesture = useHoldDictationGesture({
     canStartDictation: () => dictationStateRef.current === 'idle',
     isDictationUnderway: () => dictationStateRef.current !== 'idle',
     keybindings: {},
-    settings: holdSettings(),
+    voice,
+    terminalShortcutPolicy: undefined,
     startDictation,
     stopDictation
   })
@@ -58,12 +55,12 @@ function dispatchKeyUp(init: KeyboardEventInit): KeyboardEvent {
   return event
 }
 
-async function renderProbe(): Promise<void> {
+async function renderProbe(voice?: VoiceSettings): Promise<void> {
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
   await act(async () => {
-    root?.render(<Probe />)
+    root?.render(<Probe voice={voice} />)
   })
 }
 
@@ -97,34 +94,7 @@ afterEach(async () => {
 
 describe('useHoldDictationGesture', () => {
   it('starts hold dictation when useMacSpeech is true and sttModel is empty', async () => {
-    container = document.createElement('div')
-    document.body.appendChild(container)
-    root = createRoot(container)
-    const macSpeechSettings = {
-      voice: {
-        enabled: true,
-        useMacSpeech: true,
-        sttModel: '',
-        dictationMode: 'hold'
-      }
-    } as unknown as GlobalSettings
-
-    function MacSpeechProbe(): null {
-      const gesture = useHoldDictationGesture({
-        canStartDictation: () => dictationStateRef.current === 'idle',
-        isDictationUnderway: () => dictationStateRef.current !== 'idle',
-        keybindings: {},
-        settings: macSpeechSettings,
-        startDictation,
-        stopDictation
-      })
-      isHolding = gesture.isHolding
-      return null
-    }
-
-    await act(async () => {
-      root?.render(<MacSpeechProbe />)
-    })
+    await renderProbe({ ...HOLD_VOICE, useMacSpeech: true, sttModel: '' })
 
     beginHold()
 
