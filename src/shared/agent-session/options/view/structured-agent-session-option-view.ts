@@ -94,7 +94,8 @@ function withCarriedEffort(
     !model ||
     !catalog?.defaultModelIsCliDefault ||
     settings?.type !== 'select' ||
-    !settings.defaultIsCliDefault
+    !settings.defaultIsCliDefault ||
+    settings.defaultValue === undefined
   ) {
     return view
   }
