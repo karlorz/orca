@@ -1043,6 +1043,9 @@ module.exports = {
         to: 'MacOS/orca-provider-exec'
       }
     ],
+    // Why: electron-builder 26 has no root `zip` config key. Name zip/dmg
+    // as orca-macos-${arch}.ext here; dmg.artifactName below keeps the same pattern.
+    artifactName: 'orca-macos-${arch}.${ext}',
     target: [
       {
         target: 'dmg',
