@@ -1,4 +1,4 @@
-name: Orca baseline static cleanup
+name: Orca baseline mobile blockers
 
 on:
   push:
@@ -12,29 +12,25 @@ permissions:
 env:
   ORCA_BACKGROUND_LAUNCH: '1'
   ORCA_CI_BASE: 8d9c1e9e28bd0c15f2bc9adea9e9e94fd317148a
-  ORCA_CI_SOURCE: 25ff4ca0586d31c88e9b08a89a63bf39cc187706
 
 jobs:
-  focused:
+  baseline-mobile:
     if: github.repository == 'karlorz/orca'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ env.ORCA_CI_SOURCE }}
-          fetch-depth: 0
-          filter: blob:none
+          ref: ${{ env.ORCA_CI_BASE }}
+          fetch-depth: 1
           persist-credentials: false
 
-      - name: Record the compared revisions
+      - name: Record the baseline revision
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "$ORCA_CI_SOURCE"
-          git merge-base --is-ancestor "$ORCA_CI_BASE" HEAD
-          mkdir -p "$RUNNER_TEMP/orca-static-cleanup"
-          printf '%s\n' "$ORCA_CI_BASE" "$ORCA_CI_SOURCE" "$GITHUB_SHA" > "$RUNNER_TEMP/orca-static-cleanup/revisions.txt"
-          git diff --name-status "$ORCA_CI_BASE" HEAD | tee "$RUNNER_TEMP/orca-static-cleanup/changed-files.txt"
+          test "$(git rev-parse HEAD)" = "$ORCA_CI_BASE"
+          mkdir -p "$RUNNER_TEMP/orca-mobile-baseline"
+          git rev-parse HEAD > "$RUNNER_TEMP/orca-mobile-baseline/revision.txt"
 
       - uses: ./.github/actions/install-node-dependencies
         with:
@@ -51,106 +47,26 @@ jobs:
 
       - uses: ./.github/actions/install-mobile-dependencies
 
-      - name: Lint and format the changed files
+      - name: Reproduce the settings and localization outcomes on the baseline
         shell: bash
         run: |
-          mapfile -t sources < <(git diff --name-only "$ORCA_CI_BASE" HEAD)
-          {
-            node node_modules/oxlint/bin/oxlint --format github "${sources[@]}"
-            node node_modules/oxlint/bin/oxlint --config config/oxlint-js-plugins.json --format github "${sources[@]}"
-            node node_modules/oxfmt/bin/oxfmt --check "${sources[@]}"
-          } 2>&1 | tee "$RUNNER_TEMP/orca-static-cleanup/scoped-static.log"
-
-      - name: Run standard typecheck
-        shell: bash
-        run: pnpm run typecheck:ci 2>&1 | tee "$RUNNER_TEMP/orca-static-cleanup/typecheck.log"
-
-      - name: Exercise relay prompt cleanup and automation formatting
-        shell: bash
-        run: |
-          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts --maxWorkers=3 \
-            src/main/runtime/mobile-cloud-relay/own-mobile-relay-account-cli.test.ts \
-            src/cli/automation-format.test.ts \
-            2>&1 | tee "$RUNNER_TEMP/orca-static-cleanup/desktop-tests.log"
-
-      - name: Exercise mobile dictation setup and file opening
-        shell: bash
-        run: |
-          pnpm --dir mobile run test --config vitest.config.ts --maxWorkers=3 \
-            src/dictation/mobile-dictation-setup.test.ts \
-            src/files/session-documents/mobile-file-tap-open.test.ts \
-            2>&1 | tee "$RUNNER_TEMP/orca-static-cleanup/mobile-tests.log"
-
-      - name: Capture whole-tree lint on the patch and pinned baseline
-        shell: bash
-        run: |
-          output="$RUNNER_TEMP/orca-static-cleanup"
-          mapfile -t sources < <(git diff --name-only "$ORCA_CI_BASE" HEAD)
-          trap 'git restore --worktree -- "${sources[@]}"' EXIT
-          record_lint() {
+          output="$RUNNER_TEMP/orca-mobile-baseline"
+          record() {
             local label="$1"
+            shift
             local status=0
-            node node_modules/oxlint/bin/oxlint --format github 2>&1 | tee "$output/lint-$label.log" || status=$?
-            printf '%s\t%s\n' "$label" "$status" | tee -a "$output/lint-exit-status.tsv"
+            "$@" 2>&1 | tee "$output/$label.log" || status=$?
+            printf '%s\t%s\n' "$label" "$status" | tee -a "$output/exit-status.tsv"
           }
-          record_lint patch
-          git restore --worktree --source="$ORCA_CI_BASE" -- "${sources[@]}"
-          record_lint baseline
+          record settings pnpm --dir mobile run test --config vitest.config.ts --maxWorkers=4 src/settings-route-separation.test.ts
+          record localization node config/scripts/localization/source-extraction/audit-localization-coverage.mjs --check \
+            --source-root mobile/app --source-root mobile/src --source-root mobile/web-entry \
+            --allowlist config/mobile-localization-coverage-allowlist.json
 
       - uses: actions/upload-artifact@v7
         if: '!cancelled()'
         with:
-          name: orca-static-cleanup-focused
-          path: ${{ runner.temp }}/orca-static-cleanup
-          if-no-files-found: error
-          retention-days: 3
-
-  changed-files:
-    if: github.repository == 'karlorz/orca'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 23
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ env.ORCA_CI_SOURCE }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-
-      - name: Record the compared revisions
-        shell: bash
-        run: |
-          test "$(git rev-parse HEAD)" = "$ORCA_CI_SOURCE"
-          git merge-base --is-ancestor "$ORCA_CI_BASE" HEAD
-          mkdir -p "$RUNNER_TEMP/orca-static-cleanup"
-          printf '%s\n' "$ORCA_CI_BASE" "$ORCA_CI_SOURCE" "$GITHUB_SHA" > "$RUNNER_TEMP/orca-static-cleanup/revisions.txt"
-          git diff --name-status "$ORCA_CI_BASE" HEAD | tee "$RUNNER_TEMP/orca-static-cleanup/changed-files.txt"
-
-      - uses: ./.github/actions/install-node-dependencies
-        with:
-          native-runtime: node
-          node-version: '24'
-          cache-pnpm-store: 'false'
-          cache-pnpm-verification: 'false'
-          persist-native-cache: 'false'
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: config/.bun-version
-          no-cache: true
-
-      - uses: ./.github/actions/install-mobile-dependencies
-
-      - name: Run the repository changed-files gate
-        shell: bash
-        run: |
-          pnpm check:changed --base="$ORCA_CI_BASE" --maxWorkers=4 --timeout=14 \
-            2>&1 | tee "$RUNNER_TEMP/orca-static-cleanup/check-changed.log"
-
-      - uses: actions/upload-artifact@v7
-        if: '!cancelled()'
-        with:
-          name: orca-static-cleanup-changed-files
-          path: ${{ runner.temp }}/orca-static-cleanup
+          name: orca-mobile-baseline
+          path: ${{ runner.temp }}/orca-mobile-baseline
           if-no-files-found: error
           retention-days: 3
