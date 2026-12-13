@@ -10,13 +10,17 @@ import {
 
 const ORIGINAL_PLATFORM = process.platform
 
-const { netFetchMock, netRequestMock } = vi.hoisted(() => ({
+const { netFetchMock, netRequestMock, mainHttpFetchMock } = vi.hoisted(() => ({
   netRequestMock: vi.fn(),
-  netFetchMock: vi.fn()
+  netFetchMock: vi.fn(),
+  mainHttpFetchMock: vi.fn()
 }))
 
 vi.mock('electron', () => ({
   net: { fetch: netFetchMock, request: netRequestMock }
+}))
+vi.mock('./network/http-client', () => ({
+  getMainHttpClient: () => ({ fetch: mainHttpFetchMock, proxySession: () => null })
 }))
 
 function buildAtomFeed(tags: string[], owner = 'karlorz'): string {
@@ -56,6 +60,25 @@ function respondWithForkAtom(
       })
     }
 
+    const assetMatch = url.match(
+      /https:\/\/github\.com\/karlorz\/orca\/releases\/download\/([^/]+)\/(.+)$/
+    )
+    if (assetMatch && init?.method === 'HEAD') {
+      const tag = decodeURIComponent(assetMatch[1])
+      return Promise.resolve({
+        ok: !missingAssets.has(tag),
+        status: missingAssets.has(tag) ? 404 : 200,
+        text: () => Promise.resolve('')
+      })
+    }
+
+    return Promise.resolve({
+      ok: false,
+      text: () => Promise.resolve('')
+    })
+  })
+
+  mainHttpFetchMock.mockImplementation((url: string) => {
     const manifestMatch = url.match(
       /https:\/\/github\.com\/karlorz\/orca\/releases\/download\/([^/]+)\/latest(?:-[a-z0-9]+)*\.yml$/
     )
@@ -73,18 +96,6 @@ function respondWithForkAtom(
         ok: true,
         status: 200,
         text: () => Promise.resolve(buildManifest(manifestVersion))
-      })
-    }
-
-    const assetMatch = url.match(
-      /https:\/\/github\.com\/karlorz\/orca\/releases\/download\/([^/]+)\/(.+)$/
-    )
-    if (assetMatch && init?.method === 'HEAD') {
-      const tag = decodeURIComponent(assetMatch[1])
-      return Promise.resolve({
-        ok: !missingAssets.has(tag),
-        status: missingAssets.has(tag) ? 404 : 200,
-        text: () => Promise.resolve('')
       })
     }
 
@@ -126,11 +137,13 @@ describe('fetchNewerForkDesktopReleaseTag', () => {
     vi.resetModules()
     netFetchMock.mockReset()
     netRequestMock.mockReset()
+    mainHttpFetchMock.mockReset()
     installNetRequestFetchAdapter(netRequestMock, netFetchMock)
   })
 
   afterEach(() => {
     setPlatformForTest(ORIGINAL_PLATFORM)
+    mainHttpFetchMock.mockReset()
   })
 
   it('canonical 1.4.190-4 discovers manifest 1.4.190-5 from tag v1.4.190-5, and equal/older do not update', async () => {

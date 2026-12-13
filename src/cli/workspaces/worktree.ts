@@ -1,4 +1,3 @@
-import { WORKTREE_GC_HANDLERS } from './worktree-gc'
 import { withFolderSetupSupportWarning } from './folder-setup-support-warning'
 import { withWorktreeSelectorRecovery } from './worktree-selector-recovery'
 import { cliCaller } from '../automations/automation-caller-chat'
@@ -83,7 +82,6 @@ function getOptionalStartupAgent(flags: Map<string, string | boolean>): TuiAgent
 }
 
 export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
-  ...WORKTREE_GC_HANDLERS,
   'worktree ps': runWorktreePs,
   'worktree list': async ({ flags, client, json }) => {
     const result = await client.call<WithAnnotatedHostScope<RuntimeWorktreeListResult>>(
