@@ -3,6 +3,7 @@ import {
   getVersionChannel,
   hasDedicatedReleaseRepo,
   isChannelSupportedOnPlatform,
+  isForkDesktopVersion,
   RELEASE_CHANNEL_LABELS,
   requiresManualDevChannelInstall,
   type ReleaseBuild,
@@ -13,13 +14,18 @@ import {
   predatesSqliteProfileStorage,
   PROFILE_STATE_LATEST_JSON_ROLLBACK_COMMAND
 } from '../../../shared/updater/profile-state-build-compatibility'
-import { listReleaseBuilds, resolveTargetBuild } from './updater-release-builds'
+import { listReleaseBuilds } from './updater-release-builds'
+import { resolveTargetBuild } from './updater-release-build-target'
 import { ReleaseBuildListCache, type ReleaseBuildListOptions } from './updater-release-build-cache'
 import { UpdaterMenuChecks } from '../lifecycle/updater-menu-checks'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import { UpdaterCodedError, updaterErrorMessage } from '../lifecycle/updater-coded-error'
 import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
 import { getPlatformManifestName, requestReleaseHead } from './updater-release-readiness'
+
+function isMacForkInstall(): boolean {
+  return process.platform === 'darwin' && isForkDesktopVersion(app.getVersion())
+}
 
 function profileStateRollbackError(targetVersion: string): UpdaterCodedError | null {
   return predatesSqliteProfileStorage(app.getVersion(), targetVersion)
@@ -31,7 +37,7 @@ function profileStateRollbackError(targetVersion: string): UpdaterCodedError | n
 
 export abstract class UpdaterBuildSelection extends UpdaterMenuChecks {
   private readonly releaseBuildCache = new ReleaseBuildListCache((channel) =>
-    listReleaseBuilds(channel)
+    listReleaseBuilds(channel, process.platform, process.arch, { macFork: isMacForkInstall() })
   )
 
   protected async checkForLocalBuildFromMenu(): Promise<void> {
@@ -138,7 +144,7 @@ export abstract class UpdaterBuildSelection extends UpdaterMenuChecks {
     }
     this.pinnedBuildSelectionInProgress = true
     try {
-      const target = resolveTargetBuild(channel, tag)
+      const target = resolveTargetBuild(channel, tag, { macFork: isMacForkInstall() })
       const compatibilityError = profileStateRollbackError(target.version)
       if (compatibilityError) {
         throw compatibilityError

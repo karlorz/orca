@@ -2,7 +2,9 @@ import {
   findInstallerAssetName,
   getReleaseRepoForChannel,
   getVersionChannel,
+  hasDedicatedReleaseRepo,
   hasInstallableArtifactForPlatform,
+  KARLORZ_FORK_REPO,
   normalizeTagToVersion,
   sortReleaseBuildsNewestFirst,
   type ReleaseBuild,
@@ -17,6 +19,7 @@ import {
 import { isValidVersion } from './updater-fallback'
 import { rejectReleaseApiToken, resolveReleaseApiToken } from './updater-release-api-token'
 import { UpdaterCodedError } from '../lifecycle/updater-coded-error'
+import { getReleaseDownloadUrlForRepo, isForkReleaseTag } from './updater-release-build-target'
 
 const FETCH_TIMEOUT_MS = 8000
 const MAX_LISTED_BUILDS = 100
@@ -107,10 +110,6 @@ function releaseListError(
   return new UpdaterCodedError('releaseListFailed', { channel, status: res.status })
 }
 
-export function getReleaseDownloadUrlForRepo(repo: string, tag: string): string {
-  return `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}`
-}
-
 type GitHubReleaseEntry = {
   tag_name?: unknown
   name?: unknown
@@ -142,7 +141,11 @@ function parseReleaseEntry(
   const tag = entry.tag_name
   const version = normalizeTagToVersion(tag)
   const channel = getVersionChannel(version)
-  if (!isValidVersion(version) || !channel) {
+  if (
+    !isValidVersion(version) ||
+    !channel ||
+    (repo === KARLORZ_FORK_REPO && !isForkReleaseTag(tag, version))
+  ) {
     return null
   }
   // Platform release legs publish independently; offer only artifacts that actually exist.
@@ -163,7 +166,7 @@ function parseReleaseEntry(
     name: name && name !== tag ? name : null,
     publishedAt: typeof entry.published_at === 'string' ? entry.published_at : null,
     releaseUrl:
-      typeof entry.html_url === 'string'
+      repo !== KARLORZ_FORK_REPO && typeof entry.html_url === 'string'
         ? entry.html_url
         : `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`,
     installerUrl: installerAsset
@@ -179,9 +182,9 @@ async function fetchReleaseBuildsPage(
   page: ReleasePage,
   budget?: AbortSignal,
   arch: string | undefined = platform === process.platform ? process.arch : undefined,
-  requiredAsset?: string
+  requiredAsset?: string,
+  repo = getReleaseRepoForChannel(channel)
 ): Promise<{ builds: ReleaseBuild[]; isLastPage: boolean }> {
-  const repo = getReleaseRepoForChannel(channel)
   // Skip a known-exhausted token bucket and try the separate per-IP quota.
   const credential = await resolveReleaseApiToken()
   const tokenBucketBlocked =
@@ -222,8 +225,13 @@ async function fetchReleaseBuildsPage(
 export async function listReleaseBuilds(
   channel: ReleaseChannel,
   platform: NodeJS.Platform = process.platform,
-  arch: string = process.arch
+  arch: string = process.arch,
+  options?: { macFork: boolean }
 ): Promise<ReleaseBuild[]> {
+  const macFork = options?.macFork === true
+  if (macFork && hasDedicatedReleaseRepo(channel)) {
+    return []
+  }
   const { builds } = await fetchReleaseBuildsPage(
     channel,
     platform,
@@ -232,9 +240,13 @@ export async function listReleaseBuilds(
       page: 1
     },
     undefined,
-    arch
+    arch,
+    undefined,
+    macFork ? KARLORZ_FORK_REPO : undefined
   )
-  return sortReleaseBuildsNewestFirst(builds.filter((build) => build.channel === channel))
+  return sortReleaseBuildsNewestFirst(
+    macFork ? builds : builds.filter((build) => build.channel === channel)
+  )
 }
 
 /** Main-repo (stable and rc) builds, newest first, paged until `hasEnough` or the picker's reach. */
@@ -266,19 +278,4 @@ export async function listMainRepoReleaseBuildsUntil(
     }
   }
   return builds
-}
-
-export type ResolvedTargetBuild = {
-  tag: string
-  version: string
-  feedUrl: string
-}
-
-export function resolveTargetBuild(channel: ReleaseChannel, tag: string): ResolvedTargetBuild {
-  const version = normalizeTagToVersion(tag)
-  if (!isValidVersion(version)) {
-    throw new UpdaterCodedError('invalidReleaseTag', { tag })
-  }
-  const repo = getReleaseRepoForChannel(channel)
-  return { tag, version, feedUrl: getReleaseDownloadUrlForRepo(repo, tag) }
 }

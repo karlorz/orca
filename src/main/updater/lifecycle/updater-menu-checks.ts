@@ -141,8 +141,8 @@ export abstract class UpdaterMenuChecks extends UpdaterScheduling {
       ? this.pinRemoteTargetReleaseFeed(attemptId, targetTag, checkVariant)
       : this.pinDefaultReleaseFeed(checkVariant)
     const run = preflight.then((preflightResult) => {
-      if (preflightResult === 'not-available') {
-        this.settleHeldUpdateCheck(attemptId)
+      if (preflightResult !== 'ready') {
+        this.settleHeldUpdateCheck(attemptId, preflightResult === 'fork-not-available')
         return false
       }
       return launch()

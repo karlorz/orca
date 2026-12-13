@@ -21,7 +21,7 @@ import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
 export abstract class UpdaterReleaseFeed extends UpdaterPrereleaseFallbackState {
   protected async pinDefaultReleaseFeed(
     variant: UpdateCheckVariant = 'default'
-  ): Promise<'ready' | 'not-available'> {
+  ): Promise<'ready' | 'not-available' | 'fork-not-available'> {
     const attemptId = this.activeUpdateCheckAttemptId
     // Pin the concrete tag because latest/download can move between check and download; stable checks exclude prereleases.
     const currentVersion = app.getVersion()
@@ -32,6 +32,9 @@ export abstract class UpdaterReleaseFeed extends UpdaterPrereleaseFallbackState 
       const forkTag = await fetchNewerForkDesktopReleaseTag(currentVersion, feedConfig)
       if (attemptId === null || !this.isActiveUpdateCheckAttempt(attemptId)) {
         return 'not-available'
+      }
+      if (!forkTag && process.platform === 'darwin') {
+        return 'fork-not-available'
       }
       if (forkTag) {
         this.getAutoUpdater().setFeedURL(

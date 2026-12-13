@@ -91,7 +91,7 @@ class InstallOwner extends UpdaterSetup {
   perform(): Promise<void> {
     return this.performQuitAndInstall('manual')
   }
-  pin(): Promise<'ready' | 'not-available'> {
+  pin() {
     this.markUpdateCheckLaunched(this.beginUpdateCheckAttempt())
     return this.pinDefaultReleaseFeed()
   }

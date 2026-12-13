@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { isForkDesktopVersion } from '../../../shared/updater/release-channel'
 import { isMacInstallRequested } from '../mac-install/updater-mac-install'
 import { withUpdaterSpan } from '../../observability/instrumentation'
 import {
@@ -123,7 +124,9 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
       return autoUpdater.checkForUpdates()
     }
     const run = this.pinDefaultReleaseFeed().then((preflightResult) =>
-      preflightResult === 'not-available' ? this.settleHeldUpdateCheck(attemptId) : launch()
+      preflightResult === 'ready'
+        ? launch()
+        : this.settleHeldUpdateCheck(attemptId, preflightResult === 'fork-not-available')
     )
     void Promise.resolve(run)
       .then((result) => this.handleSettledUpdateCheckPromise(attemptId, result))
@@ -147,8 +150,8 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
     return true
   }
 
-  /** Settles a check the release feed resolved without launching electron-updater (update delay). */
-  protected settleHeldUpdateCheck(attemptId: number): void {
+  /** Settles preflight without launching the updater against a retained provider. */
+  protected settleHeldUpdateCheck(attemptId: number, forkOnly = false): void {
     if (!this.isActiveUpdateCheckAttempt(attemptId)) {
       return
     }
@@ -158,7 +161,8 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
     this.backgroundCheckPromotedToUserInitiated = false
     this.userInitiatedCheck = false
     const preserveAvailableUpdate =
-      this.currentStatus.state === 'available' ||
+      (this.currentStatus.state === 'available' &&
+        (!forkOnly || isForkDesktopVersion(this.currentStatus.version))) ||
       this.currentStatus.state === 'downloading' ||
       this.currentStatus.state === 'downloaded'
     this.completeSilentUpdateCheck(userInitiated, { preserveAvailableUpdate })

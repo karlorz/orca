@@ -6,6 +6,7 @@ const { appMock, autoUpdaterMock, moduleFactories, resetUpdaterMocks } = await v
 )
 
 const fetchNewerForkDesktopReleaseTagMock = vi.fn()
+const originalPlatform = process.platform
 
 vi.mock('electron', () => moduleFactories.electron())
 vi.mock('electron-updater', () => moduleFactories.electronUpdater())
@@ -55,13 +56,17 @@ vi.mock('./local-builds/local-build-feed-server', () => moduleFactories.localBui
 
 describe('updater fork feed selection', () => {
   beforeEach(() => {
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
+    resetUpdaterMocks()
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-30T00:00:00Z'))
-    resetUpdaterMocks()
     fetchNewerForkDesktopReleaseTagMock.mockReset()
   })
 
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: originalPlatform })
+    vi.useRealTimers()
+  })
 
   it('pins a karlorz release URL when a newer fork tag is resolved', async () => {
     appMock.getVersion.mockReturnValue('1.4.190-4')
@@ -93,28 +98,43 @@ describe('updater fork feed selection', () => {
     })
   })
 
-  it('does not pin releases/latest/download when fork resolver returns null', async () => {
+  it('settles without consulting a retained upstream feed when there is no fork tag', async () => {
     appMock.getVersion.mockReturnValue('1.4.190-4')
     fetchNewerForkDesktopReleaseTagMock.mockResolvedValue(null)
     autoUpdaterMock.checkForUpdates.mockResolvedValue(undefined)
 
-    const { setupAutoUpdater, checkForUpdatesFromMenu } = await import('./updater/updater-service')
+    const { setupAutoUpdater, checkForUpdatesFromMenu, getUpdateStatus } =
+      await import('./updater/updater-service')
 
-    const mainWindow = updaterMainWindow(vi.fn())
-    setupAutoUpdater(mainWindow, { getLastUpdateCheckAt: () => Date.now() })
+    setupAutoUpdater(updaterMainWindow(vi.fn()), { getLastUpdateCheckAt: () => Date.now() })
+    autoUpdaterMock.setFeedURL({
+      provider: 'generic',
+      url: 'https://github.com/stablyai/orca/releases/download/v1.4.296'
+    })
 
     checkForUpdatesFromMenu()
 
+    await vi.waitFor(() => expect(getUpdateStatus().state).toBe('not-available'))
+    expect(autoUpdaterMock.checkForUpdates).not.toHaveBeenCalled()
+  })
+
+  it('withdraws a retained upstream offer on a background check with no fork tag', async () => {
+    appMock.getVersion.mockReturnValue('1.4.190-4')
+    fetchNewerForkDesktopReleaseTagMock.mockResolvedValueOnce('v1.4.190-5').mockResolvedValue(null)
+    autoUpdaterMock.checkForUpdates.mockImplementationOnce(async () => {
+      autoUpdaterMock.emit('checking-for-update')
+      autoUpdaterMock.emit('update-available', { version: '1.4.296' })
+    })
+    const { setupAutoUpdater, checkForUpdatesFromMenu, checkForUpdates, getUpdateStatus } =
+      await import('./updater/updater-service')
+    setupAutoUpdater(updaterMainWindow(vi.fn()), { getLastUpdateCheckAt: () => Date.now() })
+    checkForUpdatesFromMenu()
     await vi.waitFor(() => {
-      expect(fetchNewerForkDesktopReleaseTagMock).toHaveBeenCalled()
-      expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(1)
+      expect(getUpdateStatus()).toMatchObject({ state: 'available', version: '1.4.296' })
     })
 
-    // setFeedURL must never be called with stablyai latest or any stablyai url
-    for (const call of autoUpdaterMock.setFeedURL.mock.calls) {
-      const feedArg = call[0] as { url?: string }
-      expect(feedArg?.url).not.toContain('stablyai/orca')
-      expect(feedArg?.url).not.toContain('releases/latest/download')
-    }
+    checkForUpdates()
+    await vi.waitFor(() => expect(getUpdateStatus().state).toBe('not-available'))
+    expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(1)
   })
 })
