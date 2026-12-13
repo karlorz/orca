@@ -1,17 +1,13 @@
 import type React from 'react'
 import { cn } from '@/lib/class-names'
 import { getAgentCatalog, getAgentLabel } from '../../../lib/agent-catalog/agent-catalog'
-import {
-  ClaudeIcon,
-  DroidIcon,
-  GrokIcon,
-  OpenAIIcon
-} from '@/components/status-bar/accounts/provider-icons'
+import { ClaudeIcon, DroidIcon, OpenAIIcon } from '@/components/status-bar/accounts/provider-icons'
 import type { TerminalAgent } from '../../../../../shared/agent-status/identity/terminal-agent'
 import {
   AgentLetterIcon,
   AiderIcon,
   CopilotIcon,
+  GrokIcon,
   KiloIcon,
   OmpIcon,
   OpenCodeIcon,
@@ -44,9 +40,6 @@ export function AgentIcon({
   if (agent === 'droid') {
     return <DroidIcon size={size} className={mutedClass} />
   }
-  if (agent === 'grok') {
-    return <GrokIcon size={size} />
-  }
   if (agent === 'pi') {
     return <PiIcon size={size} className={className} />
   }
@@ -61,6 +54,9 @@ export function AgentIcon({
   }
   if (agent === 'copilot') {
     return <CopilotIcon size={size} className={className} />
+  }
+  if (agent === 'grok') {
+    return <GrokIcon size={size} className={className} />
   }
   if (agent === 'opencode' || agent === 'opencode2') {
     return <OpenCodeIcon size={size} className={className} />
