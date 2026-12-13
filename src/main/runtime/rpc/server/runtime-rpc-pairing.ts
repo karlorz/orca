@@ -3,6 +3,7 @@ import {
   runtimeRelayPairingTestSwitchOn
 } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
 import type { RuntimeDeviceGrant } from '../callers/rpc-method-permission'
+import type { PairingRpcContext } from '../core'
 import type { DeviceRegistry } from './pairing/device-registry'
 import type { BotShareDeviceStore } from './pairing/bot-share-device-store'
 import type { DesktopPairingNotification } from '../../../../shared/remote-runtime/pairing/desktop-pairing-notification'
@@ -46,6 +47,18 @@ import {
 } from '../../../ephemeral-vm/pending-vm-checkouts'
 
 export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
+  protected override ownerRuntimePairingContext(): PairingRpcContext {
+    return {
+      createOffer: (params) => {
+        const offer = this.createPairingOffer({ ...params, scope: 'runtime' })
+        if (!offer.available) {
+          return { available: false, reason: offer.reason, guidance: offer.guidance }
+        }
+        return offer
+      }
+    }
+  }
+
   getDeviceRegistry(): DeviceRegistry | null {
     return this.deviceRegistry
   }

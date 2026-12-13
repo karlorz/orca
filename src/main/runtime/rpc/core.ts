@@ -12,12 +12,6 @@ import type { OrcaRuntimeService } from '../orca-runtime'
 import type { RelayPhoneReader } from '../mobile-desktop-relay/mobile-relay-host-rows-announcer'
 import type { OrchestrationCompatibilityCallerAuthority } from '../orchestration/terminal-authority/orchestration-compatibility-authority'
 import type { StructuredAgentCliSourceEvidence } from '../../native-chat/conversation-adoption/structured-agent-cli-source'
-import type {
-  DeviceCredentialInstalled,
-  PairingGetEndpointsParams,
-  PairingGetEndpointsResult,
-  PairingProvisionRelayParams
-} from '../../../shared/remote-runtime/relay/mobile-relay-credential-contract'
 import type { RuntimeCapability } from '../../../shared/remote-runtime/protocol/protocol-version'
 import type { PairedServerCatalog } from '../../../shared/sidebar-list/catalog/sidebar-project-catalog'
 import type {
@@ -51,14 +45,6 @@ import type {
   PairingCreateOfferResult
 } from '../../../shared/remote-runtime/pairing/pairing-create-offer-contract'
 import type {
-  PairingCreateRuntimeOfferParams,
-  PairingCreateRuntimeOfferResult
-} from '../../../shared/runtime-pairing-offer-contract'
-import type {
-  PairingCreateMobileOfferParams,
-  PairingCreateMobileOfferResult
-} from '../../../shared/mobile-pairing-offer-contract'
-import type {
   PairingListDevicesResult,
   PairingRevokeDeviceResult
 } from '../../../shared/remote-runtime/pairing/pairing-device-admin-contract'
@@ -66,6 +52,16 @@ import type {
   ExchangePairingTicketParams,
   ExchangePairingTicketResult
 } from '../../../shared/remote-runtime/pairing/ticket-exchange-contract'
+import type { MobilePairingOfferRpcContext, PairingRpcContext } from './rpc-envelope-types'
+
+export type {
+  MobilePairingOfferRpcContext,
+  PairingRpcContext,
+  RpcEnvelopeMeta,
+  RpcFailure,
+  RpcResponse,
+  RpcSuccess
+} from './rpc-envelope-types'
 
 // Bind key rotation to the authenticated socket so callers can re-key only themselves.
 export type DeviceSelfRpcContext = {
@@ -82,16 +78,6 @@ export type DeviceSelfRpcContext = {
   clientInstanceId(): string | undefined
 }
 
-export type PairingRpcContext = {
-  getEndpoints?(params: PairingGetEndpointsParams): Promise<PairingGetEndpointsResult>
-  provisionRelay?(params: PairingProvisionRelayParams): Promise<DeviceCredentialInstalled>
-  createOffer?(params: PairingCreateRuntimeOfferParams): PairingCreateRuntimeOfferResult
-}
-
-export type MobilePairingOfferRpcContext = {
-  create(params: PairingCreateMobileOfferParams): Promise<PairingCreateMobileOfferResult>
-}
-
 // Only the host owner's local transport provides pairing administration.
 export type PairingAdminRpcContext = {
   create(
@@ -103,31 +89,6 @@ export type PairingAdminRpcContext = {
   listDevices(): PairingListDevicesResult
   revokeDevice(deviceId: string): PairingRevokeDeviceResult
 }
-
-export type RpcEnvelopeMeta = {
-  runtimeId: string
-}
-
-export type RpcSuccess = {
-  id: string
-  ok: true
-  result: unknown
-  streaming?: true
-  _meta: RpcEnvelopeMeta
-}
-
-export type RpcFailure = {
-  id: string
-  ok: false
-  error: {
-    code: string
-    message: string
-    data?: unknown
-  }
-  _meta: RpcEnvelopeMeta
-}
-
-export type RpcResponse = RpcSuccess | RpcFailure
 
 export type RpcRequest = {
   id: string
