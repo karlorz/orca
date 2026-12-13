@@ -1,6 +1,7 @@
 import type * as I18nModule from '@/i18n/i18n'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { getUsageWindowSections } from '../../../../shared/agent-usage/display/usage-provider-windows'
 import {
   CURSOR_MODELS_BUCKET_NAME,
   CURSOR_OTHER_MODELS_BUCKET_NAME
@@ -81,12 +82,12 @@ describe('Cursor status-bar segment', () => {
 })
 
 describe('getWindowSections for Cursor', () => {
-  it('keeps the plan total beside the pools', async () => {
-    // Cursor’s monthly plan total can be nearer the cap than individual buckets.
-    const { getWindowSections } = await import('./usage/provider-usage-panel')
-    const sections = getWindowSections(cursorLimits())
-    expect(sections.find((section) => section.label === 'Plan')?.window?.usedPercent).toBe(92)
-    expect(sections.map((section) => section.label)).toContain(CURSOR_MODELS_BUCKET_NAME)
+  it('shows the model pools without duplicating the plan total', () => {
+    const sections = getUsageWindowSections(cursorLimits())
+    expect(sections.filter(({ window }) => window !== null)).toMatchObject([
+      { kind: 'bucket', window: { usedPercent: 45 } },
+      { kind: 'bucket', window: { usedPercent: 50 } }
+    ])
   })
 
   it('leaves other providers unchanged when they report no monthly window', async () => {

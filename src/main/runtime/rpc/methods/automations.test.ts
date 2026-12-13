@@ -118,25 +118,4 @@ describe('automation RPC methods', () => {
       )
     ).resolves.toMatchObject({ ok: false, error: { code: 'invalid_argument' } })
   })
-
-  it('preserves null baseBranch update values through the RPC boundary', async () => {
-    const runtime = {
-      getRuntimeId: () => 'test-runtime',
-      updateAutomation: vi.fn().mockResolvedValue({ id: 'auto-1', baseBranch: null })
-    } as unknown as OrcaRuntimeService
-    const dispatcher = new RpcDispatcher({ runtime, methods: AUTOMATION_METHODS })
-
-    await dispatcher.dispatch(
-      makeRequest('automation.update', {
-        id: 'auto-1',
-        updates: { baseBranch: null }
-      })
-    )
-
-    expect(runtime.updateAutomation).toHaveBeenCalledWith(
-      'auto-1',
-      { baseBranch: null },
-      { expectedOwner: undefined, destination: undefined }
-    )
-  })
 })

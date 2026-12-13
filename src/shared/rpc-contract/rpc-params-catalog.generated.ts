@@ -3,6 +3,7 @@
 import type { z } from 'zod'
 import { AntigravityChatAuthConfigSchema } from '../agent-accounts/antigravity/antigravity-chat-auth-config'
 import { HostAccountLaunchEnvParams } from '../agent-launch/startup/host-account-launch-env'
+import { AgentSessionControlTargetParams } from '../agent-session-bound-control'
 import {
   AiVaultSearchRequestSchema,
   AiVaultSearchStatusRequestSchema,
@@ -53,6 +54,7 @@ import {
   DesktopBrowserBridgeResultChunkParams,
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
+import { PairingCreateMobileOfferParamsSchema } from '../mobile-pairing-offer-contract'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
 import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-migration-blob-transfer'
@@ -83,7 +85,6 @@ import {
   PairedDesktopCreateMobileOfferParamsSchema,
   PairedDesktopRevokeMobileParamsSchema
 } from '../remote-runtime/pairing/paired-desktop-mobile-offer-contract'
-import { PairingCreateOfferParamsSchema } from '../remote-runtime/pairing/pairing-create-offer-contract'
 import { PairingRevokeDeviceParamsSchema } from '../remote-runtime/pairing/pairing-device-admin-contract'
 import { PairingGetDirectEndpointsParamsSchema } from '../remote-runtime/pairing/pairing-direct-endpoints-contract'
 import { ExchangePairingTicketParamsSchema } from '../remote-runtime/pairing/ticket-exchange-contract'
@@ -150,6 +151,7 @@ import {
 } from './agent-conversation-params'
 import { AgentLaunch, AgentLaunchReplay } from './agent-launch/agent-launch-params'
 import { AgentLaunchSettingsMutation } from './agent-launch/agent-launch-settings-params'
+import { CreateAgentSessionParams, EnsureAgentSessionParams } from './agent-session-params'
 import {
   AiVaultDeleteSessionParams,
   AiVaultListSessionsParams,
@@ -172,7 +174,7 @@ import {
   AutomationRunNow,
   AutomationRuns,
   AutomationUpdate
-} from './automations/automation-params'
+} from './automation-params'
 import {
   BotAvatarRead,
   BotAvatarUpload,
@@ -1043,6 +1045,43 @@ import {
   SshTargetUpdate
 } from './ssh/ssh-params'
 import {
+  AcknowledgeAttentionParams,
+  AgentsParams,
+  AttachParams,
+  AvailabilityParams,
+  BackgroundCommandParams,
+  CancelParams,
+  CommandsParams,
+  ConversationCommandParams,
+  CreateParams,
+  CreateSupportParams,
+  FindParams,
+  HandoffStatusParams,
+  HistoryParams,
+  HoldParams,
+  ItemParams,
+  ModelCatalogParams,
+  OptionsParams,
+  QueuedMessageActionParams,
+  QueuedMessagesResumeParams,
+  RespondParams,
+  RespondToQuestionParams,
+  RestartLaunchSettledParams,
+  RestartResumableParams,
+  RestartResumeParams,
+  RevealParams,
+  RewindCheckpointParams,
+  RewindParams,
+  SendParams,
+  SetOptionParams,
+  SleepWorkspaceParams,
+  SubscribeParams,
+  SubscribeTurnCompletionsParams,
+  ThreadGoalParams,
+  ToolCallerParams,
+  UnsubscribeParams
+} from './structured-agent-session-params'
+import {
   AttachmentReadParams,
   AttachmentTextReadParams,
   AttachmentUploadAppendParams,
@@ -1057,19 +1096,7 @@ import {
 import { SkipAsyncQuestionsParams } from './structured-agent-session/skip-async-questions-params'
 import { AutoReviewApprovalParams } from './structured-agent-session/structured-agent-session-auto-review-params'
 import { ContinueInterruptedParams } from './structured-agent-session/structured-agent-session-continue-params'
-import {
-  AttachParams,
-  CancelParams,
-  CreateParams,
-  CreateSupportParams,
-  OptionsParams,
-  QueuedMessageActionParams,
-  QueuedMessagesResumeParams,
-  QueuedMessagesSendAllParams,
-  RespondParams,
-  SendParams,
-  SetOptionParams
-} from './structured-agent-session/structured-agent-session-core-params'
+import { QueuedMessagesSendAllParams } from './structured-agent-session/structured-agent-session-core-params'
 import { ContinuationContextParams } from './structured-agent-session/structured-agent-session-identifiers'
 import {
   AgentSessionMcpAppCallToolParams,
@@ -1078,32 +1105,6 @@ import {
   AgentSessionMcpAppReadResourceParams
 } from './structured-agent-session/structured-agent-session-mcp-app-params'
 import { AgentSessionMcpParams } from './structured-agent-session/structured-agent-session-mcp-params'
-import {
-  AcknowledgeAttentionParams,
-  AgentsParams,
-  AvailabilityParams,
-  BackgroundCommandParams,
-  CommandsParams,
-  ConversationCommandParams,
-  FindParams,
-  HandoffStatusParams,
-  HistoryParams,
-  HoldParams,
-  ItemParams,
-  ModelCatalogParams,
-  RestartLaunchSettledParams,
-  RestartResumableParams,
-  RestartResumeParams,
-  RevealParams,
-  RewindCheckpointParams,
-  RewindParams,
-  SleepWorkspaceParams,
-  SubscribeTurnCompletionsParams,
-  ThreadGoalParams,
-  ToolCallerParams,
-  UnsubscribeParams
-} from './structured-agent-session/structured-agent-session-params'
-import { RespondToQuestionParams } from './structured-agent-session/structured-agent-session-question-params'
 import {
   QueuedMessageEditHoldParams,
   QueuedMessageMoveParams,
@@ -1114,16 +1115,18 @@ import {
   EarlierOperationsParams,
   SendRecordedParams
 } from './structured-agent-session/structured-agent-session-send-recorded-params'
-import {
-  LiveTextShownParams,
-  SubscribeParams
-} from './structured-agent-session/structured-agent-session-subscribe-params'
+import { LiveTextShownParams } from './structured-agent-session/structured-agent-session-subscribe-params'
 import { CancelUsageLimitContinueParams } from './structured-agent-session/usage-limit-continue-params'
-import { CreateAgentSessionParams, EnsureAgentSessionParams } from './terminal/agent-session-params'
-import { TerminalInferCodexQuestionSkip } from './terminal/terminal-codex-question-params'
-import { TerminalDaemonRestartSeveredParams } from './terminal/terminal-daemon-params'
+import { TerminalSwitchOrigin } from './terminal-originating-pane-params'
+import { TerminalAnswerQuestion } from './terminal-question-answer-params'
+import { TerminalResolveSession, TerminalSwitchSession } from './terminal-session-navigation-params'
 import {
+  AgentTeamsPrepareLaunch,
+  AgentTeamsTmuxCompat,
   TerminalAgentId,
+  TerminalClose,
+  TerminalCloseAll,
+  TerminalCreateParams,
   TerminalFocus,
   TerminalHandle,
   TerminalInspectProcess,
@@ -1138,27 +1141,23 @@ import {
   TerminalReveal,
   TerminalSend,
   TerminalSetPaneTitle,
+  TerminalSetViewerColors,
+  TerminalSplit,
+  TerminalStopExact,
   TerminalViewClaudeAgent,
   TerminalWait
-} from './terminal/terminal-handle-params'
+} from './terminal-unary-params'
+import { TerminalInferCodexQuestionSkip } from './terminal/terminal-codex-question-params'
+import { TerminalDaemonRestartSeveredParams } from './terminal/terminal-daemon-params'
 import { TerminalLimitUpdateParams } from './terminal/terminal-limit-params'
 import { TerminalAdoptOrphans } from './terminal/terminal-orphan-params'
 import { TerminalQuickCommandsUpdate } from './terminal/terminal-quick-command-params'
-import { TerminalSplit } from './terminal/terminal-split-params'
 import {
   TerminalAckOutput,
   TerminalMultiplex,
   TerminalResizeForClient,
   TerminalSubscribe
 } from './terminal/terminal-stream-params'
-import {
-  AgentTeamsPrepareLaunch,
-  AgentTeamsTmuxCompat,
-  TerminalCloseAll,
-  TerminalCreateParams,
-  TerminalSetViewerColors,
-  TerminalStopExact
-} from './terminal/terminal-unary-params'
 import { TerminalGetAutoRestoreFitParams } from './terminal/terminal-viewport-methods-params'
 import {
   TerminalSetAutoRestoreFit,
@@ -1236,6 +1235,7 @@ import {
   WorktreeTeardownMissingTerminalsParams
 } from './workspaces/worktree-params'
 import { WorktreeAdoptProvisionedRoot } from './workspaces/worktree-provisioned-root-params'
+import { PairingCreateCompatibleOfferParamsSchema } from '../runtime-pairing-offer-contract'
 import { RepoIconDataUrlsParams } from '../sidebar-list/catalog/repo-icon-data-urls-contract'
 import { SidebarInputsReadParams } from '../sidebar-list/feed/sidebar-inputs-feed-contract'
 import {
@@ -1346,6 +1346,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.commands': CommandsParams,
   'agentSession.continuationContext': ContinuationContextParams,
   'agentSession.continueInterrupted': ContinueInterruptedParams,
+  'agentSession.controlTarget': AgentSessionControlTargetParams,
   'agentSession.conversationCommand': ConversationCommandParams,
   'agentSession.conversationOutline': OptionsParams,
   'agentSession.create': CreateParams,
@@ -2288,7 +2289,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'pairedServerAsks.list': PairedServerAskListParams,
   'pairedServerAsks.servers': PairedServerServersParams,
   'pairedServerAsks.setServerAccess': PairedServerSetAccessParams,
-  'pairing.createOffer': PairingCreateOfferParamsSchema,
+  'pairing.createMobileOffer': PairingCreateMobileOfferParamsSchema,
+  'pairing.createOffer': PairingCreateCompatibleOfferParamsSchema,
   'pairing.delegatedMobileDevice.createOffer': DelegatedPhoneServerOfferParamsSchema,
   'pairing.delegatedMobileDevice.sync': DelegatedMobileDeviceSyncParamsSchema,
   'pairing.exchangeTicket': ExchangePairingTicketParamsSchema,
@@ -2479,14 +2481,16 @@ export const RPC_PARAMS_BY_METHOD = {
   'terminal.adoptOrphans': TerminalAdoptOrphans,
   'terminal.agentId': TerminalAgentId,
   'terminal.agentStatus': TerminalHandle,
+  'terminal.answerQuestion': TerminalAnswerQuestion,
   'terminal.clearBuffer': TerminalHandle,
-  'terminal.close': TerminalHandle,
+  'terminal.close': TerminalClose,
   'terminal.closeAll': TerminalCloseAll,
   'terminal.closeTab': TerminalHandle,
   'terminal.create': TerminalCreateParams,
   'terminal.createAgentSession': CreateAgentSessionParams,
   'terminal.ensureAgentSession': EnsureAgentSessionParams,
   'terminal.focus': TerminalFocus,
+  'terminal.gcClose': TerminalClose,
   'terminal.getAutoRestoreFit': TerminalGetAutoRestoreFitParams,
   'terminal.getDisplayMode': TerminalHandle,
   'terminal.inferCodexQuestionSkip': TerminalInferCodexQuestionSkip,
@@ -2504,6 +2508,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'terminal.resolveActive': TerminalResolveActive,
   'terminal.resolveIdentity': TerminalHandle,
   'terminal.resolvePane': TerminalResolvePane,
+  'terminal.resolveSession': TerminalResolveSession,
   'terminal.restoreFit': TerminalHandle,
   'terminal.reveal': TerminalReveal,
   'terminal.send': TerminalSend,
@@ -2518,6 +2523,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'terminal.stopExact': TerminalStopExact,
   'terminal.subscribe': TerminalSubscribe,
   'terminal.subscribeClaudeAgentViews': null,
+  'terminal.switchOrigin': TerminalSwitchOrigin,
+  'terminal.switchSession': TerminalSwitchSession,
   'terminal.unsubscribe': TerminalUnsubscribe,
   'terminal.updateViewport': TerminalUpdateViewport,
   'terminal.viewClaudeAgent': TerminalViewClaudeAgent,
@@ -2606,7 +2613,12 @@ export const RPC_PARAMS_BY_METHOD = {
 export const RPC_METHODS_WITHOUT_SHARED_PARAMS: readonly string[] = [
   'emulator.install',
   'orchestration.send',
-  'orchestration.taskUpdate'
+  'orchestration.taskUpdate',
+  'pet.speak.accepted',
+  'pet.speak.complete',
+  'pet.speak.status',
+  'pet.speak.subscribe',
+  'pet.speak.unsubscribe'
 ]
 
 export type RpcMethodName = keyof typeof RPC_PARAMS_BY_METHOD

@@ -1,5 +1,4 @@
 import type * as I18nModule from '@/i18n/i18n'
-import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type {
@@ -8,8 +7,12 @@ import type {
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { isUsageUrgent, ProviderSegment } from './usage/StatusBarProviderSegment'
 import { UsageOverflowChip } from './usage/usage-overflow-chip'
-import { getTightestUsageSection, getUsageHeadlineSection } from './usage/usage-headline-sections'
-import { UsageRosterPanel, UsageRow } from './usage/UsageRosterPanel'
+import {
+  getTightestUsageSection,
+  getUsageHeadlineSection,
+  sortUsageRosterProviders
+} from './usage/usage-headline-sections'
+import { UsageRow } from './usage/UsageRosterPanel'
 import { pickCollapsedUsageChips } from './composition/status-bar-usage-collapse'
 
 vi.mock('@/i18n/i18n', async (importOriginal) => ({
@@ -23,12 +26,6 @@ vi.mock('@/i18n/i18n', async (importOriginal) => ({
 vi.mock('@/components/agent/icons/AgentIcon', () => ({ AgentIcon: () => null }))
 vi.mock('@/components/status-bar/usage/useResetCountdownClock', () => ({
   useResetCountdownClock: () => 0
-}))
-vi.mock('@/components/ui/dropdown-menu', () => ({
-  DropdownMenuItem: ({ children }: React.PropsWithChildren) => <div>{children}</div>
-}))
-vi.mock('@/components/settings/form-controls/SettingsFormControls', () => ({
-  SettingsSegmentedControl: () => null
 }))
 
 function windowAt(usedPercent: number): RateLimitWindow {
@@ -110,40 +107,22 @@ describe('Cursor compact usage headline', () => {
     }
   )
 
-  it.each(['verbose', 'compact'] as const)(
-    'keeps exhausted providers first in the %s roster',
-    (mode) => {
-      const cursor = cursorPools(7, 100)
-      const codex: ProviderRateLimits = {
-        provider: 'codex',
-        session: windowAt(50),
-        weekly: null,
-        status: 'ok',
-        updatedAt: 0,
-        error: null
-      }
-      const markup = renderToStaticMarkup(
-        <UsageRosterPanel
-          providers={[codex, cursor]}
-          display="used"
-          statusBarUsageMode={mode}
-          onStatusBarUsageModeChange={() => {}}
-          isRefreshing={false}
-          onRefresh={() => {}}
-          onOpenProvider={() => {}}
-          onSignIn={() => {}}
-          canSignIn={() => false}
-          onManageAccounts={() => {}}
-          onUsageDetails={() => {}}
-        />
-      )
-      expect(markup.indexOf('Cursor')).toBeLessThan(markup.indexOf('Codex'))
-      if (mode === 'verbose') {
-        expect(markup).toContain('data-usage-window="Other Models"')
-        expect(markup).toContain('100%')
-      }
+  it('ranks an exhausted Cursor pool ahead of a less used provider', () => {
+    const cursor = cursorPools(7, 100)
+    const codex: ProviderRateLimits = {
+      provider: 'codex',
+      session: windowAt(50),
+      weekly: null,
+      status: 'ok',
+      updatedAt: 0,
+      error: null
     }
-  )
+
+    expect(sortUsageRosterProviders([codex, cursor]).map(({ provider }) => provider)).toEqual([
+      'cursor',
+      'codex'
+    ])
+  })
 
   it('keeps detailed footer pools and falls back for legacy monthly-only usage', () => {
     const detailed = renderToStaticMarkup(
