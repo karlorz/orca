@@ -253,7 +253,7 @@ async function openResolvedMobileFileTap<T extends FileTapSessionTab>(
               nativeChatSession: options.nativeChatContext.sessionId
             }
           : {}),
-        name: displayNameFromPath(resolved.openTarget.absolutePath),
+        name: lastNonEmptyPathSegment(resolved.openTarget.absolutePath),
         ...(target.line !== null ? { line: String(target.line) } : {}),
         ...(target.column !== null ? { column: String(target.column) } : {}),
         ...(resolvedWorktreeName ? { worktreeName: resolvedWorktreeName } : {})
@@ -278,7 +278,7 @@ async function openResolvedMobileFileTap<T extends FileTapSessionTab>(
         worktreeId: resolvedWorktreeId,
         source: 'worktree',
         relativePath: openedPath,
-        name: displayNameFromPath(openedPath),
+        name: lastNonEmptyPathSegment(openedPath),
         ...(target.line !== null ? { line: String(target.line) } : {}),
         ...(target.column !== null ? { column: String(target.column) } : {}),
         ...(resolvedWorktreeName ? { worktreeName: resolvedWorktreeName } : {})
@@ -324,8 +324,4 @@ async function openResolvedMobileFileTap<T extends FileTapSessionTab>(
     return
   }
   scheduleOpenedWorktreeTabActivation(options, openedPath)
-}
-
-function displayNameFromPath(path: string): string | undefined {
-  return lastNonEmptyPathSegment(path)
 }

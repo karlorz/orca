@@ -422,5 +422,4 @@ export type AdmittedMessage = {
   joinsRunningTurn: boolean
 }
 
-export type { StructuredAgentSessionLifetimeContext } from '../termination/structured-agent-session-host-lifetime'
 export type { StructuredAgentSessionAttachContext } from '../acquisition/structured-agent-session-attach-context'

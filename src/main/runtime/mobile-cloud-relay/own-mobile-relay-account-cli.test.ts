@@ -357,12 +357,7 @@ describe('own-mobile-relay-account-cli RED tests', () => {
     }
 
     const fakeStdin = new FakeStdin()
-    let written = ''
-    const fakeStdout = {
-      write: (data: string) => {
-        written += data
-      }
-    }
+    const fakeStdout = { write: () => {} }
 
     const promise = promptSecretFromStreams(
       'Enter password: ',
@@ -482,12 +477,7 @@ describe('own-mobile-relay-account-cli RED tests', () => {
     }
 
     const fakeStdin = new FakeStdin()
-    let written = ''
-    const fakeStdout = {
-      write: (data: string) => {
-        written += data
-      }
-    }
+    const fakeStdout = { write: () => {} }
 
     const promise = promptSecretFromStreams(
       'Enter password: ',

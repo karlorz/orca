@@ -225,19 +225,17 @@ export async function deleteDictationModel(
   )
 }
 
-export function resolveMobileDictationSetupParams(params: {
+type MobileDictationSetupParams = {
   enabled?: boolean
   modelId?: string
   useMacSpeech?: boolean
   dictationMode?: 'toggle' | 'hold'
   dictationHoldToRecord?: boolean
-}): {
-  enabled?: boolean
-  modelId?: string
-  useMacSpeech?: boolean
-  dictationMode?: 'toggle' | 'hold'
-  dictationHoldToRecord?: boolean
-} {
+}
+
+export function resolveMobileDictationSetupParams(
+  params: MobileDictationSetupParams
+): MobileDictationSetupParams {
   // Why: packaged 1.4.200-4 strips useMacSpeech on speech.dictation.setup; modelId still lands.
   if (params.useMacSpeech === true && params.modelId === undefined) {
     return { ...params, modelId: MAC_SYSTEM_SPEECH_MODEL_ID }
@@ -265,13 +263,7 @@ export function assertMacSpeechWriteApplied(
 
 export async function setDictationConfig(
   client: UnvalidatedRpcRequestPort,
-  params: {
-    enabled?: boolean
-    modelId?: string
-    useMacSpeech?: boolean
-    dictationMode?: 'toggle' | 'hold'
-    dictationHoldToRecord?: boolean
-  }
+  params: MobileDictationSetupParams
 ): Promise<MobileSpeechSetup> {
   const setupParams = resolveMobileDictationSetupParams(params)
   const reply = await dictationConfigWrite.request(client, {

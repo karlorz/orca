@@ -1,7 +1,10 @@
 // Use authority-projected owners: stored target fields survive host removal and re-registration.
 
 import type { Automation } from '../../shared/automations/automation-definition'
-import type { AutomationRun } from '../../shared/automations/history/automation-run'
+import type {
+  AutomationPrecheckResult,
+  AutomationRun
+} from '../../shared/automations/history/automation-run'
 import type { AutomationListItem } from '../../shared/automations/ownership/automation-list-scope'
 import type { AutomationOwnerPrecondition } from '../../shared/automations/ownership/automation-owner-precondition'
 import { getAutomationLegacyRepoId } from '../../shared/automations/history/automation-run-identity'
@@ -281,35 +284,29 @@ function formatAutomationRunFollowUp(
 }
 
 export function formatAutomationRun(
-  result: { run: AutomationRun },
+  { run }: { run: AutomationRun },
   target: AutomationRunFollowUpTarget = {}
 ): string {
   return [
-    formatAutomationRunAcknowledgement(result.run),
-    `id: ${result.run.id}`,
-    `automationId: ${result.run.automationId}`,
-    `title: ${result.run.title}`,
-    `status: ${result.run.status}`,
-    ...(result.run.waiting
-      ? [`waiting: ${formatAutomationRunWaitingDetail(result.run.waiting)}`]
-      : []),
-    `trigger: ${result.run.trigger}`,
-    `scheduledFor: ${new Date(result.run.scheduledFor).toISOString()}`,
-    ...(result.run.workspaceId ? [`workspaceId: ${result.run.workspaceId}`] : []),
-    ...(result.run.terminalSessionId ? [`terminalSessionId: ${result.run.terminalSessionId}`] : []),
-    ...(result.run.terminalPaneKey ? [`terminalPaneKey: ${result.run.terminalPaneKey}`] : []),
-    ...(result.run.terminalPtyId ? [`terminalPtyId: ${result.run.terminalPtyId}`] : []),
-    ...(result.run.precheckResult ? [`precheck: ${formatAutomationRunPrecheck(result.run)}`] : []),
-    ...(result.run.error ? [`error: ${result.run.error}`] : []),
-    formatAutomationRunFollowUp(result.run.automationId, target)
+    formatAutomationRunAcknowledgement(run),
+    `id: ${run.id}`,
+    `automationId: ${run.automationId}`,
+    `title: ${run.title}`,
+    `status: ${run.status}`,
+    ...(run.waiting ? [`waiting: ${formatAutomationRunWaitingDetail(run.waiting)}`] : []),
+    `trigger: ${run.trigger}`,
+    `scheduledFor: ${new Date(run.scheduledFor).toISOString()}`,
+    ...(run.workspaceId ? [`workspaceId: ${run.workspaceId}`] : []),
+    ...(run.terminalSessionId ? [`terminalSessionId: ${run.terminalSessionId}`] : []),
+    ...(run.terminalPaneKey ? [`terminalPaneKey: ${run.terminalPaneKey}`] : []),
+    ...(run.terminalPtyId ? [`terminalPtyId: ${run.terminalPtyId}`] : []),
+    ...(run.precheckResult ? [`precheck: ${formatAutomationRunPrecheck(run.precheckResult)}`] : []),
+    ...(run.error ? [`error: ${run.error}`] : []),
+    formatAutomationRunFollowUp(run.automationId, target)
   ].join('\n')
 }
 
-function formatAutomationRunPrecheck(run: AutomationRun): string {
-  const result = run.precheckResult
-  if (!result) {
-    return 'none'
-  }
+function formatAutomationRunPrecheck(result: AutomationPrecheckResult): string {
   const outcome = result.timedOut
     ? 'timed out'
     : result.error
@@ -334,7 +331,7 @@ export function formatAutomationRuns(result: { runs: AutomationRun[] }): string 
   return result.runs
     .map(
       (run) =>
-        `${run.id}  ${run.automationId}  ${run.status}  ${run.trigger}  ${new Date(run.scheduledFor).toISOString()}\n${columnField(run.title)}${run.waiting ? `\n${formatAutomationRunWaiting(run.status, run.waiting)}` : ''}${run.precheckResult ? `\nprecheck: ${formatAutomationRunPrecheck(run)}` : ''}${run.error ? `\nerror: ${run.error}` : ''}`
+        `${run.id}  ${run.automationId}  ${run.status}  ${run.trigger}  ${new Date(run.scheduledFor).toISOString()}\n${columnField(run.title)}${run.waiting ? `\n${formatAutomationRunWaiting(run.status, run.waiting)}` : ''}${run.precheckResult ? `\nprecheck: ${formatAutomationRunPrecheck(run.precheckResult)}` : ''}${run.error ? `\nerror: ${run.error}` : ''}`
     )
     .join('\n\n')
 }
