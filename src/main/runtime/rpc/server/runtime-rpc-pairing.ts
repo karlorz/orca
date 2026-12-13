@@ -51,10 +51,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     return {
       createOffer: (params) => {
         const offer = this.createPairingOffer({ ...params, scope: 'runtime' })
-        if (!offer.available) {
-          return { available: false, reason: offer.reason, guidance: offer.guidance }
-        }
-        return offer
+        return offer.available ? offer : pairingUnavailable(offer.reason, offer.guidance)
       }
     }
   }
