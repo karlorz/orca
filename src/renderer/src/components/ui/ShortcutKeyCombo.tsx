@@ -2,6 +2,24 @@ import React from 'react'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 
+type ShortcutVariant = 'default' | 'button' | 'tooltip' | 'inline'
+type ShortcutVariantStyles = { gap: string; keyCap?: string; separator?: string }
+
+const VARIANT_STYLES: Record<ShortcutVariant, ShortcutVariantStyles> = {
+  default: { gap: 'gap-1' },
+  button: { gap: 'gap-0.5' },
+  tooltip: {
+    gap: 'gap-0.5',
+    keyCap: 'border-background/30 bg-background/10 text-3xs text-background',
+    separator: 'text-3xs text-background/70'
+  },
+  inline: {
+    gap: 'gap-0',
+    keyCap: 'border-0 bg-transparent p-0 text-current',
+    separator: 'mx-0.5 text-2xs text-current'
+  }
+}
+
 function KeyCap({
   label,
   className
@@ -23,6 +41,7 @@ function KeyCap({
 
 type ShortcutKeyComboProps = {
   keys: string[]
+  variant?: ShortcutVariant
   className?: string
   separatorClassName?: string
   // Override cap colors when chips sit on a non-default surface (e.g. a filled primary card).
@@ -38,6 +57,7 @@ type ShortcutKeyComboProps = {
 
 export function ShortcutKeyCombo({
   keys,
+  variant = 'default',
   className,
   separatorClassName,
   keyCapClassName,
@@ -48,10 +68,12 @@ export function ShortcutKeyCombo({
 }: ShortcutKeyComboProps): React.JSX.Element {
   const t = useTranslate()
   const isMac = navigator.userAgent.includes('Mac')
+  const styles = VARIANT_STYLES[variant]
+  const gap = variant === 'inline' && doubleTap ? 'gap-1' : styles.gap
 
   return (
     <span
-      className={cn('inline-flex items-center gap-1', className)}
+      className={cn('inline-flex items-center', gap, className)}
       title={
         doubleTap && keys.length > 0
           ? t('auto.components.ShortcutKeyCombo.07eb4985a1', 'Double-tap {{value0}}', {
@@ -66,13 +88,20 @@ export function ShortcutKeyCombo({
             label={renderKey ? renderKey(key) : key}
             className={cn(
               size === 'compact' && 'min-w-0 px-1 py-0 text-2xs shadow-none',
+              styles.keyCap,
               onFill && 'border-0 bg-current/15 text-current',
               keyCapClassName
             )}
           />
           {/* Mac uses adjacent glyphs; Windows/Linux use +. Double taps use a space. */}
           {!isMac && !doubleTap && index < keys.length - 1 ? (
-            <span className={separatorClassName ?? 'mx-0.5 text-xs text-muted-foreground'}>+</span>
+            <span
+              className={
+                separatorClassName ?? styles.separator ?? 'mx-0.5 text-xs text-muted-foreground'
+              }
+            >
+              +
+            </span>
           ) : null}
         </React.Fragment>
       ))}
