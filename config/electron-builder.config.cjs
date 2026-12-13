@@ -892,6 +892,9 @@ module.exports = {
       productFilename: context.packager.appInfo.productFilename,
       executableName: context.packager.executableName
     })
+    if (context.electronPlatformName === 'darwin') {
+      signForkSelfSignedApp(context.appOutDir, context.packager.appInfo.productFilename)
+    }
   },
   win: {
     executableName: 'Orca',
@@ -1190,6 +1193,24 @@ function stampPackagedCliVersion(resourcesDir, version) {
   }
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'))
   writeFileSync(packageJsonPath, `${JSON.stringify({ ...packageJson, version }, null, 2)}\n`)
+}
+
+function signForkSelfSignedApp(appOutDir, productFilename) {
+  if (!isForkSelfSigned) {
+    return
+  }
+  const identity = process.env.CSC_NAME
+  if (!identity) {
+    throw new Error('Missing CSC_NAME for fork self-signed pack')
+  }
+  const appPath = join(appOutDir, `${productFilename}.app`)
+  if (!existsSync(appPath)) {
+    throw new Error(`Missing packed app at ${appPath}`)
+  }
+  execFileSync('codesign', ['--force', '--deep', '--sign', identity, appPath], {
+    stdio: 'inherit'
+  })
+  execFileSync('codesign', ['--verify', appPath], { stdio: 'inherit' })
 }
 
 function chmodUnixCliLaunchers(resourcesDir, electronPlatformName) {
