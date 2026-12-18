@@ -890,8 +890,9 @@ describe('restored panes and initial activation tabs start in main, never throug
       }
       connectUnbound()
       expect(startPaneCalls()).toHaveLength(1)
-      expect(unboundConnects).toBe(0)
-      expect(mocks.reportedErrors).toHaveLength(1)
+      // Fork sleeping-pane attach: mark settled then connect once; do not loop or show failure.
+      expect(unboundConnects).toBe(1)
+      expect(mocks.reportedErrors).toHaveLength(0)
 
       // Attach-miss sleeping/unstarted loop guard: a noop startPane never re-sends startPane.
       mocks.layoutApplyCalls.length = 0

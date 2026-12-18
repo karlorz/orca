@@ -21,6 +21,29 @@ export function assertPaneBoundAtRegistration(
   console.error(`[layout] ${message}`)
 }
 
+/** Skip when main already holds the pane, unless this PTY just crossed worktrees. */
+export function assertBindFirstAfterMain(
+  ptyId: string,
+  paneKey: string | null,
+  previousWorktreeId: string | undefined,
+  worktreeId: string,
+  gate: {
+    session: unknown
+    hosted: boolean
+    holds: boolean | null | undefined
+    bound: string | null
+  }
+): void {
+  if (!paneKey || !gate.session || gate.hosted) {
+    return
+  }
+  const crossed = previousWorktreeId !== undefined && previousWorktreeId !== worktreeId
+  if (!crossed && gate.holds === true) {
+    return
+  }
+  assertPaneBoundAtRegistration(ptyId, paneKey, crossed ? null : gate.bound)
+}
+
 /** A paired server's workspace: main's index leaves it out, as that server owns its layout. */
 export function isRuntimeHostedWorkspace(hostId: WorkspaceSessionPartitionId | null): boolean {
   return hostId !== null && parseExecutionHostId(hostId)?.kind === 'runtime'

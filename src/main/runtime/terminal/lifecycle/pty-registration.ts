@@ -20,7 +20,7 @@ import type {
 import type { OrchestrationCompatibilityTerminalAuthority } from '../../orchestration/terminal-authority/orchestration-compatibility-authority'
 import type { RuntimeMobileSessionCreateTerminalResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { mainLayoutHoldsPane, mainTerminalRegistered } from '../surface/main-terminal-surfaces'
-import { assertPaneBoundAtRegistration, isRuntimeHostedWorkspace } from './bind-first-registration'
+import { assertBindFirstAfterMain, isRuntimeHostedWorkspace } from './bind-first-registration'
 import { bindAgyTerminalAuthority } from '../../../antigravity/agy-terminal-authority'
 
 export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLaunchNote {
@@ -65,6 +65,7 @@ export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLa
   ): void {
     this.assertPtyDidNotExitBeforeRegistration(ptyId, binding?.incarnationId)
     const existingPty = this.ptysById.get(ptyId)
+    const previousWorktreeId = existingPty?.worktreeId
     // Why: a relay reattach can finish registering after a stop recorded that incarnation's exit.
     if (
       binding?.incarnationId !== undefined &&
@@ -135,23 +136,18 @@ export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLa
     })
     if (paneKey) {
       bindAgyTerminalAuthority(paneKey, ptyId)
-      // withoutPaneClaim strips paneKey from the stored record; keep the claimed pane in the
-      // candidate index so session-owner lookup can still resolve a unique connected PTY.
+      // withoutPaneClaim strips paneKey from the stored record; keep the claimed pane in the candidate index.
       this.terminalIdentity.paneCandidates.setPty({ ...pty, paneKey })
     }
-    // Register with main before bind-first: paneOfPty/findPaneForPty needs the terminal in the
-    // index, and a pane main already holds may receive a second connected PTY.
+    // Register with main before bind-first so paneOfPty/findPaneForPty can resolve the terminal.
     this.workspaceLayoutReads.invalidateRoutes?.([worktreeId])
     mainTerminalRegistered(this, ptyId, worktreeId)
-    // Bind-first applies to main-owned layouts; paired-server workspaces and storeless test runtimes have no local binding to assert (L80).
-    if (
-      paneKey &&
-      this.store?.getWorkspaceSession &&
-      !isRuntimeHostedWorkspace(this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId)) &&
-      mainLayoutHoldsPane(this, paneKey) !== true
-    ) {
-      assertPaneBoundAtRegistration(ptyId, paneKey, this.paneOfPty(pty).paneKey)
-    }
+    assertBindFirstAfterMain(ptyId, paneKey, previousWorktreeId, worktreeId, {
+      session: this.store?.getWorkspaceSession,
+      hosted: isRuntimeHostedWorkspace(this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId)),
+      holds: paneKey ? mainLayoutHoldsPane(this, paneKey) : undefined,
+      bound: this.paneOfPty(pty).paneKey
+    })
     const hostScope = this.getOrchestrationCompatibilityHostScope(pty)
     if (paneKey && binding?.incarnationId && hostScope) {
       this._orchestrationDb?.retainReplacedWorkerTerminalResources({

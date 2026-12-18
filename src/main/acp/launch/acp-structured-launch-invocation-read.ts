@@ -65,7 +65,13 @@ export async function readAcpLaunchInvocation(
       ...(await resolveAcpLaunchCommandAsync(spec, resolved.env, {
         commandSettings,
         homePath: deps.homePath,
-        dataDirectory: deps.dataDirectory
+        dataDirectory: deps.dataDirectory,
+        ...(deps.resolveCommand
+          ? {
+              resolveCommand: (command, options) =>
+                Promise.resolve(deps.resolveCommand!(command, options))
+            }
+          : {})
       })),
       ...(kept ? { kept: 'running' } : {})
     }
