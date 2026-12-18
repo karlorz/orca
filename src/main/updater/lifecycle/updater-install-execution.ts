@@ -236,6 +236,8 @@ export abstract class UpdaterInstallExecution extends UpdaterMacInstallPreflight
       }
       this.sendInstallFailureStatus({
         state: 'error',
+        ...(pendingVersion ? { version: pendingVersion } : {}),
+        retryAction: 'install',
         // A synchronous throw carries the same installer text the 'error' event would have.
         ...(quitAndInstallNativeInvokedBeforeReset
           ? this.getPreCommitInstallFailure(error)
@@ -325,7 +327,13 @@ export abstract class UpdaterInstallExecution extends UpdaterMacInstallPreflight
         message: 'Update install could not start; recovered app state'
       }
     )
-    this.sendInstallFailureStatus({ state: 'error', ...this.getPreCommitInstallFailure(error) })
+    const failedVersion = this.getPendingInstallVersion()
+    this.sendInstallFailureStatus({
+      state: 'error',
+      ...(failedVersion ? { version: failedVersion } : {}),
+      retryAction: 'install',
+      ...this.getPreCommitInstallFailure(error)
+    })
     return true
   }
 }

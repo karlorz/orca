@@ -35,7 +35,9 @@ vi.mock('../serve-update-handoff', () => ({
   getServeUpdateHandoffFailure: () => null
 }))
 vi.mock('./updater-installer-session-release', () => ({
-  releaseSessionsForInstaller: fakes.release
+  releaseSessionsForInstaller: fakes.release,
+  freezeWindowListForInstaller: vi.fn(),
+  resumeWindowListAfterInstallerAbort: vi.fn()
 }))
 vi.mock('./serve-supervisor-install-park', () => ({
   commitServeSupervisorPark: async () => {},
@@ -52,14 +54,23 @@ vi.mock('../linux-package/linux-update-package-type', () => ({
 vi.mock('../linux-package/linux-package-downloaded-status', () => ({
   getRetainedLinuxPackageManualInstallStatus: () => null
 }))
+vi.mock('../mac-install/shipit-leftover-recovery', () => ({
+  prepareThisProcessShipItStaging: vi.fn(async () => null)
+}))
 vi.mock('../mac-install/updater-mac-install', () => ({
   markMacQuitAndInstallInFlight: vi.fn(),
   isMacInstallerReady: () => true,
   setMacInstallPreflightInProgress: vi.fn(),
   resetMacInstallState: vi.fn(),
   isMacInstallRequested: () => false,
+  isWaitingForMacInstallerReadiness: () => false,
   deferMacQuitUntilInstallerReady: () => false,
   beginMacUpdateDownload: vi.fn()
+}))
+vi.mock('./electron-updater-proxy-session', () => ({
+  prepareElectronUpdaterProxySession: vi.fn(),
+  applyProxyToElectronUpdaterSession: vi.fn(async () => {}),
+  handleElectronUpdaterProxyLogin: vi.fn()
 }))
 vi.mock('../../updater-prerelease-feed', async (original) => ({
   ...(await original<object>()),

@@ -40,18 +40,19 @@ export abstract class UpdaterDownloadInstall extends UpdaterInstallAdmission {
     if (this.isInstallAlreadyAdmitted()) {
       return { accepted: true, deferred: true }
     }
-    // A background check can turn a downloaded offer back into `available` or clear it entirely.
-    if (trigger === 'manual' && !this.isManualInstallOfferReady()) {
-      return { accepted: false, reason: 'version-mismatch' }
-    }
 
     const version = this.getPendingInstallVersion()
     if (this.holdUpdateForTeamPolicy(version)) {
       this.sendToMainWindow('updater:quitAndInstallAborted')
       return { accepted: false, reason: 'team-policy' }
     }
+    // Unsupervised serve must refuse before the downloaded-offer gate.
     if (this.deferHeadlessServeInstall('install', version)) {
       return { accepted: false, reason: 'unsupported-install' }
+    }
+    // A background check can turn a downloaded offer back into `available` or clear it entirely.
+    if (trigger === 'manual' && !this.isManualInstallOfferReady()) {
+      return { accepted: false, reason: 'version-mismatch' }
     }
     // A queued check must not repoint the feed while native staging or installation is pending.
     this.finishActiveUpdateCheckAttempt()

@@ -43,7 +43,7 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
         reason: 'unpackaged-build'
       }
     }
-    if (!this.autoUpdaterInitialized) {
+    if (!this.autoUpdaterInitialized && !this.homeAppImageUpdater) {
       return {
         installMode: this.updateInstallMode,
         automatic: false,
@@ -57,7 +57,10 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
       // inactive: its checks resolve with no result, which clients would read as "up to date".
       (process.platform === 'linux' &&
         linuxPackageType === 'non-root' &&
-        !hasAppImagePathEnvironment())
+        !hasAppImagePathEnvironment()) ||
+      // Managed-home AppImage installs keep the pin-preserving home updater; serve must not
+      // advertise automatic native remote updates for that path.
+      (this.homeInstallManaged && this.updateInstallMode !== 'interactive')
     ) {
       return {
         installMode: this.updateInstallMode,
