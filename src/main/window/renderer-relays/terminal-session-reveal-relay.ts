@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { app, ipcMain } from 'electron'
+import { app, ipcMain, type BrowserWindow } from 'electron'
 import type { RuntimeNotifier } from '../../runtime/client/events/runtime-notifier-contract'
 import type { TerminalTabCreateReply } from '../../../shared/workspace-layout/terminal-surfaces/terminal-reveal-identity'
 import type { PtyRendererDelivery } from '../../ipc/pty/session'
@@ -9,6 +9,12 @@ import {
   resolveRevealTargetWindow,
   type ResolveRevealTargetWindowArgs
 } from '../workspace-window-owner'
+
+function revealableBrowserWindow(window: PtyRendererDelivery): BrowserWindow | null {
+  return typeof (window as BrowserWindow).restore === 'function'
+    ? (window as unknown as BrowserWindow)
+    : null
+}
 
 type RevealSessionOpts = Parameters<NonNullable<RuntimeNotifier['revealTerminalSession']>>[1]
 type RevealSessionResult = {
@@ -81,7 +87,10 @@ export function revealTerminalSessionInHoldingWindow(args: {
         if (process.platform === 'darwin' && !isBackgroundLaunch()) {
           app.focus({ steal: true })
         }
-        safelyRevealWindow(targetWindow)
+        const revealable = revealableBrowserWindow(targetWindow)
+        if (revealable) {
+          safelyRevealWindow(revealable)
+        }
       }
       resolve({
         tabId: reply.tabId!,

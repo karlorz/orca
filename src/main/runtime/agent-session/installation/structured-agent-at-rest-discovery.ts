@@ -82,7 +82,7 @@ export function acpAtRestCommandCatalog(
   spec: AcpLaunchSpec,
   context: StructuredAgentAdapterContext
 ): { atRestCommands: AcpAtRestCommandCatalog } | Record<never, never> {
-  if (!acpListsCommandsAtRest(spec.modelDiscovery)) {
+  if (!acpListsCommandsAtRest(spec)) {
     return {}
   }
   const { deps } = context

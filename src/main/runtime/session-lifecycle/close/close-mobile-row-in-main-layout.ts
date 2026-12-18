@@ -47,7 +47,33 @@ export abstract class OrcaRuntimeWithCloseMobileRowInMainLayout extends OrcaRunt
     }
     const close = await closeInMainLayout(
       {
-        panesOfTab: (id) => surfaces.panesOfTab(id),
+        panesOfTab: (id) => {
+          const fromIndex = surfaces.panesOfTab(id)
+          const seen = new Set(fromIndex.map((pane) => pane.leafId))
+          const fromGraph: { leafId: string; ptyId: string | null }[] = []
+          for (const leaf of this.leaves.values()) {
+            if (leaf.tabId === id && !seen.has(leaf.leafId)) {
+              seen.add(leaf.leafId)
+              fromGraph.push({ leafId: leaf.leafId, ptyId: leaf.ptyId ?? null })
+            }
+          }
+          const snapshotRows = (
+            this.mobileSessionTabsByWorktree.get(worktreeId)?.tabs ?? []
+          ).filter(
+            (candidate): candidate is RuntimeMobileSessionTerminalTab =>
+              candidate.type === 'terminal' && candidate.parentTabId === id
+          )
+          for (const snapshotRow of snapshotRows) {
+            if (!seen.has(snapshotRow.leafId)) {
+              seen.add(snapshotRow.leafId)
+              fromGraph.push({
+                leafId: snapshotRow.leafId,
+                ptyId: snapshotRow.ptyId ?? null
+              })
+            }
+          }
+          return fromGraph.length === 0 ? fromIndex : [...fromIndex, ...fromGraph]
+        },
         applyLayoutCommand: (command) => this.applyLayoutCommand(command),
         stop: (ptyIds, addressed) => this.stopExplicitlyClosedTabPtys(ptyIds, addressed),
         remoteSessionIdOf: (id) =>

@@ -37,6 +37,8 @@ import { UsageBar, UsageValue } from './usage-meter'
 import { formatBlockedUsageReason } from './usage-blocked-reason'
 import { getBlockedUsageWindows } from '../../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
 
+export { formatResetCreditExpiry, getWindowSections, ProviderIcon }
+
 // Tooltips invert the theme; use background text tokens for legible primary and secondary content.
 
 function ProviderRateLimitWindowSection({

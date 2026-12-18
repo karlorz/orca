@@ -121,7 +121,7 @@ describe('a run answered together with another message', () => {
       } satisfies BotRunDeliveryDependencies,
       {
         automation: { id: 'a1', name: 'test', dtstart: 1, bot: undefined },
-        run: { id: 'r1', trigger: 'manual' },
+        run: { id: 'r1', trigger: 'manual', createdAt: 0 },
         bot: makeTestBot(),
         target: { runsIn: 'new', resultsTo: 'none' },
         sessionId: 'session-1',

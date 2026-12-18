@@ -56,7 +56,9 @@ import type {
   StructuredAgentSessionOptionProjection
 } from '../options/structured-agent-session-option-models'
 
-export type { AgentSessionAcquisition } from './structured-agent-session-adapter-acquisition'
+import type { AgentSessionAcquisition } from './structured-agent-session-adapter-acquisition'
+
+export type { AgentSessionAcquisition }
 
 /** The host creates the command’s running turn; the child translator ends it and writes its result. */
 export type StructuredAgentSessionCommandRun = {

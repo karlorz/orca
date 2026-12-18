@@ -111,7 +111,7 @@ export function orcadLaunchCommand(
   assertPosixHost(host)
   const authSock = orcadLaunchSshAuthSockParts(options.preparedSshAuthSock)
   // Relative artifact paths + single shell variables ($orcad_sd/$orcad_ud) keep long paths O(1) inside WSL command budgets.
-  const dir = '"$orcad_sd"'
+  const dir = quotePosixShell(spec.remoteInstallDir.replace(/\/+$/, '') || '/')
   const readiness = quotePosixShell(ORCAD_READINESS_FILENAME)
   const log = quotePosixShell(ORCAD_LOG_FILENAME)
   const pidFile = '"$orcad_pid"'
@@ -127,7 +127,7 @@ export function orcadLaunchCommand(
   const recordSession = detach === 'nohup' && recordsOrcadLaunchSshSession(host)
   const launchEnv = [
     `ORCA_VERSION=${quotePosixShell(spec.fullVersion)}`,
-    'ORCA_USER_DATA="$orcad_ud"',
+    `ORCA_USER_DATA=${quotePosixShell(spec.userDataDir)}`,
     ...orcadManagedLaunchEnv(spec).map(([name, value]) => `${name}=${quotePosixShell(value)}`)
   ]
   const selectRt = selectOrcadSlotRuntimeCommand(host, spec.remoteInstallDir, spec.nodePath, {

@@ -30,6 +30,7 @@ import { AcpStructuredChildren } from './children/acp-structured-child-lifecycle
 import { AcpConversationCopies } from '../conversation-copy/acp-conversation-copies'
 import { AcpTextTasks } from '../text-task/acp-text-task'
 import { supportsAcpStructuredLocation } from './acp-structured-location-support'
+import { readAcpControlBinding } from './acp-control-binding'
 import { acpAcquireFailure } from './start/acp-startup-outcome'
 import { openAcpStart } from './start/acp-structured-start-open'
 import { orchestrationMailNotice } from '../../../shared/agent-session/journal/agent-session-message-source'
@@ -103,6 +104,11 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
 
   retireStartup: NonNullable<SessionAdapter['retireStartup']> = (sessionId, generation) =>
     this.children.endings.retire(sessionId, generation)
+
+  controlBinding = (sessionId: string) =>
+    ((s) => (childState.isAcpReadySession(s) ? readAcpControlBinding(s) : null))(
+      this.children.sessions.get(sessionId)
+    )
 
   async dispatch(input: Parameters<SessionAdapter['dispatch']>[0]): Promise<DispatchOutcome> {
     const lost = this.children.sessions.get(input.sessionId)

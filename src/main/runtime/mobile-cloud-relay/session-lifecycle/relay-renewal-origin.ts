@@ -1,5 +1,6 @@
 import { isBackgroundRefreshSuspended } from '../../../power/system-power-lifecycle'
 import { mainSessionFetch } from '../../../network/main-session-fetch'
+import type { OrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import { OrcaCloudRequestError } from '../../../orca-profiles/cloud-auth/profile-cloud-client'
 import {
   exchangeRelayAuthorization,
@@ -14,6 +15,20 @@ import type { RelaySessionBrokerOptions } from './relay-session-broker-contract'
 // Session refresh never moves: the refresh token and its answers stay on the configured auth base.
 export function relayTokenEndpointAt(authOrigin: string): string {
   return new URL('/v1/desktop/auth/relay-token', `${authOrigin}/`).toString()
+}
+
+// The auth config with the two endpoints relay token renewal uses moved to a director-provided
+// authOrigin (AssignmentResponse.authOrigin, the front door the assignment routes through). Every
+// other endpoint stays on the configured auth base.
+export function relayAuthConfigAt(
+  config: OrcaCloudAuthConfig,
+  authOrigin: string
+): OrcaCloudAuthConfig {
+  return {
+    ...config,
+    refreshEndpoint: new URL('/v1/desktop/auth/refresh', `${authOrigin}/`).toString(),
+    relayTokenEndpoint: new URL('/v1/desktop/auth/relay-token', `${authOrigin}/`).toString()
+  }
 }
 
 // The relay-token request got no usable answer from its origin: no response at all, or a 5xx.

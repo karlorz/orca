@@ -48,10 +48,23 @@ function useExternalStoreForView<T>(
   )
 }
 
+function snapshotFromView<T>(view: AppStateView, selector: (state: AppState) => T): T {
+  if (typeof view.getState === 'function') {
+    return selector(view.getState())
+  }
+  // Tests may mock useAppStore as a selector hook without StoreApi.getState.
+  return (view as unknown as (sel: (state: AppState) => T) => T)(selector)
+}
+
+export function readAppStateFromView(view: AppStateView): AppState {
+  return snapshotFromView(view, (state) => state)
+}
+
 export function useAppStateValue<T>(selector: (state: AppState) => T): T {
   const view = useAppStateView()
-  const getSnapshot = useCallback(() => selector(view.getState()), [view, selector])
-  return useExternalStoreForView(view, view.subscribe, getSnapshot, getSnapshot)
+  const subscribe = typeof view.subscribe === 'function' ? view.subscribe : subscribeNothing
+  const getSnapshot = useCallback(() => snapshotFromView(view, selector), [view, selector])
+  return useExternalStoreForView(view, subscribe, getSnapshot, getSnapshot)
 }
 
 export function useAppStateViewActive(): boolean {

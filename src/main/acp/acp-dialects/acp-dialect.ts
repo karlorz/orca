@@ -430,6 +430,8 @@ export type AcpDialect = AcpHiddenCommands & {
   signInAccount?: AgentSessionAccountKind
   /** A session row's own description when the row is one of the agent's skills; null for a command. */
   skillDescription?(command: AvailableCommand): string | null
+  /** The skill file a row selects, when the agent names it; two skills may share a name. */
+  skillPath?(command: AvailableCommand): string | null
   /** Which session rows are the agent's own built-ins, given this process's initialize response. */
   builtinCommands?(
     initialized: InitializeResponse

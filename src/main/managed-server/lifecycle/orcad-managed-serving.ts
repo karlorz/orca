@@ -14,6 +14,8 @@ import {
   wakeManagedOrcadUnlessCrashLooping
 } from './orcad-managed-crash-loop'
 import { getManagedOrcadStartListener } from './orcad-managed-start-listener'
+
+export type { ManagedOrcadStartListener } from './orcad-managed-start-listener'
 import { onForgetManagedOrcadAutomaticFailures } from './orcad-managed-loaded-state'
 
 export type OrcadManagedServing =

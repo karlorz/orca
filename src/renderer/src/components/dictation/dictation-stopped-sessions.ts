@@ -53,6 +53,7 @@ export type DictationStoppedSessions = {
   cancel: (sessionId: string) => Promise<void>
   /** True only when the session's stopped event arrives before the timeout. */
   finish: (sessionId: string) => Promise<boolean>
+  wait: (sessionId: string) => Promise<boolean>
 }
 
 export function createDictationStoppedSessions(): DictationStoppedSessions {
@@ -77,6 +78,7 @@ export function createDictationStoppedSessions(): DictationStoppedSessions {
         return false
       }
       return wait(sessionId)
-    }
+    },
+    wait
   }
 }

@@ -3,7 +3,11 @@ import type { ExecutionHostId } from '../../../shared/execution-host/execution-h
 import type { AppStoreActions } from './actions'
 import { useAppStore } from './index'
 import { subscribeRecordEntry } from './keyed-subscriptions/record-entry-subscriptions'
-import { useAppStateView, type AppStateView } from './retained-views/app-state-view'
+import {
+  readAppStateFromView,
+  useAppStateView,
+  type AppStateView
+} from './retained-views/app-state-view'
 import type { AppState } from './types'
 
 export type AppStoreKey = Exclude<keyof AppState, keyof AppStoreActions>
@@ -27,16 +31,21 @@ type RecordField = {
 const noopUnsubscribe = (): void => {}
 const subscribeToNothing = (): (() => void) => noopUnsubscribe
 const initialState = (view: AppStateView): AppState =>
-  typeof view.getInitialState === 'function' ? view.getInitialState() : view.getState()
+  typeof view.getInitialState === 'function' ? view.getInitialState() : readAppStateFromView(view)
 const isLive = (view: AppStateView): boolean => view === useAppStore
 
 export const subscribeAppStoreKeys = (
   keys: readonly AppStoreKey[],
   listener: () => void
-): (() => void) =>
-  typeof useAppStore.subscribeKeys === 'function'
-    ? useAppStore.subscribeKeys(keys, listener)
-    : useAppStore.subscribe(listener)
+): (() => void) => {
+  if (typeof useAppStore.subscribeKeys === 'function') {
+    return useAppStore.subscribeKeys(keys, listener)
+  }
+  if (typeof useAppStore.subscribe === 'function') {
+    return useAppStore.subscribe(listener)
+  }
+  return noopUnsubscribe
+}
 
 export function useAppStoreKey<K extends AppStoreKey>(key: K): AppState[K]
 export function useAppStoreKey<K extends AppStoreKey, R>(
@@ -74,7 +83,7 @@ function useKey<K extends AppStoreKey, R>(
     (listener: () => void) => subscribeAppStoreKeys([key], listener),
     [key]
   )
-  const read = useCallback(() => selector(view.getState()[key]), [view, key, selector])
+  const read = useCallback(() => selector(readAppStateFromView(view)[key]), [view, key, selector])
   const initial = useCallback(() => selector(initialState(view)[key]), [view, key, selector])
   return useSyncExternalStore(
     !paused && isLive(view) ? subscribe : subscribeToNothing,
@@ -131,7 +140,7 @@ function useFields<K extends AppStoreKey, R>(
     (listener: () => void) => subscribeAppStoreKeys(keys, listener),
     [keys]
   )
-  const read = useCallback(() => selector(pick(view.getState())), [view, pick, selector])
+  const read = useCallback(() => selector(pick(readAppStateFromView(view))), [view, pick, selector])
   const initial = useCallback(() => selector(pick(initialState(view))), [view, pick, selector])
   return useSyncExternalStore(
     !paused && isLive(view) ? subscribe : subscribeToNothing,
@@ -152,10 +161,15 @@ function readEntry<K extends RecordField>(
   return record && id !== null && Object.hasOwn(record, id) ? record[id] : undefined
 }
 
-const subscribeEntry = (field: RecordField, id: string, listener: () => void): (() => void) =>
-  typeof useAppStore.subscribeKeys === 'function'
-    ? subscribeRecordEntry(useAppStore, field, id, listener)
-    : useAppStore.subscribe(listener)
+const subscribeEntry = (field: RecordField, id: string, listener: () => void): (() => void) => {
+  if (typeof useAppStore.subscribeKeys === 'function') {
+    return subscribeRecordEntry(useAppStore, field, id, listener)
+  }
+  if (typeof useAppStore.subscribe === 'function') {
+    return useAppStore.subscribe(listener)
+  }
+  return noopUnsubscribe
+}
 
 /** A null id pauses the subscription. Missing entries, including deletions, read as undefined. */
 export function useAppStoreEntry<K extends RecordField>(field: K, id: EntryId<K> | null): Entry<K>
@@ -176,7 +190,7 @@ export function useAppStoreEntry<K extends RecordField, R>(
   )
   const select = selector ?? identity
   const read = useCallback(
-    () => select(readEntry(view.getState(), field, id)),
+    () => select(readEntry(readAppStateFromView(view), field, id)),
     [view, field, id, select]
   )
   const initial = useCallback(

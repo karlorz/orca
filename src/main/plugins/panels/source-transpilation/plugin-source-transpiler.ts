@@ -1,4 +1,4 @@
-import { parse } from 'es-module-lexer'
+import { parse } from 'es-module-lexer/js'
 import { transformPluginSourceWithMappings } from '../../source-loading/plugin-source-sucrase-transform'
 import type { PluginSourceTranspiled } from './plugin-source-transpile-protocol'
 

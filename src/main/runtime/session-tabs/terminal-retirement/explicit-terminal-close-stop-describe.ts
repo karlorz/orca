@@ -51,7 +51,7 @@ export function describeExplicitTerminalClose(
   tabId: string,
   ptyId: string | null,
   stop: ExplicitCloseStop,
-  getPtyLivenessVerdict: (ptyId: string) => PtyLivenessVerdict | undefined
+  getPtyLivenessVerdict: (ptyId: string) => PtyLivenessVerdict | null | undefined
 ): RuntimeTerminalClose {
   const close: RuntimeTerminalClose = { handle, tabId, ptyKilled: stop.stopped }
   if (stop.stopped || !ptyId) {
