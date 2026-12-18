@@ -24,11 +24,11 @@ import {
 export { hasValidMobileTerminalTabIdentity, mobileTerminalTabPaneKey }
 import { createHookRowsForPaneReader } from './runtime-mobile-hook-rows-reader'
 import {
-  demoteRuntimeMobileAgentStatus,
   renewRuntimeMobileAgentStatusFromPtyTitle,
   resolveMainLayoutStatusPty,
   selectRuntimeHookAgentRowForPane
 } from './runtime-mobile-agent-status-projection'
+import { projectMobileTabAgentStatus } from './runtime-mobile-agent-status-evidence'
 import { finalizeRuntimeMobileSessionTabsResult } from './runtime-mobile-session-result-finalization'
 import { withStructuredChatStatus } from './runtime-mobile-structured-tab-status'
 import type { RuntimeMobileSessionProjectionHost } from './runtime-mobile-session-projection-contract'
@@ -36,8 +36,7 @@ import {
   getLatestAgentCandidateTitle,
   getLatestPtyTitle,
   getLeafDisplayRecord,
-  getPtyDisplayRecord,
-  terminalTitleBlocksExplicitAgentStatus
+  getPtyDisplayRecord
 } from '../../workspaces/process-listing/runtime-worktree-status-projection'
 import { projectRuntimeMobileSessionTitle } from './runtime-mobile-session-title-projection'
 import { createRuntimeMobileTerminalSurfaceTitles } from './runtime-mobile-terminal-surface-title'
@@ -215,29 +214,6 @@ export function projectRuntimeMobileSessionTabs(
           statusPty,
           { preserveQuestionUnderShellTitle: true }
         )
-    // Live prompt/tool status must survive non-agent titles or interactivePrompt disappears.
-    const hasLiveAgentSignal =
-      normalizedTabAgentStatus?.interactivePrompt != null ||
-      normalizedTabAgentStatus?.toolName != null
-    // A title renew already dated against the hook (e.g. ConPTY's spawn-time shell title) cannot re-demote it (#32467).
-    const hookOutlivedAdjudicatedTitle =
-      normalizedTabAgentStatus?.state !== 'done' &&
-      statusPty?.lastOscTitleEpochMs != null &&
-      liveTitleEvidence === (statusPty.lastOscTitle?.trim() || null)
-    // Only shell/management proves release; neutral Terminal/editor/cwd titles cannot justify done that fights clients' live status.
-    const keepFullAgentStatus =
-      normalizedTabAgentStatus &&
-      (hookOutlivedAdjudicatedTitle ||
-        !terminalTitleBlocksExplicitAgentStatus(liveTitleEvidence) ||
-        hasLiveAgentSignal)
-    const agentStatus = keepFullAgentStatus
-      ? { agentStatus: normalizedTabAgentStatus }
-      : // Idle titles drop stale working spinners but retain transcript identity for native chat.
-        normalizedTabAgentStatus?.agentType != null
-        ? {
-            agentStatus: demoteRuntimeMobileAgentStatus(normalizedTabAgentStatus, statusPty)
-          }
-        : null
     const terminalPty = readyTerminalPty(
       host,
       snapshot.worktree,
@@ -247,17 +223,20 @@ export function projectRuntimeMobileSessionTabs(
       livePty
     )
     const terminalHandle = terminalPty ? host.issuePtyHandle(terminalPty) : null
-    const projectedAgentStatus =
-      agentStatus ??
-      resolvedHostProjection ??
-      host.buildPtyStatus(
-        // Main layout supplies the live pane leaf whose terminal owns status unless an authoritative title clear superseded it.
-        resolveMainLayoutStatusPty(displayLeaf, liveLeafPty, mobileStatusPty),
-        tab,
-        terminalHandle,
-        retainedAgentStatus,
-        getHookRowsForPane
-      )
+    const projectedAgentStatus = projectMobileTabAgentStatus({
+      extraTabsStatus: normalizedTabAgentStatus,
+      resolvedHostProjection,
+      build: () =>
+        host.buildPtyStatus(
+          resolveMainLayoutStatusPty(displayLeaf, liveLeafPty, mobileStatusPty),
+          tab,
+          terminalHandle,
+          retainedAgentStatus,
+          getHookRowsForPane
+        ),
+      liveTitleEvidence,
+      pty: statusPty
+    })
     const { projectedTurnCompletedAt, ...clientAgentStatus } = frameAgentStatus(
       projectedAgentStatus.agentStatus,
       snapshot.worktree,

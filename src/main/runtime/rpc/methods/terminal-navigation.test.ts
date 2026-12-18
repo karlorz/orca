@@ -37,9 +37,14 @@ function sessionRequest(method: string, params: unknown): RpcRequest {
   return { id: 'session-1', authToken: 'token', method, params }
 }
 
+function passthroughLayoutWrite() {
+  return async (request: () => Promise<object>) => ({ ...(await request()), frameSeq: 0 })
+}
+
 function sessionRuntime() {
   return {
     getRuntimeId: () => 'runtime-1',
+    answerLayoutWrite: passthroughLayoutWrite(),
     getSessionTerminalOwner: vi.fn(() => sessionOwner),
     revealSessionTerminal: vi.fn().mockResolvedValue({
       identity: {
@@ -68,6 +73,7 @@ describe('terminal focus navigation authority', () => {
   it('denies implicit paired focus while preserving local and explicit host focus', async () => {
     const runtime = {
       getRuntimeId: () => 'runtime-1',
+      answerLayoutWrite: passthroughLayoutWrite(),
       focusTerminal: vi.fn().mockResolvedValue({
         handle: 'term-1',
         tabId: 'tab-1',
@@ -124,6 +130,7 @@ describe('terminal focus navigation authority', () => {
   it('rejects client fanout targets that terminal focus cannot honor', async () => {
     const runtime = {
       getRuntimeId: () => 'runtime-1',
+      answerLayoutWrite: passthroughLayoutWrite(),
       focusTerminal: vi.fn()
     } as unknown as OrcaRuntimeService
     const dispatcher = new RpcDispatcher({ runtime, methods: TERMINAL_METHODS })

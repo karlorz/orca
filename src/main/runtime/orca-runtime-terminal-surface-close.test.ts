@@ -330,7 +330,10 @@ describe('mobile close of one pane in a split tab', () => {
       })
     ).resolves.toMatchObject({ closed: true })
 
-    expect(harness.kill).toHaveBeenCalledWith(PTY_ID)
+    expect(harness.kill).toHaveBeenCalledWith(
+      PTY_ID,
+      expect.objectContaining({ expectedIncarnationId: INCARNATION_ID })
+    )
     expect(harness.getSession().terminalLayoutsByTabId[TAB_ID]).toMatchObject({
       root: { type: 'leaf', leafId: SIBLING_LEAF_ID }
     })

@@ -234,8 +234,7 @@ describe('RelayOriginPool reconnect spreading', () => {
     [1006, 2_997],
     [4408, 2_997],
     [4409, 2_997],
-    [4503, 9_990],
-    [4401, 1_998]
+    [4503, 9_990]
   ])('waits a jittered spread before re-asking the director after close %i', async (code, ms) => {
     const { director, assigns } = countingDirector()
     const pool = await openPool(director)
@@ -248,6 +247,20 @@ describe('RelayOriginPool reconnect spreading', () => {
     expect(assigns()).toBe(0)
     await vi.advanceTimersByTimeAsync(1)
     expect(assigns()).toBe(1)
+    pool.closeNow()
+  })
+
+  it('escalates close 4401 to the owner without a director retry', async () => {
+    const { director, assigns } = countingDirector()
+    const onBadOuterCredential = vi.fn()
+    const pool = await openPool(director, { onBadOuterCredential })
+    origins.created[0].drop(4401)
+
+    expect(onBadOuterCredential).toHaveBeenCalledOnce()
+    expect(waitMs(pool)).toBeNull()
+    expect(pool.isRecovering()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(assigns()).toBe(0)
     pool.closeNow()
   })
 
@@ -404,23 +417,18 @@ describe('RelayOriginPool reconnect spreading', () => {
     pool.closeNow()
   })
 
-  it('refreshes the relay token after a 4401 and backs off while the refresh fails', async () => {
+  it('does not refresh-and-retry after a 4401; the owner remints the parent session', async () => {
     const { director, assigns } = countingDirector()
     const renewAuthorization = vi.fn(async () => false)
-    const pool = await openPool(director, { renewAuthorization })
+    const onBadOuterCredential = vi.fn()
+    const pool = await openPool(director, { renewAuthorization, onBadOuterCredential })
     origins.created[0].drop(4401)
-    await runAttempt(pool)
 
-    expect(renewAuthorization).toHaveBeenCalledTimes(1)
+    expect(onBadOuterCredential).toHaveBeenCalledOnce()
+    expect(renewAuthorization).not.toHaveBeenCalled()
     expect(assigns()).toBe(0)
-    expect(pool.isRecovering()).toBe(true)
-    expect(pool.recoveryRetryAt).not.toBeNull()
-
-    renewAuthorization.mockResolvedValue(true)
-    await runAttempt(pool)
-    expect(renewAuthorization).toHaveBeenCalledTimes(2)
-    expect(assigns()).toBe(1)
-    expect(pool.hasLiveControl()).toBe(true)
+    expect(pool.isRecovering()).toBe(false)
+    expect(pool.recoveryRetryAt).toBeNull()
     pool.closeNow()
   })
 
@@ -464,16 +472,17 @@ describe('RelayOriginPool reconnect spreading', () => {
     pool.closeNow()
   })
 
-  it('skips the forced renewal when the renewal timer already delivered a new token', async () => {
+  it('does not director-retry a 4401 after a token push; the owner remints', async () => {
     const { director, assigns } = countingDirector()
     const renewAuthorization = vi.fn(async () => true)
-    const pool = await openPool(director, { renewAuthorization })
+    const onBadOuterCredential = vi.fn()
+    const pool = await openPool(director, { renewAuthorization, onBadOuterCredential })
     origins.created[0].drop(4401)
     pool.refreshAuthorization('relay-jwt-2')
-    await runAttempt(pool)
 
+    expect(onBadOuterCredential).toHaveBeenCalledOnce()
     expect(renewAuthorization).not.toHaveBeenCalled()
-    expect(assigns()).toBe(1)
+    expect(assigns()).toBe(0)
     pool.closeNow()
   })
 

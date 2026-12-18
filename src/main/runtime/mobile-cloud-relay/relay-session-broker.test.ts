@@ -502,13 +502,18 @@ describe('RelaySessionBroker lifecycle ownership', () => {
 
       fakes.controls[0]!.options.onDrain(drain)
       await vi.advanceTimersByTimeAsync(0)
+      // Drain first wait is U(0, DRAIN_SPREAD_MS=10000); random=0.5 → 5000ms.
+      expect(fakes.assign).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(4999)
+      expect(fakes.assign).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
       expect(fakes.assign).toHaveBeenCalledTimes(2)
-      fakes.controls[0]!.options.onDrain(drain)
-      await vi.advanceTimersByTimeAsync(499)
+      // Failed assign backs off at ladder 2s * random=0.5 → 1000ms (no second drain).
+      await vi.advanceTimersByTimeAsync(999)
       expect(fakes.assign).toHaveBeenCalledTimes(2)
       await vi.advanceTimersByTimeAsync(1)
       expect(fakes.assign).toHaveBeenCalledTimes(3)
-      await vi.advanceTimersByTimeAsync(999)
+      await vi.advanceTimersByTimeAsync(1999)
       expect(fakes.assign).toHaveBeenCalledTimes(3)
       await vi.advanceTimersByTimeAsync(1)
       expect(fakes.assign).toHaveBeenCalledTimes(4)
@@ -553,6 +558,8 @@ describe('RelaySessionBroker lifecycle ownership', () => {
         recovery: 'resolve-director'
       })
       await vi.advanceTimersByTimeAsync(0)
+      expect(fakes.assign).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(5000)
       expect(fakes.assign).toHaveBeenCalledTimes(2)
 
       // The 4401 arrives while that retry is still pending: the dead token
@@ -608,7 +615,7 @@ describe('RelaySessionBroker lifecycle ownership', () => {
         graceMs: 0,
         recovery: 'resolve-director'
       })
-      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(5000)
       await vi.advanceTimersByTimeAsync(5 * 60_000)
       expect(fakes.assign).toHaveBeenCalledTimes(3)
 
@@ -659,7 +666,10 @@ describe('RelaySessionBroker lifecycle ownership', () => {
         graceMs: 5_000,
         recovery: 'resolve-director'
       })
-      await vi.advanceTimersByTimeAsync(29_999)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(fakes.assign).toHaveBeenCalledTimes(2)
+      // First drain retry failed with Retry-After 30s plus drain-spread jitter (5000 at random=0.5).
+      await vi.advanceTimersByTimeAsync(34_999)
       expect(fakes.assign).toHaveBeenCalledTimes(2)
       await vi.advanceTimersByTimeAsync(1)
       expect(fakes.assign).toHaveBeenCalledTimes(3)
@@ -693,7 +703,13 @@ describe('RelaySessionBroker lifecycle ownership', () => {
         graceMs: 5_000,
         recovery: 'resolve-director'
       })
-      await vi.advanceTimersByTimeAsync(499)
+      await vi.advanceTimersByTimeAsync(4999)
+      expect(broker.endpoint?.cellUrl).toBe('https://relay-c1.example.test')
+      await vi.advanceTimersByTimeAsync(1)
+      // 5000ms is the failed director retry; ladder backoff 1000ms then c2.
+      expect(broker.endpoint?.cellUrl).toBe('https://relay-c1.example.test')
+      expect(fakes.assign).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(999)
       expect(broker.endpoint?.cellUrl).toBe('https://relay-c1.example.test')
       await vi.advanceTimersByTimeAsync(1)
       expect(broker.endpoint?.cellUrl).toBe('https://relay-c2.example.test')

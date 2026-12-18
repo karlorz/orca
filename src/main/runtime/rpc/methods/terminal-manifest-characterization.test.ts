@@ -97,6 +97,10 @@ describe('terminal RPC manifest characterization', () => {
       hostPlatform: 'linux'
     }
     const runtime = {
+      answerLayoutWrite: async (request: () => Promise<object>) => ({
+        ...(await request()),
+        frameSeq: 0
+      }),
       resolveTerminalPane: vi.fn(() => pane),
       recoverTerminalPane: vi.fn(async () => recovered),
       showTerminal: vi.fn(async () => shown),
@@ -115,7 +119,8 @@ describe('terminal RPC manifest characterization', () => {
       terminal: shown
     })
     await expect(invoke('terminal.split', { terminal: 'term' }, runtime)).resolves.toEqual({
-      split
+      split,
+      frameSeq: 0
     })
   })
 
@@ -127,6 +132,10 @@ describe('terminal RPC manifest characterization', () => {
     }
     const createTerminal = vi.fn(async () => created)
     const runtime = {
+      answerLayoutWrite: async (request: () => Promise<object>) => ({
+        ...(await request()),
+        frameSeq: 0
+      }),
       dedupeTerminalCreate: vi.fn(
         async (
           _owner: string,
@@ -147,7 +156,7 @@ describe('terminal RPC manifest characterization', () => {
         { worktree: selector, clientMutationId: 'mutation', command: 'provider resume-token' },
         runtime
       )
-    ).resolves.toEqual({ terminal: created })
+    ).resolves.toEqual({ terminal: created, frameSeq: 0 })
     expect(createTerminal).toHaveBeenCalledWith(
       selector,
       expect.objectContaining({

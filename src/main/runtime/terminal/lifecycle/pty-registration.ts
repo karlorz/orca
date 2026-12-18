@@ -19,7 +19,7 @@ import type {
 } from '../records/runtime-terminal-state-records'
 import type { OrchestrationCompatibilityTerminalAuthority } from '../../orchestration/terminal-authority/orchestration-compatibility-authority'
 import type { RuntimeMobileSessionCreateTerminalResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { mainTerminalRegistered } from '../surface/main-terminal-surfaces'
+import { mainLayoutHoldsPane, mainTerminalRegistered } from '../surface/main-terminal-surfaces'
 import { assertPaneBoundAtRegistration, isRuntimeHostedWorkspace } from './bind-first-registration'
 import { bindAgyTerminalAuthority } from '../../../antigravity/agy-terminal-authority'
 
@@ -135,12 +135,20 @@ export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLa
     })
     if (paneKey) {
       bindAgyTerminalAuthority(paneKey, ptyId)
+      // withoutPaneClaim strips paneKey from the stored record; keep the claimed pane in the
+      // candidate index so session-owner lookup can still resolve a unique connected PTY.
+      this.terminalIdentity.paneCandidates.setPty({ ...pty, paneKey })
     }
+    // Register with main before bind-first: paneOfPty/findPaneForPty needs the terminal in the
+    // index, and a pane main already holds may receive a second connected PTY.
+    this.workspaceLayoutReads.invalidateRoutes?.([worktreeId])
+    mainTerminalRegistered(this, ptyId, worktreeId)
     // Bind-first applies to main-owned layouts; paired-server workspaces and storeless test runtimes have no local binding to assert (L80).
     if (
       paneKey &&
       this.store?.getWorkspaceSession &&
-      !isRuntimeHostedWorkspace(this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId))
+      !isRuntimeHostedWorkspace(this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId)) &&
+      mainLayoutHoldsPane(this, paneKey) !== true
     ) {
       assertPaneBoundAtRegistration(ptyId, paneKey, this.paneOfPty(pty).paneKey)
     }
@@ -211,11 +219,6 @@ export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLa
         currentFence.pendingRegistration = false
       }
     }
-    // A pane main binds lists its terminal now, in the same push as the flip below.
-
-    this.workspaceLayoutReads.invalidateRoutes?.([worktreeId])
-    mainTerminalRegistered(this, ptyId, worktreeId)
-
     // Why: a listed surface's pending-handle → ready flip must not wait on a later renderer graph change.
     this.touchMobileSessionSnapshotsForPty(ptyId)
     // Renderer spawn proves the pending mobile tab is live; publish without waiting for its graph (#7587).

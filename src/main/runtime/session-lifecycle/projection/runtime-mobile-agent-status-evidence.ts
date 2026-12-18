@@ -88,6 +88,44 @@ export function ptyStatusEvidenceAt(
   return Math.max(titleEvidenceAt, pty.lastAgentStatusStartedAtEpochMs ?? 0)
 }
 
+type StatusBag = { agentStatus?: AgentStatusEntry }
+
+export function projectMobileTabAgentStatus(input: {
+  extraTabsStatus: AgentStatusEntry | null
+  resolvedHostProjection: StatusBag | null
+  build: () => StatusBag | Record<string, never>
+  liveTitleEvidence: string | null
+  pty: RuntimePtyWorktreeRecord | null
+}): StatusBag | Record<string, never> {
+  const status = input.extraTabsStatus
+  const liveSignal = status?.interactivePrompt != null || status?.toolName != null
+  const keepFull = Boolean(
+    status &&
+    ((status.state !== 'done' &&
+      input.pty?.lastOscTitleEpochMs != null &&
+      input.liveTitleEvidence === (input.pty.lastOscTitle?.trim() || null)) ||
+      !terminalTitleBlocksExplicitAgentStatus(input.liveTitleEvidence) ||
+      liveSignal)
+  )
+  const extra: StatusBag | null = !status
+    ? null
+    : keepFull
+      ? { agentStatus: status }
+      : status.agentType != null
+        ? { agentStatus: demoteRuntimeMobileAgentStatus(status, input.pty) }
+        : null
+  const built = extra ?? input.resolvedHostProjection ?? input.build()
+  if (
+    extra == null &&
+    built.agentStatus &&
+    terminalTitleBlocksExplicitAgentStatus(input.liveTitleEvidence) &&
+    !liveSignal
+  ) {
+    return { agentStatus: demoteRuntimeMobileAgentStatus(built.agentStatus, input.pty) }
+  }
+  return built
+}
+
 export function demoteRuntimeMobileAgentStatus(
   status: AgentStatusEntry,
   pty: RuntimePtyWorktreeRecord | null

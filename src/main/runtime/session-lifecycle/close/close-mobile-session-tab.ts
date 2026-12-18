@@ -5,6 +5,7 @@ import type { RuntimeMobileSessionTerminalTab } from '../../../../shared/remote-
 import {
   adjudicateAbsentMobileSessionTabClose,
   resolveMobileSessionLifecycleCloseContext,
+  mobileSessionLifecycleCloseHostFromRuntime,
   type MobileSessionLifecycleCloseHost
 } from './mobile-session-lifecycle-close-adjudication'
 import {
@@ -16,9 +17,8 @@ import {
 } from './mobile-session-tab-close-outcome'
 import type { RuntimeEdgeCommandSurface } from '../../construction/runtime-edge-command-controller'
 import { getRuntimeDesktopSurface } from '../../construction/runtime-desktop-surface'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
-import { closeMobileStructuredSessionPresentation } from '../../session-tabs/chat/structured-session-tab-presentation'
 import type { OrcaRuntimeWithCloseStructuredAgentSessionTab as ChatPresentation } from '../../session-tabs/chat/structured-session-tab-close'
+import { commitMobileAgentSessionClose } from './close-chat-row-in-main-layout'
 
 export abstract class OrcaRuntimeWithCloseMobileSessionTab extends OrcaRuntimeWithCloseMobileRowInMainLayout {
   abstract retireStructuredAgentSessionTabFromSnapshot(
@@ -278,16 +278,7 @@ export abstract class OrcaRuntimeWithCloseMobileSessionTab extends OrcaRuntimeWi
         return refusedMobileSessionTabClose('retirement-owner')
       }
     } else if (tab.type === 'agent-session') {
-      const committed = await closeMobileStructuredSessionPresentation({
-        tab,
-        worktreeId,
-        reason: options.reason,
-        local: () => this.workspaceSessions.tryGetHostId(worktreeId) === LOCAL_EXECUTION_HOST_ID,
-        rows: () => this.mobileSessionTabsByWorktree.get(worktreeId)?.tabs,
-        notifier: this.windowNotifierFor(worktreeId),
-        runtime: this
-      })
-      if (!committed) {
+      if (!(await commitMobileAgentSessionClose(this, { tab, worktreeId, ...options }))) {
         return delegatedMobileSessionTabClose()
       }
     } else if (!windowOwns(worktreeId) || !this.notifier?.closeSessionTab) {
@@ -301,12 +292,6 @@ export abstract class OrcaRuntimeWithCloseMobileSessionTab extends OrcaRuntimeWi
   }
 
   protected getMobileSessionLifecycleCloseHost(): MobileSessionLifecycleCloseHost {
-    return {
-      tabs: this.tabs,
-      leaves: this.leaves,
-      ptysById: this.ptysById,
-      findPtyForMobileTerminalTab: this.findPtyForMobileTerminalTab.bind(this),
-      republishSnapshot: (worktreeId) => this.republishMobileSessionTabsSnapshot(worktreeId)
-    }
+    return mobileSessionLifecycleCloseHostFromRuntime(this)
   }
 }

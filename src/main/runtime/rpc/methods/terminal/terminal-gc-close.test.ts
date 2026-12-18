@@ -14,6 +14,7 @@ import { TerminalHandle } from '../../../../../shared/rpc-contract/terminal/term
 import { OrcaRuntimeWithCloseTerminal } from '../../../session-tabs/explicit-terminal-close'
 import { TERMINAL_LIFECYCLE_METHODS } from './terminal-lifecycle-methods'
 import type { TerminalGcCloseRuntime } from './terminal-gc-close'
+import { capturePtyIncarnationIds, finishGuardedPtyStop } from './terminal-gc-close-stop-fence'
 
 const NOW_MS = Date.parse('2026-10-15T08:00:00Z')
 const IDLE_OUTPUT_AT = NOW_MS - 3 * 60 * 60 * 1000
@@ -68,6 +69,10 @@ function hostRuntime(state: {
   } = {
     closed,
     getRuntimeId: () => 'runtime-test',
+    answerLayoutWrite: async (request: () => Promise<object>) => ({
+      ...(await request()),
+      frameSeq: 0
+    }),
     async listTerminals() {
       return listed(
         summary({ incarnationId: state.incarnationId, lastOutputAt: state.lastOutputAt })
@@ -176,8 +181,71 @@ function realCloseHost(state: {
     killed,
     ptysById,
     getRuntimeId: () => 'runtime-test',
+    stopRequestedPtyIds: new Set<string>(),
+    answerLayoutWrite: async (request: () => Promise<object>) => ({
+      ...(await request()),
+      frameSeq: 0
+    }),
     terminalIdentity: { tabs: new Map([['tab-1', {}]]) },
-    closeMainOwnedTerminal: async () => null,
+    closeMainOwnedTerminal: async (handle, _wholeTab, options) => {
+      const captured = capturePtyIncarnationIds(ptysById, ['pty-1'])
+      try {
+        await Promise.resolve(state.onTabClose?.())
+      } catch (error) {
+        await finishGuardedPtyStop(
+          {
+            ptysById,
+            stopExplicitlyClosedTabPtys: async () => {
+              await (
+                runtime as unknown as {
+                  ptyController: {
+                    stopAndWait: (
+                      ptyId: string,
+                      opts?: { expectedIncarnationId?: string }
+                    ) => Promise<unknown>
+                  }
+                }
+              ).ptyController.stopAndWait('pty-1', {
+                expectedIncarnationId: options?.expectedIncarnationId
+              })
+              return { stopped: true }
+            }
+          },
+          handle,
+          ['pty-1'],
+          'pty-1',
+          captured,
+          options
+        )
+        throw error
+      }
+      const stop = await finishGuardedPtyStop(
+        {
+          ptysById,
+          stopExplicitlyClosedTabPtys: async () => {
+            await (
+              runtime as unknown as {
+                ptyController: {
+                  stopAndWait: (
+                    ptyId: string,
+                    opts?: { expectedIncarnationId?: string }
+                  ) => Promise<unknown>
+                }
+              }
+            ).ptyController.stopAndWait('pty-1', {
+              expectedIncarnationId: options?.expectedIncarnationId
+            })
+            return { stopped: true }
+          }
+        },
+        handle,
+        ['pty-1'],
+        'pty-1',
+        captured,
+        options
+      )
+      return { handle, tabId: 'tab-1', ptyKilled: stop.stopped }
+    },
     paneOfPty: (pty: { tabId: string; paneKey?: string }) => pty,
     notifier: {
       closeTerminalTab: async () => {
@@ -337,7 +405,10 @@ describe('terminal.close GC idle fence', () => {
         expectedIncarnationId: 'inc-old',
         gcIdleTermMin: 60
       })
-    ).resolves.toEqual({ close: { handle: 'term_idle', tabId: 'tab-1', ptyKilled: true } })
+    ).resolves.toEqual({
+      close: { handle: 'term_idle', tabId: 'tab-1', ptyKilled: true },
+      frameSeq: 0
+    })
     expect(host.closed).toEqual([{ handle: 'term_idle', expectedIncarnationId: 'inc-old' }])
   })
 

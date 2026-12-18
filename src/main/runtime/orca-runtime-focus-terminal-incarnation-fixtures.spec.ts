@@ -92,6 +92,12 @@ export type FocusPathInternals = {
   issueHandle: (leaf: LeafRecord) => string
   resolveHandleForTab: (tabId: string) => string | null
   getSessionTerminalOwner: (paneKey: string) => OwnerRecord | null
+  terminalIdentity: {
+    clearLeaves: () => void
+    paneCandidates: {
+      setPty: (record: { ptyId: string; paneKey?: string | null }) => void
+    }
+  }
 }
 
 export function focusPathInternals(runtime: OrcaRuntimeService): FocusPathInternals {
@@ -129,7 +135,6 @@ export function makeOwnerRuntime(): {
   const runtime = new OrcaRuntimeService(runtimeStore)
   installLiveSurface()
   runtime.attachWindow(1)
-  runtime.syncWindowGraph(1, { tabs: [], leaves: [] })
 
   const focusTerminal = vi.fn(() => true)
   const revealTerminalSession = vi.fn().mockResolvedValue({
@@ -147,6 +152,26 @@ export function makeOwnerRuntime(): {
     tabId: TAB_ID,
     leafId: HEADLESS_LEAF_ID,
     incarnationId: INCARNATION_ID
+  })
+  runtime.syncWindowGraph(1, {
+    tabs: [
+      {
+        tabId: TAB_ID,
+        worktreeId: WORKTREE_ID,
+        title: 'Host Terminal',
+        activeLeafId: HEADLESS_LEAF_ID,
+        layout: { type: 'leaf', leafId: HEADLESS_LEAF_ID } satisfies TerminalPaneLayoutNode
+      }
+    ],
+    leaves: [
+      {
+        tabId: TAB_ID,
+        worktreeId: WORKTREE_ID,
+        leafId: HEADLESS_LEAF_ID,
+        paneRuntimeId: 1,
+        ptyId: PTY_ID
+      }
+    ]
   })
   runtime.registerPty(PTY_ID, WORKTREE_ID, null, {
     tabId: TAB_ID,
@@ -192,12 +217,6 @@ export function makeRetainedHandleRuntime(): {
     leafId: RENDERER_LEAF_ID,
     incarnationId: RENDERER_INCARNATION_ID
   })
-  runtime.registerPty(RENDERER_PTY_ID, WORKTREE_ID, null, {
-    tabId: RENDERER_TAB_ID,
-    leafId: RENDERER_LEAF_ID,
-    incarnationId: RENDERER_INCARNATION_ID,
-    agentLaunchAuthority: { launchToken: LAUNCH_TOKEN, launchAgent: 'grok' }
-  })
   runtime.syncWindowGraph(1, {
     tabs: [
       {
@@ -217,6 +236,12 @@ export function makeRetainedHandleRuntime(): {
         ptyId: RENDERER_PTY_ID
       }
     ]
+  })
+  runtime.registerPty(RENDERER_PTY_ID, WORKTREE_ID, null, {
+    tabId: RENDERER_TAB_ID,
+    leafId: RENDERER_LEAF_ID,
+    incarnationId: RENDERER_INCARNATION_ID,
+    agentLaunchAuthority: { launchToken: LAUNCH_TOKEN, launchAgent: 'grok' }
   })
 
   const writes: string[] = []
@@ -283,7 +308,7 @@ export function makeRetainedHandleRuntime(): {
     tabId: RENDERER_TAB_ID,
     leafId: RENDERER_LEAF_ID,
     ptyId: RENDERER_PTY_ID,
-    ptyGeneration: 0
+    ptyGeneration: leaf.ptyGeneration
   })
   focusPathInternals(runtime).handleByLeafKey.set(
     `${RENDERER_TAB_ID}:${RENDERER_LEAF_ID}`,
@@ -335,12 +360,6 @@ export function makeAdoptedOwnerRuntime(options: { split?: boolean } = {}): {
     leafId: ADOPTED_LEAF_ID,
     incarnationId: INCARNATION_ID
   })
-  runtime.registerPty(PTY_ID, WORKTREE_ID, null, {
-    tabId: ADOPTED_TAB_ID,
-    leafId: ADOPTED_LEAF_ID,
-    incarnationId: INCARNATION_ID,
-    agentLaunchAuthority: { launchToken: LAUNCH_TOKEN, launchAgent: 'grok' }
-  })
   runtime.syncWindowGraph(1, {
     tabs: [
       {
@@ -371,6 +390,12 @@ export function makeAdoptedOwnerRuntime(options: { split?: boolean } = {}): {
           ]
         : [])
     ]
+  })
+  runtime.registerPty(PTY_ID, WORKTREE_ID, null, {
+    tabId: ADOPTED_TAB_ID,
+    leafId: ADOPTED_LEAF_ID,
+    incarnationId: INCARNATION_ID,
+    agentLaunchAuthority: { launchToken: LAUNCH_TOKEN, launchAgent: 'grok' }
   })
 
   const writes: string[] = []
