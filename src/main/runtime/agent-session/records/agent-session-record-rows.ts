@@ -4,14 +4,11 @@ import { agentSessionLeaseMayBeHeld } from '../../../../shared/agent-session/lif
 // Unreadable records remain present and immutable; every mutation of their ids is refused.
 
 import {
-  AGENT_SESSION_RECORD_SCHEMA_VERSION,
-  isPersistedAgentSessionRecord,
   isPersistedAgentSessionObservationRecord,
   type AgentSessionLease
 } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { decodePersistedAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/records/agent-session-record-stored-form'
 import type Database from '../../../sqlite/sync-database'
-import type { SqliteRow } from '../../../sqlite/sqlite-statement'
 import type {
   AgentSessionStoreState,
   LoadedAgentSessionStoreState
@@ -30,6 +27,7 @@ import {
   readAgentSessionBackgroundMeta,
   writeAgentSessionBackgroundMeta
 } from './agent-session-background-meta'
+import { parseJson, text, unreadableRecordReason } from './agent-session-record-row-parse'
 
 /** Never-recorded differs from recorded-empty; legacy fallback cannot infer this from row count (#17439). */
 export const AGENT_SESSION_TABS_RECORDED = 'session_tabs_recorded'
@@ -51,35 +49,6 @@ export function withoutRetiredLeaseLatches(lease: AgentSessionLease): AgentSessi
     ...current
   }: AgentSessionLease & RetiredAgentSessionLeaseFields = lease
   return current
-}
-
-function text(row: SqliteRow, column: string): string | null {
-  const value = row[column]
-  return typeof value === 'string' ? value : null
-}
-
-function parseJson(json: string | null): { ok: true; value: unknown } | { ok: false } {
-  if (json === null) {
-    return { ok: false }
-  }
-  try {
-    return { ok: true, value: JSON.parse(json) }
-  } catch {
-    return { ok: false }
-  }
-}
-
-function unreadableRecordReason(value: unknown): string {
-  if (isPersistedAgentSessionRecord(value)) {
-    return 'record_key_session_id_mismatch'
-  }
-  const schemaVersion =
-    typeof value === 'object' && value !== null && 'schemaVersion' in value
-      ? value.schemaVersion
-      : undefined
-  return schemaVersion === AGENT_SESSION_RECORD_SCHEMA_VERSION
-    ? 'current_shape_invalid'
-    : 'unsupported_schema'
 }
 
 export function loadAgentSessionStoreRecordRow(

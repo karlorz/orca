@@ -1,21 +1,20 @@
-import { selectWslHostsServing } from '../../../../runtime/hosts/wsl/use-wsl-hosts-enabled'
 import { useCallback, useMemo, useState } from 'react'
-import { persistedUIValuesEqual } from '../../../../../../shared/collections/persisted-ui-equality'
 import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store/index'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { selectSidebarLineageParentIdentities } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
-import type { AppState } from '@/store/types'
-import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
 import {
   getLocalExecutionHostLabel,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { getHostDisplayLabelOverrides } from '../../../../../../shared/execution-host/host-setting-overrides'
 import { planSidebarRows } from '../../../../../../shared/sidebar-list/sidebar-row-plan'
-import { indexHiddenProjects } from '../../../../../../shared/project/catalog/hidden-projects'
+import {
+  indexHiddenProjects,
+  NO_HIDDEN_PROJECTS
+} from '../../../../../../shared/project/catalog/hidden-projects'
 import { createHostScopedRepoOf } from '../../../../../../shared/sidebar-list/feed/sidebar-feed-index'
 import { createSidebarPRGroupReader } from '../grouping/pr-group-key'
 import { useEffectiveCollapsedGroups } from './use-collapsed-groups'
@@ -34,77 +33,21 @@ import {
   orderHostSectionOptions
 } from '../../../../../../shared/sidebar-list/hosts/host-section-order'
 import type { ExecutionHostRegistryEntry } from '../../../../../../shared/execution-host/execution-host-registry-entry'
-import {
-  type SidebarHostOption,
-  buildSidebarHostOptions,
-  sidebarHostSemantics,
-  createSidebarHostLabelsSelector
-} from '../controls/sidebar-host-options'
+import { createSidebarHostLabelsSelector } from '../controls/sidebar-host-options'
+import { createSidebarHostOptionsSelector } from './use-section-rows-host-options'
 import {
   selectPendingWorktreeCreationKeys,
   toPendingCreationRefs
 } from './pending-worktree-creation-keys'
-import { selectEphemeralVmHostLifecycles } from '@/store/slices/ephemeral-vm/ephemeral-vm-lifecycle'
-
 const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 const EMPTY_WORKSPACE_STATUSES: SectionRowsArgs['workspaceStatuses'] = []
 
-function createSidebarHostOptionsSelector() {
-  let prev: Parameters<typeof buildSidebarHostOptions>[0] | undefined
-  let result: SidebarHostOption[] = []
-  return (
-    state: AppState,
-    statuses: RuntimeStatuses,
-    repos: readonly Repo[],
-    settings: AppState['settings'],
-    hostLabelOverrides: Parameters<typeof buildSidebarHostOptions>[0]['hostLabelOverrides']
-  ): SidebarHostOption[] => {
-    const wslHostsEnabled = selectWslHostsServing(state)
-    const wslHostServerFilesMissing = state.wslHostServerFiles === 'missing'
-    const ephemeralVmHosts = selectEphemeralVmHostLifecycles(state)
-    if (
-      prev &&
-      prev.repos === repos &&
-      prev.sshTargetLabels === state.sshTargetLabels &&
-      prev.sshConnectionStates === state.sshConnectionStates &&
-      prev.settings === settings &&
-      prev.runtimeStatusByEnvironmentId === statuses &&
-      prev.runtimeEnvironments === state.runtimeEnvironments &&
-      prev.hostLabelOverrides === hostLabelOverrides &&
-      prev.wslHostStatuses === state.wslHostStatuses &&
-      prev.wslHostsEnabled === wslHostsEnabled &&
-      prev.wslHostServerFilesMissing === wslHostServerFilesMissing &&
-      prev.ephemeralVmHosts === ephemeralVmHosts
-    ) {
-      return result
-    }
-    prev = {
-      repos,
-      sshTargetLabels: state.sshTargetLabels,
-      sshConnectionStates: state.sshConnectionStates,
-      settings,
-      runtimeEnvironments: state.runtimeEnvironments,
-      runtimeStatusByEnvironmentId: statuses,
-      hostLabelOverrides,
-      wslHostStatuses: state.wslHostStatuses,
-      wslHostsEnabled,
-      wslHostServerFilesMissing,
-      ephemeralVmHosts
-    }
-    const next = buildSidebarHostOptions(prev)
-    if (!persistedUIValuesEqual(result.map(sidebarHostSemantics), next.map(sidebarHostSemantics))) {
-      result = next
-    }
-    return result
-  }
-}
-
 export function useSidebarSectionRows(args: SectionRowsArgs) {
   const { repos, worktrees, repoMap, defaultHostId } = args
-  const runtimeEnvironments = useAppStore((state) => state.runtimeEnvironments)
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const runtimeStatusByEnvironmentId = useAppStoreWithHostStatuses((_state, statuses) => statuses)
   const lineageParentIdentities = useAppStoreWithHostStatuses(selectSidebarLineageParentIdentities)
-  const workspaceHostOrder = useAppStore((s) => s.workspaceHostOrder)
+  const workspaceHostOrder = useAppStoreKey('workspaceHostOrder')
   const { setWorkspaceHostOrder } = getAppStoreState()
 
   // Why: manual header order is bound to state.repos; Recent/Smart derive order from the sorted worktree stream.
@@ -120,7 +63,8 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
   })
 
   // Why: subscribe on a flat key array (useShallow) so progress ticks don't rebuild the whole row model.
-  const pendingCreationKeys = useAppStore(
+  const pendingCreationKeys = useAppStoreFields(
+    ['pendingWorktreeCreations'],
     useShallow((s) => selectPendingWorktreeCreationKeys(s.pendingWorktreeCreations))
   )
   const pendingCreations = useMemo(
@@ -177,7 +121,9 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
         defaultHostId,
         pinnedDisplayPolicy: args.pinnedDisplayPolicy,
         filterRepoIds: args.filterRepoIds,
-        hiddenProjects: indexHiddenProjects(repos, defaultHostId)
+        hiddenProjects: args.ignoreHiddenProjects
+          ? NO_HIDDEN_PROJECTS
+          : indexHiddenProjects(repos, defaultHostId)
       }),
     [
       args.groupBy,
@@ -205,7 +151,8 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       pendingCreations,
       hostLabelById,
       args.pinnedDisplayPolicy,
-      args.filterRepoIds
+      args.filterRepoIds,
+      args.ignoreHiddenProjects
     ]
   )
   const effectiveCollapsedGroups = useEffectiveCollapsedGroups({

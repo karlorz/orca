@@ -14,22 +14,11 @@ import { DEFAULT_TERMINAL_THEME } from '../terminal-webview-html/theme'
 import { DESKTOP_TERMINAL_SCROLLBACK_ROWS_DEFAULT } from '../../../../src/shared/terminal/replay/terminal-scrollback-policy'
 import { TERMINAL_DEFAULT_WORD_SEPARATOR } from '../../../../src/shared/terminal/input/terminal-word-separator'
 import {
-  createEngineTerminal,
-  createEngineUnicode11Addon,
-  createEngineWebglAddon,
-  installWindowErrorReporter,
-  installWindowHostTransport,
-  paintWindowDocumentBackground,
   createCancellablePostToReactNativeWebView,
-  postToReactNativeWebView,
-  windowCapturedEngineErrors,
-  windowHasEngine,
-  windowStart,
-  observeWindowViewport,
-  windowViewportRect,
   type TerminalDocumentHost,
   type TerminalDocumentHostSeams
 } from './document-host-seams'
+import { createTerminalDocumentHostSeams } from './document-scope-host-seams'
 
 // Keep cross-module mutable state per document; module-private state stays local to its factory-emitted module.
 
@@ -119,7 +108,7 @@ export type TerminalDocumentState = {
   scrollIndicator: HTMLElement | null
   scrollThumb: HTMLElement | null
   terminalDataRepliesEnabled: boolean
-  linesEverWritten: number
+  rewrappingRows: boolean
   nonFatalErrorNotifies: number
   uninstallErrorReporter: (() => void) | null
   uninstallHostTransport: (() => void) | null
@@ -250,7 +239,7 @@ function createTerminalDocumentState(): TerminalDocumentState {
     scrollIndicator: null,
     scrollThumb: null,
     terminalDataRepliesEnabled: false,
-    linesEverWritten: 0,
+    rewrappingRows: false,
     nonFatalErrorNotifies: 0,
     uninstallErrorReporter: null,
     uninstallHostTransport: null,
@@ -291,25 +280,6 @@ function createTerminalDocumentState(): TerminalDocumentState {
       swipe: 'terminal',
       keepTouchId: null
     }
-  }
-}
-
-function createTerminalDocumentHostSeams(): TerminalDocumentHostSeams {
-  return {
-    postToHost: postToReactNativeWebView,
-    createTerminal: createEngineTerminal,
-    createUnicode11Addon: createEngineUnicode11Addon,
-    createWebglAddon: createEngineWebglAddon,
-    installErrorReporter: installWindowErrorReporter,
-    capturedEngineErrors: windowCapturedEngineErrors,
-    paintDocumentBackground: paintWindowDocumentBackground,
-    installHostTransport: installWindowHostTransport,
-    hasEngine: windowHasEngine,
-    start: windowStart,
-    viewportRect: windowViewportRect,
-    observeViewport: observeWindowViewport,
-    handsSwipesToPage: false,
-    root: null
   }
 }
 

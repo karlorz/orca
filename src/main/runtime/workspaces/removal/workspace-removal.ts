@@ -11,6 +11,7 @@ import {
 import { preservedBranchCleanupScopeKey } from '../../../../shared/git/branches/preserved-branch-cleanup'
 import {
   getRuntimeWorktreeRemovalOptionsKey,
+  localRemovalBranchPolicy,
   worktreeRemovalTargetHost,
   type RemoveManagedWorktreeOptions,
   type RuntimeWorktreeRemovalTarget
@@ -20,8 +21,8 @@ import {
   assertWslMoveWorkspaceWritable,
   isWslMoveSourceHost
 } from '../../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
-import { worktreeHostIdentity } from '../../../persistence/worktree-meta-host-identity'
 import type { ResolveWorktreeRemovalTargetOptions } from './runtime-worktree-removal-target'
+import { worktreeRemovedLifecycleEvent } from './workspace-removal-lifecycle'
 
 export abstract class OrcaRuntimeWithRemoveManagedWorktree extends RuntimeWorkspaceMetadata {
   abstract removeWorktreeMetadataAndHistory(
@@ -86,12 +87,7 @@ export abstract class OrcaRuntimeWithRemoveManagedWorktree extends RuntimeWorksp
       return options.waitForBackgroundRemoval ? await pending : { removing: true }
     }
     // Identity read now: the purge drops the row before listeners hear `removed`.
-    const removed = {
-      kind: 'removed' as const,
-      worktreeId: removalTarget.id,
-      path: removalTarget.path,
-      ...worktreeHostIdentity(store, removalTarget.id, fenceHostId)
-    }
+    const removed = worktreeRemovedLifecycleEvent(removalTarget, fenceHostId, store)
     const emitRemoved = (): void => this.emitWorktreeLifecycle(removed)
     const cleanupScopeKey = preservedBranchCleanupScopeKey({
       worktreeId: removalTarget.id,
@@ -259,8 +255,7 @@ export abstract class OrcaRuntimeWithRemoveManagedWorktree extends RuntimeWorksp
           allowFailedArchiveHook,
           allowUnverifiedPtyStop,
           deleteBranch,
-          verifiedMergedBranch: options.archive ? undefined : options.verifiedMergedBranch,
-          isArchive: Boolean(options.archive),
+          ...localRemovalBranchPolicy(options),
           requestedDeleteBranch: options.deleteBranch,
           acquireWatcherRemoval: this.acquireFileWatcherRemoval,
           stopPtys: (accepted) => stopPtys(undefined, undefined, accepted),

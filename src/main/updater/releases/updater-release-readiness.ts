@@ -56,7 +56,7 @@ function readManifest(manifestText: string): {
   manifestVersion: string | null
   daemonProtocolVersion: number | null
 } {
-  const parsed: unknown = parse(manifestText)
+  const parsed: unknown = parse(manifestText, { maxAliasCount: 0, logLevel: 'silent' })
   const manifest = isManifestObject(parsed) ? parsed : {}
   const names = new Set<string>()
   for (const file of Array.isArray(manifest.files) ? manifest.files : []) {

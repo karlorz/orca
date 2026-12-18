@@ -54,6 +54,7 @@ export const TERMINAL_LIFECYCLE_METHODS = [
       const activate = pairedViewer ? false : params.activate === true
       const presentation =
         pairedViewer && params.presentation === 'focused' ? 'background' : params.presentation
+      // The window's own new tab, which main starts; refused as a pane-named split is.
       if (params.windowTab) {
         // Only the desktop IPC proves ownership of this host's window tabs.
         if (
@@ -129,6 +130,7 @@ export const TERMINAL_LIFECYCLE_METHODS = [
             presentation,
             tabId: params.tabId,
             leafId: params.leafId,
+            ...(params.callerPaneKey ? { callerPaneKey: params.callerPaneKey } : {}),
             ...(params.spawnIntent ? { spawnIntent: params.spawnIntent } : {}),
             // A paired window starts its mounted panes here, activation spawns included, and can't tell them apart.
             ...(clientKind === 'runtime' ? { reopensPane: true as const } : {}),

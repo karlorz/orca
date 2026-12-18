@@ -1,7 +1,4 @@
-import { recordFailedAutomationLaunch } from './dispatch/record-failed-automation-launch'
-import { createAutomationRunResultCapture } from './automation-run-result-capture'
-import type { AutomationServiceOptions } from './automation-service-options'
-
+import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
 import type { Store } from '../persistence/loading-store/store'
 import {
   isFinalAutomationRunStatus,
@@ -46,6 +43,7 @@ import {
   type EventRunOptions
 } from './automation-trigger-runs'
 import { runDueAutomations } from './automation-due-runs'
+import type { AutomationServiceOptions } from './automation-service-options'
 
 const DEFAULT_TICK_MS = 60 * 1000
 
@@ -68,7 +66,6 @@ export class AutomationService {
   /** Other schedules on this tick, such as bots' Look around; called while the scheduler runs. */
   onTick: (() => void) | null = null
   private readonly runs: AutomationRunWriter
-  private readonly resultCapture: ReturnType<typeof createAutomationRunResultCapture>
   private readonly completionWatcher: AutomationRunCompletionWatcher | null
   /** Desktop automation traffic holds this lease to defer queued external probes. */
   externalProbePriority: (<T>(run: () => T) => T) | null = null
@@ -80,13 +77,12 @@ export class AutomationService {
     this.tickMs = opts.tickMs ?? DEFAULT_TICK_MS
     this.allowRemoteHostScheduling = opts.allowRemoteHostScheduling ?? false
     this.runs = createAutomationRunWriter(store, opts.onAutomationsChanged ?? null)
-    this.resultCapture = createAutomationRunResultCapture(opts.agentResultSource, store, this.runs)
     this.completionWatcher = opts.terminalObserver
       ? new AutomationRunCompletionWatcher({
           observer: opts.terminalObserver,
           readRun: (automationId, runId) =>
             this.store.listAutomationRuns(automationId).find((entry) => entry.id === runId) ?? null,
-          markDispatchResult: (result) => this.markDispatchResult(result),
+          markDispatchResult: (result, onAccepted) => this.markDispatchResult(result, onAccepted),
           isHostQuitting: opts.isHostQuitting
         })
       : null
@@ -121,7 +117,6 @@ export class AutomationService {
     this.stopped = true
     this.dispatchGeneration += 1
     this.completionWatcher?.dispose()
-    this.resultCapture?.dispose()
     clearInterval(this.timer ?? undefined)
     this.timer = null
   }
@@ -160,18 +155,28 @@ export class AutomationService {
       await afterCreate?.()
       await this.requestDispatch(automation, run, target, generation)
     })()
-      .catch((error: unknown) =>
-        recordFailedAutomationLaunch({
-          store: this.store,
-          run,
-          error,
-          active: !this.stopped && generation === this.dispatchGeneration,
-          markDispatchResult: (result) => this.markDispatchResult(result)
-        })
-      )
+      .catch((error: unknown) => this.recordFailedLaunch(run, generation, error))
       .catch((writeError: unknown) =>
         console.error('[automations] could not record a failed launch', writeError)
       )
+  }
+
+  /** Only an unlaunched run of this generation fails; a flush error after launch is not a launch failure. */
+  private recordFailedLaunch(run: AutomationRun, generation: number, error: unknown) {
+    const current = this.store.listAutomationRuns(run.automationId).find((r) => r.id === run.id)
+    if (
+      (current?.status === 'pending' || current?.status === 'dispatching') &&
+      !this.stopped &&
+      generation === this.dispatchGeneration &&
+      !(error instanceof AutomationDispatchCancelledError)
+    ) {
+      return this.markDispatchResult({
+        runId: run.id,
+        status: 'dispatch_failed',
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
+    return undefined
   }
 
   /** One run per source event; null when the automation no longer takes it (removed, paused, trigger gone). */
@@ -181,9 +186,13 @@ export class AutomationService {
 
   async recordRefusedRun(automationId: string): Promise<void> {
     const automation = this.store.listAutomations().find((entry) => entry.id === automationId)
-    const { store, runs, allowRemoteHostScheduling } = this
     if (automation) {
-      await recordRefusedAutomationRun({ store, runs, automation, allowRemoteHostScheduling })
+      await recordRefusedAutomationRun({
+        store: this.store,
+        runs: this.runs,
+        automation,
+        allowRemoteHostScheduling: this.allowRemoteHostScheduling
+      })
     }
   }
 
@@ -194,22 +203,22 @@ export class AutomationService {
     )
   }
 
-  async markDispatchResult(result: AutomationDispatchResult): Promise<AutomationRun> {
-    const outcome = await this.runs.commitRun(result)
-    let run = outcome.run
-    if (!outcome.committed) {
+  async markDispatchResult(
+    result: AutomationDispatchResult,
+    onAccepted?: (run: AutomationRun) => void
+  ): Promise<AutomationRun> {
+    const { run, committed } = await this.runs.commitRun(result, onAccepted)
+    if (!committed) {
       return run
     }
     clearAutomationDispatchTokens(run.automationId, run.id)
     if (!isFinalAutomationRunStatus(run.status)) {
       if (run.status === 'dispatched') {
-        this.resultCapture?.track(run)
         this.completionWatcher?.watch(run)
       }
       return run
     }
     this.completionWatcher?.forget(run.id)
-    run = (await this.resultCapture?.refresh(run)) ?? run
     // Duplicate completion effects must not recalculate usage with a later attribution window.
     if (run.usage) {
       return run

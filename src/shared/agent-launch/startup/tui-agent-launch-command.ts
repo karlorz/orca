@@ -1,9 +1,13 @@
-import { analyzeAgentChoiceArgs } from '../choices/agent-choice-args'
+import { uniqueSourceArgValue } from '../choices/agent-choice-args'
 import { getAgentResumeLaunchModelArgs } from './agent-resume-argv'
 import {
   removeOverriddenAgentSessionArgs,
   resolveAgentSessionOptionLaunch
 } from '../../agent-session/options/launch/agent-session-option-launch'
+import {
+  isAntigravityDashLeveledModel,
+  removeAntigravityEffortArgs
+} from '../../agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
 import { resolveAgentChoiceLayers, yieldAgentChoicesToArgs } from '../choices/agent-choice-layers'
 import { resolveTuiAgentLaunchRawArgs } from '../choices/tui-agent-launch-defaults'
 import {
@@ -14,7 +18,6 @@ import {
 import type { AgentLaunchProfileSettings } from '../choices/tui-agent-launch-defaults'
 import { readLaunchPermissionChoice } from '../permissions/tui-agent-permission-choice'
 import type { SessionOptionValue } from '../../native-chat/input/native-chat-session-options'
-import { agentArgTerminatorIndex } from '../../agent-session/options/launch/agent-session-option-agent-args'
 import { getTuiAgentLaunchCommand, TUI_AGENT_CONFIG } from '../catalog/tui-agent-config'
 import {
   quoteStartupArg,
@@ -26,44 +29,12 @@ import {
   STARTUP_UPDATE_PROMPT_SUPPRESSION_ARGS,
   STARTUP_UPDATE_PROMPT_SUPPRESSION_ENV
 } from './agent-startup-update-prompt'
+import {
+  insertBeforeTerminator,
+  withAgentTerminalInputArgs
+} from './tui-agent-launch-command-terminator'
 
-// Why not win32: Codex there reads console input records and needs its burst for pastes (windowsInputRecordPasteNewline).
-// Elsewhere Orca's terminals bracket every paste, so the burst can only misread relayed typing (#34496).
-function agentTerminalInputArgs(
-  agent: TuiAgent,
-  platform: NodeJS.Platform | null
-): readonly string[] {
-  return agent === 'codex' && platform !== null && platform !== 'win32'
-    ? ['-c', 'disable_paste_burst=true']
-    : []
-}
-
-function isCodexExecutable(token: string | undefined): boolean {
-  const basename = token?.split(/[\\/]/).pop()?.toLowerCase()
-  return basename !== undefined && /^codex(?:\.(?:exe|cmd|bat|ps1))?$/.test(basename)
-}
-
-/** Appends the per-launch terminal input flags to a recorded agent command. */
-export function withAgentTerminalInputArgs(
-  command: string,
-  agent: TuiAgent,
-  /** OS that runs the agent; null when the host has not reported it. */
-  platform: NodeJS.Platform | null,
-  shell: AgentStartupShell
-): string {
-  const inputArgs = agentTerminalInputArgs(agent, platform)
-  const tokens = tokenizeStartupCommand(command, shell)
-  // Why: only a lone Codex invocation is safe; a wrapper may not forward -c, a compound line would
-  // hand it to another command, and the command may already set it or end its options with `--`.
-  return inputArgs.length &&
-    !/[;&|<>`$()\n]/.test(command) &&
-    tokens.ok &&
-    isCodexExecutable(tokens.tokens[0]) &&
-    !command.includes('disable_paste_burst') &&
-    !tokens.tokens.includes('--')
-    ? `${command} ${inputArgs.map((arg) => quoteStartupArg(arg, shell)).join(' ')}`
-    : command
-}
+export { withAgentTerminalInputArgs }
 
 export type ResolvedAgentLaunchCommand =
   | {
@@ -125,20 +96,22 @@ export function resolveAgentLaunchCommand(args: {
     trailingTokens.tokens,
     extraTokens.tokens
   )
-  const sourceModels =
+  const modelContext =
     args.sessionOptions && !args.sessionOptions.model && args.agentArgs
-      ? analyzeAgentChoiceArgs(args.agent, args.agentArgs).occurrences.filter(
-          (entry) => entry.key === 'model' && entry.source
-        )
-      : []
-  const modelContext = sourceModels.length === 1 ? sourceModels[0].value : undefined
+      ? uniqueSourceArgValue(args.agent, args.agentArgs, 'model')
+      : undefined
+  const effortContext =
+    args.agentArgs && isAntigravityDashLeveledModel(args.agent, args.sessionOptions?.model)
+      ? uniqueSourceArgValue(args.agent, args.agentArgs, 'effort')
+      : undefined
   const resolvedOptions = resolveAgentSessionOptionLaunch(
     args.agent,
     args.sessionOptions,
     args.sessionOptionsOverrideAgentArgs ? [] : trailingWithExtra,
     !args.sessionOptionsOverrideAgentArgs,
     trailingWithExtra,
-    modelContext
+    modelContext,
+    effortContext
   )
   if (override && args.sessionOptionsOverrideAgentArgs) {
     const overrideTokens = tokenizeStartupCommand(override, args.shell)
@@ -151,7 +124,8 @@ export function resolveAgentLaunchCommand(args: {
       overrideTokens.tokens,
       false,
       overrideTokens.tokens,
-      modelContext
+      modelContext,
+      effortContext
     )
     if (
       Object.entries(resolvedOptions.appliedValues).some(
@@ -203,15 +177,6 @@ export function resolveAgentLaunchCommand(args: {
       ? { startupEnv: STARTUP_UPDATE_PROMPT_SUPPRESSION_ENV[args.agent] }
       : {})
   }
-}
-
-function insertBeforeTerminator(
-  agent: TuiAgent,
-  tokens: readonly string[],
-  inserted: readonly string[]
-): string[] {
-  const terminator = agentArgTerminatorIndex(agent, tokens)
-  return [...tokens.slice(0, terminator), ...inserted, ...tokens.slice(terminator)]
 }
 
 /** Resolve authored defaults against the original raw text before compiling either into argv. */
@@ -295,6 +260,16 @@ export function terminalSessionOptionInputs(args: {
     ...choices.options,
     ...(choices.model ? { model: choices.model } : {}),
     ...(choices.permissionMode ? { permissionMode: choices.permissionMode } : {})
+  }
+  // A requested `-<level>` id keeps its level over default args it does not yield to (#66043).
+  if (
+    raw &&
+    args.agentArgs === undefined &&
+    !args.yieldToAgentArgs &&
+    isAntigravityDashLeveledModel(args.agent, args.sessionOptions?.model) &&
+    !extras?.kinds.has('effort')
+  ) {
+    raw = removeAntigravityEffortArgs(raw, args.shell)
   }
   return {
     agentArgs: raw,

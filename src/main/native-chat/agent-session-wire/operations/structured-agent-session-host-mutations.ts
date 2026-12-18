@@ -2,10 +2,7 @@
 // provider-only effects start their child before admission, sends start through delivery.
 
 import type { AgentSessionControlTarget } from '../../../../shared/agent-session-bound-control'
-import {
-  forgetNativeChatPrompt,
-  rememberNativeChatPrompt
-} from '../../../telemetry/native-chat-prompt-submissions'
+import { rememberNativeChatPrompt } from '../../../telemetry/native-chat-prompt-submissions'
 import type {
   AgentSessionCancelResult,
   AgentSessionMutationEnvelope,
@@ -31,7 +28,8 @@ import {
   openForProviderWrite,
   openForWrite,
   sendPreparation,
-  structuredAgentSessionSendBlock
+  beforeSend,
+  forgetUnadmittedSend
 } from './structured-agent-session-send-preparation'
 import { cancelPlan, sendPlan, setOptionPlan } from './structured-agent-session-mutation-plans'
 import { promptPlan } from './structured-agent-session-prompt-plan'
@@ -51,6 +49,7 @@ import {
 
 import { openWithReadyStructuredAgentSessionChild } from './structured-agent-session-operation-child'
 
+import type { RestartAccountCheck } from '../providers/structured-agent-session-adapter'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import '../options/structured-agent-session-options-read'
 import { recordStructuredAgentSessionOptionIntent } from '../options/structured-agent-session-option-intent'
@@ -75,6 +74,7 @@ export function sendStructuredAgentSessionTurn(
     personsMessage?: true
     beforePromptWrite?: () => void
     expectedControlTarget?: AgentSessionControlTarget
+    restartAccount?: RestartAccountCheck
     beforeRun?: () => void | Promise<void>
     /** The journal has the message: called as soon as its admission commits. */
     admitted?: () => void | Promise<void>
@@ -92,11 +92,10 @@ export function sendStructuredAgentSessionTurn(
         ...plan,
         run: async (ctx) => {
           const record = context.deps.store.getRecord(ctx.sessionId)
-          const blocked = structuredAgentSessionSendBlock(record)
+          const blocked = await beforeSend(context, record, params, caller.callerKey)
           if (blocked) {
             return blocked
           }
-          await params.beforeRun?.()
           if (params.userSend && !params.body.command) {
             rememberNativeChatPrompt(
               ctx.journal,
@@ -115,7 +114,7 @@ export function sendStructuredAgentSessionTurn(
             if (sent.ok) {
               await params.admitted?.()
             } else {
-              forgetNativeChatPrompt(ctx.journal, params.envelope.clientOperationId)
+              forgetUnadmittedSend(context, ctx, params.envelope.clientOperationId)
             }
             return sent
           } catch (error) {
@@ -123,7 +122,7 @@ export function sendStructuredAgentSessionTurn(
             const submission = await ctx.journal.reads.submission(id)
             const queued = await ctx.journal.queuedMessages.get(id)
             if (!submission && !queued) {
-              forgetNativeChatPrompt(ctx.journal, id)
+              forgetUnadmittedSend(context, ctx, id)
             }
             throw error
           }
