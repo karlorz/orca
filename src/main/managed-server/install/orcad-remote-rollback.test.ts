@@ -69,6 +69,7 @@ import {
 } from '../activation/orcad-activation-record'
 import { getRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 import { isReadinessRead } from '../activation/orcad-activation-host-test-harness'
+import { ORCAD_LAUNCH_SPAWNED_MARKER } from './orcad-remote-pid-marker'
 import { isSnapshotCaptureCommand } from '../activation/testing/orcad-snapshot-capture-command'
 
 const mockExec = vi.mocked(execCommand)
@@ -131,6 +132,8 @@ type HostOverrides = {
 }
 
 function scriptHost(log: string[], overrides: HostOverrides = {}): void {
+  const live = new Set<string>([ACTIVE])
+  const versionIn = (text: string) => (text.includes(ACTIVE) ? ACTIVE : TARGET)
   barrier.log = log
   barrier.state = 'retired'
   const restores = [...(overrides.restores ?? [])]
@@ -147,14 +150,19 @@ function scriptHost(log: string[], overrides: HostOverrides = {}): void {
     if (text.includes('__ORCAD_BUILD_HASH__')) {
       return `__ORCAD_BUILD_HASH__ ${BUILD_HASH}\n`
     }
+    if (text.includes('orca-runtime.json') && !text.includes('nohup')) {
+      return 'CLEAR'
+    }
     if (text.includes('echo PRESENT')) {
       return overrides.snapshot ?? 'PRESENT'
     }
-    if (text.includes('stat -c %Y')) {
+    if (text.includes('stat -c %Y') && !text.includes('nohup')) {
       return 'UNKNOWN'
     }
     if (text.includes('kill -TERM')) {
-      log.push(`stop:${text.includes(ACTIVE) ? ACTIVE : TARGET}`)
+      const version = versionIn(text)
+      log.push(`stop:${version}`)
+      live.delete(version)
       return 'STOPPED'
     }
     if (text.includes('verdict=UNCHANGED')) {
@@ -170,8 +178,17 @@ function scriptHost(log: string[], overrides: HostOverrides = {}): void {
       return restores.shift() ?? 'RESTORED'
     }
     if (text.includes('nohup')) {
-      log.push(`launch:${text.includes(ACTIVE) ? ACTIVE : TARGET}`)
-      return '9999'
+      const version = versionIn(text)
+      live.add(version)
+      log.push(`launch:${version}`)
+      return `${ORCAD_LAUNCH_SPAWNED_MARKER}\n9999`
+    }
+    if (
+      text.includes('orcad_reused') ||
+      text.includes('orcad_slot_live_pid') ||
+      (text.includes('echo LIVE') && text.includes('echo DEAD'))
+    ) {
+      return live.has(versionIn(text)) ? 'LIVE' : 'DEAD'
     }
     if (isReadinessRead(text) && text.includes('.orcad-readiness')) {
       if (overrides.readinessAtMs !== undefined && Date.now() < overrides.readinessAtMs) {

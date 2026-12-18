@@ -15,10 +15,7 @@ import {
 } from '../../ssh/remote-exec/remote-exec-command'
 import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
 import type { OrcadHostTransport } from './orcad-host-transport'
-import {
-  executablePermissionsCommand,
-  verifyLocalInstallArtifacts
-} from './orcad-install-artifacts'
+import { executablePermissionsCommand } from './orcad-install-artifacts'
 import {
   OrcadInstallHolderLostError,
   OrcadInstallTakenOverError,
@@ -166,7 +163,6 @@ async function finalizeStagedPayload(options: PublishOptions, payload: string): 
     options.fullVersion,
     { signal }
   )
-  await verifyLocalInstallArtifacts(conn, host, payload, installModel, signal)
 }
 
 export async function publishStagedRemotePosixInstall(options: PublishOptions): Promise<void> {
@@ -204,17 +200,25 @@ export async function publishStagedRemotePosixInstall(options: PublishOptions): 
       signal
     )
     promoted = true
+    await finalizeInstall(conn, remoteDir, host, {
+      signal,
+      releaseLock: false
+    })
   } catch (error) {
     unconfirmed = isUnconfirmedSshCommandTermination(error)
     throw error
   } finally {
     // Only remove stageDir when promotion never started; once promotion begins, stageDir may hold `.prev-*` rollback backups.
     if (stageCreated && !promotionStarted && !promoted && !unconfirmed) {
-      await execCommand(
-        conn,
-        `if [ ! -L ${escapedStage} ]; then chmod -R u+w ${escapedStage} 2>/dev/null || true; fi; rm -rf -- ${escapedStage}`,
-        { wrapCommand: true }
-      ).catch(() => {})
+      try {
+        await execCommand(
+          conn,
+          `if [ ! -L ${escapedStage} ]; then chmod -R u+w ${escapedStage} 2>/dev/null || true; fi; rm -rf -- ${escapedStage}`,
+          { wrapCommand: true }
+        )
+      } catch {
+        // Best-effort stage cleanup; a later attempt recreates the stage.
+      }
     }
   }
 }

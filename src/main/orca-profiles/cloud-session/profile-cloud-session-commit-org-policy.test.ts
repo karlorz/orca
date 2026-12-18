@@ -8,7 +8,8 @@ const { policy, revoke } = vi.hoisted(() => {
 })
 
 vi.mock('../managed-policy/managed-policy-state', () => ({
-  getManagedPolicyState: () => policy.state
+  getManagedPolicyState: () => policy.state,
+  isDeviceManaged: () => false
 }))
 vi.mock('../cloud-auth/profile-cloud-client', async (importOriginal) => ({
   ...(await importOriginal<object>()),

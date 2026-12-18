@@ -73,6 +73,7 @@ beforeEach(() => {
   vi.stubEnv('APPDATA', join(home, 'AppData', 'Roaming'))
   vi.stubEnv('CLAUDE_CONFIG_DIR', '')
   vi.stubEnv('FACTORY_HOME_OVERRIDE', '')
+  vi.stubEnv('GROK_HOME', join(home, '.grok'))
 })
 afterEach(() => {
   vi.unstubAllEnvs()
