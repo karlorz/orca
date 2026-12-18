@@ -13,7 +13,7 @@ import {
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type * as contract from './acp-launch-contract'
-import { acpLaunchSpecForAccount, resolveAcpLaunchCommand } from './acp-launch-command'
+import { acpLaunchSpecForAccount, resolveAcpLaunchCommandAsync } from './acp-launch-command'
 import { keptRunningProviderRelayPid } from '../../provider-relay/app-provider-relays'
 import {
   acpLaunchSettingsKey,
@@ -62,7 +62,11 @@ export async function readAcpLaunchInvocation(
   let invocation: StructuredAgentCommand & { version?: string; kept?: contract.AcpKeptLaunch }
   try {
     invocation = {
-      ...resolveAcpLaunchCommand(spec, resolved.env, { ...deps, commandSettings }),
+      ...(await resolveAcpLaunchCommandAsync(spec, resolved.env, {
+        commandSettings,
+        homePath: deps.homePath,
+        dataDirectory: deps.dataDirectory
+      })),
       ...(kept ? { kept: 'running' } : {})
     }
   } catch (error) {

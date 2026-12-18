@@ -79,6 +79,7 @@
 3 src/main/backend/backend-runtime-host.ts # one-shot backend utility startup via activateBackendRuntime, acquireProfileStateRuntimeAdmission and catalog Git router registration
 2 src/main/backend/backend-wsl-startup.ts # one-shot backend core startup: main's WSL steps (UNC conversion, move recovery), run here when main skips its foundation
 10 src/main/backend/core-runtime-activation.ts
+1 src/main/backend/core-runtime-serving.ts # servePublishMode moved here from core-runtime-activation.ts with the serving split (statSync in serve-pairing-output.ts)
 2 src/main/backend/core-runtime.ts
 1 src/main/bots/bot-access-request-watch.ts
 1 src/main/bots/bot-group-store-tables.ts # indexRemoteAsks at store open (one-shot startup); its SQL is in main-blocking-sqlite-baseline
@@ -749,7 +750,7 @@
 9 src/main/notebook/python-environments.ts
 4 src/main/observability/bundle.ts
 4 src/main/observability/index.ts
-4 src/main/observability/local-file-sink.ts
+6 src/main/observability/local-file-sink.ts # why: reviewed factory references expose crash-only sync flush/exit close; normal directory preparation and writes are async
 2 src/main/omp/omp-transcript-import.ts
 2 src/main/opencode-usage/store.ts # scanOpenCodeUsageDatabasesViaWorker moved here from the deleted opencode-usage-provider.ts; net-neutral, matches claude-usage/store.ts
 1 src/main/opencode/model-launch/opencode-launch-capabilities.ts
@@ -1130,6 +1131,7 @@
 1 src/main/runtime/orchestration/workers/turn-stops/worker-presence-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
 1 src/main/runtime/orchestration/workers/turn-stops/worker-turn-failure-settlement.ts # one savepoint per worker turn that ended on an unrecoverable provider failure, around orchestration DB writes that were already synchronous, so the settlement and its mail commit together
 1 src/main/runtime/orchestration/workers/turn-stops/worker-turn-stop-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
+1 src/main/runtime/pet-voice-logger.ts # why: reviewed async sink factory exposes only explicit crash/exit flushing; normal voice logging queues async writes
 2 src/main/runtime/push/push-unregister-outbox.ts
 2 src/main/runtime/repositories/runtime-nested-repo-import.ts
 1 src/main/runtime/repositories/runtime-project-host-setup-controller.ts

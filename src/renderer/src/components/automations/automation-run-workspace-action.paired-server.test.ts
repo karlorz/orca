@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
     state,
     toastError: vi.fn(),
     toastMessage: vi.fn(),
-    activateAndRevealWorktree: vi.fn(() => true),
+    activateAndRevealWorktree: vi.fn((..._args: unknown[]) => true),
     activateWebRuntimeSessionTab: vi.fn(async () => true),
     activateTerminalTabOnOwner: vi.fn()
   }

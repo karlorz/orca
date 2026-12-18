@@ -99,6 +99,7 @@ function renderSidebar(onDraftChange: (updater: (d: AutomationDraft) => Automati
       repoMap={new Map()}
       worktrees={[]}
       settings={null}
+      attempted={false}
       draft={DRAFT}
       visibleAgents={AGENT_CATALOG}
       pickerTriggerClassName=""

@@ -9,6 +9,7 @@ import type {
 import { isUsageUrgent, ProviderSegment } from './usage/StatusBarProviderSegment'
 import { UsageOverflowChip } from './usage/usage-overflow-chip'
 import { getTightestUsageSection, getUsageHeadlineSection } from './usage/usage-headline-sections'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { UsageRosterPanel, UsageRow } from './usage/UsageRosterPanel'
 import { pickCollapsedUsageChips } from './composition/status-bar-usage-collapse'
 
@@ -25,7 +26,9 @@ vi.mock('@/components/status-bar/usage/useResetCountdownClock', () => ({
   useResetCountdownClock: () => 0
 }))
 vi.mock('@/components/ui/dropdown-menu', () => ({
-  DropdownMenuItem: ({ children }: React.PropsWithChildren) => <div>{children}</div>
+  DropdownMenu: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DropdownMenuItem: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DropdownMenuTrigger: ({ children }: React.PropsWithChildren) => <div>{children}</div>
 }))
 vi.mock('@/components/settings/form-controls/SettingsFormControls', () => ({
   SettingsSegmentedControl: () => null
@@ -123,19 +126,20 @@ describe('Cursor compact usage headline', () => {
         error: null
       }
       const markup = renderToStaticMarkup(
-        <UsageRosterPanel
-          providers={[codex, cursor]}
-          display="used"
-          statusBarUsageMode={mode}
-          onStatusBarUsageModeChange={() => {}}
-          isRefreshing={false}
-          onRefresh={() => {}}
-          onOpenProvider={() => {}}
-          onSignIn={() => {}}
-          canSignIn={() => false}
-          onManageAccounts={() => {}}
-          onUsageDetails={() => {}}
-        />
+        <TooltipProvider>
+          <UsageRosterPanel
+            providers={[codex, cursor]}
+            display="used"
+            statusBarUsageMode={mode}
+            isRefreshing={false}
+            onRefresh={() => {}}
+            onOpenProvider={() => {}}
+            onSignIn={() => {}}
+            canSignIn={() => false}
+            onManageAccounts={() => {}}
+            onUsageDetails={() => {}}
+          />
+        </TooltipProvider>
       )
       expect(markup.indexOf('Cursor')).toBeLessThan(markup.indexOf('Codex'))
       if (mode === 'verbose') {

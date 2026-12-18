@@ -25,7 +25,7 @@ const worktreeId = 'wt-downloads'
 const mocks = vi.hoisted(() => {
   const pendingStartupByTabId: AppState['pendingStartupByTabId'] = {}
   return {
-    activateAndRevealWorktree: vi.fn(() => true),
+    activateAndRevealWorktree: vi.fn((..._args: unknown[]) => true),
     toastMessage: vi.fn(),
     toastError: vi.fn(),
     setActiveTab: vi.fn(),
