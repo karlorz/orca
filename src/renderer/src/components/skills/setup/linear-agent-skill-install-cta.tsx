@@ -21,17 +21,30 @@ import {
 } from '@/lib/skills/installation/agent-feature-skill-names'
 import { getLinearAgentSkillUpdateTarget } from '@/lib/skills/installation/linear-agent-skill-update-target'
 import { cn } from '@/lib/class-names'
+import { getLinearAgentSkillSetupInlineRuntimeCopy } from './linear-agent-skill-setup-copy'
+import type { LinearAgentSkillPromptSettings } from './linear-agent-skill-runtime'
 import { useIntegrationSubordinateRowClass } from '../../integrations/presentation/integration-card-presentation'
 import { BundledSkillInstallStatus } from './BundledSkillInstallStatus'
 import { BundledSkillReplaceHint } from './BundledSkillReplaceHint'
 import { recheckSurfacesAfterAgentSkillInstall } from './agent-skill-recheck-surface-sync'
 import { useTranslate } from '@/i18n/use-translate'
 
+type LinearAgentSkillInstallCtaProps = {
+  settings?: LinearAgentSkillPromptSettings | null
+}
+
 // Bridge provider setup to its separately installed skill so connected agents can read/edit Linear tasks.
-function BundledLinearAgentSkillInstallCta(): React.JSX.Element {
+function BundledLinearAgentSkillInstallCta({
+  settings
+}: LinearAgentSkillInstallCtaProps): React.JSX.Element {
   const t = useTranslate()
+  const remote = Boolean(settings?.activeRuntimeEnvironmentId?.trim())
   // Match sidebar runtime resolution so both surfaces scan/install on the same host or WSL distro.
   const activeRuntime = useActiveProjectSkillRuntime()
+  const agentRuntime = activeRuntime.agentRuntime ?? {
+    runtime: 'host',
+    label: ''
+  }
   const skill = useInstalledAgentSkillNames(LINEAR_AGENT_SKILL_NAMES, {
     discoveryTarget: activeRuntime.discoveryTarget,
     sourceKinds: GLOBAL_AGENT_SKILL_SOURCE_KINDS
@@ -110,6 +123,14 @@ function BundledLinearAgentSkillInstallCta(): React.JSX.Element {
       {skill.error ? <p className="text-xs text-destructive wrap-anywhere">{skill.error}</p> : null}
       {(!skill.loading || unsupported) && (
         <>
+          {skill.installed ? null : (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'auto.components.settings.linear.agent.skill.install.cta.description',
+                'Let agents read and edit Linear tasks. Full guided setup (connect + skill + visibility) is under Settings → Task Sources.'
+              )}
+            </p>
+          )}
           {!showInstall ||
           state.kind === 'unsupported' ||
           bundledSkillInstallNeedsAttention(state) ? null : (
@@ -161,17 +182,24 @@ function BundledLinearAgentSkillInstallCta(): React.JSX.Element {
             }
             buttonSize="xs"
           />
+          {remote || agentRuntime.runtime === 'wsl' ? (
+            <p className="text-[11px] text-muted-foreground/70">
+              {getLinearAgentSkillSetupInlineRuntimeCopy(remote, agentRuntime, t)}
+            </p>
+          ) : null}
         </>
       )}
     </div>
   )
 }
 
-export function LinearAgentSkillInstallCta(): React.JSX.Element {
+export function LinearAgentSkillInstallCta(
+  props: LinearAgentSkillInstallCtaProps = {}
+): React.JSX.Element {
   const activeRuntime = useActiveProjectSkillRuntime()
   // COMPAT(wsl-bridge): removed when WSL runs as an orcad host.
   if (activeRuntime.agentRuntime?.runtime === 'wsl') {
     return <WslLinearAgentSkillInstallCta runtime={activeRuntime.agentRuntime} />
   }
-  return <BundledLinearAgentSkillInstallCta />
+  return <BundledLinearAgentSkillInstallCta {...props} />
 }

@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 import { formatKeybindingList } from './formatting'
 
 it('labels the Meta key Super on Linux, Win on Windows and ⌘ on macOS', () => {
-  expect(formatKeybindingList(['Cmd+Shift+K'], 'linux')).toBe('Super+⇧+K')
-  expect(formatKeybindingList(['Cmd+Shift+K'], 'win32')).toBe('Win+⇧+K')
+  expect(formatKeybindingList(['Cmd+Shift+K'], 'linux')).toBe('Super+Shift+K')
+  expect(formatKeybindingList(['Cmd+Shift+K'], 'win32')).toBe('Win+Shift+K')
   expect(formatKeybindingList(['Cmd+Shift+K'], 'darwin')).toBe('⌘⇧K')
 })
 

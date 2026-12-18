@@ -251,10 +251,6 @@ export function defersToMainPaneStart(
       ) {
         // Main replied ok without leaving sleeping: break the startPane loop instead of recursing.
         sleepingStartPaneSettled.add(session)
-        if (!session.deps.restoredPtyIdByLeafId?.[session.pane.leafId]) {
-          showPaneStartFailure(session, 'terminal_not_started')
-          return
-        }
       }
       connect()
     }

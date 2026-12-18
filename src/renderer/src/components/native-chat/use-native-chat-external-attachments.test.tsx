@@ -156,9 +156,10 @@ async function renderProbe(args: {
 }
 
 beforeEach(() => {
-  mocks.stat.mockReset().mockResolvedValue(undefined)
+  mocks.stat.mockReset().mockResolvedValue({ size: 1, isDirectory: false })
   mocks.resolveNativeChatAttachmentOwnerForWorktree.mockReset().mockReturnValue({ kind: 'local' })
   vi.stubGlobal('api', { fs: { stat: mocks.stat } })
+  Object.assign(window, { api: { fs: { stat: mocks.stat } } })
 })
 
 afterEach(() => {
@@ -236,7 +237,7 @@ describe('useNativeChatExternalAttachments', () => {
 
   it('waits for the local file check and skips rejected paths without blocking other files', async () => {
     mocks.resolveNativeChatAttachmentOwner.mockReturnValue({ kind: 'local' })
-    const fileCheck = deferred<void>()
+    const fileCheck = deferred<{ size: number; isDirectory: boolean }>()
     mocks.stat.mockReturnValueOnce(fileCheck.promise).mockRejectedValueOnce(new Error('denied'))
     const attachResolvedPaths = vi.fn()
     const probe = await renderProbe({ attachResolvedPaths })
@@ -245,7 +246,7 @@ describe('useNativeChatExternalAttachments', () => {
     )
     expect(attachResolvedPaths).not.toHaveBeenCalled()
     expect(mocks.stat).toHaveBeenCalledTimes(1)
-    await act(async () => fileCheck.resolve())
+    await act(async () => fileCheck.resolve({ size: 1, isDirectory: false }))
     expect(attachResolvedPaths).toHaveBeenCalledExactlyOnceWith(
       ['/external/a.png', '/external/c.png'],
       undefined,
@@ -256,19 +257,19 @@ describe('useNativeChatExternalAttachments', () => {
 
   it('does not attach local paths when disabled during the file check', async () => {
     mocks.resolveNativeChatAttachmentOwner.mockReturnValue({ kind: 'local' })
-    const fileCheck = deferred<void>()
+    const fileCheck = deferred<{ size: number; isDirectory: boolean }>()
     mocks.stat.mockReturnValueOnce(fileCheck.promise)
     const attachResolvedPaths = vi.fn()
     const probe = await renderProbe({ attachResolvedPaths })
     act(() => probe.latest().attachExternalPaths(['/external/a.png', '/external/b.png']))
     await probe.setDisabled(true)
-    await act(async () => fileCheck.resolve())
+    await act(async () => fileCheck.resolve({ size: 1, isDirectory: false }))
     expect(attachResolvedPaths).not.toHaveBeenCalled()
     expect(mocks.stat).toHaveBeenCalledTimes(1)
   })
 
   it('does not attach local paths when the owner changes during the file check', async () => {
-    const fileCheck = deferred<void>()
+    const fileCheck = deferred<{ size: number; isDirectory: boolean }>()
     let owner: { kind: 'local' } | { kind: 'remote' } = { kind: 'local' }
     mocks.resolveNativeChatAttachmentOwner.mockImplementation(() => owner)
     mocks.stat.mockReturnValueOnce(fileCheck.promise)
@@ -281,7 +282,7 @@ describe('useNativeChatExternalAttachments', () => {
 
     act(() => probe.latest().attachExternalPaths(['/external/a.png', '/external/b.png']))
     owner = { kind: 'remote' }
-    await act(async () => fileCheck.resolve())
+    await act(async () => fileCheck.resolve({ size: 1, isDirectory: false }))
 
     expect(attachResolvedPaths).not.toHaveBeenCalled()
     expect(mocks.stat).toHaveBeenCalledTimes(1)
@@ -292,7 +293,7 @@ describe('useNativeChatExternalAttachments', () => {
 
   // Recheck after the final path too; otherwise a one-file drop can attach after its host owner changes.
   it('reports a one-file drop whose owner changes during its file check', async () => {
-    const fileCheck = deferred<void>()
+    const fileCheck = deferred<{ size: number; isDirectory: boolean }>()
     let owner: { kind: 'local' } | { kind: 'remote' } = { kind: 'local' }
     mocks.resolveNativeChatAttachmentOwner.mockImplementation(() => owner)
     mocks.stat.mockReturnValueOnce(fileCheck.promise)
@@ -305,7 +306,7 @@ describe('useNativeChatExternalAttachments', () => {
 
     act(() => probe.latest().attachExternalPaths(['/external/only.pdf']))
     owner = { kind: 'remote' }
-    await act(async () => fileCheck.resolve())
+    await act(async () => fileCheck.resolve({ size: 1, isDirectory: false }))
 
     expect(attachResolvedPaths).not.toHaveBeenCalled()
     expect(notices.at(-1)).toBe(
@@ -315,7 +316,7 @@ describe('useNativeChatExternalAttachments', () => {
 
   // Two workspaces can share local ownership; recheck the pane’s workspace, not only host identity.
   it('does not attach when the pane changes workspace during the file check', async () => {
-    const fileCheck = deferred<void>()
+    const fileCheck = deferred<{ size: number; isDirectory: boolean }>()
     mocks.stat.mockReturnValueOnce(fileCheck.promise)
     const attachResolvedPaths = vi.fn()
     const notices: (string | null)[] = []
@@ -327,7 +328,7 @@ describe('useNativeChatExternalAttachments', () => {
 
     act(() => probe.latest().attachExternalPaths(['/external/only.pdf']))
     await probe.setStructuredWorktreeId('worktree-2')
-    await act(async () => fileCheck.resolve())
+    await act(async () => fileCheck.resolve({ size: 1, isDirectory: false }))
 
     expect(attachResolvedPaths).not.toHaveBeenCalled()
     expect(notices.at(-1)).toBe(

@@ -40,23 +40,18 @@ export function useNativeChatHistoryRetention({
     },
     [sourceKey]
   )
-  const historyOwner = useMemo(
-    () => ({ retainHistory, trimHistory, sourceKey }),
-    [retainHistory, trimHistory, sourceKey]
-  )
   const release = useRef<((keepLoaded?: boolean) => void) | null>(null)
   useNativeChatPaneLifetimeEffect(
     useMemo(
       () =>
-        recomputeOn([retainHistory, sourceKey, historyOwner], () => () => () => {
+        recomputeOn([retainHistory, sourceKey], () => () => () => {
           const held = release.current
           release.current = null
           if (held) {
             held(true)
-            historyOwner.trimHistory?.()
           }
         }),
-      [retainHistory, sourceKey, historyOwner]
+      [retainHistory, sourceKey]
     )
   )
   const leaveEnd = useCallback(() => {

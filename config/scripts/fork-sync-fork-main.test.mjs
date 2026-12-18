@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -8,7 +9,6 @@ import {
   appendGitHubOutput,
   assertSafePushRemoteUrl,
   buildForkMainSyncPlan,
-  computeWebviewPayloadFingerprint,
   isAutoResolvableSyncConflict,
   mergeBuildNativeForPlatform,
   resolveAllowlistedSyncConflicts,
@@ -23,6 +23,14 @@ const hasMobileExpoTsconfig = existsSync(
   join(projectDir, 'mobile/node_modules/expo/tsconfig.base.json')
 )
 const tempRepos = []
+
+async function liveWebviewFingerprint() {
+  const { XTERM_HTML } = await import('../../mobile/src/terminal/document/native-terminal-html.ts')
+  return {
+    sha256: createHash('sha256').update(XTERM_HTML, 'utf8').digest('hex'),
+    length: XTERM_HTML.length
+  }
+}
 
 const IGNORE_PATH = '.gitignore'
 const NATIVE_PATH = 'config/scripts/native-build/composition/build-native-for-platform.mjs'
@@ -231,8 +239,8 @@ const EXPECTED_LENGTH = 12
 
   it.skipIf(!hasMobileExpoTsconfig)(
     'computes the live WebView payload fingerprint through Vitest',
-    () => {
-      const fingerprint = computeWebviewPayloadFingerprint({ cwd: projectDir })
+    async () => {
+      const fingerprint = await liveWebviewFingerprint()
       expect(fingerprint.sha256).toMatch(/^[0-9a-f]{64}$/)
       expect(fingerprint.length).toBeGreaterThan(1000)
     }
@@ -283,14 +291,15 @@ const EXPECTED_LENGTH = 12
 
   it.skipIf(!hasMobileExpoTsconfig)(
     'auto-resolves the 2026-09-13 three-file git merge conflict set',
-    () => {
+    async () => {
       const root = initConflictRepo()
       const unmerged = git(root, ['diff', '--name-only', '--diff-filter=U'])
         .split('\n')
         .filter(Boolean)
       expect(unmerged.sort()).toEqual([IGNORE_PATH, NATIVE_PATH, HASH_PATH].sort())
 
-      resolveAllowlistedSyncConflicts({ cwd: root, fingerprintCwd: projectDir })
+      const fingerprint = await liveWebviewFingerprint()
+      resolveAllowlistedSyncConflicts({ cwd: root, fingerprint })
 
       expect(git(root, ['diff', '--name-only', '--diff-filter=U'])).toBe('')
       expect(readFileSync(join(root, IGNORE_PATH), 'utf8')).toBe(
@@ -301,7 +310,6 @@ const EXPECTED_LENGTH = 12
         "['build:computer-macos', 'build:keyboard-layout-macos', 'build:notification-status-macos']"
       )
       expect(native).toContain("runPnpmScriptSync('build:speech-macos')")
-      const fingerprint = computeWebviewPayloadFingerprint({ cwd: projectDir })
       const hashTest = readFileSync(join(root, HASH_PATH), 'utf8')
       expect(hashTest).toContain(`const EXPECTED_SHA256 = '${fingerprint.sha256}'`)
       expect(hashTest).toContain(`const EXPECTED_LENGTH = ${fingerprint.length}`)

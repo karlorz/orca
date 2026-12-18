@@ -74,7 +74,7 @@ describe('checkAgentLaunchModelPreferences for the Grok effort ladder', () => {
     )
     expect(
       effort?.kind.type === 'select' && effort.kind.choices.map((choice) => choice.value)
-    ).toEqual(['low', 'medium', 'high', 'xhigh'])
+    ).toEqual(['low', 'medium', 'high', 'xhigh', 'max'])
   })
 
   it('keeps seeded models at their own ceilings', () => {

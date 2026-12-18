@@ -35,6 +35,7 @@ const BLOB_URL_CACHE_MAX_SIZE = 48
 // Reusable unpinned cache ceiling; active pinned views share a higher cap so visible images and 50 MiB attachments still display.
 const BLOB_URL_CACHE_MAX_BYTES = 32 * 1024 * 1024
 const BLOB_URL_CACHE_PINNED_MAX_BYTES = 128 * 1024 * 1024
+const BLOB_URL_CACHE_PINNED_MAX_ENTRIES = 100
 
 export const blobUrlCache = new Map<string, string>()
 const blobUrlCacheBytes = new Map<string, number>()
@@ -95,6 +96,7 @@ export function cacheLocalImageBlob(key: string, url: string, byteLength: number
     maxUnpinnedEntries: BLOB_URL_CACHE_MAX_SIZE,
     maxUnpinnedBytes: BLOB_URL_CACHE_MAX_BYTES,
     maxPinnedBytes: BLOB_URL_CACHE_PINNED_MAX_BYTES,
+    maxPinnedEntries: BLOB_URL_CACHE_PINNED_MAX_ENTRIES,
     evictedKeys
   })
   if (!admitted) {
