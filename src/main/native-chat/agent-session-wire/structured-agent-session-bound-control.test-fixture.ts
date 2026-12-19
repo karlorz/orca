@@ -66,6 +66,7 @@ export async function openBoundControlRig() {
   const acquire = vi.fn<StructuredAgentSessionAdapter['acquire']>(async (input) => ({
     acquisitionGeneration: state.generation,
     process: { hostId: 'local', pid: 4242, processStartTimeMs: 1, spawnToken: input.spawnToken },
+    launchAccount: { kind: 'untracked' },
     link: {
       linkId: `link-${input.fence}`,
       handle: { transport: 'acp', agent: 'grok', nativeId: state.nativeSessionId },

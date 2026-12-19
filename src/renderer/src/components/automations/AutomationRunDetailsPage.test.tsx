@@ -72,6 +72,7 @@ function renderPage(viewState: AutomationRunViewState): void {
         workspaceActionLabel={viewState.canOpen ? viewState.actionLabel : null}
         canRerun={false}
         isRerunPending={false}
+        back={{ label: 'Back', onBack: vi.fn() }}
         onRerun={() => {}}
         onOpenWorkspace={() => {}}
         onReviewSetup={() => {}}

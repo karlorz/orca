@@ -1,4 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { EventEmitter } from 'node:events'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import type { BrowserWindow, IpcMain, IpcMainEvent } from 'electron'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { RuntimeNotifier } from '../runtime/client/events/runtime-notifier-contract'
@@ -32,12 +33,18 @@ vi.mock('./renderer-relays/terminal-tab-close-request-relay', () => ({
 }))
 
 import { registerRuntimeWindowLifecycle } from './runtime-window-lifecycle'
+import { registerAppWindow, resetAppWindowRegistryForTests } from './app-window-registry'
 import { ipcMain } from 'electron'
 
 describe('runtime window lifecycle existing-session activation policy', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockIsBackgroundLaunch = false
+    resetAppWindowRegistryForTests()
+  })
+
+  afterEach(() => {
+    resetAppWindowRegistryForTests()
   })
 
   function setup() {
@@ -56,21 +63,29 @@ describe('runtime window lifecycle existing-session activation policy', () => {
 
     const send = vi.fn(() => true)
     const attached: { notifier: RuntimeNotifier | null } = { notifier: null }
-    const mainWindow = {
+    const webContents = Object.assign(new EventEmitter(), {
+      id: 1,
+      isDestroyed: () => false,
+      send
+    })
+    const mainWindow = Object.assign(new EventEmitter(), {
       id: 1,
       isDestroyed: () => false,
       isFocused: () => true,
-      on: vi.fn(),
-      webContents: { isDestroyed: () => false, send, on: vi.fn() }
-    }
+      restore: vi.fn(),
+      webContents
+    })
     const runtime = {
       onClientEvent: vi.fn(() => () => {}),
       attachWindow: vi.fn(),
       markGraphReloadFailed: vi.fn(),
+      listPtyIdsForWorktree: () => [],
+      windowIdReportingWorkspace: () => null,
       setNotifier: (next: RuntimeNotifier | null) => {
         attached.notifier = next
       }
     }
+    registerAppWindow(mainWindow as unknown as BrowserWindow, { kind: 'main', restore: 'none' })
     registerRuntimeWindowLifecycle(
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The registration function only calls id, isDestroyed, on and webContents on mainWindow.
       mainWindow as unknown as BrowserWindow,

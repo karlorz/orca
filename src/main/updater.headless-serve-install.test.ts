@@ -112,6 +112,11 @@ vi.mock('./updater/releases/updater-prerelease-feed', () => ({
   STABLYAI_RELEASE_FEED: {},
   KARLORZ_FORK_RELEASE_FEED: {}
 }))
+vi.mock('./updater/lifecycle/electron-updater-proxy-session', () => ({
+  prepareElectronUpdaterProxySession: vi.fn(),
+  applyProxyToElectronUpdaterSession: vi.fn(async () => {}),
+  handleElectronUpdaterProxyLogin: vi.fn()
+}))
 vi.mock('./updater/update-install-exit-watchdog', () => ({
   armUpdateInstallExitWatchdog: armUpdateInstallExitWatchdogMock,
   disarmUpdateInstallExitWatchdog: vi.fn()

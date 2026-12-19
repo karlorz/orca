@@ -78,6 +78,7 @@ export class MobileEndpointSupervisor {
       isStopped: () => this.stopped,
       isActive: () => this.isActive(),
       isForeground: () => this.backgroundGrace.isForeground(),
+      shouldRetainHostConnection: () => this.backgroundGrace.isRetainingHostConnection(),
       directProbe: () => this.directProbe,
       directGrace: () => this.directGrace,
       hysteresis: this.hysteresis,
@@ -211,11 +212,9 @@ export class MobileEndpointSupervisor {
     this.operationOwner = 'none'
     const hedge = this.pendingHedge
     this.pendingHedge = null
-    if (
-      this.pendingReplace ||
-      this.relayRotationPending ||
-      this.logical.getState() !== 'connected'
-    ) {
+    const shouldRecover =
+      this.pendingReplace || this.relayRotationPending || this.logical.getState() !== 'connected'
+    if (shouldRecover) {
       void this.recoverRelay(this.relayRotationPending)
     } else if (hedge) {
       void this.hedgeForegroundResume(hedge.inboundBefore, hedge.resumeGeneration)

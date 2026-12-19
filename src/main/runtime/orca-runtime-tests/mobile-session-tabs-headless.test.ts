@@ -18,6 +18,7 @@ vi.mock('../../git/worktrees/catalog/worktree-scan-cache', async (importOriginal
   ]
 }))
 import type { RuntimeMobileSessionTabsResult } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import {
   HEADLESS_LEAF_ID,
   TEST_WORKTREE_ID,
@@ -29,7 +30,43 @@ import {
   store
 } from '../__fixtures__/mobile-session-runtime-store.test-fixture'
 
-beforeEach(() =>
+const STALE_STATUS_NOW_MS = 1_700_000_000_000
+
+function runtimeWithStaleWorkingClaude(tabId: string, leafId: string): OrcaRuntimeService {
+  const paneKey = `${tabId}:${leafId}`
+  const rows: AgentStatusIpcPayload[] = [
+    {
+      paneKey,
+      tabId,
+      worktreeId: TEST_WORKTREE_ID,
+      connectionId: null,
+      agentType: 'claude',
+      prompt: 'stale task',
+      state: 'working',
+      stateStartedAt: STALE_STATUS_NOW_MS - 1_000,
+      receivedAt: STALE_STATUS_NOW_MS,
+      evidenceObservedAt: STALE_STATUS_NOW_MS,
+      observation: {
+        origin: 'hook',
+        kind: 'transition',
+        authorityId: 'test-host',
+        incarnation: 1,
+        revision: 1,
+        observedAt: STALE_STATUS_NOW_MS
+      }
+    }
+  ]
+  return new OrcaRuntimeService(store, undefined, {
+    getAgentStatusSnapshot: () => rows,
+    // Main-owned listings drop renderer extraTabs; status comes from hook rows keyed by the live pane.
+    getAgentProviderSessionRowsForPane: (paneKey) =>
+      paneKey.startsWith(`${tabId}:`) ? rows.map((row) => ({ ...row, paneKey })) : []
+  })
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(STALE_STATUS_NOW_MS)
   setRuntimeDesktopSurface({
     showNotification: () => false,
     hasWindow: () => true,
@@ -42,22 +79,23 @@ beforeEach(() =>
       return () => window?.webContents.setBackgroundThrottling(true)
     }
   })
-)
+})
 afterEach(() => {
   electronMocks.BrowserWindow.fromId.mockReset()
   setRuntimeDesktopSurface(null)
+  vi.useRealTimers()
 })
 describe('OrcaRuntimeService', () => {
   it('uses fresh PTY management titles over stale mobile snapshot and OSC titles', async () => {
     const spawn = vi.fn().mockResolvedValue({ id: 'laptop-created-pty' })
-    const runtime = new OrcaRuntimeService(store)
+    const leafId = HEADLESS_LEAF_ID
+    const runtime = runtimeWithStaleWorkingClaude('laptop-tab', leafId)
     runtime.setPtyController({
       spawn: committingSpawn(runtime, spawn),
       write: () => true,
       kill: () => true,
       getForegroundProcess: async () => 'claude'
     })
-    const leafId = HEADLESS_LEAF_ID
     await runtime.createTerminal(`id:${TEST_WORKTREE_ID}`, {
       tabId: 'laptop-tab',
       leafId
@@ -199,14 +237,14 @@ describe('OrcaRuntimeService', () => {
 
   it('uses fresh neutral PTY titles over stale mobile snapshot and OSC titles', async () => {
     const spawn = vi.fn().mockResolvedValue({ id: 'laptop-created-pty' })
-    const runtime = new OrcaRuntimeService(store)
+    const leafId = HEADLESS_LEAF_ID
+    const runtime = runtimeWithStaleWorkingClaude('laptop-tab', leafId)
     runtime.setPtyController({
       spawn: committingSpawn(runtime, spawn),
       write: () => true,
       kill: () => true,
       getForegroundProcess: async () => null
     })
-    const leafId = HEADLESS_LEAF_ID
     await runtime.createTerminal(`id:${TEST_WORKTREE_ID}`, {
       tabId: 'laptop-tab',
       leafId
@@ -605,7 +643,10 @@ describe('OrcaRuntimeService', () => {
     })
     if (ORCA_LAYOUT_OWNER_IS_MAIN) {
       await expect(pending).resolves.toMatchObject({ closed: true, retirementConfirmed: true })
-      expect(kill).toHaveBeenCalledWith('persisted-pty')
+      expect(kill).toHaveBeenCalledWith(
+        'persisted-pty',
+        expect.objectContaining({ expectedIncarnationId: undefined })
+      )
       expect(closeTerminalTab).not.toHaveBeenCalled()
       return
     }
@@ -622,7 +663,10 @@ describe('OrcaRuntimeService', () => {
 
     acknowledged.resolve()
     await expect(pending).resolves.toMatchObject({ closed: true, retirementConfirmed: true })
-    expect(kill).toHaveBeenCalledWith('persisted-pty')
+    expect(kill).toHaveBeenCalledWith(
+      'persisted-pty',
+      expect.objectContaining({ expectedIncarnationId: undefined })
+    )
   })
 
   it('reuses pane close for live PTYs that do not own a renderer tab', async () => {
@@ -692,7 +736,7 @@ describe('OrcaRuntimeService', () => {
       })
     )
     runtime.setPtyController({
-      spawn,
+      spawn: committingSpawn(runtime, spawn),
       write: () => true,
       kill,
       getForegroundProcess: async () => null
@@ -706,8 +750,14 @@ describe('OrcaRuntimeService', () => {
 
     await runtime.closeTerminalTab(terminal.handle)
 
-    expect(kill).toHaveBeenCalledWith('headless-left')
-    expect(kill).toHaveBeenCalledWith('headless-right')
+    expect(kill).toHaveBeenCalledWith(
+      'headless-left',
+      expect.objectContaining({ expectedIncarnationId: undefined })
+    )
+    expect(kill).toHaveBeenCalledWith(
+      'headless-right',
+      expect.objectContaining({ expectedIncarnationId: undefined })
+    )
     expect(getSession().tabsByWorktree[TEST_WORKTREE_ID]).toEqual([])
     expect(getSession().terminalLayoutsByTabId['durable-tab']).toBeUndefined()
     expect(flushOrThrow).toHaveBeenCalledTimes(1)

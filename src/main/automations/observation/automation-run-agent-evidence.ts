@@ -22,7 +22,7 @@ type AutomationRunStatusRow = AgentTurnStatusRow &
   Partial<
     Pick<
       ParsedAgentStatusPayload,
-      'mainAgent' | 'lastAssistantMessage' | 'lastAssistantMessageIsToolOutput'
+      'agentType' | 'mainAgent' | 'lastAssistantMessage' | 'lastAssistantMessageIsToolOutput'
     >
   >
 
@@ -71,7 +71,9 @@ export function judgeIdleRun(
   if (verdict.kind === 'failed') {
     return {
       kind: 'failed',
-      error: `Automation agent did not start; this host could not run its command (${verdict.missingCommandLine}).`
+      ...automationRunFailure('agentCommandMissing', {
+        missingCommandLine: verdict.missingCommandLine
+      })
     }
   }
   if (verdict.kind === 'completed' && verdict.interrupted) {
@@ -107,7 +109,16 @@ export function judgeHeldRunTurn(
 export type RunAgentReply = { text: string; truncated: boolean }
 
 /** This run's latest finished turn: whether it was cut off, and what the agent answered. */
-export type RunAgentTurn = { interrupted: boolean; reply: RunAgentReply | null; failure?: string }
+export type RunAgentTurn = {
+  doneAt: number
+  interrupted: boolean
+  reply: RunAgentReply | null
+  needsSignIn?: true
+  failure?: string
+}
+
+const CLAUDE_LOGIN_ERROR =
+  /^(?:Login reached its time limit|Not logged in) \u00b7 Please run \/login$/
 
 /** A run watched with its agent's status evidence; `turn` is its latest captured finished turn. */
 export type JudgedRun = {
@@ -128,19 +139,29 @@ export function runAgentTurn(
   const row = (paneKey ? evidence.getAgentStatusRowsForPane(paneKey) : [])
     .filter((entry) => isTurnDoneSince(entry, sentAt))
     .toSorted((left, right) => (turnDoneAt(right) ?? 0) - (turnDoneAt(left) ?? 0))[0]
-  if (!paneKey || !row) {
+  const doneAt = row && turnDoneAt(row)
+  if (!paneKey || !row || doneAt === undefined) {
     return null
   }
-  const interrupted = turnInterrupted(row)
+  const turn: RunAgentTurn = { doneAt, interrupted: turnInterrupted(row), reply: null }
+  // Terminal text can quote Claude's sign-in screen in a successful run.
+  if (
+    row.agentType === 'claude' &&
+    row.mainAgent?.outcome === 'failure' &&
+    row.mainAgent.failure?.error === 'authentication_failed' &&
+    CLAUDE_LOGIN_ERROR.test(row.mainAgent.failure.message?.trim() ?? '')
+  ) {
+    turn.needsSignIn = true
+  }
   const leadTurnKey = mainAgentDoneAt(row)
   const accepted =
     leadTurnKey === undefined ? undefined : evidence.getAcceptedReply(paneKey, leadTurnKey)
   if (accepted?.trim()) {
-    return { interrupted, reply: { text: accepted, truncated: false } }
+    turn.reply = { text: accepted, truncated: false }
+  } else if (!row.lastAssistantMessageIsToolOutput && row.lastAssistantMessage?.trim()) {
+    turn.reply = { text: row.lastAssistantMessage, truncated: true }
   }
-  // Tool stdout is not the agent's answer.
-  const preview = row.lastAssistantMessageIsToolOutput ? undefined : row.lastAssistantMessage
-  return { interrupted, reply: preview?.trim() ? { text: preview, truncated: true } : null }
+  return turn
 }
 
 /** Holds this run's latest finished turn as its status changes, so the clear when the agent exits
@@ -149,26 +170,35 @@ export function captureRunAgentTurn(
   evidence: AutomationRunAgentEvidence,
   run: AutomationRun,
   runStartedAt: number,
-  handle: string
+  handle?: string
 ): JudgedRun & { stop: () => void } {
-  const read = (): RunAgentTurn | null => {
-    const turn = runAgentTurn(evidence, run, runStartedAt)
-    const completion = evidence.readCompletion?.(run, handle)
-    return completion?.status === 'dispatch_failed'
-      ? {
-          interrupted: turn?.interrupted ?? false,
-          reply: turn?.reply ?? null,
-          failure: completion.error ?? 'Automation agent reported a failed turn.'
-        }
-      : turn
+  const overlay = (turn: RunAgentTurn | null): RunAgentTurn | null => {
+    const completion = handle === undefined ? undefined : evidence.readCompletion?.(run, handle)
+    if (completion?.status !== 'dispatch_failed') {
+      return turn
+    }
+    return {
+      doneAt: turn?.doneAt ?? 0,
+      interrupted: turn?.interrupted ?? false,
+      reply: turn?.reply ?? null,
+      failure: completion.error ?? 'Automation agent reported a failed turn.',
+      ...(turn?.needsSignIn ? { needsSignIn: true as const } : {})
+    }
   }
-  let latest = read()
+  let latest = overlay(runAgentTurn(evidence, run, runStartedAt))
+  const turn = (): RunAgentTurn | null => {
+    const current = overlay(runAgentTurn(evidence, run, runStartedAt))
+    if (current && (!latest || current.doneAt >= latest.doneAt)) {
+      latest = current
+    }
+    return latest
+  }
   const stop = evidence.subscribeStatusChanges((paneKey) => {
     if (paneKey === run.terminalPaneKey) {
-      latest = read() ?? latest
+      turn()
     }
   })
-  return { evidence, run, turn: () => read() ?? latest, stop }
+  return { evidence, run, turn, stop }
 }
 
 /** A proven agent exit's verdict: exit 0 completes the run unless its latest turn was cut off. */

@@ -1,8 +1,8 @@
 import MarkdownIt from 'markdown-it'
 import cjkFriendly from 'markdown-it-cjk-friendly'
 import footnote from 'markdown-it-footnote'
-import type { AlignType, Parent, PhrasingContent, Root, RootContent, Table } from 'mdast'
-import { withLastBlockClosed } from './mobile-markdown-close-last-block'
+import type { AlignType, Image, Parent, PhrasingContent, Root, RootContent, Table } from 'mdast'
+import remend from 'remend'
 import { forEachGitHubCallout } from '../../../../../src/shared/github/markdown/github-callouts'
 import { codeNode, type Token } from '../blocks/mobile-markdown-code-nodes'
 import { inlineTagNode, inlineTagPairs } from './mobile-markdown-inline-html'
@@ -14,10 +14,11 @@ import {
   displayFormulas,
   inlineMathNode,
   mathBlockNode,
+  mathClosed,
   mathFenceNode,
   withoutMath
 } from '../math/mobile-markdown-math-nodes'
-import { withImagesSplitOut } from './mobile-markdown-html-images'
+import { htmlPieces, restoreImageTokens, unindentImages } from './mobile-markdown-html-images'
 import { normalizeMobileMarkdownPreviewHtml } from './mobile-markdown-preview-html'
 import { endLinkifyUrlsAtProsePunctuation } from './markdown-linkify-prose-boundary'
 
@@ -29,6 +30,11 @@ const markdown = new MarkdownIt({ html: true, linkify: true })
 // Every href parses as a link, file: included; routeMarkdownHref decides what a tap opens.
 markdown.validateLink = () => true
 endLinkifyUrlsAtProsePunctuation(markdown.linkify)
+// Like desktop's GFM autolinks, a host without a scheme links only after `www.`, so README.md and
+// setup.py stay words. linkify-it's fuzzyLink: false would drop www. links too.
+const linkifyMatch = markdown.linkify.match.bind(markdown.linkify)
+markdown.linkify.match = (text) =>
+  (linkifyMatch(text) ?? []).filter((link) => link.schema !== '' || /^www\./i.test(link.raw))
 
 const PATH_FLANK = /[\w\\/]/
 const LINE_BREAK_TAG = /^<br\s*\/?>$/i
@@ -241,16 +247,13 @@ function toTree(tokens: readonly Token[], source: string, env: MathEnv): Root {
 }
 
 // Clean only parser HTML nodes, never code: blocks become preview Markdown, inline tags become remaining text; nested leftover block HTML stays text.
-/** Comments go before images are cut out, so an `<img>` in one stays hidden. */
-const withoutComments = (html: string): string =>
-  html.replace(/<!--(?:(?!-->)[\s\S])*(?:-->|$)/g, '')
-
-function withoutHtml(parent: Parent, nested: boolean, env: MathEnv): void {
+/** `images`: a document's, collecting every `<img>` to put back once its HTML is Markdown. */
+function withoutHtml(parent: Parent, nested: boolean, env: MathEnv, images: Image[] | null): void {
   const inline = !BLOCK_PARENTS.has(parent.type)
   parent.children = parent.children.flatMap((child): RootContent[] => {
     if (child.type !== 'html') {
       if ('children' in child) {
-        withoutHtml(child, nested, env)
+        withoutHtml(child, nested, env, images)
       }
       return [child]
     }
@@ -258,11 +261,11 @@ function withoutHtml(parent: Parent, nested: boolean, env: MathEnv): void {
       return [{ type: 'break' }]
     }
     // An https `<img>` draws as an image with its authored width; the HTML around it as before.
-    return withImagesSplitOut(withoutComments(child.value)).flatMap((piece): RootContent[] => {
+    return htmlPieces(child.value, images).flatMap((piece): RootContent[] => {
       if (typeof piece !== 'string') {
         return inline ? [piece] : [{ type: 'paragraph', children: [piece] }]
       }
-      const text = normalizeMobileMarkdownPreviewHtml(piece)
+      const text = unindentImages(normalizeMobileMarkdownPreviewHtml(piece))
       if (!text) {
         return []
       }
@@ -273,20 +276,38 @@ function withoutHtml(parent: Parent, nested: boolean, env: MathEnv): void {
         return [{ type: 'paragraph', children: [{ type: 'text', value: text }] }]
       }
       const blocks = toTree(markdown.parse(text, env), text, env)
-      withoutHtml(blocks, true, env)
+      withoutHtml(blocks, true, env, images)
       return blocks.children
     })
   })
 }
 
+/** The text with the markup its last top-level block leaves open closed, as desktop closes it.
+ *  Only that block: a lone `*` earlier in the reply is no opener, and remend would close it. */
+function withLastBlockClosed(source: string, tokens: readonly Token[], chatMath: boolean): string {
+  const last = tokens.findLast((token) => token.level === 0 && token.map)
+  const lastBlock = last?.map?.[0] ?? 0
+  const lines = source.split('\n')
+  const tail = lines.slice(lastBlock).join('\n')
+  // Like desktop, unfinished math stays as typed: remend would rewrite TeX as Markdown.
+  const tailTokens = last ? tokens.slice(tokens.indexOf(last)) : []
+  if (tailTokens.some((token) => !mathClosed(token)) || (chatMath && /\\[[(]/.test(tail))) {
+    return source
+  }
+  const closed = remend(tail, { linkMode: 'text-only', katex: false })
+  return closed === tail ? source : [...lines.slice(0, lastBlock), closed].join('\n')
+}
+
 /** `growing`: the text is still arriving, so markup its end leaves open is closed first, instead
  *  of flashing raw markers and half-written links. `chatMath`: chat's `\(` and `\[` math too.
- *  `parsed`: the source's tokens and their env, when the caller has read them already. */
+ *  `parsed`: the source's tokens and their env, when the caller has read them already.
+ *  `documentImages`: a file's own HTML images, of any source and inside links and headings, stay images. */
 export function parseMobileMarkdownTree(
   source: string,
   growing: boolean,
   chatMath = false,
-  parsed?: { env: MathEnv; tokens: readonly Token[] }
+  parsed?: { env: MathEnv; tokens: readonly Token[] },
+  documentImages = false
 ): Root {
   const env = parsed?.env ?? { chatMath }
   let tokens = parsed?.tokens ?? markdown.parse(source, env)
@@ -296,22 +317,12 @@ export function parseMobileMarkdownTree(
     tokens = text === source ? tokens : markdown.parse(text, env)
   }
   const root = toTree(tokens, text, env)
-  withoutHtml(root, false, env)
-  return root
+  const images: Image[] | null = documentImages ? [] : null
+  withoutHtml(root, false, env, images)
+  return restoreImageTokens(root, images)
 }
 
 /** markdown-it's tokens for the text, as every parse here reads them. */
 export const markdownTokens = (source: string, env: MathEnv): Token[] => markdown.parse(source, env)
 
-/** The 0-based lines markdown-it reads as code, at any depth. */
-export function mobileMarkdownCodeLines(source: string): Set<number> {
-  const lines = new Set<number>()
-  for (const token of markdown.parse(source, {})) {
-    if ((token.type === 'fence' || token.type === 'code_block') && token.map) {
-      for (let line = token.map[0]; line < token.map[1]; line += 1) {
-        lines.add(line)
-      }
-    }
-  }
-  return lines
-}
+export { mobileMarkdownCodeLines } from './mobile-markdown-code-lines'

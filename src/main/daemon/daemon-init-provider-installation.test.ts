@@ -151,25 +151,23 @@ describe('daemon-init: runRestartDaemon (7-step sequence)', () => {
 
     await mod.initDaemonPtyProvider()
 
-    expect(adapterInstances[0].options.packagedAppVersion).toBe(
-      process.platform === 'darwin' ? '1.2.3' : null
-    )
+    expect(adapterInstances[0].options.packagedAppVersion).toBe('1.2.3')
   })
 
-  it('passes the app version on every platform when the launch policy opts in', async () => {
+  it('passes the app version on every platform when packaged', async () => {
     const mod = await importFresh()
     isPackagedMock.mockReturnValue(true)
 
-    await mod.initDaemonPtyProvider(undefined, { recycleStaleDaemonOnEveryPlatform: true })
+    await mod.initDaemonPtyProvider()
 
     expect(spawnerInstances[0].staleDaemonRecycleVersion).toBe('1.2.3')
     expect(adapterInstances[0].options.packagedAppVersion).toBe('1.2.3')
   })
 
-  it('never recycles an unpackaged daemon even when the policy opts in', async () => {
+  it('never recycles an unpackaged daemon', async () => {
     const mod = await importFresh()
 
-    await mod.initDaemonPtyProvider(undefined, { recycleStaleDaemonOnEveryPlatform: true })
+    await mod.initDaemonPtyProvider()
 
     expect(adapterInstances[0].options.packagedAppVersion).toBeNull()
   })

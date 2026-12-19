@@ -20,6 +20,7 @@ import { PaneTimers } from './program-status/pane-timers'
 import { ProgramStatusFacetStore } from './program-status/facet-store'
 import { AgentHookServerAgentIdentities } from './server-agent-identities'
 import { publishedOrcaSessionId } from '../identity/pane-agent-identities'
+import { buildAgentHookStatusChangeNotification } from './server-listeners-status-notification'
 
 export abstract class AgentHookServerListeners extends AgentHookServerAgentIdentities {
   protected statusChangeNotificationVersion = 0
@@ -235,18 +236,16 @@ export abstract class AgentHookServerListeners extends AgentHookServerAgentIdent
     const handlePaneKey = terminalHandle
       ? this.paneKeyByTerminalHandle.get(terminalHandle)
       : undefined
-    return Array.from(new Set([paneKey, ...(handlePaneKey ? [handlePaneKey] : [])]))
-      .flatMap((key) => this.combinedStatusEntries(key))
-      .map(toAgentStatusIpcPayload)
+    const entries =
+      !handlePaneKey || handlePaneKey === paneKey
+        ? this.combinedStatusEntries(paneKey)
+        : [paneKey, handlePaneKey].flatMap((key) => this.combinedStatusEntries(key))
+    return entries.length === 0 ? [] : entries.map(toAgentStatusIpcPayload)
   }
 
-  getPublicStatusSnapshotForPane(
-    paneKey: string,
-    terminalHandle?: string | null
-  ): AgentStatusIpcPayload[] {
-    return this.getStatusRowsForPaneOrHandle(paneKey, terminalHandle).filter(
-      (row) => row.providerSessionOnly !== true
-    )
+  getPublicStatusSnapshotForPane(paneKey: string, terminalHandle?: string | null) {
+    const rows = this.getStatusRowsForPaneOrHandle(paneKey, terminalHandle)
+    return rows.length === 0 ? rows : rows.filter((row) => row.providerSessionOnly !== true)
   }
 
   getStatusSnapshotForPane(paneKey: string): AgentStatusIpcPayload[] {
@@ -293,31 +292,10 @@ export abstract class AgentHookServerListeners extends AgentHookServerAgentIdent
     statuses: AgentHookStatusChangeEntry[]
     providerSessions: AgentHookProviderSessionIdentity[]
   } {
-    const statuses: AgentHookStatusChangeEntry[] = []
-    const providerSessions: AgentHookProviderSessionIdentity[] = []
-    for (const enriched of this.combinedStatusEntries(undefined, false)) {
-      const paneKey = enriched.paneKey
-      if (enriched.providerSession) {
-        providerSessions.push({
-          paneKey,
-          sessionId: enriched.providerSession.id,
-          ...(enriched.providerSession.transcriptPath
-            ? { transcriptPath: enriched.providerSession.transcriptPath }
-            : {}),
-          ...(enriched.worktreeId ? { worktreeId: enriched.worktreeId } : {})
-        })
-      }
-      if (!enriched.providerSessionOnly) {
-        statuses.push({
-          paneKey,
-          state: enriched.payload.state,
-          receivedAt: enriched.receivedAt,
-          observedInCurrentRuntime:
-            Boolean(enriched.structuredHost) || this.runtimeObservedStatusPaneKeys.has(paneKey)
-        })
-      }
-    }
-    return { statuses, providerSessions }
+    return buildAgentHookStatusChangeNotification(
+      this.combinedStatusEntries(undefined, false),
+      this.runtimeObservedStatusPaneKeys
+    )
   }
 
   protected notifyStatusChangeListeners(): void {

@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron'
+import { subscribeToIpc } from '../subscribe-to-ipc'
 import type {
   BaseRefDefaultResult,
   BaseRefSearchResult
@@ -50,8 +51,7 @@ export const reposApi = {
       _event: Electron.IpcRendererEvent,
       data: { phase: string; percent: number }
     ) => callback(data)
-    ipcRenderer.on('repos:clone-progress', listener)
-    return () => ipcRenderer.removeListener('repos:clone-progress', listener)
+    return subscribeToIpc('repos:clone-progress', listener)
   },
 
   getBaseRefDefault: (args: {
@@ -75,7 +75,6 @@ export const reposApi = {
 
   onChanged: (callback: () => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
-    ipcRenderer.on('repos:changed', listener)
-    return () => ipcRenderer.removeListener('repos:changed', listener)
+    return subscribeToIpc('repos:changed', listener)
   }
 } satisfies PreloadApi['repos']

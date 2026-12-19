@@ -63,6 +63,7 @@ export const store = {
       ...store.getAllWorktreeMeta()[TEST_WORKTREE_ID],
       ...meta
     }) as never,
+  setWorktreeMetaBatch: () => [],
   removeWorktreeMeta: () => {},
   getSparsePresets: () => [],
   saveSparsePreset: (preset: unknown) => preset as never,

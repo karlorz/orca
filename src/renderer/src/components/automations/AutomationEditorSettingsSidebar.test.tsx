@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { AGENT_CATALOG } from '@/lib/agent-catalog/agent-catalog'
@@ -36,6 +36,35 @@ vi.mock('@/lib/agent-session/launch/inventory/useDetectedAgents', () => ({
   })
 }))
 
+vi.mock('@/components/agent/launch-menu/use-new-tab-agent-menu-rows', () => {
+  const detection = {
+    detectedIds: ['codex', 'claude', 'grok'],
+    isLoading: false,
+    detectionFailed: false,
+    isRefreshing: false,
+    needsServerUpdate: false,
+    refresh: async () => []
+  }
+  return {
+    useAgentMenuObservation: () => ({
+      model: {
+        state: 'settled' as const,
+        rows: [
+          { kind: 'cli' as const, agent: 'codex' as const },
+          { kind: 'cli' as const, agent: 'claude' as const },
+          { kind: 'cli' as const, agent: 'grok' as const }
+        ],
+        detection
+      }
+    }),
+    useNewTabAgentMenuRows: () => ({
+      state: 'settled' as const,
+      rows: [],
+      detection
+    })
+  }
+})
+
 const DRAFT: AutomationDraft = {
   name: '',
   prompt: '',
@@ -70,6 +99,7 @@ function renderSidebar(onDraftChange: (updater: (d: AutomationDraft) => Automati
       repoMap={new Map()}
       worktrees={[]}
       settings={null}
+      attempted={false}
       draft={DRAFT}
       visibleAgents={AGENT_CATALOG}
       pickerTriggerClassName=""
@@ -91,11 +121,14 @@ describe('AutomationEditorSettingsSidebar agent picker', () => {
   it('offers agents only, never Blank Terminal', async () => {
     const onDraftChange = vi.fn()
     renderSidebar(onDraftChange)
+    await act(async () => {
+      await import('@/components/agent/AgentLaunchPickerPopupBody')
+    })
 
     await userEvent.click(screen.getByRole('button', { name: 'Select agent, Codex' }))
 
     expect(screen.queryByRole('menuitem', { name: 'Blank Terminal' })).toBeNull()
-    await userEvent.click(screen.getByRole('menuitem', { name: /^Claude$/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Claude$/ }))
     expect(onDraftChange).toHaveBeenCalledTimes(1)
     const updater = onDraftChange.mock.calls[0][0]
     expect(updater(DRAFT).agentId).toBe('claude')
@@ -103,8 +136,11 @@ describe('AutomationEditorSettingsSidebar agent picker', () => {
   it('clears Grok-only profiles and unsupported effort through the actual agent picker', async () => {
     const onDraftChange = vi.fn()
     renderSidebar(onDraftChange)
+    await act(async () => {
+      await import('@/components/agent/AgentLaunchPickerPopupBody')
+    })
     await userEvent.click(screen.getByRole('button', { name: 'Select agent, Codex' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /^Claude$/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Claude$/ }))
     const updater = onDraftChange.mock.calls[0][0]
     expect(
       updater({

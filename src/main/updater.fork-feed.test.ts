@@ -20,6 +20,11 @@ vi.mock('./updater/updater-lifecycle-diagnostics', () =>
 vi.mock('./updater/releases/updater-changelog', () => moduleFactories.updaterChangelog())
 vi.mock('./updater/nudges/nudge-campaign', () => moduleFactories.updaterNudge())
 vi.mock('./updater/update-install-exit-watchdog', () => moduleFactories.updateInstallExitWatchdog())
+vi.mock('./updater/lifecycle/electron-updater-proxy-session', () => ({
+  prepareElectronUpdaterProxySession: vi.fn(),
+  applyProxyToElectronUpdaterSession: vi.fn(async () => {}),
+  handleElectronUpdaterProxyLogin: vi.fn()
+}))
 vi.mock('./updater-prerelease-feed', () => {
   const KARLORZ_FORK_RELEASE_FEED = {
     repoAtomUrl: 'https://github.com/karlorz/orca/releases.atom',

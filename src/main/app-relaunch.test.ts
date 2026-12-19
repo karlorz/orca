@@ -27,7 +27,7 @@ vi.mock('./windows/windows-administrator-status', () => ({
   getWindowsAdministratorStatus: vi.fn(async () => true)
 }))
 vi.mock('./daemon/providers/lifecycle/daemon-provider-restart', () => ({
-  restartDaemon: vi.fn(async () => {})
+  restartDaemon: vi.fn(async () => ({ status: 'ok' }))
 }))
 vi.mock('./crash-reporting/breadcrumbs/durable-crash-breadcrumb', () => ({
   recordDurableCrashBreadcrumb: recordDurableCrashBreadcrumbMock
@@ -109,11 +109,17 @@ describe('relaunchApp', () => {
     await relaunchApp('gpu-fallback', { processReason: 'crashed', exitCode: 5 })
 
     expect(recordDurableCrashBreadcrumbMock).toHaveBeenCalledOnce()
-    expect(recordDurableCrashBreadcrumbMock).toHaveBeenCalledWith('app_relaunch_requested', {
-      processReason: 'crashed',
-      exitCode: 5,
-      reason: 'gpu-fallback'
-    })
+    expect(recordDurableCrashBreadcrumbMock).toHaveBeenCalledWith(
+      'app_relaunch_requested',
+      {
+        processReason: 'crashed',
+        exitCode: 5,
+        reason: 'gpu-fallback'
+      },
+      undefined,
+      undefined,
+      'sync'
+    )
     expect(appRelaunchMock).toHaveBeenCalledOnce()
     expect(recordDurableCrashBreadcrumbMock.mock.invocationCallOrder[0]).toBeLessThan(
       appRelaunchMock.mock.invocationCallOrder[0]

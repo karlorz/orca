@@ -20,7 +20,8 @@ vi.mock('sonner', () => ({
     error: toastErrorMock,
     info: vi.fn(),
     success: toastSuccessMock,
-    warning: vi.fn()
+    warning: vi.fn(),
+    dismiss: vi.fn()
   }
 }))
 
@@ -152,7 +153,8 @@ describe('orca profile auth actions slice', () => {
     const first = store.getState().connectCurrentOrcaProfile()
     const second = store.getState().connectCurrentOrcaProfile()
 
-    expect(orcaProfilesApi.connectCurrent).toHaveBeenCalledTimes(2)
+    // Auth actions load on first call (deferAsyncActions); both waits still reach connectCurrent.
+    await vi.waitFor(() => expect(orcaProfilesApi.connectCurrent).toHaveBeenCalledTimes(2))
     await expect(second).resolves.toEqual(connected)
     expect(toastSuccessMock).toHaveBeenCalledOnce()
     finishFirst(cancelled)

@@ -172,7 +172,7 @@ export function useTaskPageGitHubWorkItemMutation(args: UseTaskPageGitHubWorkIte
                   ])
                 )
               }
-            : { state: built.next.state }
+            : { state: built.next.state, stateReason: built.next.stateReason }
         )
       }
       try {

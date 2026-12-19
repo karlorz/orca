@@ -357,10 +357,10 @@ describe('own-mobile-relay-account-cli RED tests', () => {
     }
 
     const fakeStdin = new FakeStdin()
-    let written = ''
+    let _written = ''
     const fakeStdout = {
       write: (data: string) => {
-        written += data
+        _written += data
       }
     }
 
@@ -482,10 +482,10 @@ describe('own-mobile-relay-account-cli RED tests', () => {
     }
 
     const fakeStdin = new FakeStdin()
-    let written = ''
+    let _written = ''
     const fakeStdout = {
       write: (data: string) => {
-        written += data
+        _written += data
       }
     }
 

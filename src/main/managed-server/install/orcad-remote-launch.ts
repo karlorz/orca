@@ -17,7 +17,6 @@ import {
   type RemoteHostPlatform
 } from '../../ssh/remote-host/ssh-remote-platform'
 import { RELAY_REMOTE_DIR } from './remote-install-root'
-import { ORCAD_WSL_HOST_ENV } from '../../../shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
 import {
   assertPosixOrcadHost as assertPosixHost,
   ORCAD_LOG_FILENAME,
@@ -30,18 +29,23 @@ import {
   posixProcessArgsShellFunction
 } from './orcad-remote-host-support'
 import {
+  ORCAD_LAUNCH_SPAWNED_MARKER,
   posixSlotProcessScanShellFunction,
+  posixWaitForSlotExecCommand,
   writeOrcadPidAtomicallyCommand
 } from './orcad-remote-pid-marker'
+import { buildCompactSlotLaunchGuard } from './orcad-cross-ns-probe'
 import type { ServeReadiness } from '../../server/serve-readiness'
 import { selectOrcadSlotRuntimeCommand } from './orcad-remote-runtime'
 import { ORCAD_STOP_REQUEST_FILENAME } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-stop-request'
 import { orcadWindowsSlotOpCommand } from './orcad-remote-windows-node'
+import { PRESERVE_STRIPPED_BUN_CA_POLICY_SH, setsidLaunchTail } from './orcad-remote-launch-setsid'
 import {
   captureOrcadLaunchSshSessionCommand,
   recordsOrcadLaunchSshSession,
   writeOrcadLaunchSshSessionCommand
 } from './orcad-launch-ssh-session'
+import { orcadLaunchSshAuthSockParts, type PreparedLaunchSshAuthSock } from './orcad-ssh-auth-sock'
 import {
   ORCAD_E2E_IDLE_TIMEOUT_ENV,
   readOrcadE2EIdleTimeoutMs
@@ -93,8 +97,6 @@ export function orcadManagedLaunchEnv(
 /** WSL without systemd kills nohup children with wsl.exe --exec; use a separate session. */
 export type OrcadLaunchDetach = 'nohup' | 'setsid'
 
-const ORCAD_SETSID_PID_WAIT_TRIES = 100
-
 /** Halving V8's 16 MB semi-spaces saves ~30 MB idle RSS; a CLI flag because the heap cannot be resized later. */
 export const ORCAD_RUNTIME_V8_FLAGS = '--max-semi-space-size=8'
 
@@ -103,27 +105,23 @@ export function orcadLaunchCommand(
   host: RemoteHostPlatform,
   spec: OrcadLaunchSpec,
   detach: OrcadLaunchDetach = 'nohup',
-  hostEnv: readonly OrcadLaunchEnvEntry[] = []
+  hostEnv: readonly OrcadLaunchEnvEntry[] = [],
+  options: { preparedSshAuthSock?: PreparedLaunchSshAuthSock | null } = {}
 ): string {
   assertPosixHost(host)
-  const dir = quotePosixShell(spec.remoteInstallDir)
-  // Relative artifact paths reduce command size; every use follows the same-shell cd.
+  const authSock = orcadLaunchSshAuthSockParts(options.preparedSshAuthSock)
+  // Relative artifact paths + single shell variables ($orcad_sd/$orcad_ud) keep long paths O(1) inside WSL command budgets.
+  const dir = quotePosixShell(spec.remoteInstallDir.replace(/\/+$/, '') || '/')
   const readiness = quotePosixShell(ORCAD_READINESS_FILENAME)
   const log = quotePosixShell(ORCAD_LOG_FILENAME)
-  // PID writes run outside nohup’s backgrounded cd; reuse one absolute path to stay within command budgets.
   const pidFile = '"$orcad_pid"'
-  // Liveness matches runtime argv against the absolute entry or standalone binary path.
-  const entry = quotePosixShell(
-    joinRemotePath(host, spec.remoteInstallDir, ORCAD_LAUNCHER_FILENAME)
-  )
-  const standalone = quotePosixShell(
-    joinRemotePath(host, spec.remoteInstallDir, ORCAD_STANDALONE_POSIX_EXECUTABLE)
-  )
+  const entry = `"$orcad_sd/${ORCAD_LAUNCHER_FILENAME}"`
+  const standalone = `"$orcad_sd/${ORCAD_STANDALONE_POSIX_EXECUTABLE}"`
   const baseDir = remoteDirname(spec.remoteInstallDir, host)
   // Tighten only the managed root, never an unrelated custom-slot parent.
   const privateDirs = [
-    ...(remoteBasename(baseDir, host) === RELAY_REMOTE_DIR ? [baseDir] : []),
-    spec.remoteInstallDir
+    ...(remoteBasename(baseDir, host) === RELAY_REMOTE_DIR ? [quotePosixShell(baseDir)] : []),
+    dir
   ]
   // Capture in the launching shell; detached subshell variables do not return here.
   const recordSession = detach === 'nohup' && recordsOrcadLaunchSshSession(host)
@@ -132,91 +130,56 @@ export function orcadLaunchCommand(
     `ORCA_USER_DATA=${quotePosixShell(spec.userDataDir)}`,
     ...orcadManagedLaunchEnv(spec).map(([name, value]) => `${name}=${quotePosixShell(value)}`)
   ]
+  const selectRt = selectOrcadSlotRuntimeCommand(host, spec.remoteInstallDir, spec.nodePath, {
+    dirVar: 'orcad_sd'
+  })
   return [
-    `orcad_pid=${quotePosixShell(joinRemotePath(host, spec.remoteInstallDir, ORCAD_PID_FILENAME))};`,
-    // Record the launching machine before detaching; absent boot identity leaves it unverified.
+    `orcad_sd=${quotePosixShell(spec.remoteInstallDir.replace(/\/+$/, '') || '/')}; orcad_ud=${quotePosixShell(spec.userDataDir.replace(/\/+$/, '') || '/')}; orcad_pid="$orcad_sd/${ORCAD_PID_FILENAME}"; orcad_pick_rt() { ${selectRt}; };`,
+    buildCompactSlotLaunchGuard(host, spec),
+    `orcad_wait_exec() { ${posixWaitForSlotExecCommand('"$1"')} }; { chmod 700 ${privateDirs.join(' ')} 2>/dev/null || :; } && cd ${dir} && orcad_pick_rt &&`,
+    `if [ -x ${standalone} ]; then orcad_launch_entry=; orcad_launch_v8_flags=; else orcad_launch_entry=${entry}; orcad_launch_v8_flags=${quotePosixShell(ORCAD_RUNTIME_V8_FLAGS)}; fi &&`,
+    '{ orcad_lock_claim "$orcad_ldir" || orcad_guard_abort M3; } &&',
+    // Atomically stage and replace boot ownership markers before truncating readiness or spawning, restoring original data-root marker on failure.
+    '{ if [ -n "$orcad_lboot" ]; then orcad_dbt="$orcad_data_boot.tmp.$$"; orcad_pbt="$orcad_pid-boot.tmp.$$"; orcad_dbb="$orcad_data_boot.bak.$$"; ' +
+      'mkdir -p "$orcad_ud" 2>/dev/null && [ ! -d "$orcad_data_boot" ] && [ ! -d "$orcad_pid-boot" ] && { [ ! -e "$orcad_data_boot" ] || ln "$orcad_data_boot" "$orcad_dbb" 2>/dev/null || cp -p "$orcad_data_boot" "$orcad_dbb" 2>/dev/null; } && ' +
+      'printf "%s\\n" "$orcad_lboot" > "$orcad_dbt" 2>/dev/null && printf "%s\\n%s\\n%s\\n" "$orcad_lboot" "$orcad_lmid" "${orcad_flk:+pre:$orcad_flk}" > "$orcad_pbt" 2>/dev/null && ' +
+      'command mv -f "$orcad_dbt" "$orcad_data_boot" 2>/dev/null && ' +
+      '{ { command mv -f "$orcad_pbt" "$orcad_pid-boot" 2>/dev/null && { rm -f "$orcad_dbb" 2>/dev/null || :; }; } || { if [ -e "$orcad_dbb" ]; then command mv -f "$orcad_dbb" "$orcad_data_boot" 2>/dev/null; else rm -f "$orcad_data_boot" 2>/dev/null; fi; false; }; }; ' +
+      'else rm -f "$orcad_pid-boot" "$orcad_data_boot" 2>/dev/null; fi; } &&',
+    `: > ${readiness} && chmod 600 ${readiness} && { chmod 600 ${pidFile} ${log} 2>/dev/null || :; } && rm -f ${quotePosixShell(ORCAD_STOP_REQUEST_FILENAME)} || exit 1;`,
+    // Record the launching machine right before spawning; absent boot_id on macOS leaves it empty.
     `{ ${ORCAD_LAUNCH_MACHINE_COMMAND};}>"$orcad_pid${ORCAD_PID_MACHINE_FILENAME.slice(ORCAD_PID_FILENAME.length)}" 2>/dev/null;`,
     ...(recordSession ? [captureOrcadLaunchSshSessionCommand()] : []),
-    // Preserve login umask for daemon children creating user files.
-    'orcad_login_umask=$(umask);',
-    // Pairing-token artifacts need umask 077 from creation; semicolon also covers the external PID write.
-    'umask 077;',
+    ...authSock.sync,
     // A failed write must not leave the previous run's PID to be judged instead (#51014). Not in the
     // && chain: nohup backgrounds that whole chain, where this would race the PID write below.
     `rm -f ${pidFile};`,
-    // Tighten existing artifacts best-effort; umask cannot repair their modes.
-    `{ chmod 700 ${privateDirs.map(quotePosixShell).join(' ')} 2>/dev/null || :; } &&`,
-    `cd ${dir} &&`,
-    `${selectOrcadSlotRuntimeCommand(host, spec.remoteInstallDir, spec.nodePath)} &&`,
-    `if [ -x ${standalone} ]; then orcad_launch_entry=; orcad_launch_v8_flags=; else orcad_launch_entry=${entry}; orcad_launch_v8_flags=${quotePosixShell(ORCAD_RUNTIME_V8_FLAGS)}; fi &&`,
-    // Truncate so relaunch cannot activate on the previous process’s readiness.
-    `: > ${readiness} &&`,
-    // Required: truncating redirects retain old file modes.
-    `chmod 600 ${readiness} &&`,
-    `{ chmod 600 ${pidFile} ${log} 2>/dev/null || :; } &&`,
-    `rm -f ${quotePosixShell(ORCAD_STOP_REQUEST_FILENAME)} &&`,
     ...(detach === 'setsid'
-      ? setsidLaunchTail(spec, readiness, log, pidFile, launchEnv, hostEnv)
+      ? setsidLaunchTail(
+          orcadListenArgv(spec).map(quotePosixShellUnlessPlain).join(' '),
+          readiness,
+          log,
+          pidFile,
+          launchEnv,
+          hostEnv
+        )
       : [
-          // Open redirects under 077 before restoring daemon login umask.
-          '{ umask "$orcad_login_umask" && unset BUN_BE_BUN BUN_OPTIONS &&',
+          // Open redirects under 077 before restoring daemon login umask; child clears pre:flock while holding FD 9, then closes FD 9 before exec.
+          `{ trap - EXIT INT TERM && orcad_fin_boot && exec 9>&- && umask "$orcad_login_umask" && ${PRESERVE_STRIPPED_BUN_CA_POLICY_SH} && unset BUN_BE_BUN BUN_OPTIONS &&`,
+          ...authSock.exportEnv,
           ...launchEnv,
           // exec keeps $! equal to runtime PID; in-place launcher loading also preserves older clients’ argv checks.
           'exec nohup "$orcad_runtime" $orcad_runtime_flags $orcad_launch_v8_flags ${orcad_launch_entry:+"$orcad_launch_entry"}',
           `${orcadListenArgv(spec).map(quotePosixShellUnlessPlain).join(' ')};`,
-          `} > ${readiness} 2>> ${log} < /dev/null &`,
-          `${writeOrcadPidAtomicallyCommand('$!', '$orcad_pid')} &&`,
+          `} > ${readiness} 2>> ${log} < /dev/null & orcad_bg=$!; printf "%s\\n%s\\n" ${ORCAD_LAUNCH_SPAWNED_MARKER} "$orcad_bg";`,
+          `if ${writeOrcadPidAtomicallyCommand('"$orcad_bg"', '$orcad_pid')}; then {`,
+          'orcad_wait_exec "$orcad_bg";',
           ...(recordSession
             ? [`${writeOrcadLaunchSshSessionCommand(host, spec.userDataDir)} &&`]
             : []),
-          `cat ${pidFile}`
+          `cat ${pidFile}; }; else orcad_wait_exec "$orcad_bg"; false; fi`
         ])
   ].join(' ')
-}
-
-/** setsid -f exits its parent, so the exec child records $$; BusyBox uses background setsid without -f. */
-function setsidLaunchTail(
-  spec: OrcadLaunchSpec,
-  readiness: string,
-  log: string,
-  pidFile: string,
-  launchEnv: readonly string[],
-  hostEnv: readonly OrcadLaunchEnvEntry[]
-): string[] {
-  return [
-    ...launchEnv,
-    // Only WSL setsid launches receive this marker.
-    `${ORCAD_WSL_HOST_ENV}=1`,
-    ...hostEnv.map(launchEnvAssignment),
-    'sh -c \'orcad_detach() { if setsid -f true >/dev/null 2>&1; then setsid -f "$@"; ' +
-      'else setsid "$@" & fi; }; orcad_detach "$@"\' orcad-detach',
-    `sh -c '${writeOrcadPidAtomicallyCommand('$$', '$1')} && umask "$2" && shift 2 && unset BUN_BE_BUN BUN_OPTIONS && exec "$@"' orcad-launch ${pidFile}`,
-    '"$orcad_login_umask"',
-    '"$orcad_runtime" $orcad_runtime_flags $orcad_launch_v8_flags ${orcad_launch_entry:+"$orcad_launch_entry"}',
-    orcadListenArgv(spec).map(quotePosixShellUnlessPlain).join(' '),
-    `> ${readiness} 2>> ${log} < /dev/null &&`,
-    `orcad_wait=0; while [ ! -s ${pidFile} ] && [ "$orcad_wait" -lt ${ORCAD_SETSID_PID_WAIT_TRIES} ];`,
-    'do sleep 0.05; orcad_wait=$((orcad_wait + 1)); done;',
-    `cat ${pidFile}`
-  ]
-}
-
-function launchEnvAssignment([name, value, mode]: OrcadLaunchEnvEntry): string {
-  if (mode !== 'keep-existing') {
-    return `${assertEnvName(name)}=${quotePosixShell(value)}`
-  }
-  // Inside "${NAME:-default}" quotes are literal, so only quote-free defaults are expressible.
-  if (!/^[A-Za-z0-9._=:,/-]+$/.test(value)) {
-    throw new Error(`orcad_launch_env_default_invalid:${name}`)
-  }
-  return `${assertEnvName(name)}="\${${name}:-${value}}"`
-}
-
-function assertEnvName(name: string): string {
-  if (!/^[A-Z_][A-Z0-9_]*$/.test(name)) {
-    throw new Error(`orcad_launch_env_name_invalid:${name}`)
-  }
-  return name
 }
 
 export function readOrcadReadinessCommand(

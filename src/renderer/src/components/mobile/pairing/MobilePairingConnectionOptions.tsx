@@ -4,7 +4,8 @@ import { useRef, useState } from 'react'
 import { Badge } from '../../ui/badge'
 import { translate } from '../../../i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { useAppStore } from '../../../store/index'
+import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useOrcaProfileAuthStatusRefresh } from '@/components/orca-profiles/use-orca-profile-auth-status-refresh'
 import { cn } from '@/lib/class-names'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
@@ -56,7 +57,9 @@ export function MobilePairingConnectionOptions({
   relayMintRetrying?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const authStatus = useAppStore((state) => state.orcaProfileAuthStatus)
+  const authStatus = useAppStoreKey('orcaProfileAuthStatus')
+  // openPasswordPage is an action; AppStoreKey excludes actions so useAppStoreKey cannot name it.
+  // oxlint-disable-next-line app-store-performance/prefer-key-scoped-selector -- action, not a keyed state field
   const openPasswordPage = useAppStore((state) => state.openPasswordPage)
   const [openingPassword, setOpeningPassword] = useState(false)
   const relayBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay)

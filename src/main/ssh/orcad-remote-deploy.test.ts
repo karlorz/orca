@@ -65,6 +65,7 @@ import {
 } from '../managed-server/activation/orcad-activation-record'
 import { ORCAD_ACTIVATION_POLICY_REFUSED_CODE } from '../managed-server/activation/orcad-installed-activation'
 import { isReadinessRead } from '../managed-server/activation/orcad-activation-host-test-harness'
+import { ORCAD_LAUNCH_SPAWNED_MARKER } from '../managed-server/install/orcad-remote-pid-marker'
 import { isSnapshotCaptureCommand } from '../managed-server/activation/testing/orcad-snapshot-capture-command'
 import { NODE_RUNTIME_PIN } from '../../shared/node-runtime/node-runtime-pin'
 import { serializeOrcadActivationTransaction } from '../managed-server/activation/orcad-activation-transaction'
@@ -135,6 +136,8 @@ type HostScript = {
 }
 
 function scriptHost(script: HostScript): void {
+  const live = new Set<string>([OLD_VERSION])
+  const versionIn = (text: string) => (text.includes(NEW_VERSION) ? NEW_VERSION : OLD_VERSION)
   mockExec.mockImplementation(async (_conn, command: string) => {
     const text = String(command)
     if (text.startsWith('tail -c')) {
@@ -151,8 +154,18 @@ function scriptHost(script: HostScript): void {
     if (text.includes('__ORCAD_BUILD_HASH__')) {
       return '__ORCAD_BUILD_HASH__ abc123def4567890\n'
     }
-    if (text.includes('orcad.lock') && text.includes('orca-runtime.json')) {
+    if (
+      text.includes('orcad.lock') &&
+      text.includes('orca-runtime.json') &&
+      !text.includes('nohup')
+    ) {
       return 'CLEAR'
+    }
+    if (text.includes('nohup')) {
+      const version = versionIn(text)
+      live.add(version)
+      script.log.push(`launch:${version}`)
+      return `${ORCAD_LAUNCH_SPAWNED_MARKER}\n9999`
     }
     if (text.includes('.orcad-readiness') && isReadinessRead(text)) {
       if (script.readinessAtMs !== undefined && Date.now() < script.readinessAtMs) {
@@ -176,13 +189,21 @@ function scriptHost(script: HostScript): void {
         })
       )
     }
-    if (text.includes('nohup')) {
-      script.log.push(`launch:${text.includes(NEW_VERSION) ? NEW_VERSION : OLD_VERSION}`)
-      return '9999'
+    if (
+      text.includes('orcad_reused') ||
+      text.includes('orcad_slot_live_pid') ||
+      (text.includes('echo LIVE') && text.includes('echo DEAD'))
+    ) {
+      return live.has(versionIn(text)) ? 'LIVE' : 'DEAD'
     }
     if (text.includes('kill -TERM')) {
-      script.log.push(`stop:${text.includes(NEW_VERSION) ? NEW_VERSION : OLD_VERSION}`)
-      return text.includes(NEW_VERSION) ? (script.candidateStopResult ?? 'STOPPED') : 'STOPPED'
+      const version = versionIn(text)
+      script.log.push(`stop:${version}`)
+      const result = version === NEW_VERSION ? (script.candidateStopResult ?? 'STOPPED') : 'STOPPED'
+      if (result === 'STOPPED' || result === 'ALREADY_EXITED') {
+        live.delete(version)
+      }
+      return result
     }
     if (isSnapshotCaptureCommand(text)) {
       script.log.push('snapshot')
@@ -216,6 +237,7 @@ describe('orcad install lock ownership', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mockExec.mockResolvedValue('')
     vi.mocked(isRemoteInstallComplete).mockReset().mockResolvedValue(false)
   })
 
@@ -459,7 +481,14 @@ describe('deployOrcad', () => {
           chmodSync(path, 0o644)
         }
         mockExec.mockImplementation(async (_conn, command) => {
-          const result = await runProcess({ program: '/bin/sh', args: ['-c', command] })
+          const text = String(command)
+          if (!text.includes('chmod 755')) {
+            return ''
+          }
+          // Staged POSIX publish chmods the per-attempt stage; this test's upload is mocked, so
+          // the files remain in `directory`. Rewrite the stage path onto that tree.
+          const local = text.replaceAll(/\/\.stage-[0-9a-f-]+/g, '')
+          const result = await runProcess({ program: '/bin/sh', args: ['-c', local] })
           if (result.code !== 0) {
             throw new Error(result.stderr)
           }

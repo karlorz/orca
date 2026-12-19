@@ -48,7 +48,7 @@ async function makeOriginRuntime() {
       return { id: TEST_WORKTREE_ID, git: { path: TEST_WORKTREE_PATH } }
     })
   })
-  const tabId = 'origin-tab'
+  const tabId = 'host-tab'
   const ptyId = 'origin-pty'
   const incarnationId = 'origin-incarnation'
   const paneKey = `${tabId}:${HEADLESS_LEAF_ID}`
@@ -60,12 +60,6 @@ async function makeOriginRuntime() {
     leafId: HEADLESS_LEAF_ID,
     incarnationId
   })
-  runtime.registerPty(ptyId, TEST_WORKTREE_ID, null, {
-    tabId,
-    leafId: HEADLESS_LEAF_ID,
-    incarnationId,
-    agentLaunchAuthority: { launchToken: 'origin-launch', launchAgent: 'grok' }
-  })
   runtime.syncWindowGraph(1, {
     tabs: [
       {
@@ -73,12 +67,18 @@ async function makeOriginRuntime() {
         worktreeId: TEST_WORKTREE_ID,
         title: 'Origin',
         activeLeafId: HEADLESS_LEAF_ID,
-        layout: null
+        layout: { type: 'leaf', leafId: HEADLESS_LEAF_ID }
       }
     ],
     leaves: [
       { tabId, leafId: HEADLESS_LEAF_ID, worktreeId: TEST_WORKTREE_ID, ptyId, paneRuntimeId: 1 }
     ]
+  })
+  runtime.registerPty(ptyId, TEST_WORKTREE_ID, null, {
+    tabId,
+    leafId: HEADLESS_LEAF_ID,
+    incarnationId,
+    agentLaunchAuthority: { launchToken: 'origin-launch', launchAgent: 'grok' }
   })
   const [terminal] = (await runtime.listTerminals()).terminals
   rows.push({

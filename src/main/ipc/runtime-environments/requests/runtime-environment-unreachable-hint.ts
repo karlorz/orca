@@ -1,10 +1,10 @@
 import { classifyRemotePairingHostname } from '../../../../shared/remote-runtime/pairing/remote-pairing-address'
-import { withRemoteRuntimeTailscaleHint } from '../../../../shared/remote-runtime/remote-runtime-tailscale-hint'
+import {
+  REMOTE_RUNTIME_UNREACHABLE_RE,
+  withRemoteRuntimeConnectionHint
+} from '../../../../shared/remote-runtime/remote-runtime-connection-hint'
 import { classifyRuntimeEnvironmentHost } from '../../../../shared/remote-runtime/host-catalog/runtime-environment-host-kind'
 import type { KnownRuntimeEnvironment } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
-
-const UNREACHABLE_RE =
-  /could not connect to the remote orca runtime|remote orca runtime closed the connection|timed out (?:waiting for|while connecting to) the remote orca runtime/i
 
 export const SSH_TUNNEL_UNREACHABLE_HINT =
   'This server is reached through an SSH tunnel from this app. Reconnect the SSH host in Settings after a restart, or pair using the other host’s LAN or Tailscale address.'
@@ -45,15 +45,17 @@ export function withRuntimeUnreachableHint(
   const host = classifyRuntimeEnvironmentHost(environment)
   switch (host.kind) {
     case 'network':
-      return UNREACHABLE_RE.test(message) && usesSshTunnel(environment, endpoint)
+      return REMOTE_RUNTIME_UNREACHABLE_RE.test(message) && usesSshTunnel(environment, endpoint)
         ? `${message} ${SSH_TUNNEL_UNREACHABLE_HINT}`
-        : withRemoteRuntimeTailscaleHint(message, endpoint)
+        : withRemoteRuntimeConnectionHint(message, endpoint)
     case 'ssh':
       // An SSH tunnel already crosses networks; Tailscale cannot help it.
-      return UNREACHABLE_RE.test(message) ? `${message} ${SSH_TUNNEL_UNREACHABLE_HINT}` : message
+      return REMOTE_RUNTIME_UNREACHABLE_RE.test(message)
+        ? `${message} ${SSH_TUNNEL_UNREACHABLE_HINT}`
+        : message
     case 'wsl':
       // WSL is reached locally through wsl.exe; a Tailscale hint cannot help.
-      return UNREACHABLE_RE.test(message)
+      return REMOTE_RUNTIME_UNREACHABLE_RE.test(message)
         ? `${message} The Orca server in the WSL distro ${host.deployment.distro} isn’t answering; connect it again in Settings → Remote Orca Servers → WSL hosts.`
         : message
   }

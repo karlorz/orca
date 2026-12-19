@@ -53,9 +53,10 @@ export class OrcaRuntimeWithGuardedPtyReveal extends OrcaRuntimeWithWaitForLeafP
       return { kind: 'unrelated' }
     }
     const pane = this.paneOfPty(pty)
-    const parsedPaneKey = parsePaneKey(pane.paneKey ?? '')
-    if (!parsedPaneKey) {
-      return { kind: 'unrelated' }
+    // Stripped PTY records have no paneKey; fence identity on the live leaf when main has not bound yet.
+    const parsedPaneKey = parsePaneKey(pane.paneKey ?? '') ?? {
+      tabId: leaf.tabId,
+      leafId: leaf.leafId
     }
     const consistent =
       record.rendererGraphEpoch === this.rendererGraphEpoch &&
@@ -64,7 +65,7 @@ export class OrcaRuntimeWithGuardedPtyReveal extends OrcaRuntimeWithWaitForLeafP
       leaf.leafId === record.leafId &&
       record.worktreeId === leaf.worktreeId &&
       leaf.worktreeId === pty.worktreeId &&
-      record.tabId === pane.tabId &&
+      record.tabId === (pane.tabId ?? leaf.tabId) &&
       record.tabId === parsedPaneKey.tabId &&
       record.leafId === parsedPaneKey.leafId
     return consistent ? { kind: 'live', live: { record, pty } } : { kind: 'inconsistent' }

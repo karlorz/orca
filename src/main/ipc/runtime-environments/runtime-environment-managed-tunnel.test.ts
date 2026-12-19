@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type * as ServingModule from '../../managed-server/lifecycle/orcad-managed-serving'
-import type { ManagedOrcadStartListener } from '../../managed-server/lifecycle/orcad-managed-serving'
+import type { ManagedOrcadStartListener } from '../../managed-server/lifecycle/orcad-managed-start-listener'
 import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 
 const mocks = vi.hoisted(() => {
@@ -65,8 +64,7 @@ vi.mock('../ssh/ssh-managed-port-forward-restore', () => ({
 vi.mock('../ssh/ssh-host-launch-session-note', () => ({
   forgetLaunchSessionVerdict: mocks.forgetVerdict
 }))
-vi.mock('../../managed-server/lifecycle/orcad-managed-serving', async (importOriginal) => ({
-  ...(await importOriginal<typeof ServingModule>()),
+vi.mock('../../managed-server/lifecycle/orcad-managed-start-listener', () => ({
   setManagedOrcadStartListener: (listener: ManagedOrcadStartListener | null) => {
     mocks.startListener.current = listener
   }
