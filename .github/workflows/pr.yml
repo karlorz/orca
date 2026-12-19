@@ -846,6 +846,10 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
+      # Fork clones do not carry stablyai desktop release tags; journeys resolve vX.Y.Z locally.
+      - name: Fetch upstream desktop release tags
+        run: git fetch --no-tags https://github.com/stablyai/orca.git '+refs/tags/v*:refs/tags/v*'
+
       - uses: ./.github/actions/install-node-dependencies
         with:
           native-runtime: node
