@@ -1,11 +1,15 @@
 import type { RuntimeNativeChatFileContext } from '../../../../src/shared/native-chat/file-access/native-chat-file-context'
 import type { RuntimeTerminalPathResolution } from '../../../../src/shared/terminal/runtime-terminal-file-path'
 import { translate as t } from '../../i18n/mobile-i18n'
-import { lastNonEmptyPathSegment } from '../preview/mobile-file-preview-route'
-import { createMobileFilePreviewHref } from '../preview/mobile-file-preview-route'
+import {
+  createMobileFilePreviewHref,
+  lastNonEmptyPathSegment
+} from '../preview/mobile-file-preview-route'
 import { terminalArtifactPathResolve as fileTapPathResolve } from '../preview/mobile-file-preview-operations'
-import { shouldActivateOpenedMobileSessionTab } from '../../session/tabs/opened-mobile-session-tab'
-import type { OpenedMobileSessionTabActivationState } from '../../session/tabs/opened-mobile-session-tab'
+import {
+  shouldActivateOpenedMobileSessionTab,
+  type OpenedMobileSessionTabActivationState
+} from '../../session/tabs/opened-mobile-session-tab'
 import type { FileTapSessionTab } from './mobile-file-tap-tab-activation'
 import type { UnvalidatedRpcRequestPort } from '../../transport/rpc/unvalidated-rpc-request-port'
 import type { RpcResponse } from '../../transport/rpc/rpc-wire-types'

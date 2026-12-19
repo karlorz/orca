@@ -34,13 +34,13 @@ type LinearAgentSkillInstallCtaProps = {
 }
 
 // Bridge provider setup to its separately installed skill so connected agents can read/edit Linear tasks.
-function BundledLinearAgentSkillInstallCta({
-  settings
-}: LinearAgentSkillInstallCtaProps): React.JSX.Element {
+function BundledLinearAgentSkillInstallCta(
+  _props: LinearAgentSkillInstallCtaProps
+): React.JSX.Element {
   const t = useTranslate()
-  const remote = Boolean(settings?.activeRuntimeEnvironmentId?.trim())
   // Match sidebar runtime resolution so both surfaces scan/install on the same host or WSL distro.
   const activeRuntime = useActiveProjectSkillRuntime()
+  const remote = activeRuntime.discoveryRuntimeTarget?.kind === 'environment'
   const agentRuntime = activeRuntime.agentRuntime ?? {
     runtime: 'host',
     label: ''

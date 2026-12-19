@@ -10,9 +10,11 @@ import {
 } from '../../../shared/agent-hook-listener/providers/pi-family/pi-row-restatement'
 import { isWslHookRelayConnectionId } from '../../../shared/agent-hook-listener/transport/wsl-hook-relay-contract'
 import { MAX_PANE_KEY_LEN } from '../../../shared/agent-hook-listener/listener-limits'
-import { AGENT_HOOK_SPOOL_MAX_AGE_MS } from '../../../shared/agent-hook-listener/transport/agent-hook-spool'
+import {
+  AGENT_HOOK_SPOOL_MAX_AGE_MS,
+  launchTokenHash
+} from '../../../shared/agent-hook-listener/transport/agent-hook-spool'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
-import { launchTokenHash } from '../../../shared/agent-hook-listener/transport/agent-hook-spool'
 import {
   AGENT_STATUS_LEGACY_UNADVERTISED_PEER_CAPABILITIES,
   canAdmitLegacyAgentStatus,

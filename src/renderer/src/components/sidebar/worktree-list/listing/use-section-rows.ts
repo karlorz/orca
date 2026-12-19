@@ -33,7 +33,10 @@ import {
   orderHostSectionOptions
 } from '../../../../../../shared/sidebar-list/hosts/host-section-order'
 import type { ExecutionHostRegistryEntry } from '../../../../../../shared/execution-host/execution-host-registry-entry'
-import { createSidebarHostLabelsSelector } from '../controls/sidebar-host-options'
+import {
+  buildSidebarHostOptions,
+  createSidebarHostLabelsSelector
+} from '../controls/sidebar-host-options'
 import { createSidebarHostOptionsSelector } from './use-section-rows-host-options'
 import {
   selectPendingWorktreeCreationKeys,
@@ -41,6 +44,10 @@ import {
 } from './pending-worktree-creation-keys'
 const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 const EMPTY_WORKSPACE_STATUSES: SectionRowsArgs['workspaceStatuses'] = []
+
+function createBoundSidebarHostOptionsSelector() {
+  return createSidebarHostOptionsSelector(buildSidebarHostOptions)
+}
 
 export function useSidebarSectionRows(args: SectionRowsArgs) {
   const { repos, worktrees, repoMap, defaultHostId } = args
@@ -75,7 +82,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     () => getHostDisplayLabelOverrides(args.settings),
     [args.settings]
   )
-  const selectHostOptions = useMemo(() => createSidebarHostOptionsSelector(), [])
+  const selectHostOptions = useMemo(() => createBoundSidebarHostOptionsSelector(), [])
   const selectHostLabels = useMemo(() => createSidebarHostLabelsSelector(), [])
   useUiLanguageRevision()
   const hostOptions = useAppStoreWithHostStatuses((state, statuses) =>

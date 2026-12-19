@@ -3,22 +3,37 @@ import { persistedUIValuesEqual } from '../../../../../../shared/collections/per
 import type { AppState } from '@/store/types'
 import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
-import {
-  type SidebarHostOption,
-  buildSidebarHostOptions,
-  sidebarHostSemantics
-} from '../controls/sidebar-host-options'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { type SidebarHostOption, sidebarHostSemantics } from '../controls/sidebar-host-options'
 import { selectEphemeralVmHostLifecycles } from '@/store/slices/ephemeral-vm/ephemeral-vm-lifecycle'
 
-export function createSidebarHostOptionsSelector() {
-  let prev: Parameters<typeof buildSidebarHostOptions>[0] | undefined
+type HostLabelOverrides = ReadonlyMap<ExecutionHostId, string>
+
+type HostOptionsCache = {
+  repos: readonly Repo[]
+  sshTargetLabels: AppState['sshTargetLabels']
+  sshConnectionStates: AppState['sshConnectionStates']
+  settings: AppState['settings']
+  runtimeEnvironments: AppState['runtimeEnvironments']
+  runtimeStatusByEnvironmentId: RuntimeStatuses
+  hostLabelOverrides: HostLabelOverrides
+  wslHostStatuses: AppState['wslHostStatuses']
+  wslHostsEnabled: boolean
+  wslHostServerFilesMissing: boolean
+  ephemeralVmHosts: ReturnType<typeof selectEphemeralVmHostLifecycles>
+}
+
+export function createSidebarHostOptionsSelector(
+  build: (args: HostOptionsCache) => SidebarHostOption[]
+) {
+  let prev: HostOptionsCache | undefined
   let result: SidebarHostOption[] = []
   return (
     state: AppState,
     statuses: RuntimeStatuses,
     repos: readonly Repo[],
     settings: AppState['settings'],
-    hostLabelOverrides: Parameters<typeof buildSidebarHostOptions>[0]['hostLabelOverrides']
+    hostLabelOverrides: HostLabelOverrides
   ): SidebarHostOption[] => {
     const wslHostsEnabled = selectWslHostsServing(state)
     const wslHostServerFilesMissing = state.wslHostServerFiles === 'missing'
@@ -52,7 +67,7 @@ export function createSidebarHostOptionsSelector() {
       wslHostServerFilesMissing,
       ephemeralVmHosts
     }
-    const next = buildSidebarHostOptions(prev)
+    const next = build(prev)
     if (!persistedUIValuesEqual(result.map(sidebarHostSemantics), next.map(sidebarHostSemantics))) {
       result = next
     }

@@ -2,7 +2,10 @@ import {
   agentChoiceSettingsOccurrences,
   readAgentChoiceSettings
 } from '../../../agent-launch/choices/agent-choice-settings'
-import { yieldAgentChoicesToArgs } from '../../../agent-launch/choices/agent-choice-layers'
+import {
+  hasAgentModelOptionValues,
+  yieldAgentChoicesToArgs
+} from '../../../agent-launch/choices/agent-choice-layers'
 import type { AgentType } from '../../../agent-status/contracts/agent-status-types'
 import {
   findCatalogModel,
@@ -15,7 +18,6 @@ import type {
 } from '../catalog-providers/agent-session-option-catalog-types'
 import type { SessionOptionValue } from '../../../native-chat/input/native-chat-session-options'
 import { decodeCatalogOptionValue } from '../selection/structured-agent-session-option-codec'
-import { hasAgentModelOptionValues } from '../../../agent-launch/choices/agent-choice-layers'
 
 export type ResolvedSessionOptionLaunch = {
   args: string[]
