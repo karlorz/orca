@@ -96,7 +96,13 @@ export class RelaySpoolBacklog {
     spooledAt: number | undefined
   ): RelayHookForward {
     if (spooledAt !== undefined) {
-      return (envelope) => this.enqueue(envelope, spooledAt)
+      return (envelope) => {
+        if (!('statusUnavailable' in envelope) && envelope.source !== 'claude') {
+          forward(envelope)
+          return
+        }
+        this.enqueue(envelope, spooledAt)
+      }
     }
     if (this.entries.length === 0) {
       return forward
@@ -136,6 +142,16 @@ export class RelaySpoolBacklog {
     this.consumeDrained = null
     consume?.()
     return replayed
+  }
+
+  /** Empty the spool now when drain queued nothing for app attach. */
+  releaseIdleConsumer(): void {
+    if (this.entries.length > 0) {
+      return
+    }
+    const consume = this.consumeDrained
+    this.consumeDrained = null
+    consume?.()
   }
 
   drain(
@@ -280,6 +296,7 @@ export async function drainRelayHookSpool(
       ingest: (record) =>
         ingestRelayHookSpoolRecord(record, state, env, { ...hostOf(record), answerBy })
     })
+    backlog?.releaseIdleConsumer()
   } catch (err) {
     // Keep the listener starting on downstream failure; the intact spool can retry next restart.
     process.stderr.write(
