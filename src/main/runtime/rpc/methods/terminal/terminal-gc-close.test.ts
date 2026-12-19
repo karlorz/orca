@@ -66,10 +66,13 @@ function hostRuntime(state: {
   const runtime: TerminalGcCloseRuntime & {
     closed: { handle: string; expectedIncarnationId?: string }[]
     getRuntimeId: () => string
+    answerLayoutWrite: <T extends object>(
+      request: () => Promise<T>
+    ) => Promise<T & { frameSeq: number }>
   } = {
     closed,
     getRuntimeId: () => 'runtime-test',
-    answerLayoutWrite: async (request: () => Promise<object>) => ({
+    answerLayoutWrite: async (request) => ({
       ...(await request()),
       frameSeq: 0
     }),

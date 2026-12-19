@@ -30,9 +30,10 @@ import {
   store
 } from '../__fixtures__/mobile-session-runtime-store.test-fixture'
 
+const STALE_STATUS_NOW_MS = 1_700_000_000_000
+
 function runtimeWithStaleWorkingClaude(tabId: string, leafId: string): OrcaRuntimeService {
   const paneKey = `${tabId}:${leafId}`
-  const now = Date.now()
   const rows: AgentStatusIpcPayload[] = [
     {
       paneKey,
@@ -42,17 +43,16 @@ function runtimeWithStaleWorkingClaude(tabId: string, leafId: string): OrcaRunti
       agentType: 'claude',
       prompt: 'stale task',
       state: 'working',
-      updatedAt: now,
-      stateStartedAt: now - 1_000,
-      receivedAt: now,
-      evidenceObservedAt: now,
+      stateStartedAt: STALE_STATUS_NOW_MS - 1_000,
+      receivedAt: STALE_STATUS_NOW_MS,
+      evidenceObservedAt: STALE_STATUS_NOW_MS,
       observation: {
         origin: 'hook',
         kind: 'transition',
         authorityId: 'test-host',
         incarnation: 1,
         revision: 1,
-        observedAt: now
+        observedAt: STALE_STATUS_NOW_MS
       }
     }
   ]
@@ -64,7 +64,9 @@ function runtimeWithStaleWorkingClaude(tabId: string, leafId: string): OrcaRunti
   })
 }
 
-beforeEach(() =>
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(STALE_STATUS_NOW_MS)
   setRuntimeDesktopSurface({
     showNotification: () => false,
     hasWindow: () => true,
@@ -77,10 +79,11 @@ beforeEach(() =>
       return () => window?.webContents.setBackgroundThrottling(true)
     }
   })
-)
+})
 afterEach(() => {
   electronMocks.BrowserWindow.fromId.mockReset()
   setRuntimeDesktopSurface(null)
+  vi.useRealTimers()
 })
 describe('OrcaRuntimeService', () => {
   it('uses fresh PTY management titles over stale mobile snapshot and OSC titles', async () => {
