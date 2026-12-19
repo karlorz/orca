@@ -7,7 +7,7 @@ import type { MobileNativeChatTurnDisclosureInput } from './mobile-native-chat-t
 const NO_TURN_KEYS: readonly undefined[] = []
 
 export function mobileNativeChatTurnSourceRows(
-  messages: NativeChatMessage[],
+  messages: readonly NativeChatMessage[],
   enabled: boolean,
   turnJournal: MobileNativeChatTurnDisclosureInput['turnJournal']
 ) {

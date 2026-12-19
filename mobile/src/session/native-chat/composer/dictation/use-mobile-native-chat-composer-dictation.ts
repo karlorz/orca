@@ -48,6 +48,7 @@ export function useMobileNativeChatComposerDictation({
     if (!draftScopeKey) {
       return
     }
+    const destination = mobileNativeChatDraftDestination(draftScopeKey)
     const write = insertDictation ?? draftWriter(draftScopeKey)
     return registerMobileNativeChatTextDestination(draftScopeKey, () => {
       const anchor = selectionRef.current

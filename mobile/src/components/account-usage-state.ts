@@ -120,7 +120,10 @@ export function getActiveProviderRateLimits(
     return null
   }
   // `?? null` normalizes a field missing from an old cached snapshot.
-  return snapshot.rateLimits[field] ?? null
+  const limits = (snapshot.rateLimits as Record<string, ProviderRateLimits | null | undefined>)[
+    field
+  ]
+  return limits ?? null
 }
 
 export function getInactiveProviderUsage(
