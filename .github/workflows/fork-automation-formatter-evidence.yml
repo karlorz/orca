@@ -1,0 +1,62 @@
+name: Automation chat formatter evidence
+run-name: 'Automation formatter | source 42c65de4 | workflow ${{ github.sha }}'
+
+on:
+  push:
+    branches: [ci/automation-chat-formatter-148]
+
+permissions:
+  contents: read
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  SOURCE_SHA: 42c65de4bcc9b5d00af40650eb08237ebf84f147
+
+jobs:
+  formatter-evidence:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 42c65de4bcc9b5d00af40650eb08237ebf84f147
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify source identity
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain)"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+          node-version: '24'
+      - name: Export canonical formatter postimages
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/automation-chat-format"
+          mkdir -p "$out/before" "$out/after"
+          files=(src/main/automations/automation-chat-auto-close.ts src/main/runtime/workspaces/persisted-surfaces/automation-api-operations.ts)
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD > "$out/source-sha.txt"
+          sha256sum "${files[@]}" > "$out/before.sha256"
+          for file in "${files[@]}"; do cp --parents "$file" "$out/before/"; done
+          pnpm exec oxfmt --version > "$out/formatter-version.txt"
+          pnpm exec oxfmt --write "${files[@]}"
+          pnpm exec oxfmt --check "${files[@]}"
+          sha256sum "${files[@]}" > "$out/after.sha256"
+          for file in "${files[@]}"; do cp --parents "$file" "$out/after/"; done
+          git diff --binary > "$out/formatter.diff"
+          git diff --name-only | sort > "$out/changed-files.txt"
+          printf '%s\n' "${files[@]}" | sort > "$out/expected-files.txt"
+          diff -u "$out/expected-files.txt" "$out/changed-files.txt"
+          test -z "$(git ls-files --others --exclude-standard)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: automation-chat-format-42c65de4-${{ github.sha }}
+          path: ${{ runner.temp }}/automation-chat-format/
+          if-no-files-found: error
+          retention-days: 7
