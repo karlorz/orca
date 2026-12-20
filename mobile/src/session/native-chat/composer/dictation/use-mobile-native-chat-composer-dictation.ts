@@ -48,8 +48,8 @@ export function useMobileNativeChatComposerDictation({
     if (!draftScopeKey) {
       return
     }
-    const destination = mobileNativeChatDraftDestination(draftScopeKey)
     const write = insertDictation ?? draftWriter(draftScopeKey)
+    const destination = insertDictation ? null : mobileNativeChatDraftDestination(draftScopeKey)
     return registerMobileNativeChatTextDestination(draftScopeKey, () => {
       const anchor = selectionRef.current
       let liveAnchor = anchor
@@ -58,7 +58,7 @@ export function useMobileNativeChatComposerDictation({
         scope: draftScopeKey,
         anchor,
         live: (text) => {
-          if (!destination.active) {
+          if (destination && !destination.active) {
             return false
           }
           let accepted = false
