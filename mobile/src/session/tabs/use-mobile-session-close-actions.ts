@@ -48,6 +48,8 @@ export function useMobileSessionCloseActions(scope: MobileSessionContentCreateAc
     setSessionTabs,
     setFileDocs,
     setMarkdownDocs,
+    setDiscardMarkdownTarget,
+    orphanedMarkdownTabIdsRef,
     sessionTabsRef,
     forgetLastSessionTab,
     closedTabTombstonesRef,
@@ -182,6 +184,11 @@ export function useMobileSessionCloseActions(scope: MobileSessionContentCreateAc
     closingTogether: readonly string[] = [tab.id],
     options: { expectedTerminal?: string } = {}
   ): Promise<boolean> {
+    // An orphaned markdown draft tab no longer exists on the host; confirm discard instead of a doomed close RPC.
+    if (tab.type === 'markdown' && orphanedMarkdownTabIdsRef?.current.has(tab.id)) {
+      setDiscardMarkdownTarget?.(tab)
+      return false
+    }
     if (!client) {
       return false
     }

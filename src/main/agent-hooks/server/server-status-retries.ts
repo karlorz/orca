@@ -57,6 +57,7 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerClaude
     this.replayTranscriptPolls.clear()
     this.transcriptPollScheduler.clearAll()
     this.claudeHelperKills.clearAll()
+    this.clearAllClaudeTerminalEvidence()
   }
 
   protected clearAssistantMessageRetry(paneKey: string): void {
@@ -67,6 +68,7 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerClaude
   protected clearTranscriptPoll(paneKey: string): void {
     this.transcriptPollScheduler.clear(paneKey)
     this.claudeHelperKills.clear(paneKey)
+    this.clearClaudePermissionDismissalCheck(paneKey)
   }
 
   protected replaceTranscriptPollRow(
