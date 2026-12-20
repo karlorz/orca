@@ -157,8 +157,12 @@ export function botAutomationSessions(
  *  the app or server is shutting down (Tidy-up's). */
 export function runtimeBotAutomationSessions(
   runtime: OrcaRuntimeService,
-  options: { refuseDuringShutdown?: true } = {}
+  options: {
+    refuseDuringShutdown?: true
+    trackConversation?: (sessionId: string, runId: string) => Promise<void>
+  } = {}
 ): BotAutomationSessions {
+  const { trackConversation, ...sessionOptions } = options
   const sessions = botAutomationSessions({
     chats: runtimeBotChats(runtime),
     chatTakingMail: (bot, chatId) => botChatTakingMail(runtime, bot, chatId),
@@ -170,7 +174,7 @@ export function runtimeBotAutomationSessions(
         actsFor,
         ...gates,
         ...(sessionId ? { sessionId } : {}),
-        ...options
+        ...sessionOptions
       }),
     sendToGroupRoom: (bot, sessionId, text, run) =>
       sendBotGroupAutomationRun(runtimeBotGroups(runtime), bot, sessionId, text, run),
@@ -178,6 +182,20 @@ export function runtimeBotAutomationSessions(
   })
   return {
     ...sessions,
+    startConversation: async (bot, input) => {
+      const sessionId = input.sessionId ?? randomUUID()
+      const runId = input.run?.automationRun?.runId
+      return sessions.startConversation(bot, {
+        ...input,
+        sessionId,
+        beforeFirstMessage: async () => {
+          if (runId && input.autoClose && !input.sessionId) {
+            await trackConversation?.(sessionId, runId)
+          }
+          await input.beforeFirstMessage?.()
+        }
+      })
+    },
     release: async (sessionId, reconcile) => {
       const host = getStructuredAgentSessionHost()
       if (host && reconcile) {

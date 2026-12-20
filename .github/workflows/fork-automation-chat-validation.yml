@@ -1,0 +1,92 @@
+name: Fork automation chat validation
+run-name: 'Automation chat | source ${{ github.sha }}'
+
+on:
+  push:
+    branches: [feat/automation-chat-auto-close-148]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: automation-chat-validation-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  ORCA_CODE_QUALITY_BASE: 8d9c1e9e28bd0c15f2bc9adea9e9e94fd317148a
+
+jobs:
+  checks:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify source identity
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD^)" = "$ORCA_CODE_QUALITY_BASE"
+          git diff --exit-code HEAD^ HEAD -- src/main/acp/launch/acp-launch-invocation.ts
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+      - uses: ./.github/actions/install-mobile-dependencies
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Check changed source
+        run: pnpm check:changed --base="$ORCA_CODE_QUALITY_BASE" --force --maxWorkers=2
+      - name: Build desktop and web source
+        run: pnpm build:electron-vite
+
+  screenshots:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify source identity
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD^)" = "$ORCA_CODE_QUALITY_BASE"
+          git diff --exit-code HEAD^ HEAD -- src/main/acp/launch/acp-launch-invocation.ts
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+      - name: Build workspace dependencies
+        run: pnpm build:packages
+      - name: Capture seeded light and dark banner states
+        env:
+          ORCA_FIXTURES_BROWSER: /usr/bin/google-chrome
+        run: |
+          mkdir -p "$RUNNER_TEMP/automation-chat-shots"
+          pnpm fixtures:shot 'terminal-pane/appearance/pane-top-banner/PaneTopWarningBanner:chatAutomation*' \
+            --theme both --scale 1 --out "$RUNNER_TEMP/automation-chat-shots" --json \
+            > "$RUNNER_TEMP/automation-chat-shots/results.json"
+          git rev-parse HEAD > "$RUNNER_TEMP/automation-chat-shots/source-sha.txt"
+      - name: Stop fixture browser
+        if: always()
+        run: pnpm fixtures:shot --stop
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: automation-chat-shots-${{ github.sha }}
+          path: ${{ runner.temp }}/automation-chat-shots/
+          if-no-files-found: error
+          retention-days: 7

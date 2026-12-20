@@ -3776,6 +3776,9 @@
     },
     "orchestration": {
       "workerAutoClose": {
+        "automationBadge": "Automation",
+        "automationBadgeTooltip": "Automation chat",
+        "automationFinishedStatus": "Automation run finished · closes soon",
         "badgeTooltip": "Orchestration worker",
         "keepOpen": "Keep open",
         "badge": "Worker",

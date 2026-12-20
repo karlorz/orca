@@ -27,7 +27,7 @@ export function pruneAutomationRuns(
     }
     const protectedIds = new Set<string>()
     for (const run of automationRuns) {
-      if (!isFinalAutomationRunStatus(run.status)) {
+      if (!isFinalAutomationRunStatus(run.status) || run.chatAutoClose?.kept === false) {
         protectedIds.add(run.id)
       }
     }

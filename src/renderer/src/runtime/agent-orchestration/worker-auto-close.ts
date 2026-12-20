@@ -130,13 +130,15 @@ function dispatchActivity(
 
 /** The host's auto-close state for a shown pane this client knows is an orchestration worker, plus the
  *  clock its countdown ticks on. Read while `active`, again whenever its Dispatch or agent moves on.
- *  With `worktreeId`, a terminal that is no worker is asked too while a worker runs there. */
+ *  With `worktreeId`, a terminal that is no worker is asked too while a worker runs there.
+ *  `automationCandidate` also asks a run-owned automation chat; the host answers null for every other chat. */
 export function useWorkerAutoClose(
   target: RuntimeClientTarget,
   subject: WorkerAutoCloseSubject,
   paneKey: string,
   active: boolean,
-  worktreeId?: string
+  worktreeId?: string,
+  automationCandidate = false
 ): { state: WorkerAutoCloseState | null; nowMs: number; keepOpen: () => void } {
   const key = workerAutoCloseKey(target, subject)
   const subscribe = useCallback(
@@ -145,10 +147,11 @@ export function useWorkerAutoClose(
   )
   const state = useSyncExternalStore(subscribe, () => readPublishedWorkerAutoClose(key))
   const activity = useAppStore((s) => workerActivity(s, paneKey, worktreeId))
+  const candidate = activity !== null || automationCandidate
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   useEffect(() => {
-    if (activity === null) {
+    if (!candidate) {
       // No longer a worker here: drop what it last said so nothing keeps ticking on it.
       publishWorkerAutoClose(key, null)
       return
@@ -161,9 +164,9 @@ export function useWorkerAutoClose(
       (next) => publishWorkerAutoClose(key, next)
     )
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- key covers target and subject by value.
-  }, [key, active, activity])
+  }, [key, active, activity, candidate])
 
-  const shown = activity === null ? null : state
+  const shown = candidate ? state : null
   const ticking = active && shown !== null && !shown.kept && shown.closesAt !== null
   useEffect(() => {
     if (!ticking) {

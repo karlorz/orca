@@ -8,6 +8,7 @@ import type {
 import type {
   AutomationDispatchResult,
   AutomationRun,
+  AutomationRunChatAutoClose,
   ReadonlyAutomationRun
 } from '../../../../shared/automations/history/automation-run'
 import type {
@@ -37,6 +38,7 @@ import {
 } from '../../scheduling-automations/automation-definition-operations'
 import { deleteAutomation as deleteAutomationOperation } from '../../scheduling-automations/automation-definition-removal'
 import { foldAutomationEvent as foldAutomationEventOperation } from '../../scheduling-automations/automation-run-occurrence-folding'
+import { updateAutomationRunChatAutoClose as updateAutomationRunChatAutoCloseOperation } from '../../scheduling-automations/automation-run-chat-auto-close'
 import {
   updateAutomations as updateAutomationsOperation,
   type AutomationBatchUpdate,
@@ -212,6 +214,19 @@ export class AutomationPersistence {
 
   updateAutomationRun(result: AutomationDispatchResult): AutomationRun {
     return updateAutomationRunOperation(getAutomationRunOperations(this), result)
+  }
+
+  updateAutomationRunChatAutoClose(
+    runId: string,
+    sessionId: string,
+    lifecycle: AutomationRunChatAutoClose | null
+  ): AutomationRun | null {
+    return updateAutomationRunChatAutoCloseOperation(
+      getAutomationRunOperations(this),
+      runId,
+      sessionId,
+      lifecycle
+    )
   }
 
   snapshotAutomationRunWorkspaceDisplayName(

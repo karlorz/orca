@@ -37,6 +37,7 @@ export type BotAutomationSessions = {
       text: string
       title: string
       sessionId?: string
+      autoClose?: true
       run?: BotRunFields
       /** Admission after session preparation, right before its opening message; throws to refuse. */
       beforeFirstMessage?: () => void | Promise<void>
@@ -306,6 +307,7 @@ export function createBotAutomationDispatcher(
               : await sessions.startConversation(target.bot, {
                   text,
                   title: run.title,
+                  ...(saved === 'thread' ? {} : { autoClose: true as const }),
                   run: fields,
                   beforeDelivery: gate.open,
                   actsFor: {

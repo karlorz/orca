@@ -1,6 +1,7 @@
 import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { AutomationService } from './automation-service'
+import type { AutomationChatAutoClose } from './automation-chat-auto-close'
 import type { AutomationBotLauncher } from './launch/automation-launch'
 import { runtimeBotAutomationSessions } from '../bots/bot-automation-sessions'
 import { bindLookAroundToAutomations } from '../bots/bot-look-around-runtime'
@@ -12,7 +13,10 @@ import { runtimeChatHost } from '../external-conversations/external-conversation
 import { OWNER_RPC_CALLER_SCOPE } from '../runtime/rpc/callers/rpc-caller-scope'
 
 /** The scheduler's bot side: runs that open in a bot's chat, and the alert when one cannot. */
-export function botAutomationServiceOptions(runtime: OrcaRuntimeService) {
+export function botAutomationServiceOptions(
+  runtime: OrcaRuntimeService,
+  chatAutoClose?: AutomationChatAutoClose
+) {
   let loadedDispatcher: AutomationBotLauncher | null = null
   let pendingDispatcher: Promise<AutomationBotLauncher> | null = null
   const loadBotDispatcher = (): Promise<AutomationBotLauncher> => {
@@ -23,7 +27,11 @@ export function botAutomationServiceOptions(runtime: OrcaRuntimeService) {
       const pending = import('./bot-automation-launch')
         .then(({ createBotAutomationDispatcher }) => {
           loadedDispatcher = createBotAutomationDispatcher(
-            runtimeBotAutomationSessions(runtime),
+            runtimeBotAutomationSessions(runtime, {
+              trackConversation: async (sessionId, runId) => {
+                await chatAutoClose?.track(sessionId, runId)
+              }
+            }),
             runtimeBotRunResults(runtime),
             {
               adopt: (conversation, chat, text) => {

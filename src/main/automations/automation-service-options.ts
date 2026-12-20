@@ -2,6 +2,7 @@ import type { AutomationUsageClient } from '../../shared/backend/backend-service
 import type { Automation } from '../../shared/automations/automation-definition'
 import type { PublishAutomationsChanged } from '../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { AutomationService } from './automation-service'
+import type { AutomationChatAutoClose } from './automation-chat-auto-close'
 import type { createAutomationRunResultCapture } from './automation-run-result-capture'
 import type * as Launch from './launch/automation-launch'
 import type { AutomationRunTerminalObserver } from './observation/run-completion-watcher'
@@ -24,4 +25,5 @@ export type AutomationServiceOptions = {
   isHostQuitting?: () => boolean
   onAutomationsChanged?: PublishAutomationsChanged
   runTerminalRetention?: (service: AutomationService) => RunTerminalRetention
+  chatAutoClose?: AutomationChatAutoClose
 }

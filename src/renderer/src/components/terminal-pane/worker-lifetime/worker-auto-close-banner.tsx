@@ -70,19 +70,25 @@ export function workerAutoCloseBannerProps(
     announcement:
       state.closesAt === null
         ? ''
-        : t(
-            'components.orchestration.workerAutoClose.bannerFinishedStatus',
-            'Worker finished · closes soon'
-          ),
+        : state.automation
+          ? t(
+              'components.orchestration.workerAutoClose.automationFinishedStatus',
+              'Automation run finished · closes soon'
+            )
+          : t(
+              'components.orchestration.workerAutoClose.bannerFinishedStatus',
+              'Worker finished · closes soon'
+            ),
     tone: 'quiet',
     // Why only unbound: a bound terminal is not a worker; its title already names the worker it closes with.
     badge: state.boundTo
       ? undefined
-      : t('components.orchestration.workerAutoClose.badge', 'Worker'),
-    badgeTooltip: t(
-      'components.orchestration.workerAutoClose.badgeTooltip',
-      'Orchestration worker'
-    ),
+      : state.automation
+        ? t('components.orchestration.workerAutoClose.automationBadge', 'Automation')
+        : t('components.orchestration.workerAutoClose.badge', 'Worker'),
+    badgeTooltip: state.automation
+      ? t('components.orchestration.workerAutoClose.automationBadgeTooltip', 'Automation chat')
+      : t('components.orchestration.workerAutoClose.badgeTooltip', 'Orchestration worker'),
     title,
     narrowTitles,
     actionPlacement: 'start',

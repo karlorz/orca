@@ -160,6 +160,28 @@ export const chatWorker = defineFixture({
 
 export const chatWorkerMedium = defineFixture({ width: 512, render: chatWorker.render })
 
+export const chatAutomation = defineFixture({
+  width: 960,
+  render: () => (
+    <div className="flex flex-col bg-background">
+      <ChatWorkerBanner state={{ ...RUNNING, automation: true }} />
+      <ChatWorkerBanner state={{ ...FINISHED, automation: true }} />
+    </div>
+  )
+})
+
+export const chatAutomationMobile = defineFixture({ width: 393, render: chatAutomation.render })
+export const chatAutomationNarrow = defineFixture({ width: 320, render: chatAutomation.render })
+
+export const chatAutomationKept = defineFixture({
+  width: 393,
+  render: () => (
+    <div className="flex h-24 flex-col bg-background">
+      <ChatWorkerBanner state={{ kept: true, automation: true }} />
+    </div>
+  )
+})
+
 export const workerLightTerminal = defineFixture({
   width: 960,
   render: () => (

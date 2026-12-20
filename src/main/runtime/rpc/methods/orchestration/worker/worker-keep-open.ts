@@ -30,7 +30,9 @@ export const ORCHESTRATION_WORKER_KEEP_OPEN_METHODS = [
       return {
         autoClose: paneKey
           ? paneAutoCloseState(runtime.getOrchestrationDb(), runtime, paneKey)
-          : null
+          : params.sessionId
+            ? runtime.readAutomationChatAutoClose(params.sessionId)
+            : null
       }
     }
   }),
@@ -43,10 +45,14 @@ export const ORCHESTRATION_WORKER_KEEP_OPEN_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: OrchestrationWorkerKeepOpenParams,
-    handler: (params, { runtime }) => {
+    handler: async (params, { runtime }) => {
       const paneKey = resolveWorkerPaneKey(runtime, params)
       if (!paneKey) {
-        return { autoClose: null }
+        return {
+          autoClose: params.sessionId
+            ? await runtime.setAutomationChatKeptOpen(params.sessionId, params.keep)
+            : null
+        }
       }
       const db = runtime.getOrchestrationDb()
       if (params.keep) {

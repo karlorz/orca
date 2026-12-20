@@ -127,6 +127,13 @@ export type AutomationRunStarter = {
   sessionId: string
 }
 
+export type AutomationRunChatAutoClose = {
+  sessionId: string
+  /** Null while the run or a follow-up turn is active. */
+  closesAt: number | null
+  kept: boolean
+}
+
 export type AutomationRun = {
   id: string
   automationId: string
@@ -142,6 +149,8 @@ export type AutomationRun = {
   /** 'chat' for a structured-session run (a bot or a chat-surface automation), whose id is chatSessionId. */
   sessionKind: 'terminal' | 'chat'
   chatSessionId: string | null
+  /** Present only on a new chat owned by an individual bot run, until its tab closes. */
+  chatAutoClose?: AutomationRunChatAutoClose
   terminalSessionId: string | null
   /** Retain the executed pane/PTY because terminal tabs may later point elsewhere. */
   terminalPaneKey: string | null

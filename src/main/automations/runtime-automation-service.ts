@@ -4,6 +4,7 @@ import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent
 import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { AutomationService } from './automation-service'
+import { AutomationChatAutoClose } from './automation-chat-auto-close'
 import type { AutomationServiceOptions } from './automation-service-options'
 import { createRuntimeRunTerminalRetention } from './terminal-retention/runtime-run-terminal-retention'
 import {
@@ -146,6 +147,7 @@ export function createRuntimeAutomationService(input: {
     },
     createRuntimeTerminalBlockedNotifier(runtime, () => store.listAutomations())
   )
+  const chatAutoClose = new AutomationChatAutoClose(store, runtime)
   const service = new AutomationService(store, {
     claudeUsage,
     codexUsage,
@@ -291,7 +293,8 @@ export function createRuntimeAutomationService(input: {
     isHostQuitting: input.isHostQuitting,
     onAutomationsChanged: (payload) => runtime.notifyAutomationsChanged(payload),
     allowRemoteHostScheduling: input.allowRemoteHostScheduling,
-    ...botAutomationServiceOptions(runtime),
+    ...botAutomationServiceOptions(runtime, chatAutoClose),
+    chatAutoClose,
     chatDispatcher,
     terminalLauncher: {
       launch: launchTerminal,
