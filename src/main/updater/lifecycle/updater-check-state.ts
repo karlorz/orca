@@ -4,6 +4,7 @@ import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 import { getRetainedLinuxPackageManualInstallStatus } from '../linux-package/linux-package-downloaded-status'
 import type { UpdateCheckOptions, UpdateStatus } from '../../../shared/updater/update-status-types'
 import { UpdaterCheckVariant } from './updater-check-variant'
+import { prepareElectronUpdaterProxySession } from './electron-updater-proxy-session'
 import type { UpdaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import {
   AUTO_UPDATE_CHECK_INTERVAL_MS,
@@ -57,13 +58,8 @@ export abstract class UpdaterCheckState extends UpdaterCheckVariant {
   }
 
   protected getActiveUpdateCheckEventAttemptId(): number | null {
-    if (this.activeUpdateCheckAttemptId === null) {
-      return null
-    }
-    if (this.activeUpdateCheckEventAttemptId !== this.activeUpdateCheckAttemptId) {
-      return null
-    }
-    return this.activeUpdateCheckAttemptId
+    const attemptId = this.activeUpdateCheckAttemptId
+    return this.activeUpdateCheckEventAttemptId === attemptId ? attemptId : null
   }
 
   protected isActiveUpdateCheckAttempt(attemptId: number): boolean {
@@ -86,6 +82,15 @@ export abstract class UpdaterCheckState extends UpdaterCheckVariant {
       return
     }
     this.activeUpdateCheckLaunchAttemptId = attemptId
+  }
+
+  protected async launchUpdateCheck(attemptId: number): Promise<unknown> {
+    if (!this.isActiveUpdateCheckAttempt(attemptId)) {
+      return
+    }
+    prepareElectronUpdaterProxySession()
+    this.markUpdateCheckLaunched(attemptId)
+    return this.getAutoUpdater().checkForUpdates()
   }
 
   protected markUpdateAvailableEventPending(attemptId: number | null): void {
@@ -221,7 +226,7 @@ export abstract class UpdaterCheckState extends UpdaterCheckVariant {
     this.sendSettledCheckStatus({ state: 'not-available', userInitiated })
   }
 
-  protected handleSettledUpdateCheckPromise(attemptId: number, result: unknown): void {
+  protected handleSettledUpdateCheckPromise(attemptId: number, result?: unknown): void {
     if (!this.isActiveUpdateCheckAttempt(attemptId)) {
       return
     }

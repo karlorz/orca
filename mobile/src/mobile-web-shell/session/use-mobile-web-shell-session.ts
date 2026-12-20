@@ -58,6 +58,7 @@ export type MobileWebShellSessionView = {
     reclaimed?: boolean,
     detail?: string
   ) => void
+  readonly reportRouteUnsupported: () => void
   readonly reportDocumentStarted: () => void
   readonly reportDocumentLoaded: () => void
   readonly reportPageReady: () => void
@@ -143,7 +144,8 @@ export function useMobileWebShellSession(args: {
       }
       const next = stepped.session.state
       // Take the hold before any effect runs, so another shell's open-cache cannot commit under this one.
-      if (next.kind === 'ready' || next.kind === 'activating') {
+      // Only cache activations read the existing active build; a foreground download is about to commit a new one.
+      if (next.kind === 'ready' || (next.kind === 'activating' && next.source === 'cache')) {
         holdRef.current ??=
           storeRef.current?.holdGeneration(deriveHostCacheKey(hostIdRef.current), {
             swap: () => dispatch(epoch, { type: 'update-swap' }),
@@ -300,6 +302,7 @@ export function useMobileWebShellSession(args: {
 
   const viewReporters = useMemo(
     () => ({
+      reportRouteUnsupported: () => reportFromView({ type: 'route-unsupported' }),
       reportDocumentStarted: () => reportFromView({ type: 'document-started' }),
       reportDocumentLoaded: () => reportFromView({ type: 'document-loaded' }),
       reportPageReady: () => reportFromView({ type: 'page-ready' }),

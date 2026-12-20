@@ -7,8 +7,6 @@ import {
   RelayConnectionOpenMessageSchema,
   RelayControlErrorMessageSchema,
   RelayDrainMessageSchema,
-  RelayHostChallengeMessageSchema,
-  RelayHostHelloAckMessageSchema,
   encodeRelayHostHello,
   parseRelayControlMessage,
   type RelayHostHelloAckMessage,
@@ -16,8 +14,7 @@ import {
 } from './relay-control-protocol'
 import { RelayControlRequests } from './relay-control-requests'
 import type { DeviceCredentialInstallAuthorization } from './relay-control-requests'
-
-import { proveRelayHostChallenge } from './relay-control-challenge'
+import { handleRelayControlProofMessage } from './relay-control-client-proof'
 import { RelayControlLiveness } from './relay-control-liveness'
 import { closeRelayControlSocket } from './relay-control-socket-close'
 import { createRelayControlSocket } from './relay-control-socket-factory'
@@ -239,41 +236,30 @@ export class RelayControlClient {
   }
 
   private handleProofMessage(message: Record<string, unknown>): void {
-    const challenge = RelayHostChallengeMessageSchema.safeParse(message)
-    if (challenge.success) {
-      const proof = proveRelayHostChallenge(challenge.data, this.options, this.relayOrigin)
-      if ('failure' in proof) {
-        this.failProtocol(proof.failure)
-        return
-      }
-      // Connect race: only the first path to deliver a valid challenge answers; the rest close unanswered.
-      if (this.options.claimChallenge?.() === false) {
-        this.closeNow()
-        return
-      }
-      this.socket?.send(
-        JSON.stringify({
-          type: 'host-challenge-ack',
-          challengeId: challenge.data.challengeId,
-          proofB64: proof.proofB64
-        })
-      )
-      this.handshakePhase = 'awaiting-ack'
-      return
-    }
-    const ack = RelayHostHelloAckMessageSchema.safeParse(message)
-    if (!ack.success) {
-      this.failProtocol('invalid host proof message')
-      return
-    }
-    this.state = 'active'
-    this.liveness.start()
-    this.connectResolve?.(ack.data)
-    this.clearConnectPromise()
-    if (this.renewedWhileConnecting) {
-      this.sendActive({ type: 'auth-refresh', relayJwt: this.renewedWhileConnecting })
-      this.renewedWhileConnecting = null
-    }
+    handleRelayControlProofMessage(
+      {
+        options: this.options,
+        relayOrigin: this.relayOrigin,
+        socket: this.socket,
+        failProtocol: (reason) => this.failProtocol(reason),
+        closeNow: () => this.closeNow(),
+        setStateActive: () => {
+          this.state = 'active'
+        },
+        setHandshakePhase: (phase) => {
+          this.handshakePhase = phase
+        },
+        liveness: this.liveness,
+        connectResolve: this.connectResolve,
+        clearConnectPromise: () => this.clearConnectPromise(),
+        renewedWhileConnecting: this.renewedWhileConnecting,
+        sendActive: (payload) => this.sendActive(payload),
+        clearRenewedWhileConnecting: () => {
+          this.renewedWhileConnecting = null
+        }
+      },
+      message
+    )
   }
 
   private sendActive(payload: Record<string, unknown>): void {

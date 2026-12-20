@@ -13,7 +13,10 @@ import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import type { IncomingAgentHookEvent } from './server-types'
 import { isValidPiProviderSessionOnly } from './server-status-identity'
 import * as remoteEnvelope from './server-remote-envelope-normalization'
-import type { RemoteAgentStatusEnvelope } from './server-remote-envelope-normalization'
+import {
+  resolveRemoteEvidenceObservedAt,
+  type RemoteAgentStatusEnvelope
+} from './server-remote-envelope-normalization'
 import { AgentHookServerIngestStructuredChildren } from './server-ingest-structured-children'
 
 export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestStructuredChildren {
@@ -66,8 +69,8 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
       }
       return
     }
-    const age = envelope.evidenceAgeMs
-    if (age !== undefined && (typeof age !== 'number' || !Number.isSafeInteger(age) || age < 0)) {
+    const evidenceObservedAt = resolveRemoteEvidenceObservedAt(envelope)
+    if (evidenceObservedAt === null) {
       return
     }
     const shownRow = this.state.lastStatusByPaneKey.get(paneKey)
@@ -256,7 +259,7 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
         this.observeRemoteModelWaitHook(event)
       },
       'hook',
-      typeof age === 'number' ? Math.max(0, Date.now() - age) : undefined
+      evidenceObservedAt
     )
   }
 }

@@ -110,7 +110,10 @@ describe('host automation completion persistence', () => {
       h.watcher.watch(h.read())
       h.watcher.reconcileRetainedRuns([h.read()])
       expect(h.observeCompletion).toHaveBeenCalledOnce()
-      expect(h.persist).toHaveBeenCalledWith(expect.objectContaining({ status }))
+      expect(h.persist).toHaveBeenCalledWith(
+        expect.objectContaining({ status }),
+        expect.any(Function)
+      )
       write.resolve()
     }
   )
@@ -152,7 +155,8 @@ describe('host automation completion persistence', () => {
         terminalPaneKey: 'tab:leaf',
         terminalPtyId: 'pty',
         outputSnapshot
-      })
+      }),
+      expect.any(Function)
     )
   })
 })

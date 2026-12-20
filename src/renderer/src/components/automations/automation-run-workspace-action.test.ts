@@ -25,7 +25,7 @@ const worktreeId = 'wt-downloads'
 const mocks = vi.hoisted(() => {
   const pendingStartupByTabId: AppState['pendingStartupByTabId'] = {}
   return {
-    activateAndRevealWorktree: vi.fn(() => true),
+    activateAndRevealWorktree: vi.fn((..._args: unknown[]) => true),
     toastMessage: vi.fn(),
     toastError: vi.fn(),
     setActiveTab: vi.fn(),
@@ -46,7 +46,19 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
-  activateAndRevealWorktree: mocks.activateAndRevealWorktree
+  activateAndRevealWorktree: mocks.activateAndRevealWorktree,
+  activateAndRevealWorktreeWithOutcome: (...args: unknown[]) => {
+    const opened = mocks.activateAndRevealWorktree(...args)
+    return opened
+      ? { opened: { primaryTabId: null } }
+      : { refused: { reason: 'workspace-missing', failureNotified: false } }
+  },
+  activateAndRevealFolderWorkspaceWithOutcome: (...args: unknown[]) => {
+    const opened = mocks.activateAndRevealWorktree(...args)
+    return opened
+      ? { opened: { primaryTabId: null } }
+      : { refused: { reason: 'workspace-missing', failureNotified: false } }
+  }
 }))
 
 vi.mock('sonner', () => ({

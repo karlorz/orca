@@ -7,6 +7,8 @@ const NODE_RUNTIME_INCLUDE = [
   'config/scripts/fork-macos-cleanup-identity.test.mjs',
   'src/main/home-appimage-electron-fetch.test.ts',
   'src/main/native-chat/agent-session-wire/structured-agent-session-bound-controls.test.ts',
+  // Oxlint's RuleTester requires Node's native AST transfer.
+  'config/oxlint-plugins/host-env-bootstrap-guard.test.mjs',
   // Counts Node filesystem calls through live ESM builtins, matching Electron main.
   'src/shared/agent-hook-listener/claude-session-continuation.performance.test.ts',
   // The parse cache persists through node:sqlite.
@@ -49,6 +51,8 @@ const NODE_RUNTIME_INCLUDE = [
   'src/**/*.live-shell.test.ts',
   'src/**/*real-pty*.test.ts',
   'src/**/*-native.test.ts',
+  // Paused source-control views assert WeakRef release under V8's exposed GC.
+  'src/renderer/src/components/right-sidebar/source-control/panel/worktree-scope.test.tsx',
   'src/**/*retention*.test.ts',
   'src/**/*lifetime*.test.ts',
   'src/**/*memory*.test.ts',

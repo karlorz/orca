@@ -41,7 +41,8 @@ function makeSession(): OrcaCloudSession {
     ],
     capabilities: {
       flags: { share: true },
-      refreshedAt: 123
+      refreshedAt: 123,
+      refreshedAtSource: 'fallback'
     }
   }
 }

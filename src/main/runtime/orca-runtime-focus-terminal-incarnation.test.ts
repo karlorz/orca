@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HEADLESS_LEAF_ID } from './terminal/focus/session-owner-runtime.test-fixture'
+import { movePaneFirst } from './terminal/layout/bind-first-pane.test-fixture'
+import type { OrcaRuntimeService } from './orca-runtime'
 import {
   ADOPTED_LEAF_ID,
   ADOPTED_PANE_KEY,
@@ -211,7 +213,10 @@ describe('retained renderer handle identity fences', () => {
 
   it('refuses a retained handle whose PTY tab disagrees with the record tab', async () => {
     const { runtime, focusTerminal, revealTerminalSession, handle } = makeRetainedHandleRuntime()
-    focusPathInternals(runtime).ptysById.get(RENDERER_PTY_ID)!.tabId = 'other-tab'
+    const leaf = [...focusPathInternals(runtime).leaves.values()].find(
+      (candidate) => candidate.tabId === RENDERER_TAB_ID
+    )!
+    leaf.tabId = 'other-tab'
 
     await expect(
       runtime.focusTerminal(handle, {
@@ -227,12 +232,10 @@ describe('retained renderer handle identity fences', () => {
   it('refuses a retained handle whose PTY pane key names a different leaf', async () => {
     const { runtime, focusTerminal, revealTerminalSession, handle } = makeRetainedHandleRuntime()
     const internals = focusPathInternals(runtime)
-    const pty = internals.ptysById.get(RENDERER_PTY_ID)!
     const leaf = [...internals.leaves.values()].find(
       (candidate) => candidate.tabId === RENDERER_TAB_ID
     )!
-    pty.paneKey = `${RENDERER_TAB_ID}:${ADOPTED_SPLIT_LEAF_ID}`
-    pty.tabId = RENDERER_TAB_ID
+    leaf.leafId = ADOPTED_SPLIT_LEAF_ID
     internals.handles.get(handle)!.leafId = leaf.leafId
 
     await expect(
@@ -285,7 +288,10 @@ describe('extended retained handle reveal regressions', () => {
   it('refuses an exact-session request with no live pane key before any leaf focus', async () => {
     const { runtime, focusTerminal, revealTerminalSession, createTerminal, writes, handle } =
       makeRetainedHandleRuntime()
-    focusPathInternals(runtime).ptysById.get(RENDERER_PTY_ID)!.paneKey = null
+    const leaf = [...focusPathInternals(runtime).leaves.values()].find(
+      (candidate) => candidate.tabId === RENDERER_TAB_ID
+    )!
+    leaf.ptyId = null
 
     await expect(
       runtime.focusTerminal(handle, {
@@ -304,7 +310,7 @@ describe('extended retained handle reveal regressions', () => {
   it('refuses an exact-session request whose leaf and PTY ownership is gone', async () => {
     const { runtime, focusTerminal, revealTerminalSession, createTerminal, writes, handle } =
       makeRetainedHandleRuntime()
-    focusPathInternals(runtime).leaves.clear()
+    focusPathInternals(runtime).terminalIdentity.clearLeaves()
 
     await expect(
       runtime.focusTerminal(handle, {
@@ -373,20 +379,32 @@ describe('extended retained handle reveal regressions', () => {
   })
 
   it('refuses before activation when the captured identity changes while the reveal is deferred', async () => {
-    const cases: { mutate: (internals: FocusPathInternals) => void }[] = [
+    const cases: {
+      mutate: (runtime: OrcaRuntimeService, internals: FocusPathInternals) => void
+    }[] = [
       {
-        mutate: (internals) => {
+        mutate: (_runtime, internals) => {
           internals.ptysById.get(RENDERER_PTY_ID)!.incarnationId = REPLACEMENT_INCARNATION_ID
         }
       },
       {
-        mutate: (internals) => {
+        mutate: (_runtime, internals) => {
           internals.ptysById.get(RENDERER_PTY_ID)!.worktreeId = 'other-worktree'
         }
       },
       {
-        mutate: (internals) => {
-          internals.ptysById.get(RENDERER_PTY_ID)!.tabId = 'repointed-tab'
+        mutate: (runtime, internals) => {
+          movePaneFirst(runtime, RENDERER_TAB_ID, {
+            ptyId: RENDERER_PTY_ID,
+            worktreeId: WORKTREE_ID,
+            tabId: 'repointed-tab',
+            leafId: RENDERER_LEAF_ID,
+            incarnationId: RENDERER_INCARNATION_ID
+          })
+          internals.terminalIdentity.paneCandidates.setPty({
+            ptyId: RENDERER_PTY_ID,
+            paneKey: `repointed-tab:${RENDERER_LEAF_ID}`
+          })
         }
       }
     ]
@@ -402,7 +420,7 @@ describe('extended retained handle reveal regressions', () => {
         setOnDeferredMutation
       } = makeRetainedHandleRuntime()
       const binding = asOwnerBinding(runtime.getSessionTerminalOwner(RENDERER_PANE_KEY)!)
-      setOnDeferredMutation(() => mutate(focusPathInternals(runtime)))
+      setOnDeferredMutation(() => mutate(runtime, focusPathInternals(runtime)))
 
       await expect(
         runtime.revealSessionTerminal(binding, () => true, {
@@ -431,7 +449,17 @@ describe('extended retained handle reveal regressions', () => {
     const binding = asOwnerBinding(runtime.getSessionTerminalOwner(RENDERER_PANE_KEY)!)
     const internals = focusPathInternals(runtime)
     setOnDeferredMutation(() => {
-      internals.ptysById.get(RENDERER_PTY_ID)!.tabId = 'repointed-tab'
+      movePaneFirst(runtime, RENDERER_TAB_ID, {
+        ptyId: RENDERER_PTY_ID,
+        worktreeId: WORKTREE_ID,
+        tabId: 'repointed-tab',
+        leafId: RENDERER_LEAF_ID,
+        incarnationId: RENDERER_INCARNATION_ID
+      })
+      internals.terminalIdentity.paneCandidates.setPty({
+        ptyId: RENDERER_PTY_ID,
+        paneKey: `repointed-tab:${RENDERER_LEAF_ID}`
+      })
     })
 
     await expect(
@@ -539,20 +567,36 @@ describe('adopted renderer-backed canonical owner reveal', () => {
   })
 
   it('refuses before activation when the captured graph or pane identity goes stale mid reveal', async () => {
-    const cases: { mutate: (internals: FocusPathInternals, owner: OwnerRecord) => void }[] = [
+    const cases: {
+      mutate: (
+        runtime: OrcaRuntimeService,
+        internals: FocusPathInternals,
+        owner: OwnerRecord
+      ) => void
+    }[] = [
       {
-        mutate: (internals, owner) => {
+        mutate: (_runtime, internals, owner) => {
           internals.handles.get(owner.handle)!.rendererGraphEpoch = internals.rendererGraphEpoch + 1
         }
       },
       {
-        mutate: (internals, owner) => {
+        mutate: (_runtime, internals, owner) => {
           internals.leaves.get(`${owner.tabId}::${owner.leafId}`)!.ptyGeneration += 1
         }
       },
       {
-        mutate: (internals) => {
-          internals.ptysById.get(PTY_ID)!.paneKey = ADOPTED_SPLIT_PANE_KEY
+        mutate: (runtime, internals) => {
+          movePaneFirst(runtime, ADOPTED_TAB_ID, {
+            ptyId: PTY_ID,
+            worktreeId: WORKTREE_ID,
+            tabId: ADOPTED_TAB_ID,
+            leafId: ADOPTED_SPLIT_LEAF_ID,
+            incarnationId: INCARNATION_ID
+          })
+          internals.terminalIdentity.paneCandidates.setPty({
+            ptyId: PTY_ID,
+            paneKey: ADOPTED_SPLIT_PANE_KEY
+          })
         }
       }
     ]
@@ -568,7 +612,7 @@ describe('adopted renderer-backed canonical owner reveal', () => {
         setOnDeferredMutation
       } = makeAdoptedOwnerRuntime()
       const owner = runtime.getSessionTerminalOwner(ADOPTED_PANE_KEY)!
-      setOnDeferredMutation(() => mutate(focusPathInternals(runtime), owner))
+      setOnDeferredMutation(() => mutate(runtime, focusPathInternals(runtime), owner))
 
       await expect(
         runtime.revealSessionTerminal(asOwnerBinding(owner), () => true, {

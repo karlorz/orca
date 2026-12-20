@@ -29,6 +29,22 @@ export type MobileSessionLifecycleCloseHost = {
   republishSnapshot: (worktreeId: string) => void
 }
 
+export function mobileSessionLifecycleCloseHostFromRuntime(runtime: {
+  tabs: MobileSessionLifecycleCloseHost['tabs']
+  leaves: MobileSessionLifecycleCloseHost['leaves']
+  ptysById: MobileSessionLifecycleCloseHost['ptysById']
+  findPtyForMobileTerminalTab: MobileSessionLifecycleCloseHost['findPtyForMobileTerminalTab']
+  republishMobileSessionTabsSnapshot: (worktreeId: string) => void
+}): MobileSessionLifecycleCloseHost {
+  return {
+    tabs: runtime.tabs,
+    leaves: runtime.leaves,
+    ptysById: runtime.ptysById,
+    findPtyForMobileTerminalTab: runtime.findPtyForMobileTerminalTab.bind(runtime),
+    republishSnapshot: (worktreeId) => runtime.republishMobileSessionTabsSnapshot(worktreeId)
+  }
+}
+
 export type MobileSessionLifecycleCloseContext = {
   closeParentTabId: string | null
   closeLeafId: string | null

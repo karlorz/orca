@@ -37,7 +37,8 @@ export abstract class AgentHookServerGrokBinding extends AgentHookServerLifecycl
     observedAt?: number,
     mutationBefore?: EnrichedAgentHookEventPayload,
     newRun = false,
-    retireBinding = false
+    retireBinding = false,
+    replacesEndedAgent = false
   ): EnrichedAgentHookEventPayload | undefined {
     const previous = this.state.lastStatusByPaneKey.get(incoming.paneKey)?.grokSessionObservation
     const owner = this.sessionTerminalOwnerResolver?.(incoming.paneKey) ?? null
@@ -59,7 +60,8 @@ export abstract class AgentHookServerGrokBinding extends AgentHookServerLifecycl
       observedAt,
       mutationBefore,
       newRun,
-      retireBinding
+      retireBinding,
+      replacesEndedAgent
     )
   }
 }

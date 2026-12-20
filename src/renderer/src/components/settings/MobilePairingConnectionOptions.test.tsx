@@ -27,16 +27,22 @@ const mocks = vi.hoisted(() => ({
 }))
 
 // Use a subscribable mock so auth rereads reach the mounted tree rather than disappear into mutable selector state.
-vi.mock('../../store', () => ({
-  useAppStore: (selector: (state: MobileRelayStoreState) => unknown) =>
-    useSyncExternalStore(
-      (onStoreChange) => {
-        mocks.listeners.add(onStoreChange)
-        return () => mocks.listeners.delete(onStoreChange)
-      },
-      () => selector(mocks.state)
-    )
-}))
+vi.mock('../../store', () => {
+  const subscribe = (onStoreChange: () => void) => {
+    mocks.listeners.add(onStoreChange)
+    return () => mocks.listeners.delete(onStoreChange)
+  }
+  const useAppStore = Object.assign(
+    (selector: (state: MobileRelayStoreState) => unknown) =>
+      useSyncExternalStore(subscribe, () => selector(mocks.state)),
+    {
+      getState: () => mocks.state,
+      getInitialState: () => mocks.state,
+      subscribe
+    }
+  )
+  return { useAppStore }
+})
 
 function publishStoreState(next: MobileRelayStoreState): void {
   mocks.state = next

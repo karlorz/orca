@@ -1,22 +1,7 @@
-import {
-  agentChoiceSettingsOccurrences,
-  rewriteAgentChoiceSettings,
-  readAgentChoiceSettings
-} from '../../../agent-launch/choices/agent-choice-settings'
-import {
-  hasAgentModelOptionValues,
-  yieldAgentChoicesToArgs
-} from '../../../agent-launch/choices/agent-choice-layers'
+import { rewriteAgentChoiceSettings } from '../../../agent-launch/choices/agent-choice-settings'
+import { hasAgentModelOptionValues } from '../../../agent-launch/choices/agent-choice-layers'
 import type { AgentType } from '../../../agent-status/contracts/agent-status-types'
-import {
-  findCatalogModel,
-  getAgentSessionOptionLaunchCatalog
-} from '../agent-session-option-catalog'
-import type {
-  AgentSessionOptionCatalog,
-  CatalogModel,
-  CatalogOption
-} from '../catalog-providers/agent-session-option-catalog-types'
+import { getAgentSessionOptionLaunchCatalog } from '../agent-session-option-catalog'
 import type { SessionOptionValue } from '../../../native-chat/input/native-chat-session-options'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../agent-launch/permissions/agent-chat-permission-mode-option-id'
 import { agentPermissionArgsForLaunch } from '../../../agent-launch/permissions/agent-permission-args'
@@ -30,12 +15,16 @@ import {
   tokenizeStartupCommand
 } from '../../../agent-launch/startup/tui-agent-startup-shell'
 import { decodeCatalogOptionValue } from '../selection/structured-agent-session-option-codec'
+import {
+  launchAcceptsChoice,
+  launchModelValues,
+  launchOptionsFor,
+  resolveModelOptionLaunch,
+  type ResolvedSessionOptionLaunch
+} from './agent-session-option-launch-model'
 
-export type ResolvedSessionOptionLaunch = {
-  args: string[]
-  permissionArgs?: readonly string[]
-  appliedValues: Record<string, SessionOptionValue>
-}
+export type { ResolvedSessionOptionLaunch }
+export { launchAcceptsChoice }
 
 export function removeOverriddenAgentSessionArgs(
   agent: AgentType,
@@ -67,31 +56,6 @@ export function removeOverriddenAgentSessionArgs(
     }
   }
   return result
-}
-
-/** Without a model, the catalog's model-independent options still apply; nothing composes. */
-function launchOptionsFor(
-  catalog: AgentSessionOptionCatalog,
-  modelId: string | null,
-  values: Readonly<Record<string, unknown>>
-): { model: CatalogModel | null; options: CatalogOption[] } {
-  const model = (modelId ? findCatalogModel(catalog, modelId) : null) ?? null
-  const options = model?.options ?? catalog.unknownModelOptions ?? []
-  return {
-    model,
-    options: [
-      ...options,
-      ...(catalog.unknownModelOptions ?? []).filter(
-        (option) =>
-          !options.some((existing) => existing.id === option.id) &&
-          ((option.kind.type === 'select' && option.kind.choices.length === 0) ||
-            (values[option.id] !== undefined &&
-              !option.apply.composedIntoModel &&
-              !!option.apply.cli?.length &&
-              !!option.apply.launchArgs))
-      )
-    ]
-  }
 }
 
 /** Independent CLI options cannot ride the legacy model/effort/mode preferences. */
@@ -127,7 +91,8 @@ export function resolveAgentSessionOptionLaunch(
   trailingAgentArgs: readonly string[] = [],
   includeCatalogDefaults = true,
   permissionTrailingArgs = trailingAgentArgs,
-  modelContext?: string
+  modelContext?: string,
+  effortContext?: string
 ): ResolvedSessionOptionLaunch {
   const resolved = resolveModelOptionLaunch(
     agent,
@@ -135,7 +100,8 @@ export function resolveAgentSessionOptionLaunch(
     trailingAgentArgs,
     includeCatalogDefaults,
     permissionTrailingArgs,
-    modelContext
+    modelContext,
+    effortContext
   )
   const terminator = trailingAgentArgs.indexOf('--')
   const optionArgs = terminator === -1 ? trailingAgentArgs : trailingAgentArgs.slice(0, terminator)
@@ -165,130 +131,6 @@ export function resolveAgentSessionOptionLaunch(
   }
 }
 
-function resolveModelOptionLaunch(
-  agent: AgentType,
-  values: Record<string, SessionOptionValue> | null | undefined,
-  trailingAgentArgs: readonly string[],
-  includeCatalogDefaults: boolean,
-  originalArgs: readonly string[],
-  modelContext?: string
-): ResolvedSessionOptionLaunch {
-  if (!hasAgentModelOptionValues(values)) {
-    return { args: [], appliedValues: {} }
-  }
-  const catalog = getAgentSessionOptionLaunchCatalog(agent)
-  const requestedModelId = typeof values?.model === 'string' ? values.model : null
-  const modelId = requestedModelId ?? modelContext ?? null
-  if (!catalog || !values) {
-    return { args: [], appliedValues: {} }
-  }
-
-  const { model, options: modelOptions } = launchOptionsFor(catalog, modelId, values)
-  const appliedValues: Record<string, SessionOptionValue> = {}
-  const args: string[] = []
-  const modelValues = yieldAgentChoicesToArgs(
-    agent,
-    {
-      ...launchModelValues(model, modelOptions, values, includeCatalogDefaults),
-      ...(requestedModelId ? { model: requestedModelId } : {})
-    },
-    trailingAgentArgs
-  )
-  const modelOverridden = requestedModelId !== null && modelValues.model === undefined
-  const composedRequest = modelOptions.some(
-    (option) => option.apply.composedIntoModel && modelValues[option.id] !== undefined
-  )
-  const appliesModel = Boolean(
-    modelId &&
-    (requestedModelId || composedRequest) &&
-    catalog.modelApply.launchArgs &&
-    !modelOverridden
-  )
-
-  // Why: a repeated model flag can prevent the CLI from starting.
-  if (modelId && appliesModel && catalog.modelApply.launchArgs) {
-    const composedModelId = catalog.composeModelValue
-      ? catalog.composeModelValue(modelId, modelValues)
-      : modelId
-    args.push(...catalog.modelApply.launchArgs(composedModelId))
-    appliedValues.model = modelId
-  }
-  for (const option of modelOptions) {
-    const value = modelValues[option.id]
-    if (
-      value === undefined ||
-      (agent === 'claude' && option.id === 'effort' && value === 'ultracode')
-    ) {
-      continue
-    }
-    if (option.apply.composedIntoModel) {
-      if (appliesModel) {
-        appliedValues[option.id] = value
-      }
-      continue
-    }
-    if (
-      agent === 'grok' &&
-      option.kind.type === 'select' &&
-      option.kind.choices.length > 0 &&
-      !option.kind.choices.some((choice) => choice.value === value)
-    ) {
-      continue
-    }
-    // Why: options belong to the picked model and may be invalid for the user's model.
-    if (!option.apply.launchArgs || modelOverridden) {
-      continue
-    }
-    const settings = option.apply.cli?.find((form) => form.kind === 'settings')
-    const effective =
-      settings && agentChoiceSettingsOccurrences(agent, settings.names, originalArgs).at(-1)
-    if (effective && !readAgentChoiceSettings(effective.value)) {
-      continue
-    }
-    const compiled = option.apply.launchArgs(value, originalArgs)
-    args.push(...compiled)
-    appliedValues[option.id] = value
-  }
-  return { args, appliedValues }
-}
-
-function launchModelValues(
-  model: CatalogModel | null,
-  options: readonly CatalogOption[],
-  values: Readonly<Record<string, unknown>>,
-  includeCatalogDefaults: boolean
-): Record<string, SessionOptionValue> {
-  return Object.fromEntries(
-    options.flatMap((option) => {
-      const raw = values[option.id]
-      const explicitValue = decodeCatalogOptionValue(
-        option.kind,
-        typeof raw === 'string' || typeof raw === 'boolean' ? raw : undefined
-      )
-      if (explicitValue !== undefined) {
-        if (
-          !model &&
-          option.kind.type === 'select' &&
-          option.kind.choices.length > 0 &&
-          !option.kind.choices.some((choice) => choice.value === explicitValue)
-        ) {
-          return []
-        }
-        return [[option.id, explicitValue]]
-      }
-      const launchDefault =
-        !option.apply.cli?.some((form) => form.kind === 'settings') &&
-        !(option.kind.type === 'select' && option.kind.choices.length === 0)
-      return model &&
-        includeCatalogDefaults &&
-        launchDefault &&
-        option.kind.defaultValue !== undefined
-        ? [[option.id, option.kind.defaultValue]]
-        : []
-    })
-  )
-}
-
 /** The model id a launch passes, with the options its argv composes into it (Cursor) folded in. */
 export function composeAgentLaunchModel(
   agent: AgentType,
@@ -300,5 +142,8 @@ export function composeAgentLaunchModel(
     return modelId || undefined
   }
   const { model, options } = launchOptionsFor(catalog, modelId, values)
-  return catalog.composeModelValue(modelId, launchModelValues(model, options, values, false))
+  return catalog.composeModelValue(
+    modelId,
+    launchModelValues(catalog, model, options, values, false)
+  )
 }

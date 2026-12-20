@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HEADLESS_LEAF_ID } from './session-owner-runtime.test-fixture'
-import { bindPaneFirst } from '../layout/bind-first-pane.test-fixture'
+import { movePaneFirst } from '../layout/bind-first-pane.test-fixture'
 import {
   INCARNATION_ID,
   LAUNCH_TOKEN,
@@ -44,7 +44,7 @@ describe('session owner membership via pane candidates', () => {
 
   it('follows a remapped paneKey written through registerPty', () => {
     const { runtime } = makeOwnerRuntime()
-    bindPaneFirst(runtime, {
+    movePaneFirst(runtime, TAB_ID, {
       ptyId: PTY_ID,
       worktreeId: WORKTREE_ID,
       tabId: REMAP_TAB_ID,

@@ -15,6 +15,8 @@ import {
   waitForExit
 } from './electron-process-pid-tree'
 
+export { waitForExit }
+
 const GRACEFUL_CLOSE_TIMEOUT_MS = 10_000
 import { getElectronProcessForE2E } from './electron-process-handle'
 

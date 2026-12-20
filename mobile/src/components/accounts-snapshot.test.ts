@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { decodeAccountsSnapshot } from '../accounts/accounts-snapshot'
+import { decodeAccountsSnapshot, type ProviderRateLimits } from '../accounts/accounts-snapshot'
+
+type DisplayOnlyRateLimits = ReturnType<typeof decodeAccountsSnapshot>['rateLimits'] & {
+  gemini?: ProviderRateLimits
+  cursor?: ProviderRateLimits
+}
+
+function displayOnlyRateLimits(snapshot: unknown): DisplayOnlyRateLimits {
+  return decodeAccountsSnapshot(snapshot).rateLimits as DisplayOnlyRateLimits
+}
 
 function makeSnapshot(): unknown {
   return {
@@ -119,7 +128,7 @@ describe('decodeAccountsSnapshot', () => {
       error: null,
       status: 'ok'
     })
-    expect(decodeAccountsSnapshot(snapshot).rateLimits.gemini?.provider).toBe('gemini')
+    expect(displayOnlyRateLimits(snapshot).gemini?.provider).toBe('gemini')
 
     setPath(snapshot, ['rateLimits', 'gemini', 'provider'], 'codex')
     expect(() => decodeAccountsSnapshot(snapshot)).toThrow('Invalid accounts snapshot from host')
@@ -141,7 +150,7 @@ describe('decodeAccountsSnapshot', () => {
       error: null,
       status: 'ok'
     })
-    expect(decodeAccountsSnapshot(snapshot).rateLimits.cursor?.provider).toBe('cursor')
+    expect(displayOnlyRateLimits(snapshot).cursor?.provider).toBe('cursor')
 
     setPath(snapshot, ['rateLimits', 'cursor', 'provider'], 'grok')
     expect(() => decodeAccountsSnapshot(snapshot)).toThrow('Invalid accounts snapshot from host')

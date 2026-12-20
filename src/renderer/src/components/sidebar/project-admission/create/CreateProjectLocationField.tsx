@@ -1,3 +1,5 @@
+import { useFieldError } from '@/components/ui/field-error'
+import { useId } from 'react'
 import { Folder, FolderOpen, Pencil } from 'lucide-react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -59,6 +61,7 @@ export function CreateProjectParentBrowser({
 type CreateProjectLocationFieldProps = {
   createParent: string
   isCreating: boolean
+  attempted: boolean
   manualParentEntry: boolean
   runtimeEnvironmentId?: string | null
   useLocalFilesystemBrowser?: boolean
@@ -70,6 +73,7 @@ type CreateProjectLocationFieldProps = {
 export function CreateProjectLocationField({
   createParent,
   isCreating,
+  attempted,
   manualParentEntry,
   runtimeEnvironmentId,
   useLocalFilesystemBrowser = false,
@@ -86,15 +90,19 @@ export function CreateProjectLocationField({
     onPickParent()
   }
   const t = useTranslate()
+  const error = useFieldError(attempted && !createParent.trim())
+  const locationLabelId = useId()
   return (
     <div className="space-y-1">
-      <span className="text-[11px] font-medium text-muted-foreground block">
+      <span id={locationLabelId} className="text-[11px] font-medium text-muted-foreground block">
         {t('auto.components.sidebar.CreateProjectLocationField.134e37f711', 'Location')}
       </span>
 
       {manualParentEntry ? (
         <div className="flex gap-2">
           <Input
+            {...error.props}
+            aria-labelledby={locationLabelId}
             value={createParent}
             onChange={(e) => onParentChange(e.target.value)}
             placeholder={t(
@@ -151,6 +159,7 @@ export function CreateProjectLocationField({
         </div>
       ) : (
         <Button
+          {...error.props}
           type="button"
           variant="outline"
           onClick={handleBrowse}
@@ -166,6 +175,7 @@ export function CreateProjectLocationField({
           )}
         </Button>
       )}
+      {error.hint}
     </div>
   )
 }
