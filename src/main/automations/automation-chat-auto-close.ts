@@ -113,8 +113,7 @@ export class AutomationChatAutoClose {
     }
     const closesAt = keep
       ? null
-      : isFinalAutomationRunStatus(run.status) &&
-          chatIsIdle(getStructuredAgentSessionHost(), sessionId)
+      : isFinalAutomationRunStatus(run.status) && chatIsIdle(getStructuredAgentSessionHost(), sessionId)
         ? Date.now() + WORKER_AUTO_CLOSE_GRACE_MS
         : null
     const updated = this.write(run.id, sessionId, { sessionId, closesAt, kept: keep })
@@ -200,7 +199,10 @@ export class AutomationChatAutoClose {
     sessionId: string,
     lifecycle: { sessionId: string; closesAt: number | null; kept: boolean } | null
   ): ReadonlyAutomationRun | null {
-    const updated = this.store.updateAutomationRunChatAutoClose(runId, sessionId, lifecycle)
+    const run = this.runById(runId)
+    const updated = run
+      ? this.store.updateAutomationRunChatAutoClose(run, sessionId, lifecycle)
+      : null
     if (updated && lifecycle === null) {
       this.runsBySession.delete(sessionId)
     }

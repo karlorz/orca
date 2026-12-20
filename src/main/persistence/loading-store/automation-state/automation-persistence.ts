@@ -8,7 +8,6 @@ import type {
 import type {
   AutomationDispatchResult,
   AutomationRun,
-  AutomationRunChatAutoClose,
   ReadonlyAutomationRun
 } from '../../../../shared/automations/history/automation-run'
 import type {
@@ -25,11 +24,8 @@ import type {
 } from '../../../../shared/automations/ownership/automation-owner-precondition'
 import type { WorkspaceRunContext } from '../../../../shared/work-items/task-source-context'
 import type { AutomationRunEvent } from '../../../../shared/automation-event-triggers'
-import { getWorktreePathBasenameFromId } from '../../../../shared/worktree/id'
-import {
-  normalizeAutomationRunWorkspaceDisplayName,
-  stampLegacyAutomationRunContext as stampLegacyAutomationRunContextOperation
-} from '../../scheduling-automations/automation-context-migration'
+import { stampLegacyAutomationRunContext as stampLegacyAutomationRunContextOperation } from '../../scheduling-automations/automation-context-migration'
+import { getAutomationRunWorkspaceDisplayName } from '../../scheduling-automations/automation-run-workspace-display'
 import {
   createAutomation as createAutomationOperation,
   listAutomations as listAutomationsOperation,
@@ -217,16 +213,9 @@ export class AutomationPersistence {
   }
 
   updateAutomationRunChatAutoClose(
-    runId: string,
-    sessionId: string,
-    lifecycle: AutomationRunChatAutoClose | null
+    ...args: ArgsAfterOperations<typeof updateAutomationRunChatAutoCloseOperation>
   ): AutomationRun | null {
-    return updateAutomationRunChatAutoCloseOperation(
-      getAutomationRunOperations(this),
-      runId,
-      sessionId,
-      lifecycle
-    )
+    return updateAutomationRunChatAutoCloseOperation(getAutomationRunOperations(this), ...args)
   }
 
   snapshotAutomationRunWorkspaceDisplayName(
@@ -322,21 +311,8 @@ export function getAutomationRunOperations(owner: AutomationPersistence): Automa
       runtime.automationRunsChanges.recordDeltaOrReplace(delta, prev, next),
     recordManualRun: () => preferences.recordFeatureInteraction('automation-run'),
     getWorkspaceDisplayName: (workspaceId) =>
-      getAutomationRunWorkspaceDisplayName(owner, workspaceId)
+      getAutomationRunWorkspaceDisplayName(runtime.state, workspaceId)
   }
-}
-
-export function getAutomationRunWorkspaceDisplayName(
-  owner: AutomationPersistence,
-  workspaceId: string | null | undefined
-): string | null {
-  if (!workspaceId) {
-    return null
-  }
-  return normalizeAutomationRunWorkspaceDisplayName(
-    owner[automationPersistenceContext].runtime.state.worktreeMeta[workspaceId]?.displayName ??
-      getWorktreePathBasenameFromId(workspaceId)
-  )
 }
 
 function markAutomationDomains(owner: AutomationPersistence, touchedAutomations = true): void {

@@ -15,6 +15,7 @@ concurrency:
 env:
   ORCA_BACKGROUND_LAUNCH: '1'
   ORCA_CODE_QUALITY_BASE: 8d9c1e9e28bd0c15f2bc9adea9e9e94fd317148a
+  ORCA_FEATURE_PARENT: a61fe613d6799b7f98a17849c52e1110d0237367
 
 jobs:
   checks:
@@ -25,15 +26,16 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify source identity
         env:
           EXPECTED_SHA: ${{ github.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          test "$(git rev-parse HEAD^)" = "$ORCA_CODE_QUALITY_BASE"
-          git diff --exit-code HEAD^ HEAD -- src/main/acp/launch/acp-launch-invocation.ts
+          test "$(git rev-parse HEAD^)" = "$ORCA_FEATURE_PARENT"
+          test "$(git rev-parse HEAD^^)" = "$ORCA_CODE_QUALITY_BASE"
+          git diff --exit-code "$ORCA_CODE_QUALITY_BASE" HEAD -- src/main/acp/launch/acp-launch-invocation.ts
       - uses: ./.github/actions/install-node-dependencies
         with:
           native-runtime: node
@@ -56,15 +58,16 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify source identity
         env:
           EXPECTED_SHA: ${{ github.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          test "$(git rev-parse HEAD^)" = "$ORCA_CODE_QUALITY_BASE"
-          git diff --exit-code HEAD^ HEAD -- src/main/acp/launch/acp-launch-invocation.ts
+          test "$(git rev-parse HEAD^)" = "$ORCA_FEATURE_PARENT"
+          test "$(git rev-parse HEAD^^)" = "$ORCA_CODE_QUALITY_BASE"
+          git diff --exit-code "$ORCA_CODE_QUALITY_BASE" HEAD -- src/main/acp/launch/acp-launch-invocation.ts
       - uses: ./.github/actions/install-node-dependencies
         with:
           native-runtime: node
@@ -88,5 +91,62 @@ jobs:
         with:
           name: automation-chat-shots-${{ github.sha }}
           path: ${{ runner.temp }}/automation-chat-shots/
+          if-no-files-found: error
+          retention-days: 7
+
+  unchanged-parent:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 8d9c1e9e28bd0c15f2bc9adea9e9e94fd317148a
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify unchanged parent
+        run: |
+          test "$(git rev-parse HEAD)" = "$ORCA_CODE_QUALITY_BASE"
+          test -z "$(git status --porcelain)"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+      - uses: ./.github/actions/install-mobile-dependencies
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Compare previously failing gates on unchanged parent
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/automation-chat-parent"
+          git rev-parse HEAD > "$RUNNER_TEMP/automation-chat-parent/source-sha.txt"
+          test -z "$(git status --porcelain)"
+          failed=0
+          for gate in check:main-blocking-helper-ratchet check:vague-module-name-ratchet \
+            check:whole-hot-map-selector-ratchet verify:rpc-params-catalog \
+            check:react-compiler-compat-ratchet provider-verdict-races; do
+            set +e
+            if [ "$gate" = provider-verdict-races ]; then
+              pnpm test src/main/automations/observation/automation-exit-verdict-races.test.ts \
+                --maxWorkers=2 2>&1 | tee "$RUNNER_TEMP/automation-chat-parent/$gate.log"
+              status=${PIPESTATUS[0]}
+            else
+              pnpm run "$gate" 2>&1 | tee "$RUNNER_TEMP/automation-chat-parent/$gate.log"
+              status=${PIPESTATUS[0]}
+            fi
+            set -e
+            printf '%s\t%s\n' "$gate" "$status" >> "$RUNNER_TEMP/automation-chat-parent/status.tsv"
+            if [ "$status" -ne 0 ]; then failed=1; fi
+          done
+          test -z "$(git status --porcelain)"
+          cat "$RUNNER_TEMP/automation-chat-parent/status.tsv" >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: automation-chat-unchanged-parent-${{ github.sha }}
+          path: ${{ runner.temp }}/automation-chat-parent/
           if-no-files-found: error
           retention-days: 7

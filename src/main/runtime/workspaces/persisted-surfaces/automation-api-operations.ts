@@ -219,11 +219,14 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
   }
 
   readAutomationChatAutoClose(sessionId: string): WorkerAutoCloseState | null {
-    return this.automation.readChatAutoClose(sessionId)
+    return this.automation.service?.chatAutoClose?.read(sessionId) ?? null
   }
 
-  setAutomationChatKeptOpen(sessionId: string, keep: boolean): Promise<WorkerAutoCloseState | null> {
-    return this.automation.setChatKeptOpen(sessionId, keep)
+  setAutomationChatKeptOpen(
+    sessionId: string,
+    keep: boolean
+  ): Promise<WorkerAutoCloseState | null> {
+    return this.automation.service?.chatAutoClose?.setKeptOpen(sessionId, keep) ?? Promise.resolve(null)
   }
 
   setAutomationService(service: AutomationService): void {

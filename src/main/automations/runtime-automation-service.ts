@@ -7,11 +7,7 @@ import { AutomationService } from './automation-service'
 import { AutomationChatAutoClose } from './automation-chat-auto-close'
 import type { AutomationServiceOptions } from './automation-service-options'
 import { createRuntimeRunTerminalRetention } from './terminal-retention/runtime-run-terminal-retention'
-import {
-  getTuiAgentDetectCommands,
-  isTuiAgent,
-  TUI_AGENT_CONFIG
-} from '../../shared/agent-launch/catalog/tui-agent-config'
+import { automationAgentCommands } from './observation/automation-agent-commands'
 import {
   AGENT_HOOKS_REVIEW_BLOCKED_ERROR,
   createRuntimeAutomationRunTerminalObserver
@@ -306,12 +302,4 @@ export function createRuntimeAutomationService(input: {
   runtime.setAutomationService(service)
   bindBotAutomations(service, store, runtime)
   return service
-}
-
-function automationAgentCommands(agentId: string | undefined): string[] {
-  if (!isTuiAgent(agentId)) {
-    return []
-  }
-  const config = TUI_AGENT_CONFIG[agentId]
-  return [...getTuiAgentDetectCommands(config), config.launchCmd]
 }

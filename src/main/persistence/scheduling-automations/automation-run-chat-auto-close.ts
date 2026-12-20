@@ -1,17 +1,21 @@
 import type {
   AutomationRun,
-  AutomationRunChatAutoClose
+  AutomationRunChatAutoClose,
+  ReadonlyAutomationRun
 } from '../../../shared/automations/history/automation-run'
 import * as runTracker from '../loading-store/automation-state/automation-runs-change-tracker'
 import type { AutomationRunOperations } from './automation-run-operations'
 
 export function updateAutomationRunChatAutoClose(
   operations: AutomationRunOperations,
-  runId: string,
+  target: ReadonlyAutomationRun,
   sessionId: string,
   lifecycle: AutomationRunChatAutoClose | null
 ): AutomationRun | null {
-  const previous = (operations.state.automationRuns ?? []).find((run) => run.id === runId)
+  const runId = target.id
+  const previous = (operations.state.automationRuns ?? []).find(
+    (run) => run.id === runId && run.automationId === target.automationId
+  )
   if (
     !previous ||
     previous.sessionKind !== 'chat' ||

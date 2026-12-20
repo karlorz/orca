@@ -37,7 +37,7 @@ it('changes only chat lifecycle state across run completion and Keep open', () =
     recordManualRun: () => {},
     getWorkspaceDisplayName: () => null
   }
-  updateAutomationRunChatAutoClose(operations, 'run-1', 'chat-1', {
+  updateAutomationRunChatAutoClose(operations, chatRun(), 'chat-1', {
     sessionId: 'chat-1',
     closesAt: null,
     kept: false
@@ -61,20 +61,29 @@ it('changes only chat lifecycle state across run completion and Keep open', () =
   expect(pruneAutomationRuns([completed], 0).map((run) => run.id)).toEqual(['run-1'])
   operations.state.automationRuns.push({ ...chatRun(), id: 'run-2' })
   expect(
-    updateAutomationRunChatAutoClose(operations, 'run-2', 'chat-1', {
+    updateAutomationRunChatAutoClose(operations, { ...chatRun(), id: 'run-2' }, 'chat-1', {
       sessionId: 'chat-1',
       closesAt: null,
       kept: false
     })
   ).toBeNull()
 
-  const kept = updateAutomationRunChatAutoClose(operations, 'run-1', 'chat-1', {
+  expect(
+    updateAutomationRunChatAutoClose(
+      operations,
+      { ...chatRun(), automationId: 'another-automation' },
+      'chat-1',
+      null
+    )
+  ).toBeNull()
+
+  const kept = updateAutomationRunChatAutoClose(operations, chatRun(), 'chat-1', {
     sessionId: 'chat-1',
     closesAt: null,
     kept: true
   })
   expect(
-    updateAutomationRunChatAutoClose(operations, 'run-1', 'someone-elses-chat', null)
+    updateAutomationRunChatAutoClose(operations, chatRun(), 'someone-elses-chat', null)
   ).toBeNull()
   expect(kept).toMatchObject({
     status: 'completed',
@@ -86,7 +95,7 @@ it('changes only chat lifecycle state across run completion and Keep open', () =
   }
   expect(pruneAutomationRuns([kept], 0)).toEqual([])
   const { chatAutoClose: _dropped, ...withoutLifecycle } = kept
-  expect(updateAutomationRunChatAutoClose(operations, 'run-1', 'chat-1', null)).toEqual(
+  expect(updateAutomationRunChatAutoClose(operations, chatRun(), 'chat-1', null)).toEqual(
     withoutLifecycle
   )
 })

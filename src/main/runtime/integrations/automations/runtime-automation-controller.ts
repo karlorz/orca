@@ -33,7 +33,6 @@ import type {
 } from './runtime-automation-run-context'
 import type { ConnectorRefResolver } from '../../../connector-cloud/connector-ref-resolution'
 import type { Bot } from '../../../../shared/bot-types'
-import type { WorkerAutoCloseState } from '../../../../shared/orchestration/workers/worker-auto-close'
 import type { TriggerPeopleSearch } from '../../../automations/bot-trigger-people'
 import { NO_CLOUD_TRIGGERS } from '../../../automations/bot-trigger-people'
 import type { BotChatLookup, RuntimeAutomationTargetResolvers } from './runtime-automation-target'
@@ -67,14 +66,6 @@ export class RuntimeAutomationController {
   /** Completed automation run terminals no client used, closed before an update; 0 off-headless. */
   releaseFinishedRunTerminals(): Promise<number> {
     return this.service?.runTerminalRetention?.drain() ?? Promise.resolve(0)
-  }
-
-  readChatAutoClose(sessionId: string): WorkerAutoCloseState | null {
-    return this.service?.chatAutoClose?.read(sessionId) ?? null
-  }
-
-  setChatKeptOpen(sessionId: string, keep: boolean): Promise<WorkerAutoCloseState | null> {
-    return this.service?.chatAutoClose?.setKeptOpen(sessionId, keep) ?? Promise.resolve(null)
   }
 
   /** Keep runtime-owned automation work ahead of queued external probes. */
