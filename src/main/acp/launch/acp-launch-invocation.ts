@@ -43,6 +43,17 @@ export type AcpLaunchInvocation = StructuredAgentCommand & {
   antigravityChatAuth?: AntigravityChatAuthConfig
 }
 
+/** The environment a launch's process gets; see `AcpLaunchSpec.sharedToolProcess`. */
+export function acpProcessEnvironment(launch: {
+  spec: Pick<AcpLaunchSpec, 'sharedToolProcess'>
+  env: Record<string, string>
+  envToDelete: string[]
+}): { env: Record<string, string>; envToDelete: string[] } {
+  return launch.spec.sharedToolProcess
+    ? withoutCallerIdentity(launch.env, launch.envToDelete)
+    : { env: launch.env, envToDelete: launch.envToDelete }
+}
+
 /** The working directory a launch's process spawns in; see `AcpLaunchSpec.processCwd`. */
 export async function acpProcessCwd(launch: {
   spec: Pick<AcpLaunchSpec, 'processCwd'>
@@ -87,15 +98,4 @@ export async function resolveAcpLaunchUserOverrides(
       (basis.permissionMode === 'own' &&
         (await spec.ownPermissionGrantsFullAccess?.(env)) === true))
   return { userArgs, kept, fullAccess, allowUserOverrides }
-}
-
-/** The environment a launch's process gets; see `AcpLaunchSpec.sharedToolProcess`. */
-export function acpProcessEnvironment(launch: {
-  spec: AcpLaunchSpec
-  env: Record<string, string>
-  envToDelete: string[]
-}): { env: Record<string, string>; envToDelete: string[] } {
-  return launch.spec.sharedToolProcess
-    ? withoutCallerIdentity(launch.env, launch.envToDelete)
-    : { env: launch.env, envToDelete: launch.envToDelete }
 }
