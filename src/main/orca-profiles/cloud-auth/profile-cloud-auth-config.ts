@@ -41,10 +41,12 @@ function endpoint(baseUrl: string, path: string): string {
 export function getOrcaCloudAuthConfig(
   env: NodeJS.ProcessEnv = process.env,
   packaged: boolean = isPackagedOrcaBuild(),
-  forkRelay: ForkOwnRelayDefaults = FORK_OWN_MOBILE_RELAY,
+  forkRelay: ForkOwnRelayDefaults | boolean = FORK_OWN_MOBILE_RELAY,
   managed: boolean = isDeviceManaged()
 ): { configured: true; config: OrcaCloudAuthConfig } | { configured: false; setupMessage: string } {
-  const useForkRelay = forkRelay.enabled && packaged && !managed
+  const overlay: ForkOwnRelayDefaults =
+    typeof forkRelay === 'boolean' ? { ...FORK_OWN_MOBILE_RELAY, enabled: forkRelay } : forkRelay
+  const useForkRelay = overlay.enabled && packaged && !managed
   // Packaged managed builds pin first-party endpoints so local env vars cannot spoof orca-cloud.
   const effectiveEnv: NodeJS.ProcessEnv = packaged && managed ? {} : env
   // Plain HTTP token endpoints are development-only.
@@ -52,9 +54,9 @@ export function getOrcaCloudAuthConfig(
   const cleanEndpointUrl = (value: string | undefined): string | null =>
     cleanUrl(value, allowLoopbackHttp)
   const configuredApiBaseUrl = effectiveEnv.ORCA_CLOUD_API_URL?.trim()
-  const forkApiBaseUrl = useForkRelay ? cleanUrl(forkRelay.apiBaseUrl, false) : null
-  const forkDirectorUrl = useForkRelay ? cleanOrigin(forkRelay.relayDirectorUrl, false) : null
-  const forkClientId = useForkRelay ? forkRelay.clientId.trim() || undefined : undefined
+  const forkApiBaseUrl = useForkRelay ? cleanUrl(overlay.apiBaseUrl, false) : null
+  const forkDirectorUrl = useForkRelay ? cleanOrigin(overlay.relayDirectorUrl, false) : null
+  const forkClientId = useForkRelay ? overlay.clientId.trim() || undefined : undefined
   // Why: packaged releases cannot depend on launch-time environment injection;
   // these first-party endpoints and the public OAuth client ID are not secrets.
   const apiBaseUrl = configuredApiBaseUrl

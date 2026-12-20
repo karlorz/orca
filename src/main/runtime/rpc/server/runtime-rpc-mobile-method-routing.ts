@@ -1,4 +1,3 @@
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { MOBILE_AGENT_SESSION_RPC_METHODS } from './runtime-rpc-mobile-agent-session-methods'
 import { PAIRED_DESKTOP_METHODS } from './runtime-rpc-mobile-paired-desktop-methods'
 import { MOBILE_BOT_RPC_METHODS } from './runtime-rpc-mobile-bot-methods'
@@ -7,10 +6,16 @@ import { MOBILE_MCP_SERVER_RPC_METHODS } from './runtime-rpc-mobile-mcp-server-m
 import { MOBILE_ORCA_ACCOUNT_RPC_METHODS } from './runtime-rpc-mobile-orca-account-methods'
 import { MOBILE_PROJECT_RPC_METHODS } from './runtime-rpc-mobile-project-methods'
 import { DEFAULT_SCOPE_HOST_METHODS } from './runtime-rpc-mobile-tracker-methods'
+import {
+  MOBILE_TASK_FILE_METHODS,
+  MOBILE_TASK_FILE_METHODS_LIST
+} from './runtime-rpc-mobile-task-file-methods'
 
 // Execution-host routes follow the configured target; paired-desktop routes stay with the relaying Mac;
 // default-scope-host routes follow the target, else the Mac's default host. This table also defines mobile allowlisting.
 export type MobileRpcMethodRoute = 'execution-host' | 'paired-desktop' | 'default-scope-host'
+
+export { MOBILE_TASK_FILE_METHODS }
 
 export const EXECUTION_HOST_METHODS = [
   ...MOBILE_ORCA_ACCOUNT_RPC_METHODS,
@@ -89,41 +94,17 @@ export const EXECUTION_HOST_METHODS = [
   'clipboard.commitImageUpload',
   'clipboard.saveImageAsTempFile',
   'clipboard.startImageUpload',
+  ...MOBILE_TASK_FILE_METHODS_LIST,
   'files.browseServerDir',
-  'files.createFile',
-  'files.list',
-  'files.open',
   'files.openDiff',
-  'files.pathsExist',
-  'files.read',
   'files.readChatImage',
-  'files.readChunk',
-  'files.readDir',
-  'files.readDocPreview',
-  'files.readPreview',
   'files.readTerminalArtifact',
   'files.readTerminalArtifactChunk',
   'files.readTerminalArtifactPreview',
-  'files.resolveTerminalPath',
   // Files explorer search inside file contents; the host trims the reply to the phone's content budget.
-  'files.search',
-  'files.searchPaths',
-  // Upload into a workspace folder (files.upload.staged.v1): bytes stage outside the worktree, the commit never replaces a file.
-  'files.uploadBegin',
-  'files.saveChunk',
-  'files.uploadCommit',
-  'files.saveAbort',
-  'files.stat',
   'files.statTerminalArtifact',
   // Phone edits of workspace files; the host's disk precondition refuses a save over a newer desktop change.
-  'files.writeIfUnchanged',
   'files.writeTerminalArtifact',
-  // The Files browser's New Folder, Rename, Duplicate and Delete on the workspace's host; no-clobber, and
-  // owner-fenced like files.createFile. Gated on files.mobile-explorer-mutations.v1. Delete is permanent.
-  'files.copy',
-  'files.createDir',
-  'files.delete',
-  'files.rename',
   'git.abortMerge',
   'git.abortRebase',
   // Read-only: the delete confirm names ignored files (.env) that removing the worktree would lose.
@@ -157,6 +138,8 @@ export const EXECUTION_HOST_METHODS = [
   'git.resolveConflict',
   'git.stage',
   'git.status',
+  'git.taskFolderStatus',
+  'git.taskFolderMemberDiff',
   'git.unstage',
   'git.upstreamStatus',
   // Repo-scoped provider calls run where the desktop runs them: on the repo's host, with its login.
@@ -279,7 +262,7 @@ export const EXECUTION_HOST_METHODS = [
   'session.tabs.terminalShellChoices',
   'session.tabs.listAll',
   'session.tabs.move',
-  ...(ORCA_LAYOUT_OWNER_IS_MAIN ? (['session.tabs.reopenClosed'] as const) : []),
+  ...(['session.tabs.reopenClosed'] as const),
   'session.tabs.subscribe',
   'session.tabs.subscribeAll',
   'session.tabs.unsubscribe',

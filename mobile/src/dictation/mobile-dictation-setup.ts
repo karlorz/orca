@@ -17,46 +17,21 @@ import {
 } from './mobile-dictation-operations'
 import { phoneSpeechLocale } from '../platform/speech/on-device-speech-locale'
 import type { MobileSpeechModelReply, MobileSpeechSetupReply } from './dictation-reply-schema'
+import {
+  DictationHostUpdateError,
+  isDictationHostUpdateRefusal,
+  isLegacyDesktopSpeechSetupReply,
+  isSpeechlessServerError,
+  isSpeechlessServerReply,
+  speechlessServerMessage
+} from './mobile-dictation-setup-legacy'
 
 export type MobileSpeechSetup = MobileSpeechSetupReply
 export type MobileSpeechModel = MobileSpeechModelReply
+export { DictationHostUpdateError, isDictationHostUpdateRefusal, isSpeechlessServerError }
 
 // Map setup errors to the setup sheet instead of leaving the mic entry point at a toast.
 const SETUP_REQUIRED_CODES = new Set(['voice_dictation_disabled', 'voice_model_not_selected'])
-
-// Older runtimes predate models.list; show upgrade guidance. Keep the raw refusal because guidance needs both code and message.
-function isLegacyDesktopSpeechSetupReply(reply: RpcResponse): boolean {
-  if (reply.ok) {
-    return false
-  }
-  const message = reply.error?.message ?? ''
-  return (
-    message.includes('speech.models.list') &&
-    (reply.error?.code === 'method_not_found' ||
-      message.includes('not available to mobile clients'))
-  )
-}
-
-// Headless servers lacked speech from 1.4.229 until #31174; name the required fix.
-function speechlessServerMessage(t: Translate): string {
-  return t(
-    'dictation.setup.serverUpdateRequired',
-    'Update Orca on this server to use voice dictation.'
-  )
-}
-
-export function isSpeechlessServerError(message: string): boolean {
-  return message.startsWith('speech_unavailable')
-}
-
-/** A dictation refusal only a newer Orca on the computer, or the server it reaches, fixes. */
-export function isDictationHostUpdateRefusal(message: string): boolean {
-  return isSpeechlessServerError(message) || message === 'dictation_already_active'
-}
-
-/** A setup read only a newer Orca on the computer, or on the server it reaches, can answer. Its
- *  message is the old sentence, for a screen that doesn't show the shared update notice. */
-export class DictationHostUpdateError extends Error {}
 
 /**
  * Why dictation failed, in words. `hostUpdate` is the shared update line for the computer or server
@@ -149,10 +124,6 @@ export function dictationSessionErrorMessage(
         'Voice dictation stopped because this session is no longer accepting input. Try again.'
       )
   }
-}
-
-function isSpeechlessServerReply(reply: RpcResponse): boolean {
-  return !reply.ok && isSpeechlessServerError(reply.error?.message ?? '')
 }
 
 export function isDictationSetupRequiredError(message: string): boolean {

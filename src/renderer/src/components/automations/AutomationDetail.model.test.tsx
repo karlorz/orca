@@ -26,6 +26,7 @@ async function renderDetail(overrides: Parameters<typeof makeAutomation>[0]): Pr
           runNowAvailability={null}
           now={0}
           onOpenRun={vi.fn()}
+          back={{ label: 'Back', onBack: vi.fn() }}
           onShowAllRuns={vi.fn()}
         />
       </TooltipProvider>

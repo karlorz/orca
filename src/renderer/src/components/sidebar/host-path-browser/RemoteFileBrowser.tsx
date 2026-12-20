@@ -19,6 +19,7 @@ import { useRemoteFileBrowserPathPreview } from './use-remote-file-browser-path-
 import { useTranslate } from '@/i18n/use-translate'
 import type { FilesystemPathFlavor } from '../../../../../shared/file-access/filesystem-path-flavor'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 
 // Both set: an SSH host the paired server owns, listed by that server.
 // `local`: this machine's disk via the in-app picker (Linux GTK-less browse).
@@ -141,7 +142,7 @@ export function RemoteFileBrowser({
             if (gen !== genRef.current) {
               return
             }
-            setError(err instanceof Error ? err.message : String(err))
+            setError(readIpcErrorDetail(err) ?? String(err))
             setEntries([])
           }
         },
@@ -332,7 +333,7 @@ export function RemoteFileBrowser({
         <p
           id="remote-file-browser-path-error"
           role="alert"
-          className="text-[11px] text-destructive px-0.5 -mt-1"
+          className="text-[11px] text-destructive px-0.5 -mt-1 [overflow-wrap:anywhere]"
         >
           {preview.error}
         </p>

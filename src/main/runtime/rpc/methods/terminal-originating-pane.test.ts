@@ -7,7 +7,15 @@ function fixture() {
   const switchOriginatingPane = vi
     .fn()
     .mockResolvedValue({ provider: 'grok', sessionId: 's', navigated: true })
-  const runtime = { getRuntimeId: () => 'runtime', switchOriginatingPane }
+  const runtime = {
+    getRuntimeId: () => 'runtime',
+    switchOriginatingPane,
+    // Layout-write RPC always waits on main's commit; identity passthrough is enough here.
+    answerLayoutWrite: async (request: () => Promise<object>) => ({
+      ...(await request()),
+      frameSeq: 0
+    })
+  }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This method only reads runtime identity and invokes the mocked originating-pane method.
   const dispatcher = new RpcDispatcher({
     runtime: runtime as unknown as OrcaRuntimeService,

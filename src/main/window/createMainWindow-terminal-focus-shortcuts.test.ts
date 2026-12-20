@@ -179,7 +179,7 @@ describe('native window shortcut routing', () => {
     h.settings.terminalShortcutPolicy = 'terminal-first'
     h.focusTerminal()
     expect(h.doubleTapShift()).toHaveBeenCalledOnce()
-    expect(h.webContents.send).toHaveBeenCalledExactlyOnceWith('ui:openQuickOpen')
+    expect(h.webContents.send).toHaveBeenCalledExactlyOnceWith('ui:toggleQuickOpen')
   })
 
   it.each([false, true])(
@@ -196,7 +196,7 @@ describe('native window shortcut routing', () => {
       })
       expect(h.webContents.send).toHaveBeenNthCalledWith(
         2,
-        doubleTap ? 'ui:openQuickOpen' : 'ui:toggleWorktreePalette'
+        doubleTap ? 'ui:toggleQuickOpen' : 'ui:toggleWorktreePalette'
       )
     }
   )

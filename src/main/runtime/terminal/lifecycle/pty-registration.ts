@@ -19,9 +19,8 @@ import type {
 } from '../records/runtime-terminal-state-records'
 import type { OrchestrationCompatibilityTerminalAuthority } from '../../orchestration/terminal-authority/orchestration-compatibility-authority'
 import type { RuntimeMobileSessionCreateTerminalResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
-import { mainTerminalRegistered } from '../surface/main-terminal-surfaces'
-import { assertPaneBoundAtRegistration, isRuntimeHostedWorkspace } from './bind-first-registration'
+import { mainLayoutHoldsPane, mainTerminalRegistered } from '../surface/main-terminal-surfaces'
+import { assertBindFirstAfterMain, isRuntimeHostedWorkspace } from './bind-first-registration'
 import { bindAgyTerminalAuthority } from '../../../antigravity/agy-terminal-authority'
 
 export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLaunchNote {
@@ -66,6 +65,7 @@ export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLa
   ): void {
     this.assertPtyDidNotExitBeforeRegistration(ptyId, binding?.incarnationId)
     const existingPty = this.ptysById.get(ptyId)
+    const previousWorktreeId = existingPty?.worktreeId
     // Why: a relay reattach can finish registering after a stop recorded that incarnation's exit.
     if (
       binding?.incarnationId !== undefined &&
@@ -109,7 +109,9 @@ export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLa
         )
       }
     }
-    this.ptyLivenessVerdictByPtyId.delete(ptyId)
+    if (this.ptyLivenessVerdictByPtyId.delete(ptyId)) {
+      this.terminalIdentity.handleTouches.touchPty(ptyId)
+    }
     this.mainDaemonAttachments.markSpawnPublished(ptyId)
     // Record spawn-time pane identity so stalled graph sync cannot hide the live PTY backing a pending mobile create.
     const paneKey =
@@ -134,16 +136,18 @@ export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLa
     })
     if (paneKey) {
       bindAgyTerminalAuthority(paneKey, ptyId)
+      // withoutPaneClaim strips paneKey from the stored record; keep the claimed pane in the candidate index.
+      this.terminalIdentity.paneCandidates.setPty({ ...pty, paneKey })
     }
-    // Bind-first applies to main-owned layouts; paired-server workspaces and storeless test runtimes have no local binding to assert (L80).
-    if (
-      ORCA_LAYOUT_OWNER_IS_MAIN &&
-      paneKey &&
-      this.store?.getWorkspaceSession &&
-      !isRuntimeHostedWorkspace(this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId))
-    ) {
-      assertPaneBoundAtRegistration(ptyId, paneKey, this.paneOfPty(pty).paneKey)
-    }
+    // Register with main before bind-first so paneOfPty/findPaneForPty can resolve the terminal.
+    this.workspaceLayoutReads.invalidateRoutes?.([worktreeId])
+    mainTerminalRegistered(this, ptyId, worktreeId)
+    assertBindFirstAfterMain(ptyId, paneKey, previousWorktreeId, worktreeId, {
+      session: this.store?.getWorkspaceSession,
+      hosted: isRuntimeHostedWorkspace(this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId)),
+      holds: paneKey ? mainLayoutHoldsPane(this, paneKey) : undefined,
+      bound: this.paneOfPty(pty).paneKey
+    })
     const hostScope = this.getOrchestrationCompatibilityHostScope(pty)
     if (paneKey && binding?.incarnationId && hostScope) {
       this._orchestrationDb?.retainReplacedWorkerTerminalResources({
@@ -210,11 +214,6 @@ export abstract class OrcaRuntimeWithRegisterPty extends OrcaRuntimeWithDaemonLa
       if (currentFence && (pendingReplacementMatches || !binding?.incarnationId)) {
         currentFence.pendingRegistration = false
       }
-    }
-    // Switch point: a pane main binds lists its terminal now, in the same push as the flip below.
-    if (ORCA_LAYOUT_OWNER_IS_MAIN) {
-      this.workspaceLayoutReads.invalidateRoutes?.([worktreeId])
-      mainTerminalRegistered(this, ptyId, worktreeId)
     }
     // Why: a listed surface's pending-handle → ready flip must not wait on a later renderer graph change.
     this.touchMobileSessionSnapshotsForPty(ptyId)

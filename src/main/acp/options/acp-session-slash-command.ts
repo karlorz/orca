@@ -4,6 +4,13 @@ import type { AvailableCommand } from '../generated/acp-protocol.generated'
 
 export type AcpSkillRowDialect = Pick<AcpDialect, 'skillDescription' | 'skillPath'>
 
+export function isAcpWithheldCommand(
+  dialect: Pick<AcpDialect, 'withheldCommands'>,
+  name: string
+): boolean {
+  return dialect.withheldCommands?.includes(name.toLowerCase()) ?? false
+}
+
 /** One reported session row as the chat's command or skill. */
 export function acpSessionSlashCommand(
   command: AvailableCommand,

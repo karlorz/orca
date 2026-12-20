@@ -30,17 +30,17 @@ import { recheckSurfacesAfterAgentSkillInstall } from './agent-skill-recheck-sur
 import { useTranslate } from '@/i18n/use-translate'
 
 type LinearAgentSkillInstallCtaProps = {
-  settings: LinearAgentSkillPromptSettings | null | undefined
+  settings?: LinearAgentSkillPromptSettings | null
 }
 
 // Bridge provider setup to its separately installed skill so connected agents can read/edit Linear tasks.
-function BundledLinearAgentSkillInstallCta({
-  settings
-}: LinearAgentSkillInstallCtaProps): React.JSX.Element {
+function BundledLinearAgentSkillInstallCta(
+  _props: LinearAgentSkillInstallCtaProps
+): React.JSX.Element {
   const t = useTranslate()
   // Match sidebar runtime resolution so both surfaces scan/install on the same host or WSL distro.
-  const remote = Boolean(settings?.activeRuntimeEnvironmentId?.trim())
   const activeRuntime = useActiveProjectSkillRuntime()
+  const remote = activeRuntime.discoveryRuntimeTarget?.kind === 'environment'
   const agentRuntime = activeRuntime.agentRuntime ?? {
     runtime: 'host',
     label: ''
@@ -120,7 +120,7 @@ function BundledLinearAgentSkillInstallCta({
           {t('auto.components.settings.linear.agent.skill.install.cta.recheck', 'Re-check')}
         </Button>
       </div>
-      {skill.error ? <p className="text-xs text-destructive">{skill.error}</p> : null}
+      {skill.error ? <p className="text-xs text-destructive wrap-anywhere">{skill.error}</p> : null}
       {(!skill.loading || unsupported) && (
         <>
           {skill.installed ? null : (
@@ -194,12 +194,12 @@ function BundledLinearAgentSkillInstallCta({
 }
 
 export function LinearAgentSkillInstallCta(
-  props: LinearAgentSkillInstallCtaProps
+  props: LinearAgentSkillInstallCtaProps = {}
 ): React.JSX.Element {
   const activeRuntime = useActiveProjectSkillRuntime()
   // COMPAT(wsl-bridge): removed when WSL runs as an orcad host.
   if (activeRuntime.agentRuntime?.runtime === 'wsl') {
-    return <WslLinearAgentSkillInstallCta {...props} runtime={activeRuntime.agentRuntime} />
+    return <WslLinearAgentSkillInstallCta runtime={activeRuntime.agentRuntime} />
   }
   return <BundledLinearAgentSkillInstallCta {...props} />
 }

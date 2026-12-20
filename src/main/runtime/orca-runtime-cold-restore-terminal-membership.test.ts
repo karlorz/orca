@@ -526,32 +526,29 @@ describe('a surface the host retired stays retired when a restored sibling regis
 
   it('keeps a phone-closed chat tab closed', async () => {
     const { runtime } = coldRestoredRuntime()
+    // Main-owned listings drop renderer extraTabs; open the chat through layout so session.tabs
+    // publishes the host row id (`agent-session:<sessionId>`), not the renderer id `chat`.
+    await runtime.applyLayoutCommand({
+      type: 'openAgentSessionTab',
+      workspace: WORKTREE_ID,
+      sessionId: 'session-chat',
+      agent: 'claude',
+      tabId: 'chat'
+    })
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the chat close path uses only this relay.
     runtime.setNotifier({ closeSessionTab: vi.fn(async () => {}) } as never)
-    publishRendererFrame(
-      runtime,
-      makeRendererFrame(LOCAL_HOST, {
-        extraTabs: [
-          {
-            type: 'agent-session',
-            id: 'chat',
-            title: 'Chat',
-            sessionId: 'session-chat',
-            agent: 'claude',
-            isActive: false
-          }
-        ]
-      })
-    )
-    expect(await listedSurfaces(runtime)).toContain('chat:')
+    publishRendererFrame(runtime, makeRendererFrame(LOCAL_HOST))
+    expect(await listedSurfaces(runtime)).toContain('agent-session:session-chat:')
 
-    await runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, 'chat', {
+    await runtime.closeMobileSessionTab(`id:${WORKTREE_ID}`, 'agent-session:session-chat', {
       person: 'owner',
       reason: 'user'
     })
+    // Main-owned chat is a layout slot (`chat`); hostless snapshot retire is not enough, so the
+    // close path must closeTabs that slot. registerLeaf must not republish it.
     registerLeaf(runtime, LOCAL_HOST, 'left')
 
-    expect(await listedSurfaces(runtime)).not.toContain('chat:')
+    expect(await listedSurfaces(runtime)).not.toContain('agent-session:session-chat:')
   })
 })
 

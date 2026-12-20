@@ -10,8 +10,8 @@ export const TERMINAL_AGENT_TEAMS_METHODS = [
     name: 'agentTeams.tmuxCompat',
     ...notShared('workspace'),
     params: AgentTeamsTmuxCompat,
-    handler: async (params, { runtime }) => ({
-      tmux: await runtime.handleAgentTeamsTmuxCompat(params)
+    handler: async (params, { runtime, signal }) => ({
+      tmux: await runtime.handleAgentTeamsTmuxCompat(params, signal)
     })
   }),
   defineMethod({

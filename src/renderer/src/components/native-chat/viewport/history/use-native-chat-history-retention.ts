@@ -1,5 +1,6 @@
 import { useNativeChatPaneLifetimeEffect } from '../../pane/ownership/native-chat-pane-lifetime'
 import { useNativeChatSelectedHistory } from './use-native-chat-selected-history'
+import { recomputeOn } from '@/lib/recompute-on'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { NativeChatLiveSession } from '../../session/terminal/read/native-chat-live-session-contract'
 
@@ -39,22 +40,18 @@ export function useNativeChatHistoryRetention({
     },
     [sourceKey]
   )
-  const historyOwner = useMemo(
-    () => ({ retainHistory, trimHistory, sourceKey }),
-    [retainHistory, trimHistory, sourceKey]
-  )
-  const release = useRef<(() => void) | null>(null)
+  const release = useRef<((keepLoaded?: boolean) => void) | null>(null)
   useNativeChatPaneLifetimeEffect(
-    useCallback(
-      () => () => {
-        const held = release.current
-        release.current = null
-        if (held) {
-          held()
-          historyOwner.trimHistory?.()
-        }
-      },
-      [historyOwner]
+    useMemo(
+      () =>
+        recomputeOn([retainHistory, sourceKey], () => () => () => {
+          const held = release.current
+          release.current = null
+          if (held) {
+            held(true)
+          }
+        }),
+      [retainHistory, sourceKey]
     )
   )
   const leaveEnd = useCallback(() => {

@@ -11,7 +11,10 @@ import type { WorktreeRemovalRepoOwner } from '../../../workspaces/removal/workt
 import type { VerifiedMergedBranchHead } from '../../../git/worktrees/worktree-operation-options'
 import type { ResolvedWorktree } from './runtime-worktree-path-identity'
 import type { BeforeCallerStop } from '../removal/reply-before-caller-stop'
-import type { GcExaminedWorktree, GcProcessCwdScan } from '../../../../shared/worktree-gc-removal-acceptance'
+import type {
+  GcExaminedWorktree,
+  GcProcessCwdScan
+} from '../../../../shared/worktree-gc-removal-acceptance'
 
 export function worktreeRemovalTargetHost(
   target: RuntimeWorktreeRemovalTarget,
@@ -74,6 +77,15 @@ export type RemovalPtyStopOptions = Pick<
   RemoveManagedWorktreeOptions,
   'allowUnverifiedPtyStop' | 'beforePtyStop' | 'beforeCallerStop'
 >
+
+export function localRemovalBranchPolicy(options: RemoveManagedWorktreeOptions) {
+  return {
+    isArchive: Boolean(options.archive),
+    // Only unattended cleanup supplies the idle veto. Manual removals keep the full proof budget.
+    backgroundBranchProof: Boolean(options.beforePtyStop && !options.archive),
+    verifiedMergedBranch: options.archive ? undefined : options.verifiedMergedBranch
+  }
+}
 
 export function getRuntimeWorktreeRemovalOptionsKey(
   options: Pick<

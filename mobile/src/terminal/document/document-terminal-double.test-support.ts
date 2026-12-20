@@ -40,7 +40,6 @@ export function terminalDocumentDouble() {
     loadAddon() {},
     attachCustomKeyEventHandler() {},
     onData: () => ({ dispose() {} }),
-    onLineFeed: () => ({ dispose() {} }),
     onScroll: () => ({ dispose() {} }),
     onWriteParsed: () => ({ dispose() {} }),
     clear() {},

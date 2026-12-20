@@ -184,6 +184,7 @@ export function readyCodexProviderAdapter(input: {
           processStartTimeMs: now,
           spawnToken: store.getRecord(input.sessionId)?.lease.reservedSpawnToken ?? input.spawnToken
         },
+        launchAccount: { kind: 'untracked' as const },
         link: {
           linkId: `link-${fence}`,
           handle: codexProviderHandle(input.thread),

@@ -71,6 +71,10 @@ describe('runtime close attribution', () => {
       const close = vi.fn().mockResolvedValue({ handle: 'term-1', ptyKilled: true })
       const runtime = {
         getRuntimeId: () => 'test-runtime',
+        answerLayoutWrite: async (request: () => Promise<object>) => ({
+          ...(await request()),
+          frameSeq: 0
+        }),
         [call]: close
       } as unknown as OrcaRuntimeService
       const dispatcher = new RpcDispatcher({ runtime, methods: TERMINAL_METHODS })
@@ -134,6 +138,10 @@ describe('runtime close attribution', () => {
     async (method, params, spanName) => {
       const runtime = {
         getRuntimeId: () => 'test-runtime',
+        answerLayoutWrite: async (request: () => Promise<object>) => ({
+          ...(await request()),
+          frameSeq: 0
+        }),
         listMobileSessionTabs: vi.fn(async () => visibleSessionTab('wt-1', 'tab-1')),
         closeMobileSessionTab: vi.fn().mockResolvedValue({ closed: true })
       } as unknown as OrcaRuntimeService

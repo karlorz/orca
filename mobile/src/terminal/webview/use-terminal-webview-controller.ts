@@ -220,7 +220,6 @@ export function useTerminalWebViewController(
     pendingPingIdRef.current = sendToDocument({ type: 'ping' })
   }, [armWebReadyWatchdog, sendToDocument])
 
-
   const fitDimensions = useCallback(
     (frame: TerminalFrame) => {
       const cell = cellBoxRef.current

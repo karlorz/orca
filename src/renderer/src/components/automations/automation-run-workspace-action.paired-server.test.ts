@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
     state,
     toastError: vi.fn(),
     toastMessage: vi.fn(),
-    activateAndRevealWorktree: vi.fn(() => true),
+    activateAndRevealWorktree: vi.fn((..._args: unknown[]) => true),
     activateWebRuntimeSessionTab: vi.fn(async () => true),
     activateTerminalTabOnOwner: vi.fn()
   }
@@ -19,7 +19,19 @@ const mocks = vi.hoisted(() => {
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError, message: mocks.toastMessage } }))
 vi.mock('@/store', () => ({ useAppStore: { getState: () => mocks.state } }))
 vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
-  activateAndRevealWorktree: mocks.activateAndRevealWorktree
+  activateAndRevealWorktree: mocks.activateAndRevealWorktree,
+  activateAndRevealWorktreeWithOutcome: (...args: unknown[]) => {
+    const opened = mocks.activateAndRevealWorktree(...args)
+    return opened
+      ? { opened: { primaryTabId: null } }
+      : { refused: { reason: 'workspace-missing', failureNotified: false } }
+  },
+  activateAndRevealFolderWorkspaceWithOutcome: (...args: unknown[]) => {
+    const opened = mocks.activateAndRevealWorktree(...args)
+    return opened
+      ? { opened: { primaryTabId: null } }
+      : { refused: { reason: 'workspace-missing', failureNotified: false } }
+  }
 }))
 vi.mock('@/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle', () => ({
   activateWebRuntimeSessionTab: mocks.activateWebRuntimeSessionTab

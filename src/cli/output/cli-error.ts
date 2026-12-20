@@ -1,8 +1,3 @@
-import {
-  formatMessageWithNextSteps,
-  mergeContextRecovery,
-  nextStepsFromData
-} from './cli-error-next-steps'
 import type { CliErrorContext } from './cli-error-context'
 import { computerUseErrorRecoveryData } from '../../shared/computer/computer-use-error-recovery'
 import {
@@ -17,19 +12,20 @@ import {
 } from '../workspace-selection/selector-ambiguity-recovery'
 import type { RuntimeRpcFailure } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { RuntimeClientError, RuntimeRpcFailureError } from '../runtime/connection/types'
-import { readableWslDistroCliRefusal } from '../hosts/wsl-distro-cli-refusal'
+import { readableCliErrorMessage } from './cli-error-explanations'
 import {
   resolveInvokedCliCommand,
   withInvokedCliCommandInErrorData,
   withInvokedCliCommandInNextStep
 } from '../orchestration/recovery/runtime-compatibility'
 import { linearNotConnectedRecovery } from '../linear/linear-not-connected-recovery'
+import { computerSidecarExitRecovery } from '../computer/computer-sidecar-exit-recovery'
+import { isPathOutsideAllowedDirectoriesError } from '../../shared/file-access/local-file-access'
+import { FILE_OPEN_SYMLINK_HINT } from '../specs/file'
+import { terminalHandleRecovery } from '../terminals/terminal-handle-recovery'
+import { repoListNextStep } from '../projects/repo-list-next-step'
 
 type ContextRecovery = { nextSteps: readonly string[] } & Record<string, unknown>
-
-function staleHandleServerHint(): string {
-  return `Terminal handles belong to the Orca server that issued them. If this handle came from a paired server (for example \`${resolveInvokedCliCommand()} terminal list --environment <server>\`), pass the same --environment <server> to this command.`
-}
 
 const STALE_HANDLE_WRONG_RUNTIME_HINT =
   'This handle is unknown on the selected server. Two Orca runtimes on one host each have their own terminals. Run `orca environment list --json`, match runtimeId, and retry with that --environment.'
@@ -50,16 +46,18 @@ function contextRecovery(error: unknown, context: CliErrorContext): ContextRecov
   if (code === 'linear_not_connected') {
     return linearNotConnectedRecovery(context.remoteServer)
   }
-  // A remote handle sent locally looks stale rather than missing a flag.
-  if (code === 'terminal_handle_stale' && context.commandPath?.[0] === 'terminal') {
-    if (context.remoteServerSelected === false) {
-      return { nextSteps: [staleHandleServerHint()] }
-    }
-    if (context.remoteServerSelected === true) {
-      return { nextSteps: [STALE_HANDLE_WRONG_RUNTIME_HINT] }
-    }
+  const bareOpen = context.commandPath?.join(' ') === 'file open' && errorData(error) === undefined
+  if (bareOpen && isPathOutsideAllowedDirectoriesError(error)) {
+    return { nextSteps: [FILE_OPEN_SYMLINK_HINT] }
   }
-  return undefined
+  if (
+    code === 'terminal_handle_stale' &&
+    context.commandPath?.[0] === 'terminal' &&
+    context.remoteServerSelected === true
+  ) {
+    return { nextSteps: [STALE_HANDLE_WRONG_RUNTIME_HINT] }
+  }
+  return terminalHandleRecovery(code, error, context)
 }
 
 function isDuplicateFolderIdData(data: unknown): boolean {
@@ -81,9 +79,13 @@ export function cliErrorCode(error: unknown): string | undefined {
 }
 
 export function formatCliError(error: unknown, context: CliErrorContext = {}): string {
-  const message = withInvokedCliCommandInNextStep(
-    readableWslDistroCliRefusal(error instanceof Error ? error.message : String(error))
-  )
+  const message = withInvokedCliCommandInNextStep(readableCliErrorMessage(error))
+  // The host refuses an unknown --repo with only its wire code; --json keeps the code as sent.
+  if (message === 'repo_not_found' && context.repoSelector) {
+    return formatMessageWithNextSteps(`No project matches --repo "${context.repoSelector}".`, [
+      repoListNextStep(context.remoteServer)
+    ])
+  }
   const selector = contextRecovery(error, context)
   const workspaceChoices =
     error instanceof RuntimeClientError &&
@@ -248,17 +250,54 @@ function withAutomationOwnerConflictRecovery(response: RuntimeRpcFailure): Runti
   }
 }
 
-// Older servers do not include this recovery hint in error data.
-function computerSidecarExitRecovery(error: unknown, context: CliErrorContext) {
-  if (
-    context.commandPath?.[0] !== 'computer' ||
-    cliErrorCode(error) !== 'accessibility_error' ||
-    !(error instanceof Error) ||
-    !error.message.startsWith('computer sidecar exited with code')
-  ) {
-    return undefined
+function formatMessageWithNextSteps(message: string, nextSteps: readonly string[]): string {
+  if (nextSteps.length === 0) {
+    return message
   }
-  return computerUseErrorRecoveryData('accessibility_error', error.message)
+  return `${message}\n${nextSteps.map((step) => `Next step: ${withInvokedCliCommandInNextStep(step)}`).join('\n')}`
+}
+
+// Preserve both mutation request IDs and selector recovery hints.
+function mergeContextRecovery(
+  data: unknown,
+  selector: ReturnType<typeof contextRecovery>
+): unknown {
+  if (!selector) {
+    return data
+  }
+  if (
+    data &&
+    typeof data === 'object' &&
+    'validSelectorForms' in data &&
+    'nextSteps' in data &&
+    Array.isArray(data.validSelectorForms) &&
+    data.validSelectorForms.every((form: unknown) => typeof form === 'string') &&
+    Array.isArray(data.nextSteps) &&
+    data.nextSteps.every((step: unknown) => typeof step === 'string')
+  ) {
+    return data
+  }
+  if (data === null || typeof data !== 'object') {
+    return selector
+  }
+  return {
+    ...selector,
+    ...data,
+    nextSteps: [...selector.nextSteps, ...nextStepsFromData(data)]
+  }
+}
+
+function nextStepsFromData(data: unknown): string[] {
+  if (
+    data &&
+    typeof data === 'object' &&
+    Array.isArray((data as { nextSteps?: unknown }).nextSteps)
+  ) {
+    return (data as { nextSteps: unknown[] }).nextSteps.filter(
+      (step): step is string => typeof step === 'string'
+    )
+  }
+  return []
 }
 
 function localCliErrorData(error: unknown, context: CliErrorContext): unknown {

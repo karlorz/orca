@@ -18,6 +18,9 @@ vi.mock('electron', () => ({
   },
   net: {
     request: netRequestMock
+  },
+  session: {
+    defaultSession: {}
   }
 }))
 

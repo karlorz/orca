@@ -8,6 +8,7 @@ import type {
   TerminalPaneRevealTarget
 } from '../../../../shared/workspace-layout/terminal-surfaces/terminal-pane-reveal'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { mainSurfacesPtysForPane } from '../surface/main-terminal-surfaces'
 import type { PtyPaneOf } from '../surface/pty-pane-query'
 import type { OrcaRuntimeWithBuildPtyTerminalSummary as PtyTerminalSummaryMethods } from '../query/pty-terminal-summary'
 import type {
@@ -21,12 +22,19 @@ export abstract class OrcaRuntimeWithFocusTerminal extends OrcaRuntimeWithGuarde
   ): ReturnType<PtyTerminalSummaryMethods['getPtyManualTitle']>
 
   getSessionTerminalOwner(paneKey: string): GrokSessionTerminalOwner | null {
-    const matches = this.terminalIdentity.paneCandidates.ptysForPane(paneKey).flatMap((id) => {
-      const pty = this.ptysById.get(id)
-      return pty && pty.paneKey === paneKey && pty.connected ? [pty] : []
-    })
     const parsed = parsePaneKey(paneKey)
-    if (matches.length !== 1 || !parsed) {
+    if (!parsed) {
+      return null
+    }
+    // Main-owned records no longer copy paneKey onto the PTY; membership is the candidate
+    // index (claimed at register) falling back to the live main-surface binding.
+    const indexed = this.terminalIdentity.paneCandidates.ptysForPane(paneKey)
+    const fromLayout = indexed.length > 0 ? indexed : (mainSurfacesPtysForPane(this, paneKey) ?? [])
+    const matches = fromLayout.flatMap((id) => {
+      const pty = this.ptysById.get(id)
+      return pty && pty.connected ? [pty] : []
+    })
+    if (matches.length !== 1) {
       return null
     }
     const pty = matches[0]
@@ -35,8 +43,7 @@ export abstract class OrcaRuntimeWithFocusTerminal extends OrcaRuntimeWithGuarde
       pty.isWsl === true ||
       !pty.incarnationId ||
       !pty.launchToken ||
-      pty.launchIncarnationId !== pty.incarnationId ||
-      pty.tabId !== parsed.tabId
+      pty.launchIncarnationId !== pty.incarnationId
     ) {
       return null
     }

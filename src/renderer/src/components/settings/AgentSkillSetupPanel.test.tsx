@@ -261,9 +261,14 @@ describe('AgentSkillSetupPanel', () => {
     await clickButton('Install')
 
     expect(mocks.plan).toHaveBeenCalledWith({ kind: 'local' }, { names: ['orca-cli'] })
-    expect(mocks.execute).toHaveBeenCalledWith({ kind: 'local' }, WRITE_PLAN.planDigest, {
-      names: ['orca-cli']
-    })
+    expect(mocks.execute).toHaveBeenCalledWith(
+      { kind: 'local' },
+      WRITE_PLAN.planDigest,
+      {
+        names: ['orca-cli']
+      },
+      expect.any(Function)
+    )
     expect(container?.textContent).toContain('Installed')
     expect(mocks.skillsChanged).toHaveBeenCalledOnce()
     expect(onRecheck).toHaveBeenCalledOnce()
@@ -333,10 +338,15 @@ describe('AgentSkillSetupPanel', () => {
       { kind: 'local' },
       { names: ['orca-cli'], force: [path] }
     )
-    expect(mocks.execute).toHaveBeenCalledWith({ kind: 'local' }, replaced.planDigest, {
-      names: ['orca-cli'],
-      force: [path]
-    })
+    expect(mocks.execute).toHaveBeenCalledWith(
+      { kind: 'local' },
+      replaced.planDigest,
+      {
+        names: ['orca-cli'],
+        force: [path]
+      },
+      expect.any(Function)
+    )
     expect(container?.textContent).toContain('Replaced · Your copy was saved as a backup')
   })
 
@@ -477,9 +487,14 @@ describe('AgentSkillSetupPanel', () => {
     await renderInteractivePanel({ target, installed: true })
     expect(mocks.plan).toHaveBeenCalledWith(target, { names: ['orca-cli'] })
     await clickButton('Install')
-    expect(mocks.execute).toHaveBeenCalledWith(target, WRITE_PLAN.planDigest, {
-      names: ['orca-cli']
-    })
+    expect(mocks.execute).toHaveBeenCalledWith(
+      target,
+      WRITE_PLAN.planDigest,
+      {
+        names: ['orca-cli']
+      },
+      expect.any(Function)
+    )
     expect(container?.querySelector('[data-testid="wsl-terminal"]')).toBeNull()
   })
 

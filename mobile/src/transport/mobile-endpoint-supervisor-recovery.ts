@@ -99,7 +99,7 @@ export async function recoverMobileRelay(
     if (!ctx.isActive() || !recoveryNeeded) {
       return
     }
-    ctx.logical.setRecoveryPath('relay', ctx.relayReconnect.getFailureCount())
+    ctx.logical.setRecoveryPath('relay', ctx.relayReconnect.failureCount.current())
     const dialed = await ctx.sessionEstablisher.dialEligible(selection.credentials)
     if (dialed.outcome === 'established') {
       // Why: a fresh socket satisfies any replacement intent queued mid-dial.

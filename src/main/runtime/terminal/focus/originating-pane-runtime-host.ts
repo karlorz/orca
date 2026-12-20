@@ -3,6 +3,7 @@ import type { ObservedAgentStatusPaneIdentity } from '../../../ipc/agent-hooks/a
 import type { TerminalRevealIdentity } from '../../../../shared/workspace-layout/terminal-surfaces/terminal-reveal-identity'
 import type { TerminalOriginatingPaneHost } from '../../terminal-originating-pane-navigation-types'
 import type { FocusTerminalOptions, LivePtyHandle } from '../../orca-runtime-guarded-pty-reveal'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 
 export type OriginatingPaneRuntime = {
   getAgentStatusSnapshotFn?: (() => AgentStatusIpcPayload[]) | null
@@ -47,6 +48,11 @@ export function originatingPaneRuntimeHost(
       if (!live) {
         return null
       }
+      const tabId =
+        live.pty.tabId ?? (live.record.tabId.startsWith('pty:') ? null : live.record.tabId)
+      const paneKey =
+        live.pty.paneKey ??
+        (tabId && live.record.leafId ? makePaneKey(tabId, live.record.leafId) : undefined)
       return {
         record: {
           ...(live.record.handle ? { handle: live.record.handle } : {}),
@@ -55,9 +61,9 @@ export function originatingPaneRuntimeHost(
         pty: {
           ptyId: live.pty.ptyId,
           incarnationId: live.pty.incarnationId,
-          ...(live.pty.paneKey == null ? {} : { paneKey: live.pty.paneKey }),
+          ...(paneKey == null ? {} : { paneKey }),
           worktreeId: live.pty.worktreeId,
-          tabId: live.pty.tabId ?? null,
+          tabId: tabId ?? null,
           connected: live.pty.connected,
           connectionId: live.pty.connectionId,
           ...(live.pty.isWsl == null ? {} : { isWsl: live.pty.isWsl })

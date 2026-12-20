@@ -89,6 +89,7 @@ export type TerminalDocumentState = {
   interactionActive: boolean
   tapCandidate: TerminalDocumentTapCandidate | null
   bottomRowBackdrop: string
+  container: HTMLElement | null
   surface: HTMLElement | null
   pendingTerm: TerminalDocumentTerminal | null
   // The anchor the pending replay will restore; null after a clear or an alternate-screen snapshot.
@@ -100,7 +101,7 @@ export type TerminalDocumentState = {
   scrollIndicator: HTMLElement | null
   scrollThumb: HTMLElement | null
   terminalDataRepliesEnabled: boolean
-  linesEverWritten: number
+  rewrappingRows: boolean
   nonFatalErrorNotifies: number
   uninstallErrorReporter: (() => void) | null
   uninstallHostTransport: (() => void) | null

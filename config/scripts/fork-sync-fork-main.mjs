@@ -177,7 +177,13 @@ export function computeWebviewPayloadFingerprint({ cwd }) {
     {
       cwd,
       encoding: 'utf8',
-      env: { ...process.env, WEBVIEW_FINGERPRINT_OUT: out },
+      env: (() => {
+        const env = { ...process.env, WEBVIEW_FINGERPRINT_OUT: out }
+        delete env.VITEST
+        delete env.VITEST_POOL_ID
+        delete env.VITEST_WORKER_ID
+        return env
+      })(),
       shell,
       stdio: ['ignore', 'pipe', 'pipe']
     }
@@ -197,7 +203,7 @@ function showStage(stage, path, { cwd }) {
   return git(['show', `${stage}:${path}`], { cwd })
 }
 
-export function resolveAllowlistedSyncConflicts({ cwd, fingerprintCwd } = {}) {
+export function resolveAllowlistedSyncConflicts({ cwd, fingerprintCwd, fingerprint } = {}) {
   const unmerged = git(['diff', '--name-only', '--diff-filter=U'], { cwd })
     .split('\n')
     .map((line) => line.trim())
@@ -228,12 +234,14 @@ export function resolveAllowlistedSyncConflicts({ cwd, fingerprintCwd } = {}) {
         mergeBuildNativeForPlatform(showStage(':2', path, { cwd }), showStage(':3', path, { cwd }))
       )
     } else if (path === 'mobile/src/terminal/terminal-webview-payload-hash.test.ts') {
-      const fingerprint = computeWebviewPayloadFingerprint({
-        cwd: fingerprintCwd ?? root
-      })
+      const resolvedFingerprint =
+        fingerprint ??
+        computeWebviewPayloadFingerprint({
+          cwd: fingerprintCwd ?? root
+        })
       writeFileSync(
         join(root, path),
-        rewriteTerminalWebviewPayloadHashTest(showStage(':2', path, { cwd }), fingerprint)
+        rewriteTerminalWebviewPayloadHashTest(showStage(':2', path, { cwd }), resolvedFingerprint)
       )
     }
     git(['add', path], { cwd })

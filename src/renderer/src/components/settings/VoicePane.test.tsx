@@ -82,14 +82,21 @@ async function renderVoicePane(args: {
   refreshModelStates: ReturnType<typeof vi.fn>
 }> {
   const refreshModelStates = vi.fn()
-  useAppStoreMock.mockImplementation((selector: (state: Record<string, unknown>) => unknown) =>
-    selector({
-      modelStates: [],
-      refreshModelStates,
-      markFeatureTipsSeen: args.markFeatureTipsSeen,
-      recordFeatureInteraction: args.recordFeatureInteraction ?? vi.fn()
-    })
+  const storeState = {
+    modelStates: [] as unknown[],
+    refreshModelStates,
+    markFeatureTipsSeen: args.markFeatureTipsSeen,
+    recordFeatureInteraction: args.recordFeatureInteraction ?? vi.fn()
+  }
+  const store = useAppStoreMock as typeof useAppStoreMock & {
+    getState: () => typeof storeState
+    subscribe: (listener: () => void) => () => void
+  }
+  store.mockImplementation((selector: (state: Record<string, unknown>) => unknown) =>
+    selector(storeState)
   )
+  store.getState = () => storeState
+  store.subscribe = () => () => {}
   useShortcutLabelMock.mockReturnValue('Ctrl+Shift+Y')
   installWindowApi(args.requestMicrophonePermission ?? vi.fn(async () => deniedMicrophoneResult))
 
