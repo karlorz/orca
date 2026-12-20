@@ -8,6 +8,7 @@ import {
   WORKER_AUTO_CLOSE_GRACE_MS,
   type WorkerAutoCloseState
 } from '../../shared/orchestration/workers/worker-auto-close'
+import { automationChatAutoCloseState } from './automation-chat-auto-close-state'
 import { closeAutomationChat } from './close-automation-chat'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { watchAutomationChatWork } from './watch-automation-chat-work'
@@ -87,22 +88,16 @@ export class AutomationChatAutoClose {
     if (updated) {
       this.runsBySession.set(sessionId, { runId, automationId: updated.automationId })
       this.schedule(updated)
-      await this.store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true })
+      await this.store.flushPendingOrThrowAsync({
+        drainToStableGeneration: false,
+        trackedOnly: true
+      })
     }
   }
 
   read(sessionId: string): WorkerAutoCloseState | null {
     const lifecycle = this.runForSession(sessionId)?.chatAutoClose
-    if (!lifecycle) {
-      return null
-    }
-    return lifecycle.kept
-      ? { kept: true, automation: true }
-      : {
-          kept: false,
-          closesAt: lifecycle.closesAt === null ? null : new Date(lifecycle.closesAt).toISOString(),
-          automation: true
-        }
+    return lifecycle ? automationChatAutoCloseState(lifecycle) : null
   }
 
   async setKeptOpen(sessionId: string, keep: boolean): Promise<WorkerAutoCloseState | null> {
@@ -113,7 +108,8 @@ export class AutomationChatAutoClose {
     }
     const closesAt = keep
       ? null
-      : isFinalAutomationRunStatus(run.status) && chatIsIdle(getStructuredAgentSessionHost(), sessionId)
+      : isFinalAutomationRunStatus(run.status) &&
+          chatIsIdle(getStructuredAgentSessionHost(), sessionId)
         ? Date.now() + WORKER_AUTO_CLOSE_GRACE_MS
         : null
     const updated = this.write(run.id, sessionId, { sessionId, closesAt, kept: keep })
@@ -190,7 +186,8 @@ export class AutomationChatAutoClose {
     return (
       this.store
         .listAutomationRuns(tracked.automationId)
-        .find((run) => run.id === tracked.runId && run.chatAutoClose?.sessionId === sessionId) ?? null
+        .find((run) => run.id === tracked.runId && run.chatAutoClose?.sessionId === sessionId) ??
+      null
     )
   }
 
