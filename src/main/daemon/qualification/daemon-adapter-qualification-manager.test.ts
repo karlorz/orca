@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest'
+import { DbusError } from '../../linux-secret-service/dbus-connection'
+import {
+  invocationIdFromBytes,
+  rejectInfinity,
+  requireEmptyExecArray,
+  SYSTEMD_INFINITY,
+  usecToSeconds
+} from './daemon-adapter-qualification-manager-decode'
+import { readLiveManagerUnit } from './daemon-adapter-qualification-manager-read'
+import { observeLiveManager } from './daemon-adapter-qualification-live'
+import {
+  SYSTEM_BUS_SOCKET,
+  openSystemManagerBus,
+  systemdManagerCall,
+  systemdPropertyGet,
+  systemBusUnavailableReason
+} from './daemon-adapter-qualification-system-bus'
+import { controllerAdmissionAdmitsRuntime, controllerRuntimeCapability } from './daemon-adapter-qualification-controller'
+import { unsupportedPrivateLifecycle } from './daemon-adapter-qualification-private-lifecycle'
+import { encodeDbusMessage } from '../../linux-secret-service/dbus-wire'
+import { decodeDbusMessage } from '../../linux-secret-service/dbus-wire-reader'
+import { DBUS_NO_AUTO_START } from '../../linux-secret-service/dbus-wire-types'
+
+const INVOCATION = Buffer.from('0123456789abcdef0123456789abcdef', 'hex')
+
+function properties(map: Record<string, unknown>) {
+  return async (call: { member: string; body?: unknown[] }) => {
+    if (call.member === 'GetUnitByPID') {
+      expect(call.body?.[0]).toBe(42)
+      return ['/org/freedesktop/systemd1/unit/orca_2dqual_2eervice']
+    }
+    if (call.member === 'GetUnitByInvocationID') {
+      return ['/org/freedesktop/systemd1/unit/orca_2dqual_2eervice', 'orca-qual.service', INVOCATION]
+    }
+    if (call.member === 'Get') {
+      const property = String(call.body?.[1])
+      if (!(property in map)) {
+        throw new DbusError('org.freedesktop.DBus.Error.UnknownProperty', property)
+      }
+      return [map[property]]
+    }
+    throw new Error(`unexpected ${call.member}`)
+  }
+}
+
+const validProps = {
+  Type: 'exec',
+  Restart: 'no',
+  RuntimeMaxUSec: 600_000_000n,
+  RuntimeRandomizedExtraUSec: 0n,
+  TimeoutStopUSec: 10_000_000n,
+  ExecStop: [],
+  ExecStopPost: [],
+  KillMode: 'control-group',
+  SendSIGKILL: true,
+  ControlGroup: '/orca-qual-run1.slice',
+  InvocationID: INVOCATION,
+  ActiveEnterTimestampMonotonic: 1_000_000n,
+  CPUQuotaPerSecUSec: 1_000_000n,
+  MemoryMax: 1_073_741_824n,
+  MemorySwapMax: 0n,
+  TasksMax: 32n
+}
+
+describe('qualification systemd manager decode', () => {
+  it('requires system bus socket and noAutoStart on manager calls', () => {
+    expect(SYSTEM_BUS_SOCKET).toBe('/run/dbus/system_bus_socket')
+    expect(systemdManagerCall('GetUnitByPID', 'u', [1]).noAutoStart).toBe(true)
+    expect(systemdManagerCall('GetUnitByPID', 'u', [1]).signature).toBe('u')
+  })
+
+  it('converts uint64 usec with infinity and unsafe bounds rejected', () => {
+    expect(usecToSeconds(600_000_000n, 'runtime_max')).toBe(600)
+    expect(() => rejectInfinity(SYSTEMD_INFINITY, 'runtime_max')).toThrowError(/unlimited/)
+    expect(() => usecToSeconds(2n ** 62n, 'runtime_max')).toThrowError(/unsafe_uint64/)
+    expect(invocationIdFromBytes(INVOCATION)).toBe('0123456789abcdef0123456789abcdef')
+    expect(() => invocationIdFromBytes(Buffer.alloc(15))).toThrowError(/length_15/)
+    expect(requireEmptyExecArray([], 'exec_stop')).toBe(null)
+    expect(() => requireEmptyExecArray([['/bin/true']], 'exec_stop')).toThrowError(/not_empty/)
+    expect(() => requireEmptyExecArray('x', 'exec_stop')).toThrowError(/not_array/)
+  })
+
+  it('reads live unit properties through an injected D-Bus call seam', async () => {
+    const unit = await readLiveManagerUnit(properties(validProps), 42)
+    expect(unit.type).toBe('exec')
+    expect(unit.invocationId).toBe('0123456789abcdef0123456789abcdef')
+    expect(unit.cpuQuotaPercent).toBe(100)
+    expect(unit.execStop).toBe(null)
+    expect(unit.execStopPost).toBe(null)
+    expect(controllerRuntimeCapability().admitsRuntime).toBe(false)
+    expect(controllerAdmissionAdmitsRuntime()).toBe(false)
+  })
+
+  it('fails closed on missing properties and unsupported GetUnitByInvocationID', async () => {
+    const missing = { ...validProps }
+    delete (missing as { KillMode?: string }).KillMode
+    await expect(readLiveManagerUnit(properties(missing), 42)).rejects.toMatchObject({
+      code: 'property_missing'
+    })
+    const call = properties(validProps)
+    await expect(
+      readLiveManagerUnit(async (request) => {
+        if (request.member === 'GetUnitByInvocationID') {
+          throw new DbusError('org.freedesktop.DBus.Error.UnknownMethod', 'GetUnitByInvocationID')
+        }
+        return call(request)
+      }, 42)
+    ).rejects.toMatchObject({ code: 'GetUnitByInvocationID_unsupported' })
+  })
+
+  it('does not complete from live observation without cloud01 proof and refuses private daemon start', async () => {
+    const live = await observeLiveManager({
+      uid: 0,
+      pid: 42,
+      call: properties(validProps),
+      readBootId: async () => '11111111-2222-3333-4444-555555555555'
+    })
+    expect(live.status).toBe('observed')
+    expect(controllerRuntimeCapability().admitsRuntime).toBe(false)
+    expect(() => unsupportedPrivateLifecycle()).toThrowError(/private_lifecycle_unsupported/)
+  })
+
+  it('round-trips GetUnitByPID and Properties.Get on the real D-Bus codec with noAutoStart', () => {
+    const pidCall = systemdManagerCall('GetUnitByPID', 'u', [42])
+    const request = encodeDbusMessage({
+      type: 1,
+      flags: pidCall.noAutoStart ? DBUS_NO_AUTO_START : 0,
+      serial: 3,
+      destination: pidCall.destination,
+      path: pidCall.path,
+      interface: pidCall.interface,
+      member: pidCall.member,
+      signature: pidCall.signature ?? '',
+      body: pidCall.body ?? []
+    })
+    expect(request[2] & DBUS_NO_AUTO_START).toBe(DBUS_NO_AUTO_START)
+    expect(decodeDbusMessage(request)).toMatchObject({
+      member: 'GetUnitByPID',
+      signature: 'u',
+      body: [42]
+    })
+    const get = systemdPropertyGet('/org/freedesktop/systemd1/unit/x', 'org.freedesktop.systemd1.Service', 'Type')
+    const getFrame = encodeDbusMessage({
+      type: 1,
+      flags: DBUS_NO_AUTO_START,
+      serial: 4,
+      destination: get.destination,
+      path: get.path,
+      interface: get.interface,
+      member: get.member,
+      signature: get.signature ?? '',
+      body: get.body ?? []
+    })
+    expect(decodeDbusMessage(getFrame).body).toEqual([
+      'org.freedesktop.systemd1.Service',
+      'Type'
+    ])
+    const reply = encodeDbusMessage({
+      type: 2,
+      flags: 0,
+      serial: 9,
+      replySerial: 4,
+      destination: ':1.0',
+      signature: 'v',
+      body: [['s', 'exec']]
+    })
+    expect(decodeDbusMessage(reply).body).toEqual(['exec'])
+  })
+
+  it('does not leak secret-like transport exceptions and closes after a failed manager call', async () => {
+    const reason = systemBusUnavailableReason(new Error('token=supersecret'))
+    expect(reason).toBe('system_bus_unavailable')
+    expect(reason).not.toContain('secret')
+    let closed = false
+    const bus = await openSystemManagerBus({
+      uid: 0,
+      timeoutMs: 20,
+      connect: async () => ({
+        call: async () => {
+          throw new Error('password=leaked')
+        },
+        close: () => {
+          closed = true
+        }
+      })
+    })
+    await expect(readLiveManagerUnit(bus.call, 42)).rejects.toMatchObject({ code: 'property_missing' })
+    bus.close()
+    expect(closed).toBe(true)
+    expect(JSON.stringify({ reason })).not.toContain('supersecret')
+  })
+})
