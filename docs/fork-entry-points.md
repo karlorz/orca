@@ -14,6 +14,8 @@ Enable **Settings → General → Shell command** to register the bundled launch
 
 For the persistent Linux box home install, see [Linux home AppImage install](reference/linux-home-appimage-install.md): user-owned AppImage, Fork-5 launcher, version pin, and ensure repair after Update Bot's Computer.
 
+Linux packaged legacy-adapter qualification is a separate plain-Node entry (partial source contract; runtime unavailable). See [Linux packaged adapter qualification](agents-md-refs/daemon-adapter-qualification.md).
+
 The optional npm launcher exposes the same command and forwards to the installed app:
 
 ```bash
