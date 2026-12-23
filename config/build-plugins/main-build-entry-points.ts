@@ -14,6 +14,15 @@ export const MAIN_BUILD_ENTRY_POINTS: Record<string, string> = {
   ),
   'daemon-entry': resolve('src/main/daemon/daemon-entry.ts'),
   'daemon-relay-entry': resolve('src/main/daemon/daemon-relay-entry.ts'),
+  'daemon-adapter-qualification-entry': resolve(
+    'src/main/daemon/qualification/daemon-adapter-qualification-entry.ts'
+  ),
+  'daemon-adapter-qualification-controller-entry': resolve(
+    'src/main/daemon/qualification/daemon-adapter-qualification-controller-entry.ts'
+  ),
+  'daemon-adapter-qualification-inert-entry': resolve(
+    'src/main/daemon/qualification/daemon-adapter-qualification-inert-entry.ts'
+  ),
   'plugin-host-entry': resolve('src/main/plugins/workers/plugin-host-entry.ts'),
   'plugin-source-transpile-worker-entry': resolve(
     'src/main/plugins/panels/plugin-source-transpile-worker-entry.ts'

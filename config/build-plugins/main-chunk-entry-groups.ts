@@ -27,6 +27,9 @@ export {
 export const UNPACKED_MAIN_WORKER_ENTRY_NAMES = [
   'daemon-entry',
   'daemon-relay-entry',
+  'daemon-adapter-qualification-entry',
+  'daemon-adapter-qualification-controller-entry',
+  'daemon-adapter-qualification-inert-entry',
   'session-scanner-service-entry',
   'wsl-transcript-fs-process-entry',
   'foreign-sqlite-reader-entry',
