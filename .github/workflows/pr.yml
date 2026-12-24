@@ -12,6 +12,47 @@ on:
   push:
     branches: [fork-main]
   workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Exact approved parent commit
+        required: false
+        type: string
+        default: ''
+      source_sha:
+        description: Exact 12-path candidate commit (parent is prior reviewed candidate)
+        required: false
+        type: string
+        default: ''
+      source_tree:
+        description: Expected tree of source_sha
+        required: false
+        type: string
+        default: ''
+      control_sha:
+        description: Exact reviewed control commit selected by --ref
+        required: false
+        type: string
+        default: ''
+      control_tree:
+        description: Expected tree of control_sha
+        required: false
+        type: string
+        default: ''
+      workflow_file_sha256:
+        description: SHA-256 of the reviewed pr.yml replacement
+        required: false
+        type: string
+        default: ''
+      admission_file_sha256:
+        description: SHA-256 of the reviewed admission helper
+        required: false
+        type: string
+        default: ''
+      control_manifest_sha256:
+        description: SHA-256 of the complete control manifest
+        required: false
+        type: string
+        default: ''
 
 concurrency:
   group: pr-checks-${{ github.event.pull_request.number || github.ref }}
