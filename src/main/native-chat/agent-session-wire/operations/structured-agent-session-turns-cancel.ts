@@ -3,6 +3,7 @@ import { agentSessionFailureWords } from '../../../../shared/agent-session/failu
 import type { AgentJournalStatusItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalTurnScope } from '../../../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import type { AgentSessionCancelResult } from '../../../../shared/agent-session/agent-session-wire'
+import { isAgentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { latestJournalDispatchObservation } from '../../agent-session-journal/projection/journal-dispatch-observation'
 import type {
   AgentSessionStopOutcome,
@@ -206,7 +207,8 @@ async function cancelAndNote(
           resolveLiveTurnId: async () =>
             (await readContextStructuredAgentSessionTurn(ctx)).activeTurnId,
           ...(dispatchStatus ? { dispatchStatus } : {}),
-          ...(input.prompt ? { prompt: { itemId: input.prompt.itemId } } : {})
+          ...(input.prompt ? { prompt: { itemId: input.prompt.itemId } } : {}),
+          ...(ctx.beforeCancel ? { beforeCancel: ctx.beforeCancel } : {})
         })
     stopOutcome = outcome.stop
     taken = outcome.cancelled
@@ -226,6 +228,9 @@ async function cancelAndNote(
     }
   } catch (error) {
     if (input.prompt) {
+      throw error
+    }
+    if (isAgentSessionRefusalError(error)) {
       throw error
     }
     interruptFailed = true

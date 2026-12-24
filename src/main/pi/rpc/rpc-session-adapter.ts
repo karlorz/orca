@@ -173,6 +173,7 @@ export class PiRpcSessionAdapter implements StructuredAgentSessionAdapter {
     if (!turnId && !session.turns.holdsDispatch) {
       return { cancelled: false }
     }
+    input.beforeCancel?.()
     session.turns.stop()
     // Pi may still refuse the abort below and keep the turn running, so the dialogs stay aborted.
     session.dialogs.cancelAll()

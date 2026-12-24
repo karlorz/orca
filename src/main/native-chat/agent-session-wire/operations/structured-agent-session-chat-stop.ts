@@ -35,6 +35,7 @@ import {
 import { performCancel, type AcceptedChatStop } from './structured-agent-session-turns-cancel'
 import { contextStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-current-work'
 import type { AgentSessionTurnContext, TurnOutcome } from './structured-agent-session-turns'
+import { isAgentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { AgentSessionCloseObserver } from '../providers/structured-agent-session-adapter-stop'
 import { isStructuredAgentSessionCommandTurnId } from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
 import {
@@ -242,6 +243,9 @@ export function mutateWithChatStop<TValue>(
         acceptedStop
       )
     } catch (error) {
+      if (isAgentSessionRefusalError(error)) {
+        throw error
+      }
       // Note post-commit failure on the most specific turn, then answer from the durable receipt.
       const stoppedTurnId =
         accepted.value.turnId ??
