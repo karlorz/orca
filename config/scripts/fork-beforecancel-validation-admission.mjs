@@ -12,7 +12,7 @@ const EXPECTED_SIX_FILE_TREE = '3a3711df875f6a9dc6b8b45a68b40b3ea2f07fef'
 const EXPECTED_SIX_FILE_PATCH = '6ace8dc5e09f31743dcabc74c5d586af3a63c903df9aae8a71b18ea3c5f79ae3'
 const EXPECTED_CANDIDATE_PATCH = '03553358c4305f61d7492ae0d11b3f7c90e3ee4e64870210644c55143ff616ed'
 const EXPECTED_REPOSITORY = 'karlorz/orca'
-const EXPECTED_REF = 'refs/heads/orca-main/item181-claude-codex-control-v3'
+const EXPECTED_REF = 'refs/heads/orca-main/item181-claude-codex-control-v4'
 const CONTROL_MANIFEST_PATH = 'config/scripts/fork-beforecancel-validation-control.json'
 const WORKFLOW_PATH = '.github/workflows/pr.yml'
 const ADMISSION_PATH = 'config/scripts/fork-beforecancel-validation-admission.mjs'
@@ -104,12 +104,13 @@ function sha256(value) {
 }
 
 function assertWorkflowGraph(text) {
-  if (/\b(push|pull_request|workflow_call|workflow_run):/.test(text)) {
+  if (/\b(workflow_call|workflow_run):/.test(text)) {
     throw new Error('Workflow has a forbidden trigger')
   }
   if (/\bstrategy:/.test(text) || /\bmatrix:/.test(text)) {
     throw new Error('Workflow declares a matrix or strategy')
   }
+  if (!/^  push:\n    branches: \[\]$/m.test(text) || !/^  pull_request:\n    branches: \[\]$/m.test(text)) throw new Error('Push and pull_request triggers must be disabled')
   if (!/cancel-in-progress:\s*false/.test(text)) {
     throw new Error('Workflow does not pin cancel-in-progress false')
   }
@@ -244,7 +245,7 @@ function main() {
     if (manifest.base_sha !== base || manifest.six_file_source_sha !== sixFile) {
       throw new Error('Control manifest BASE/SOURCE mismatch')
     }
-    if (manifest.control_branch !== 'orca-main/item181-claude-codex-control-v3') {
+    if (manifest.control_branch !== 'orca-main/item181-claude-codex-control-v4') {
       throw new Error('Control manifest branch mismatch')
     }
     if (
@@ -271,7 +272,7 @@ function main() {
     if (
       manifest.workflow?.id !== 342513036 ||
       manifest.workflow?.path !== WORKFLOW_PATH ||
-      manifest.workflow?.dispatch_ref !== 'orca-main/item181-claude-codex-control-v3' ||
+      manifest.workflow?.dispatch_ref !== 'orca-main/item181-claude-codex-control-v4' ||
       manifest.workflow?.sha256 !== workflowFileHash
     ) {
       throw new Error('Workflow declaration mismatch')

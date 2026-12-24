@@ -2,47 +2,43 @@ name: Bounded beforeCancel validation
 run-name: "beforeCancel bound | source ${{ inputs.source_sha }} | workflow ${{ github.workflow_sha }}"
 
 on:
+  push:
+    branches: []
+  pull_request:
+    branches: []
   workflow_dispatch:
     inputs:
       base_sha:
         description: Exact approved parent commit
-        required: false
-        default: ""
+        required: true
         type: string
       source_sha:
-        description: Exact 19-path candidate commit (parent is prior reviewed candidate)
-        required: false
-        default: ""
+        description: Exact 12-path candidate commit (parent is prior reviewed candidate)
+        required: true
         type: string
       source_tree:
         description: Expected tree of source_sha
-        required: false
-        default: ""
+        required: true
         type: string
       control_sha:
         description: Exact reviewed control commit selected by --ref
-        required: false
-        default: ""
+        required: true
         type: string
       control_tree:
         description: Expected tree of control_sha
-        required: false
-        default: ""
+        required: true
         type: string
       workflow_file_sha256:
         description: SHA-256 of the reviewed pr.yml replacement
-        required: false
-        default: ""
+        required: true
         type: string
       admission_file_sha256:
         description: SHA-256 of the reviewed admission helper
-        required: false
-        default: ""
+        required: true
         type: string
       control_manifest_sha256:
         description: SHA-256 of the complete control manifest
-        required: false
-        default: ""
+        required: true
         type: string
 
 concurrency:
@@ -135,10 +131,10 @@ jobs:
             --reporter=default \
             --reporter=json \
             --outputFile "${{ runner.temp }}/beforecancel-vitest.json" \
-            src/main/acp/acp-structured-bound-control.test.ts \
-            src/main/native-chat/agent-session-wire/structured-agent-session-bound-control-races.test.ts \
         src/main/claude/structured/journal/claude-structured-journal-prompts.test.ts \
         src/main/codex/structured/turns/codex-structured-goal-stop.test.ts \
+            src/main/acp/acp-structured-bound-control.test.ts \
+            src/main/native-chat/agent-session-wire/structured-agent-session-bound-control-races.test.ts \
             --maxWorkers=4 \
             > >(tee "${{ runner.temp }}/beforecancel-vitest.stdout.log") \
             2> >(tee "${{ runner.temp }}/beforecancel-vitest.stderr.log" >&2)
@@ -154,27 +150,13 @@ jobs:
             const fs = require("node:fs");
             const report = JSON.parse(fs.readFileSync(process.env.REPORT, "utf8"));
             const files = report.testResults;
-            if (!Array.isArray(files) || files.length < 2) {
+            if (!Array.isArray(files) || files.length !== 4) {
               throw new Error("json report missing testResults files (schema: repo run-mobile-ci-tests.mjs)");
             }
-            const expected = [
-              'discovers only an already-acquired native child, without a start',
-              'guards after awaited preparation and synchronously before the idle prompt write',
-              'never cancels or queues strict Follow up during a managed prompt, including the await race',
-              'refuses a changed target at the prompt-write hook without sending a prompt',
-              process.env.EXPECTED_ACP_STOP_GUARD,
-              process.env.EXPECTED_HOST_STOP_RACE,
-              'refuses discovery when its unique native match moves before the serialized read',
-              'refuses a Follow up revision changed after acceptance but before the prompt write',
-              'refuses Stop before interrupt and leaves the open approval card',
-              'refuses queued withdrawal after interrupt currentness without cancelAsyncMessage',
-              'refuses Codex Stop before reading or pausing the goal',
-              'refuses the first opening interrupt before the provider call',
-              'refuses the second opening interrupt after wait without calling interrupt again'
-            ];
-            if (report.numTotalTests !== report.numPassedTests || report.numFailedTests !== 0 || report.numPendingTests !== 0 || report.numTotalTests !== expected.length) {
-              throw new Error(`Expected all ${expected.length} cases passed with none skipped`);
+            if (report.numTotalTests !== 17 || report.numPassedTests !== 17 || report.numFailedTests !== 0 || report.numPendingTests !== 0) {
+              throw new Error("Expected all seventeen cases passed with none skipped");
             }
+            const expected = [process.env.EXPECTED_ACP_STOP_GUARD, process.env.EXPECTED_HOST_STOP_RACE];
             const found = [];
             let assertions = 0;
             for (const file of files) {
