@@ -5,18 +5,18 @@
   "six_file_source_sha": "b429e72cc3e0cadd1306246b87be48d2a0fcbb4a",
   "six_file_source_tree": "3a3711df875f6a9dc6b8b45a68b40b3ea2f07fef",
   "candidate_parent_sha": "4cb1156d7d9516977161430edf69d946cce94681",
-  "control_branch": "orca-main/item181-claude-codex-control-v1",
+  "control_branch": "orca-main/item181-claude-codex-control-v2",
   "workflow": {
     "id": 342513036,
     "path": ".github/workflows/pr.yml",
-    "dispatch_ref": "orca-main/item181-claude-codex-control-v1",
-    "sha256": "b92b3989db2b4f3fc53a75092ed148ad58a7b78904520296f99fdb6604706bf4",
-    "git_blob_sha1": "b05a96dcd3ebf27208a6f680b0dabaeb846cfde4"
+    "dispatch_ref": "orca-main/item181-claude-codex-control-v2",
+    "sha256": "a08b64fa4e4f5d15b5c47b830f01cc4f5ee2e72e370ca5ae69095e9994633392",
+    "git_blob_sha1": "5c8f673aaf24387456a903fc35cc3b4da9b21fa2"
   },
   "admission_helper": {
     "path": "config/scripts/fork-beforecancel-validation-admission.mjs",
-    "sha256": "f9f90ed30a42aef222f083399ab63512eeb8248edba7a265c95e6a3e5a13b099",
-    "git_blob_sha1": "2722a9e2e8e9bc8240de82291cf40633a32929eb"
+    "sha256": "60f386377ba74df1e4e333911a735dd1715fd1878b424ff1ce9ef96016b13d02",
+    "git_blob_sha1": "666e8b2e869a83496d5d32087e3bb528482ee377"
   },
   "control_manifest": {
     "path": "config/scripts/fork-beforecancel-validation-control.json"
@@ -263,7 +263,7 @@
       "admission_file_sha256",
       "control_manifest_sha256"
     ],
-    "ref": "orca-main/item181-claude-codex-control-v1"
+    "ref": "orca-main/item181-claude-codex-control-v2"
   },
   "regression_tests": {
     "whole_files": [
@@ -276,5 +276,6 @@
     "required_pending": 0,
     "required_failure_count": 0
   },
-  "status": "Unexecuted parent-prepared artifacts."
+  "status": "Dispatch schema correction; unexecuted; owner approval pending.",
+  "input_defaults": "Empty defaults satisfy default branch no-input dispatch registration; required supplied inputs remain mandatory in admission helper."
 }

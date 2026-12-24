@@ -6,35 +6,43 @@ on:
     inputs:
       base_sha:
         description: Exact approved parent commit
-        required: true
+        required: false
+        default: ""
         type: string
       source_sha:
         description: Exact 19-path candidate commit (parent is prior reviewed candidate)
-        required: true
+        required: false
+        default: ""
         type: string
       source_tree:
         description: Expected tree of source_sha
-        required: true
+        required: false
+        default: ""
         type: string
       control_sha:
         description: Exact reviewed control commit selected by --ref
-        required: true
+        required: false
+        default: ""
         type: string
       control_tree:
         description: Expected tree of control_sha
-        required: true
+        required: false
+        default: ""
         type: string
       workflow_file_sha256:
         description: SHA-256 of the reviewed pr.yml replacement
-        required: true
+        required: false
+        default: ""
         type: string
       admission_file_sha256:
         description: SHA-256 of the reviewed admission helper
-        required: true
+        required: false
+        default: ""
         type: string
       control_manifest_sha256:
         description: SHA-256 of the complete control manifest
-        required: true
+        required: false
+        default: ""
         type: string
 
 concurrency:
