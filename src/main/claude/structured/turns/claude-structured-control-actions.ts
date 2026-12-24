@@ -75,7 +75,8 @@ export async function cancelClaudeTurn(
   timeoutMs: number | undefined,
   isCurrent: ClaudeTurnCancellationGuard = () => true,
   onDispatchSettledLate?: ClaudeLateDispatchSettlement,
-  stoppedAt?: number
+  stoppedAt?: number,
+  beforeCancel?: () => void
 ): Promise<{ cancelled: boolean }> {
   // Interrupt is session-scoped; recheck ownership immediately before sending.
   const remaining = () =>
@@ -86,6 +87,7 @@ export async function cancelClaudeTurn(
   if (!(await isCurrent()) || (interruptTimeout !== undefined && interruptTimeout <= 0)) {
     return { cancelled: false }
   }
+  beforeCancel?.()
   const cancelQueued = supportsClaudeQueuedInterruptCancellation(session)
   try {
     const receipt = await interruptMarkingOpenCards(session, () =>
@@ -103,6 +105,7 @@ export async function cancelClaudeTurn(
         if (!(await isCurrent()) || (withdrawalTimeout !== undefined && withdrawalTimeout <= 0)) {
           break
         }
+        beforeCancel?.()
         if (
           await session.connection
             .cancelAsyncMessage(uuid, { timeoutMs: withdrawalTimeout })

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { AgentJournalItemBody } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { ClaudeControlRequestError } from '../../sdk-transport/claude-agent-sdk-control-requests'
 import type { ClaudeSession } from '../claude-structured-session-state'
 import { cancelClaudeTurn } from '../turns/claude-structured-control-actions'
@@ -84,4 +85,62 @@ it('keeps a card aborted when Claude refused the Stop and dropped the card later
   await stopTurn(card.prompts, true)
   card.prompts.cancel('r')
   expect(card.cause()).toBe('aborted')
+})
+
+it('refuses Stop before interrupt and leaves the open approval card', async () => {
+  const card = openCard()
+  let interrupted = false
+  const session = {
+    capabilities: [],
+    dispatchWaiters: [],
+    retiredDispatchWaiters: [],
+    translator: { journalPrompts: card.prompts },
+    connection: {
+      interrupt: async () => {
+        interrupted = true
+        card.prompts.cancel('r')
+        return { still_queued: [] }
+      }
+    }
+  } as unknown as ClaudeSession
+  await expect(
+    cancelClaudeTurn(session, 2_000, () => true, undefined, undefined, () => {
+      throw agentSessionRefusalError('agent_session_operation_unknown', { reason: 'outcomeUnknown' })
+    })
+  ).rejects.toMatchObject({ refusal: { code: 'agent_session_operation_unknown' } })
+  expect(interrupted).toBe(false)
+  expect(card.cause()).toBe(null)
+})
+
+it('refuses queued withdrawal after interrupt currentness without cancelAsyncMessage', async () => {
+  const card = openCard()
+  let interrupted = false
+  let withdrew = false
+  let guards = 0
+  const session = {
+    capabilities: [],
+    dispatchWaiters: [],
+    retiredDispatchWaiters: [],
+    translator: { journalPrompts: card.prompts },
+    connection: {
+      interrupt: async () => {
+        interrupted = true
+        return { still_queued: ['queued-1'] }
+      },
+      cancelAsyncMessage: async () => {
+        withdrew = true
+        return true
+      }
+    }
+  } as unknown as ClaudeSession
+  await expect(
+    cancelClaudeTurn(session, 2_000, () => true, undefined, undefined, () => {
+      guards += 1
+      if (guards === 2) {
+        throw agentSessionRefusalError('agent_session_operation_unknown', { reason: 'outcomeUnknown' })
+      }
+    })
+  ).rejects.toMatchObject({ refusal: { code: 'agent_session_operation_unknown' } })
+  expect(interrupted).toBe(true)
+  expect(withdrew).toBe(false)
 })

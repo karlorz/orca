@@ -2,6 +2,7 @@ import type {
   AgentSessionCancelOutcome,
   AgentSessionStopOutcome
 } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-stop'
+import { isAgentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { isCodexGoalsDisabledError } from '../../app-server/codex-app-server-request-error'
 import { readRecord } from '../../app-server/codex-item-field-readers'
 import { codexMethodUnavailable } from '../catalog/codex-structured-applied-settings'
@@ -15,6 +16,7 @@ export async function stopCodexGoal(input: {
   timeoutMs?: number
   current: () => boolean
   interrupt: () => Promise<AgentSessionCancelOutcome>
+  beforeCancel?: () => void
 }): Promise<AgentSessionCancelOutcome> {
   const { session, current } = input
   const deadline = input.stoppedAt + CODEX_STOP_GRACE_MS
@@ -50,6 +52,9 @@ export async function stopCodexGoal(input: {
         facts.pause = 'acknowledged'
       }
     } catch (error) {
+      if (isAgentSessionRefusalError(error)) {
+        throw error
+      }
       if (
         codexMethodUnavailable(error, 'thread/goal/get') ||
         (isCodexGoalsDisabledError(error) && error.method === 'thread/goal/get')
@@ -61,6 +66,7 @@ export async function stopCodexGoal(input: {
       }
     }
   }
+  input.beforeCancel?.()
   await pause(Math.min(deadline, Date.now() + Math.max(0, deadline - Date.now()) / 3))
   let outcome: AgentSessionCancelOutcome = { cancelled: false }
   try {
@@ -77,10 +83,14 @@ export async function stopCodexGoal(input: {
       facts.errors.push(outcome.refusal)
     }
   } catch (error) {
+    if (isAgentSessionRefusalError(error)) {
+      throw error
+    }
     facts.interrupt = 'unconfirmed'
     facts.errors.push(error)
   }
   if (facts.pause !== 'not-needed') {
+    input.beforeCancel?.()
     await pause(deadline)
   }
   return { ...outcome, stop: facts }

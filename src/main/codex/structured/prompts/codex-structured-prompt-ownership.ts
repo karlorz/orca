@@ -71,6 +71,7 @@ async function cancelCodexConversation(
   if (!current()) {
     return { cancelled: false }
   }
+  request.beforeCancel?.()
   if (target === null) {
     return sendInDoubt(request.dispatchStatus)
       ? { cancelled: false, refusal: { turnMayOpen: true } }
@@ -92,7 +93,8 @@ async function cancelCodexConversation(
       turnId,
       interrupt,
       current,
-      stoppedAt + CODEX_STOP_GRACE_MS
+      stoppedAt + CODEX_STOP_GRACE_MS,
+      request.beforeCancel
     ),
     journalTurnId
   )
@@ -141,7 +143,8 @@ export async function cancelCodexStructuredTurn(input: {
         !session.ended &&
         session.fence === request.fence &&
         session.acquisitionGeneration === generation,
-      interrupt: () => cancelCodexConversation(input, session)
+      interrupt: () => cancelCodexConversation(input, session),
+      beforeCancel: request.beforeCancel
     })
   }
   const prompt = request.prompt
@@ -154,6 +157,7 @@ export async function cancelCodexStructuredTurn(input: {
     return { cancelled: false }
   }
   if (!prompt) {
+    request.beforeCancel?.()
     return stoppedTurn(
       await interruptCodexTurn({
         session,
@@ -178,6 +182,7 @@ export async function cancelCodexStructuredTurn(input: {
   }
   let interruptConfirmed = false
   try {
+    request.beforeCancel?.()
     const result = await interruptCodexTurn({
       session,
       threadId: claim.prompt.threadId,

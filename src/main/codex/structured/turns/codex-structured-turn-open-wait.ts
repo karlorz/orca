@@ -104,9 +104,11 @@ export async function interruptOpeningCodexTurn(
   turnId: string,
   interrupt: () => Promise<AgentSessionCancelOutcome>,
   stillCurrent: () => boolean,
-  deadline?: number
+  deadline?: number,
+  beforeCancel?: () => void
 ): Promise<AgentSessionCancelOutcome> {
   const open = (): ReadonlySet<string> => session.activeTurnIds ?? new Set<string>()
+  beforeCancel?.()
   const first = await interrupt()
   if (first.cancelled || first.refusal?.detail?.text !== CODEX_NO_ACTIVE_TURN_TO_INTERRUPT) {
     return first
@@ -129,6 +131,7 @@ export async function interruptOpeningCodexTurn(
     }
   }
   if (opened()) {
+    beforeCancel?.()
     return interrupt()
   }
   if (!stillOpening()) {

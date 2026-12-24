@@ -55,7 +55,8 @@ function cancelClaudeConversation(
     timeoutMs,
     isCurrent,
     onDispatchSettledLate,
-    request.stoppedAt ?? Date.now()
+    request.stoppedAt ?? Date.now(),
+    request.beforeCancel
   )
 }
 
@@ -124,7 +125,8 @@ export async function cancelClaudeStructuredTurn(input: {
       return current
     },
     input.onDispatchSettledLate,
-    request.stoppedAt ?? Date.now()
+    request.stoppedAt ?? Date.now(),
+    request.beforeCancel
   )
 }
 
