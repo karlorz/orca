@@ -1,0 +1,222 @@
+{
+  "schema": 1,
+  "repository": "karlorz/orca",
+  "base_sha": "515eed1833b99f5f13bcf74b36e9015b1298bec4",
+  "six_file_source_sha": "b429e72cc3e0cadd1306246b87be48d2a0fcbb4a",
+  "six_file_source_tree": "3a3711df875f6a9dc6b8b45a68b40b3ea2f07fef",
+  "candidate_parent_sha": "4cb1156d7d9516977161430edf69d946cce94681",
+  "control_branch": "orca-main/item178-acp-prompt-control-v1",
+  "workflow": {
+    "id": 342513036,
+    "path": ".github/workflows/pr.yml",
+    "dispatch_ref": "orca-main/item178-acp-prompt-control-v1",
+    "sha256": "e59a36a746f2c74bcd92cf48bb2ac6dce0329cfad475fe6c44371ca7e25d426b",
+    "git_blob_sha1": "7c77d1b1e023719591b7f584671b14faf0f2fcbe"
+  },
+  "admission_helper": {
+    "path": "config/scripts/fork-beforecancel-validation-admission.mjs",
+    "sha256": "0f2c8ebed9e89584db3cdad19059910c1cdb825d0517d55f07a0914f04038b9d",
+    "git_blob_sha1": "ca24662be758cdbbdc0015e58af39f7a35c62be1"
+  },
+  "control_manifest": {
+    "path": "config/scripts/fork-beforecancel-validation-control.json"
+  },
+  "expected_source_paths": [
+    "package.json",
+    "src/main/native-chat/agent-session-wire/structured-agent-session-startup-reconcile-failure.test.ts",
+    "src/renderer/src/components/automations/AutomationEditorSettingsSidebar.test.tsx",
+    "src/renderer/src/components/automations/AutomationRunDetailsPage.test.tsx",
+    "src/renderer/src/lib/agent-session/resume/agent-resume-launch-target.test.ts",
+    "tests/e2e/remote/wsl-hosts/wsl-golden-stub-agent.ts"
+  ],
+  "expected_candidate_paths": [
+    "package.json",
+    "src/main/acp/session/acp-control-binding.ts",
+    "src/main/acp/session/acp-structured-session-adapter.ts",
+    "src/main/ipc/wsl/wsl-drive-unc-conversion-handlers.ts",
+    "src/main/native-chat/agent-session-wire/operations/structured-agent-session-chat-stop.ts",
+    "src/main/native-chat/agent-session-wire/operations/structured-agent-session-turns-cancel.ts",
+    "src/main/native-chat/agent-session-wire/structured-agent-session-startup-reconcile-failure.test.ts",
+    "src/main/pi/rpc/rpc-session-adapter.ts",
+    "src/renderer/src/components/automations/AutomationEditorSettingsSidebar.test.tsx",
+    "src/renderer/src/components/automations/AutomationRunDetailsPage.test.tsx",
+    "src/renderer/src/lib/agent-session/resume/agent-resume-launch-target.test.ts",
+    "tests/e2e/remote/wsl-hosts/wsl-golden-stub-agent.ts"
+  ],
+  "delta_from_six_file": [
+    "src/main/acp/session/acp-control-binding.ts",
+    "src/main/acp/session/acp-structured-session-adapter.ts",
+    "src/main/ipc/wsl/wsl-drive-unc-conversion-handlers.ts",
+    "src/main/native-chat/agent-session-wire/operations/structured-agent-session-chat-stop.ts",
+    "src/main/native-chat/agent-session-wire/operations/structured-agent-session-turns-cancel.ts",
+    "src/main/pi/rpc/rpc-session-adapter.ts"
+  ],
+  "expected_control_paths": [
+    ".github/workflows/pr.yml",
+    "config/scripts/fork-beforecancel-validation-admission.mjs",
+    "config/scripts/fork-beforecancel-validation-control.json"
+  ],
+  "six_file_patch_sha256": "6ace8dc5e09f31743dcabc74c5d586af3a63c903df9aae8a71b18ea3c5f79ae3",
+  "candidate_patch_sha256": "7a7e944831acd42506fd9a65d74c16b39fd1217a325807fbcbe209379288abf1",
+  "blob_map": [
+    {
+      "path": "package.json",
+      "role": "six-file",
+      "mode": "100644",
+      "git_blob": "7b97f44de7ebcf20c27eb736d9d7698fd8c7e67e",
+      "sha256": "6fdc165fcda3ec92ba7ee2c73a323c33a5c95ea863486da4ab773d4d8b17f582"
+    },
+    {
+      "path": "src/main/native-chat/agent-session-wire/structured-agent-session-startup-reconcile-failure.test.ts",
+      "role": "six-file",
+      "mode": "100644",
+      "git_blob": "da5cb00d19aaa264073862786ce0cebab293720d",
+      "sha256": "bf10e55661b615e75db944d14d70bc5dfdbb5f06c535a963b63783b291065b40"
+    },
+    {
+      "path": "src/renderer/src/components/automations/AutomationEditorSettingsSidebar.test.tsx",
+      "role": "six-file-deletion",
+      "mode": "0",
+      "git_blob": null,
+      "sha256": null
+    },
+    {
+      "path": "src/renderer/src/components/automations/AutomationRunDetailsPage.test.tsx",
+      "role": "six-file-deletion",
+      "mode": "0",
+      "git_blob": null,
+      "sha256": null
+    },
+    {
+      "path": "src/renderer/src/lib/agent-session/resume/agent-resume-launch-target.test.ts",
+      "role": "six-file",
+      "mode": "100644",
+      "git_blob": "0a94cbca65f00c3a7a024d84645b3f273dc4aec4",
+      "sha256": "d27a2191802d7bead67335fdbe660fab813a5cac1f96a4120d2f3b723e67c519"
+    },
+    {
+      "path": "tests/e2e/remote/wsl-hosts/wsl-golden-stub-agent.ts",
+      "role": "six-file",
+      "mode": "100644",
+      "git_blob": "a0b48379cf3287da504b62615f5aa0cd1121d6ab",
+      "sha256": "14673e49d70dc37401c3f25a240f04155b18cb4a1e6cab58c8da0a387fcdf6b3"
+    },
+    {
+      "path": "src/main/ipc/wsl/wsl-drive-unc-conversion-handlers.ts",
+      "role": "item170",
+      "mode": "100644",
+      "git_blob": "15898564561ffd8ec4772ce1918d5d9e6bc96599",
+      "sha256": "b6f5cb4b5709f1ee79cdc03ac0df3b4e07d9327f7079a2e17ca943ef45453314"
+    },
+    {
+      "path": "src/main/native-chat/agent-session-wire/operations/structured-agent-session-turns-cancel.ts",
+      "role": "item173",
+      "mode": "100644",
+      "git_blob": "502977a30af20a911f9282c9f7296fa0ec341262",
+      "sha256": "5c41b6337a8dab5f8f62a6b9106431b142204a55fac80411ec27a4fe4b167faf"
+    },
+    {
+      "path": "src/main/native-chat/agent-session-wire/operations/structured-agent-session-chat-stop.ts",
+      "role": "item173",
+      "mode": "100644",
+      "git_blob": "90d6e4abea0c9f6ccf7ee7da3c14f1319be4ed90",
+      "sha256": "f31d3126415769a2bd0bed0396b76c138a4b516b9c3bedb025563bc47655b03e"
+    },
+    {
+      "path": "src/main/acp/session/acp-structured-session-adapter.ts",
+      "role": "item178",
+      "mode": "100644",
+      "git_blob": "7a9124fab7a48df81569a7cb894eb5070f38bd02",
+      "sha256": "6210e01ac2acde9277b728dded614799416031a18d634f19a6790233ee043462"
+    },
+    {
+      "path": "src/main/pi/rpc/rpc-session-adapter.ts",
+      "role": "item173",
+      "mode": "100644",
+      "git_blob": "ae19db6fa8d96b598ec36a044c51bd9690e9d468",
+      "sha256": "6ff1ac9114ba1b38167289ad629ba45dae5ccac2b319ac56e19bca833949ab98"
+    },
+    {
+      "path": "src/main/acp/session/acp-control-binding.ts",
+      "role": "item178",
+      "mode": "100644",
+      "git_blob": "3c20c83515302e5d5eae0040b95063e4362e09e6",
+      "sha256": "f4962dc30847be255a88cbeaa62f6c9230a7915bae279386d4fc27bcaf01d7d7"
+    }
+  ],
+  "remote_actions": {
+    "actions/checkout@v6": "d23441a48e516b6c34aea4fa41551a30e30af803",
+    "actions/setup-node@v6": "249970729cb0ef3589644e2896645e5dc5ba9c38",
+    "actions/upload-artifact@v7": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+    "oven-sh/setup-bun@v2.2.0": "0c5077e51419868618aeaa5fe8019c62421857d6"
+  },
+  "transitive_actions": {
+    "limitation": "install-node-dependencies and nested composites retain unpinned uses from BASE/candidate: actions/setup-node@v6, actions/cache@v5, actions/cache/restore@v5, actions/cache/save@v5, pnpm/setup@v2. Those pins are not restated in the workflow file.",
+    "cache_saves_disabled_by": {
+      "cache-pnpm-store": false,
+      "cache-pnpm-verification": false,
+      "persist-native-cache": false,
+      "native-runtime": "node"
+    },
+    "workspace_build": "install-node-dependencies runs pnpm install --frozen-lockfile --ignore-scripts then pnpm run --if-present build:packages then prepare-native-runtime when native-runtime is node"
+  },
+  "graph": {
+    "direct_jobs": 2,
+    "maximum_parallel_jobs": 1,
+    "matrix": false,
+    "reusable_workflows": false,
+    "run_attempts": 1,
+    "workflow_concurrency": "beforecancel-bound-${{ inputs.source_sha }}",
+    "cancel_in_progress": false,
+    "timeouts_minutes": {
+      "admit": 5,
+      "regression": 45
+    },
+    "nominal_timeout_sum_minutes": 50,
+    "billing_cap_verified": false
+  },
+  "artifacts": {
+    "vitest_log_retention_days": 3,
+    "cache_save_steps": 0,
+    "secrets": false,
+    "public_run_logs": true,
+    "tokens_or_prompts_in_evidence": false
+  },
+  "action_trigger": {
+    "event": "workflow_dispatch",
+    "workflow_id": 342513036,
+    "workflow_path": ".github/workflows/pr.yml",
+    "workflow_ref": "refs/heads/orca-main/item178-acp-prompt-control-v1",
+    "dispatch_ref": "orca-main/item178-acp-prompt-control-v1",
+    "expected_head_branch": "orca-main/item178-acp-prompt-control-v1",
+    "expected_run_attempt": 1,
+    "required_inputs": [
+      "base_sha",
+      "source_sha",
+      "source_tree",
+      "control_sha",
+      "control_tree",
+      "workflow_file_sha256",
+      "admission_file_sha256",
+      "control_manifest_sha256"
+    ]
+  },
+  "regression_tests": {
+    "entry": "node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts --reporter=default --reporter=json --outputFile <temp>/beforecancel-vitest.json <two files> --maxWorkers=4",
+    "files": [
+      "src/main/acp/acp-structured-bound-control.test.ts",
+      "src/main/native-chat/agent-session-wire/structured-agent-session-bound-control-races.test.ts"
+    ],
+    "owning_cases": [
+      "runs the exact Stop guard immediately before ACP cancellation",
+      "refuses a Stop revision changed after its own bookkeeping, without child wind-down"
+    ],
+    "json_schema": "Jest-shaped Vitest JSON as used by config/scripts/mobile-web/check-entry/run-mobile-ci-tests.mjs: testResults[].status, testResults[].assertionResults[].status. fullName is required if present; otherwise ancestorTitles joined with title. success field checked when present. Schema not re-executed locally.",
+    "drop_other_cases_in_those_files": false,
+    "pi_cancelTurn_test": "none found; Pi uncovered",
+    "source_reviewed_unexecuted": true,
+    "required_total_passed": 8,
+    "required_pending": 0
+  },
+  "status": "Chief source-reviewed; all project validation remains CI-only; immutable identities in external derivation receipt."
+}
