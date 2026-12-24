@@ -1,0 +1,212 @@
+name: Fork cancellation qualification
+run-name: "fork-cancellation-qualification | sha ${{ github.sha }} | workflow ${{ github.workflow_sha }}"
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: fork-cancellation-qualification
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  EXPECTED_BASE_SHA: 515eed1833b99f5f13bcf74b36e9015b1298bec4
+  EXPECTED_SIX_FILE_SHA:  b429e72cc3e0cadd1306246b87be48d2a0fcbb4a
+  EXPECTED_ITEM170_SHA: 4cb1156d7d9516977161430edf69d946cce94681
+  EXPECTED_ITEM178_SHA: 599edd0282913a354ccf20016fc492e77a05ff51
+  EXPECTED_CANDIDATE_SHA: 4c718fe695b02715a78ba2601ff4ecd7dac22c12
+  EXPECTED_CANDIDATE_TREE: 25871e93ed7d38d6b8801abc5db1183c89e01371
+
+jobs:
+  admit:
+    name: Admit candidate ancestry
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Checkout default publication
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+          persist-credentials: true
+      - name: Verify repo, event, attempt, ref, and candidate ancestry
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = karlorz/orca
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/fork-main
+          printf 'publication_sha=%s workflow_sha=%s\n' "$GITHUB_SHA" "${{ github.workflow_sha }}"
+          git fetch --no-tags origin \
+            4c718fe695b02715a78ba2601ff4ecd7dac22c12 \
+            599edd0282913a354ccf20016fc492e77a05ff51 \
+            4cb1156d7d9516977161430edf69d946cce94681 \
+            b429e72cc3e0cadd1306246b87be48d2a0fcbb4a \
+            515eed1833b99f5f13bcf74b36e9015b1298bec4
+          test "$(git rev-parse 4c718fe695b02715a78ba2601ff4ecd7dac22c12^{tree})" = 25871e93ed7d38d6b8801abc5db1183c89e01371
+          test "$(git rev-parse 4c718fe695b02715a78ba2601ff4ecd7dac22c12^1)" = 599edd0282913a354ccf20016fc492e77a05ff51
+          test "$(git rev-parse 599edd0282913a354ccf20016fc492e77a05ff51^1)" = 4cb1156d7d9516977161430edf69d946cce94681
+          test "$(git rev-parse 4cb1156d7d9516977161430edf69d946cce94681^1)" = b429e72cc3e0cadd1306246b87be48d2a0fcbb4a
+          test "$(git rev-parse b429e72cc3e0cadd1306246b87be48d2a0fcbb4a^1)" = 515eed1833b99f5f13bcf74b36e9015b1298bec4
+          git diff --name-only --no-renames 515eed1833b99f5f13bcf74b36e9015b1298bec4 4c718fe695b02715a78ba2601ff4ecd7dac22c12 | sort > /tmp/vs-base.txt
+          git diff --name-only --no-renames 599edd0282913a354ccf20016fc492e77a05ff51 4c718fe695b02715a78ba2601ff4ecd7dac22c12 | sort > /tmp/vs-prev.txt
+          cat > /tmp/expected-base.txt <<'EOF'
+          package.json
+          src/main/acp/session/acp-control-binding.ts
+          src/main/acp/session/acp-structured-session-adapter.ts
+          src/main/claude/structured/journal/claude-structured-journal-prompts.test.ts
+          src/main/claude/structured/journal/claude-structured-prompt-ownership.ts
+          src/main/claude/structured/turns/claude-structured-control-actions.ts
+          src/main/codex/structured/prompts/codex-structured-prompt-ownership.ts
+          src/main/codex/structured/turns/codex-structured-goal-stop.test.ts
+          src/main/codex/structured/turns/codex-structured-goal-stop.ts
+          src/main/codex/structured/turns/codex-structured-turn-open-wait.ts
+          src/main/ipc/wsl/wsl-drive-unc-conversion-handlers.ts
+          src/main/native-chat/agent-session-wire/operations/structured-agent-session-chat-stop.ts
+          src/main/native-chat/agent-session-wire/operations/structured-agent-session-turns-cancel.ts
+          src/main/native-chat/agent-session-wire/structured-agent-session-startup-reconcile-failure.test.ts
+          src/main/pi/rpc/rpc-session-adapter.ts
+          src/renderer/src/components/automations/AutomationEditorSettingsSidebar.test.tsx
+          src/renderer/src/components/automations/AutomationRunDetailsPage.test.tsx
+          src/renderer/src/lib/agent-session/resume/agent-resume-launch-target.test.ts
+          tests/e2e/remote/wsl-hosts/wsl-golden-stub-agent.ts
+          EOF
+          cat > /tmp/expected-prev.txt <<'EOF'
+          src/main/claude/structured/journal/claude-structured-journal-prompts.test.ts
+          src/main/claude/structured/journal/claude-structured-prompt-ownership.ts
+          src/main/claude/structured/turns/claude-structured-control-actions.ts
+          src/main/codex/structured/prompts/codex-structured-prompt-ownership.ts
+          src/main/codex/structured/turns/codex-structured-goal-stop.test.ts
+          src/main/codex/structured/turns/codex-structured-goal-stop.ts
+          src/main/codex/structured/turns/codex-structured-turn-open-wait.ts
+          EOF
+          sed -i 's/^          //' /tmp/expected-base.txt /tmp/expected-prev.txt
+          cmp -s /tmp/vs-base.txt /tmp/expected-base.txt
+          cmp -s /tmp/vs-prev.txt /tmp/expected-prev.txt
+          if grep -E 'src/main/daemon/qualification|dbus-auth-ok|daemon-adapter-qualification' /tmp/vs-base.txt; then
+            echo 'item156 path in candidate delta'
+            exit 1
+          fi
+          test "$(git rev-parse 4c718fe695b02715a78ba2601ff4ecd7dac22c12:src/main/acp/session/acp-control-binding.ts)" = 3c20c83515302e5d5eae0040b95063e4362e09e6
+          test "$(git rev-parse 4c718fe695b02715a78ba2601ff4ecd7dac22c12:src/main/acp/session/acp-structured-session-adapter.ts)" = 7a9124fab7a48df81569a7cb894eb5070f38bd02
+
+  regression:
+    name: Focused cancellation regression
+    needs: admit
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 4c718fe695b02715a78ba2601ff4ecd7dac22c12
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify candidate identity
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 4c718fe695b02715a78ba2601ff4ecd7dac22c12
+          test "$(git rev-parse HEAD^{tree})" = 25871e93ed7d38d6b8801abc5db1183c89e01371
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+          persist-native-cache: false
+          cache-pnpm-store: 'false'
+          cache-pnpm-verification: 'false'
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Run four whole cancellation files
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/orca-node-compile-cache-${{ github.run_id }}-${{ github.run_attempt }}-cancel
+          ORCA_BACKGROUND_LAUNCH: '1'
+        run: |
+          set -euo pipefail
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run \
+            --config config/vitest.config.ts \
+            --reporter=default \
+            --reporter=json \
+            --outputFile "${{ runner.temp }}/cancel-vitest.json" \
+            src/main/acp/acp-structured-bound-control.test.ts \
+            src/main/native-chat/agent-session-wire/structured-agent-session-bound-control-races.test.ts \
+            src/main/claude/structured/journal/claude-structured-journal-prompts.test.ts \
+            src/main/codex/structured/turns/codex-structured-goal-stop.test.ts \
+            --maxWorkers=4 \
+            > >(tee "${{ runner.temp }}/cancel-vitest.stdout.log") \
+            2> >(tee "${{ runner.temp }}/cancel-vitest.stderr.log" >&2)
+      - name: Require inventoried cases passed
+        if: always()
+        env:
+          REPORT: ${{ runner.temp }}/cancel-vitest.json
+        run: |
+          set -euo pipefail
+          test -s "$REPORT"
+          python3 - <<'PY'
+          import json, os
+          expected = [
+            "discovers only an already-acquired native child, without a start",
+            "guards after awaited preparation and synchronously before the idle prompt write",
+            "never cancels or queues strict Follow up during a managed prompt, including the await race",
+            "refuses a changed target at the prompt-write hook without sending a prompt",
+            "runs the exact Stop guard immediately before ACP cancellation",
+            "refuses discovery when its unique native match moves before the serialized read",
+            "refuses a Stop revision changed after its own bookkeeping, without child wind-down",
+            "refuses a Follow up revision changed after acceptance but before the prompt write",
+            "records an aborted SDK request as aborted: Orca can't tell a withdrawal from a Stop or exit",
+            "records that the agent ended for a request the SDK dropped as its output ended",
+            "records that the turn ended for a card Claude dropped on Orca's Stop",
+            "keeps a card aborted when Claude refused the Stop and dropped the card later",
+            "refuses Stop before interrupt and leaves the open approval card",
+            "refuses queued withdrawal after interrupt currentness without cancelAsyncMessage",
+            "refuses Codex Stop before reading or pausing the goal",
+            "refuses the first opening interrupt before the provider call",
+            "refuses the second opening interrupt after wait without calling interrupt again",
+          ]
+          report = json.loads(open(os.environ["REPORT"], encoding="utf-8").read())
+          files = report.get("testResults") or []
+          if len(files) != 4:
+              raise SystemExit(f"expected 4 files, got {len(files)}")
+          found = []
+          failed = 0
+          pending = 0
+          assertions = 0
+          for file in files:
+              if file.get("status") and file.get("status") != "passed":
+                  raise SystemExit(f"file not passed: {file.get('name')} {file.get('status')}")
+              for assertion in file.get("assertionResults") or []:
+                  assertions += 1
+                  full = assertion.get("fullName") or " ".join([*(assertion.get("ancestorTitles") or []), assertion.get("title") or ""])
+                  status = assertion.get("status")
+                  if status == "pending" or status == "todo":
+                      pending += 1
+                  if status not in ("passed", "pending", "todo"):
+                      failed += 1
+                  found.append(full)
+          missing = [name for name in expected if not any(name in full for full in found)]
+          if missing:
+              raise SystemExit("missing cases: " + "; ".join(missing))
+          if assertions < 1:
+              raise SystemExit("zero assertions")
+          if failed:
+              raise SystemExit(f"failed assertions: {failed}")
+          if pending:
+              raise SystemExit(f"pending assertions: {pending}")
+          if report.get("success") is False:
+              raise SystemExit("json success is false")
+          print(json.dumps({"files": len(files), "assertions": assertions, "expected": len(expected), "failed": failed, "pending": pending}))
+          PY
+      - name: Upload cancellation vitest evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: fork-cancellation-vitest-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/cancel-vitest.json
+            ${{ runner.temp }}/cancel-vitest.stdout.log
+            ${{ runner.temp }}/cancel-vitest.stderr.log
+          retention-days: 3
+          if-no-files-found: error
