@@ -174,7 +174,7 @@ export async function useWslRuntimeForActiveProject(page: Page, distro: string):
   const inventory = await page.evaluate(async () => {
     const state = window.__store!.getState()
     const worktreeId = state.activeWorktreeId
-    const ids = await state.ensureDetectedAgentsForPicker(worktreeId)
+    const ids = await state.ensureDetectedAgents(worktreeId)
     const current = window.__store!.getState()
     return {
       ids,

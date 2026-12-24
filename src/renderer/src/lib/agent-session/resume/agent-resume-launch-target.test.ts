@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { resolveAgentResumeLaunchTarget } from './agent-resume-launch-target'
+import {
+  resolveAgentResumeLaunchTarget,
+  resolveRuntimeHostReportedPlatform
+} from './agent-resume-launch-target'
 import { buildAgentResumeStartupPlan } from '../../../../../shared/agent-launch/startup/tui-agent-resume-startup'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { toRelayedWslHostEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
-import { resolveRuntimeHostReportedPlatform } from './agent-resume-launch-target'
 
 vi.mock('@/lib/workspace/creation/new-workspace', () => ({ CLIENT_PLATFORM: 'win32' }))
 

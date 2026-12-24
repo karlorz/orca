@@ -165,7 +165,9 @@ it('adjudicates records a newer Orca wrote in memory only, and writes nothing', 
     unreconciled: false,
     claimStatus: 'released'
   })
-  expect(await readFile(path)).toEqual(bytes)
+  const after = await readFile(path)
+  expect(after.length).toBe(bytes.length)
+  expect(after.equals(bytes)).toBe(true)
   expect(await readdir(stateDirectory)).toEqual(files)
 })
 
@@ -212,7 +214,9 @@ it('opens no chat from records a newer Orca wrote, and writes nothing trying', a
 
   expect(host.hasSession(SESSION)).toBe(false)
   expect(leaseReconcileLogged).not.toHaveBeenCalled()
-  expect(await readFile(path)).toEqual(bytes)
+  const after = await readFile(path)
+  expect(after.length).toBe(bytes.length)
+  expect(after.equals(bytes)).toBe(true)
 })
 
 it('restores a chat for reading when resolving its recovery cannot write the store', async () => {
