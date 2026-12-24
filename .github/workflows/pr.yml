@@ -157,9 +157,6 @@ jobs:
             if (!Array.isArray(files) || files.length < 2) {
               throw new Error("json report missing testResults files (schema: repo run-mobile-ci-tests.mjs)");
             }
-            if (report.numTotalTests !== report.numPassedTests || report.numFailedTests !== 0 || report.numPendingTests !== 0 || report.numTotalTests !== expected.length) {
-              throw new Error(`Expected all ${expected.length} cases passed with none skipped`);
-            }
             const expected = [
               'discovers only an already-acquired native child, without a start',
               'guards after awaited preparation and synchronously before the idle prompt write',
@@ -175,6 +172,9 @@ jobs:
               'refuses the first opening interrupt before the provider call',
               'refuses the second opening interrupt after wait without calling interrupt again'
             ];
+            if (report.numTotalTests !== report.numPassedTests || report.numFailedTests !== 0 || report.numPendingTests !== 0 || report.numTotalTests !== expected.length) {
+              throw new Error(`Expected all ${expected.length} cases passed with none skipped`);
+            }
             const found = [];
             let assertions = 0;
             for (const file of files) {
