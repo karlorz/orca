@@ -1,13 +1,14 @@
 import type { AcpStructuredSession } from './acp-structured-session-contract'
 
 export function readAcpControlBinding(session: AcpStructuredSession | undefined) {
+  const nativeSessionId = session?.lane?.translator.providerSessionId
   return session?.spec.agent === 'grok' &&
-    session?.nativeSessionId &&
+    nativeSessionId &&
     !session.ended &&
     session.journalClosed === null &&
     !session.closeRequested
     ? {
-        nativeSessionId: session.nativeSessionId,
+        nativeSessionId,
         acquisitionGeneration: session.acquisitionGeneration,
         turnId: session.lane.openTurnId,
         promptPending: session.prompts.size > 0,
