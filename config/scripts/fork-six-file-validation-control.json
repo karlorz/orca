@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "repository": "karlorz/orca",
+  "base_sha": "515eed1833b99f5f13bcf74b36e9015b1298bec4",
+  "control_branch": "orca-main/item152-control-v1",
+  "control_sha": "UNCREATED",
+  "control_tree": "UNCREATED",
+  "workflow": {
+    "id": 342513036,
+    "path": ".github/workflows/pr.yml",
+    "dispatch_ref": "orca-main/item152-control-v1",
+    "sha256": "ec8073c747ca72ef093ce41e44d95d38b1839f6a5af7d7b1ea893242813f6cda",
+    "git_blob_sha1": "1e233748114535b487e7cf84c485a3a45f568280"
+  },
+  "admission_helper": {
+    "path": "config/scripts/fork-six-file-validation-admission.mjs",
+    "sha256": "662316a985f1bd39ab80473a26af41b8e66bbd02d6cc3f431ac83af72bcdb071",
+    "git_blob_sha1": "bc27218faf1287f5595d512607828c842ad9d6b9"
+  },
+  "control_manifest": {
+    "path": "config/scripts/fork-six-file-validation-control.json"
+  },
+  "expected_parent_sha": "515eed1833b99f5f13bcf74b36e9015b1298bec4",
+  "expected_control_paths": [
+    ".github/workflows/pr.yml",
+    "config/scripts/fork-six-file-validation-admission.mjs",
+    "config/scripts/fork-six-file-validation-control.json"
+  ],
+  "remote_actions": {
+    "actions/checkout@v6": "d23441a48e516b6c34aea4fa41551a30e30af803",
+    "actions/setup-node@v6": "249970729cb0ef3589644e2896645e5dc5ba9c38",
+    "actions/upload-artifact@v7": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+    "oven-sh/setup-bun@v2.2.0": "0c5077e51419868618aeaa5fe8019c62421857d6"
+  },
+  "graph": {
+    "direct_jobs": 8,
+    "maximum_parallel_jobs": 7,
+    "matrix": false,
+    "reusable_workflows": false,
+    "run_attempts": 1,
+    "workflow_concurrency": "bounded-six-file-${{ inputs.source_sha }}",
+    "cancel_in_progress": false,
+    "quality_fetch_depth": 0,
+    "static_sequential_full_scan": true,
+    "base_history_guard": true,
+    "timeouts_minutes": {
+      "admit": 5,
+      "static": 180,
+      "quality": 60,
+      "typecheck": 60,
+      "ratchets": 60,
+      "dependency": 30,
+      "targeted-unit": 60,
+      "wsl": 50
+    },
+    "nominal_timeout_sum_minutes": 505,
+    "billing_cap_verified": false
+  },
+  "artifacts": {
+    "wsl_participation_retention_days": 3,
+    "wsl_failure_traces_retention_days": 7,
+    "cache_save_steps": 0,
+    "secrets": false,
+    "public_run_logs": true,
+    "tokens_or_prompts_in_evidence": false
+  },
+  "action_trigger": {
+    "event": "workflow_dispatch",
+    "workflow_id": 342513036,
+    "workflow_path": ".github/workflows/pr.yml",
+    "workflow_ref": "refs/heads/orca-main/item152-control-v1",
+    "dispatch_ref": "orca-main/item152-control-v1",
+    "expected_head_branch": "orca-main/item152-control-v1",
+    "expected_head_sha": "CONTROL_SHA",
+    "expected_github_workflow_sha": "CONTROL_SHA",
+    "expected_run_attempt": 1,
+    "prior_branch_dispatch_run": 51327466722,
+    "required_inputs": [
+      "base_sha",
+      "source_sha",
+      "source_tree",
+      "control_sha",
+      "control_tree",
+      "workflow_file_sha256",
+      "admission_file_sha256",
+      "control_manifest_sha256"
+    ]
+  },
+  "status": "artifact-only; unrun; no control commit or ref created"
+}
