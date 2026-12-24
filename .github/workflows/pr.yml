@@ -2,10 +2,6 @@ name: Bounded beforeCancel validation
 run-name: "beforeCancel bound | source ${{ inputs.source_sha }} | workflow ${{ github.workflow_sha }}"
 
 on:
-  push:
-    branches: []
-  pull_request:
-    branches: []
   workflow_dispatch:
     inputs:
       base_sha:

@@ -5,18 +5,18 @@
   "six_file_source_sha": "b429e72cc3e0cadd1306246b87be48d2a0fcbb4a",
   "six_file_source_tree": "3a3711df875f6a9dc6b8b45a68b40b3ea2f07fef",
   "candidate_parent_sha": "4cb1156d7d9516977161430edf69d946cce94681",
-  "control_branch": "orca-main/item181-claude-codex-control-v4",
+  "control_branch": "orca-main/item181-claude-codex-control-v5",
   "workflow": {
     "id": 342513036,
     "path": ".github/workflows/pr.yml",
-    "dispatch_ref": "orca-main/item181-claude-codex-control-v4",
-    "sha256": "e442812c66d163f09cbcab4639f4df99573bbc4716772c3a6ad95711b52a776d",
-    "git_blob_sha1": "2cc08b5ecc72217ed8425d7f69411f767e31f4da"
+    "dispatch_ref": "orca-main/item181-claude-codex-control-v5",
+    "sha256": "82414f4cd95d0417b78730a5515843890f68dac2960115a8d5255b525c883308",
+    "git_blob_sha1": "55ccfaa52b173ddf7c00b828d259d7dc83e99e66"
   },
   "admission_helper": {
     "path": "config/scripts/fork-beforecancel-validation-admission.mjs",
-    "sha256": "70755bff3f6bc85a5729862aac8e7ce3a4267398f02c60a6b1c66dfbdeeaa789",
-    "git_blob_sha1": "474566ebc6392b1435ad99b8208fbd6d91932741"
+    "sha256": "145a1093117dcfae392c0671ab543b6f094d23ca4bbd913aa1ae6fc306f714de",
+    "git_blob_sha1": "c55aaa5e8c343da2931fa356ae41cd462fdfc8bb"
   },
   "control_manifest": {
     "path": "config/scripts/fork-beforecancel-validation-control.json"
@@ -263,7 +263,7 @@
       "admission_file_sha256",
       "control_manifest_sha256"
     ],
-    "ref": "orca-main/item181-claude-codex-control-v4"
+    "ref": "orca-main/item181-claude-codex-control-v5"
   },
   "regression_tests": {
     "whole_files": [
