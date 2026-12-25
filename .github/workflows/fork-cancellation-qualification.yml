@@ -51,40 +51,9 @@ jobs:
           test "$(git rev-parse b429e72cc3e0cadd1306246b87be48d2a0fcbb4a^1)" = 515eed1833b99f5f13bcf74b36e9015b1298bec4
           git diff --name-only --no-renames 515eed1833b99f5f13bcf74b36e9015b1298bec4 4c718fe695b02715a78ba2601ff4ecd7dac22c12 | sort > /tmp/vs-base.txt
           git diff --name-only --no-renames 599edd0282913a354ccf20016fc492e77a05ff51 4c718fe695b02715a78ba2601ff4ecd7dac22c12 | sort > /tmp/vs-prev.txt
-          cat > /tmp/expected-base.txt <<'EOF'
-          package.json
-          src/main/acp/session/acp-control-binding.ts
-          src/main/acp/session/acp-structured-session-adapter.ts
-          src/main/claude/structured/journal/claude-structured-journal-prompts.test.ts
-          src/main/claude/structured/journal/claude-structured-prompt-ownership.ts
-          src/main/claude/structured/turns/claude-structured-control-actions.ts
-          src/main/codex/structured/prompts/codex-structured-prompt-ownership.ts
-          src/main/codex/structured/turns/codex-structured-goal-stop.test.ts
-          src/main/codex/structured/turns/codex-structured-goal-stop.ts
-          src/main/codex/structured/turns/codex-structured-turn-open-wait.ts
-          src/main/ipc/wsl/wsl-drive-unc-conversion-handlers.ts
-          src/main/native-chat/agent-session-wire/operations/structured-agent-session-chat-stop.ts
-          src/main/native-chat/agent-session-wire/operations/structured-agent-session-turns-cancel.ts
-          src/main/native-chat/agent-session-wire/structured-agent-session-startup-reconcile-failure.test.ts
-          src/main/pi/rpc/rpc-session-adapter.ts
-          src/renderer/src/components/automations/AutomationEditorSettingsSidebar.test.tsx
-          src/renderer/src/components/automations/AutomationRunDetailsPage.test.tsx
-          src/renderer/src/lib/agent-session/resume/agent-resume-launch-target.test.ts
-          tests/e2e/remote/wsl-hosts/wsl-golden-stub-agent.ts
-          EOF
-          cat > /tmp/expected-prev.txt <<'EOF'
-          src/main/claude/structured/journal/claude-structured-journal-prompts.test.ts
-          src/main/claude/structured/journal/claude-structured-prompt-ownership.ts
-          src/main/claude/structured/turns/claude-structured-control-actions.ts
-          src/main/codex/structured/prompts/codex-structured-prompt-ownership.ts
-          src/main/codex/structured/turns/codex-structured-goal-stop.test.ts
-          src/main/codex/structured/turns/codex-structured-goal-stop.ts
-          src/main/codex/structured/turns/codex-structured-turn-open-wait.ts
-          EOF
-          sed -i 's/^          //' /tmp/expected-base.txt /tmp/expected-prev.txt
-          cmp -s /tmp/vs-base.txt /tmp/expected-base.txt
-          cmp -s /tmp/vs-prev.txt /tmp/expected-prev.txt
-          if grep -E 'src/main/daemon/qualification|dbus-auth-ok|daemon-adapter-qualification' /tmp/vs-base.txt; then
+          test "$(sha256sum /tmp/vs-base.txt | awk '{print $1}')" = 66dadf3416e473e9c968dccd51978a9abf201dda9d3fe1d3a2359d3b97c4c596
+          test "$(sha256sum /tmp/vs-prev.txt | awk '{print $1}')" = e7cd847516287604ac1638c9d5763901d28265ae6b01668421edcf7b7e85e642
+          if grep -E 'daemon/qualification|dbus-auth-ok|daemon-adapter-qualification' /tmp/vs-base.txt; then
             echo 'item156 path in candidate delta'
             exit 1
           fi
@@ -126,6 +95,8 @@ jobs:
           ORCA_BACKGROUND_LAUNCH: '1'
         run: |
           set -euo pipefail
+          goal_stop=$(git ls-tree -r HEAD | awk -F'\t' '$2 ~ /\/codex-structured-goal-stop.test.ts$/ {print $2}')
+          test -n "$goal_stop"
           node config/scripts/test-runtime/execution-policy/run-vitest.mjs run \
             --config config/vitest.config.ts \
             --reporter=default \
@@ -134,7 +105,7 @@ jobs:
             src/main/acp/acp-structured-bound-control.test.ts \
             src/main/native-chat/agent-session-wire/structured-agent-session-bound-control-races.test.ts \
             src/main/claude/structured/journal/claude-structured-journal-prompts.test.ts \
-            src/main/codex/structured/turns/codex-structured-goal-stop.test.ts \
+            "$goal_stop" \
             --maxWorkers=4 \
             > >(tee "${{ runner.temp }}/cancel-vitest.stdout.log") \
             2> >(tee "${{ runner.temp }}/cancel-vitest.stderr.log" >&2)
