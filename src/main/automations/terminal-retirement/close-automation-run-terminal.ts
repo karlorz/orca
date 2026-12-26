@@ -14,6 +14,7 @@ import {
   releaseAutomationRunTerminalClosing,
   type AutomationRunTerminalClosingClaim
 } from './automation-run-terminal-closing'
+import { persistableAutomationRunLaunchEnv } from './persistable-automation-run-launch-env'
 
 export type CloseAutomationRunTerminalInput = {
   expected: AutomationRunTerminalIdentity
@@ -134,7 +135,10 @@ export async function closeAutomationRunTerminal(
         ? { permissionMode: observed.providerSession.permissionMode }
         : {})
     },
-    launchConfig: observed.launchConfig,
+    launchConfig: {
+      ...observed.launchConfig,
+      agentEnv: persistableAutomationRunLaunchEnv(observed.launchConfig.agentEnv)
+    },
     executionHostId,
     ...(observed.connectionId !== undefined ? { connectionId: observed.connectionId } : {}),
     ...(current.outputSnapshot?.capturedAt !== undefined

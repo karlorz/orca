@@ -43,6 +43,8 @@ export async function closeEarlierHookReviewRunTerminals(
     .filter(
       (run) =>
         run.error === AGENT_HOOKS_REVIEW_BLOCKED_ERROR &&
+        !run.chatAutoClose &&
+        !run.terminalAutoClose &&
         automationRunRecency(run) < automationRunRecency(latest)
     )
   for (const run of stale) {

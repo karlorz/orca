@@ -21,6 +21,8 @@ import {
   type CloseAutomationRunTerminalInput
 } from '../../../automations/terminal-retirement/close-automation-run-terminal'
 import { persistAutomationRunTerminalHistoryDurably } from '../../../automations/terminal-retirement/persist-automation-run-terminal-history-flush'
+import { acceptedRetireExitedSurface } from '../../../automations/terminal-retirement/retire-exited-surface-receipt'
+import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session/workspace-session-pane-ownership'
 
 
 export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRuntimeWithOwnedTerminalClose {
@@ -314,7 +316,11 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
             }
           : null
       },
-      hasHeldInput: (ptyId) => Boolean(this.terminalRunFacts?.readHeldMailNoticeAt(ptyId)),
+      hasHeldInput: (ptyId) =>
+        Boolean(
+          this.terminalRunFacts?.readHeldMailNoticeAt(ptyId) ||
+            this.terminalRunFacts?.readUnattributedDraftSeenAt(ptyId)
+        ),
       readExecutionHostId: (worktreeId) =>
         this.store?.getWorktreeMeta?.(worktreeId)?.hostId ?? null,
       subprocessState: (ptyId) => {
@@ -329,7 +335,15 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
           (row.subagentObservation === 'live' || row.subagentObservation === 'unverifiable')
             ? row.subagentObservation
             : undefined
-        if (rows.some((row) => child(row) === 'live')) {
+        if (
+          rows.some(
+            (row) =>
+              child(row) === 'live' ||
+              ('backgroundCommands' in row &&
+                Array.isArray(row.backgroundCommands) &&
+                row.backgroundCommands.length > 0)
+          )
+        ) {
           return 'live'
         }
         if (rows.some((row) => child(row) === 'unverifiable')) {
@@ -385,12 +399,21 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
             expectedPtyId: expected.ptyId,
             expectedIncarnationId: expected.incarnationId
           },
-          holders
+          holders,
+          { stopBeforeWrite: () => true }
         )
-        if (!reply.ok) {
-          return false
-        }
-        return reply.result.alreadyClosed === true || reply.result.tabClosed === true || true
+        const sessions = holders
+          .map((hostId) => store.getWorkspaceSession?.(hostId))
+          .filter((session): session is NonNullable<typeof session> => session != null)
+        const originalLeafPresent =
+          sessions.length === 0 ||
+          sessions.some((session) =>
+            terminalLayoutContainsLeaf(
+              session.terminalLayoutsByTabId[parsed.tabId]?.root,
+              parsed.leafId
+            )
+          )
+        return acceptedRetireExitedSurface(reply, originalLeafPresent)
       }
     }
   }

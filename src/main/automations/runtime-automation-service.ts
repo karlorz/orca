@@ -5,13 +5,10 @@ import { automationRunFailure } from '../../shared/automations/history/automatio
 import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { AutomationService } from './automation-service'
+import { AutomationChatAutoClose } from './automation-chat-auto-close'
 import type { AutomationServiceOptions } from './automation-service-options'
 import { createRuntimeRunTerminalRetention } from './terminal-retention/runtime-run-terminal-retention'
-import {
-  getTuiAgentDetectCommands,
-  isTuiAgent,
-  TUI_AGENT_CONFIG
-} from '../../shared/agent-launch/catalog/tui-agent-config'
+import { automationAgentCommands } from './observation/automation-agent-commands'
 import {
   AGENT_HOOKS_REVIEW_BLOCKED_ERROR,
   createRuntimeAutomationRunTerminalObserver
@@ -147,6 +144,7 @@ export function createRuntimeAutomationService(input: {
     },
     createRuntimeTerminalBlockedNotifier(runtime, () => store.listAutomations())
   )
+  const chatAutoClose = new AutomationChatAutoClose(store, runtime)
   const service = new AutomationService(store, {
     claudeUsage,
     codexUsage,
@@ -270,7 +268,8 @@ export function createRuntimeAutomationService(input: {
     isHostQuitting: input.isHostQuitting,
     onAutomationsChanged: (payload) => runtime.notifyAutomationsChanged(payload),
     allowRemoteHostScheduling: input.allowRemoteHostScheduling,
-    ...botAutomationServiceOptions(runtime),
+    ...botAutomationServiceOptions(runtime, chatAutoClose),
+    chatAutoClose,
     chatDispatcher,
     terminalLauncher: {
       launch: launchTerminal,
@@ -282,12 +281,4 @@ export function createRuntimeAutomationService(input: {
   runtime.setAutomationService(service)
   bindBotAutomations(service, store, runtime)
   return service
-}
-
-function automationAgentCommands(agentId: string | undefined): string[] {
-  if (!isTuiAgent(agentId)) {
-    return []
-  }
-  const config = TUI_AGENT_CONFIG[agentId]
-  return [...getTuiAgentDetectCommands(config), config.launchCmd]
 }

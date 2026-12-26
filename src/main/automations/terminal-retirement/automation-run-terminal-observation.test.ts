@@ -152,6 +152,21 @@ it('reports busy for held input and live subprocess facts', () => {
   expect(
     observeAutomationRunTerminal(host({ subprocessState: () => 'unknown' }), expected)?.work.state
   ).toBe('unknown')
+  expect(
+    observeAutomationRunTerminal(
+      host({
+        getAgentStatusRowsForPane: () => [
+          statusRow({
+            state: 'done',
+            providerSessionOnly: false,
+            paneKey: 'tab:leaf',
+            backgroundCommands: ['pnpm test']
+          })
+        ]
+      }),
+      expected
+    )?.work.state
+  ).toBe('busy')
 })
 
 it('returns null when the live PTY is a split sibling or another workspace', () => {

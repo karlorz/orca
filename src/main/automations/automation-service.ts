@@ -32,6 +32,8 @@ import {
   recordRefusedAutomationRun
 } from './dispatch/dispatch-refusal'
 import type { RunTerminalRetention } from './terminal-retention/run-terminal-retention'
+import type { AutomationChatAutoClose } from './automation-chat-auto-close'
+import type { FreshSurfaceAutoClose } from './launch/fresh-surface-auto-close'
 import { AutomationWakeGate } from './dispatch/automation-wake-settle'
 import type { AutomationsChangedPayload } from '../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
@@ -61,6 +63,7 @@ export class AutomationService {
   private readonly automationLanes = new Map<string, Promise<void>>()
   /** Shares this service's lanes and tick; `drain` closes unused completed run terminals. */
   readonly runTerminalRetention: RunTerminalRetention | null
+  readonly chatAutoClose: AutomationChatAutoClose | null
   /** A bot's waits: their cards in its Chat, their expiry and removal. */
   once: AutomationOnceEffects | null = null
   /** Other schedules on this tick, such as bots' Look around; called while the scheduler runs. */
@@ -87,6 +90,7 @@ export class AutomationService {
         })
       : null
     this.runTerminalRetention = opts.runTerminalRetention?.(this) ?? null
+    this.chatAutoClose = opts.chatAutoClose ?? null
   }
 
   publishAutomationsChanged(payload: AutomationsChangedPayload = {}): void {
@@ -102,7 +106,9 @@ export class AutomationService {
       this.onTick?.()
       void this.evaluateDueRuns()
       void this.runTerminalRetention?.sweep()
+      void this.chatAutoClose?.sweep()
     }, this.tickMs)
+    this.chatAutoClose?.start()
     const { reconciled, catchUp } = holdRestartCatchUp(this.store, Boolean(this.completionWatcher))
     this.restartCatchUp = catchUp
     // Settles unclaimed pending rows before catch-up could claim one again.
@@ -117,6 +123,7 @@ export class AutomationService {
     this.stopped = true
     this.dispatchGeneration += 1
     this.completionWatcher?.dispose()
+    this.chatAutoClose?.stop()
     clearInterval(this.timer ?? undefined)
     this.timer = null
   }
@@ -220,6 +227,7 @@ export class AutomationService {
       }
       return run
     }
+    this.chatAutoClose?.finish(run.id)
     this.completionWatcher?.forget(run.id)
     // Duplicate completion effects must not recalculate usage with a later attribution window.
     if (run.usage) {
@@ -302,6 +310,14 @@ export class AutomationService {
     return runKeyedSerializedOperation(this.automationLanes, automationId, operation)
   }
 
+  private async armFreshAutoClose(receipt: FreshSurfaceAutoClose, runId: string): Promise<void> {
+    if (receipt.authority === 'workspace-fresh-launch' || receipt.authority === 'bot-new-conversation') {
+      await this.chatAutoClose?.track(receipt.sessionId, runId)
+      return
+    }
+    await this.chatAutoClose?.trackTerminal(runId, receipt)
+  }
+
   private requestDispatch(
     automation: Automation,
     run: AutomationRun,
@@ -326,7 +342,8 @@ export class AutomationService {
           onLaunchTimedOut: () => this.opts.onRunNotLaunched?.(automation),
           runPrecheck: (signal) => this.runPrecheck(automation.id, run.id, signal),
           markDispatchResult: (result) => this.markDispatchResult(result),
-          watchRun: (dispatched) => this.completionWatcher?.watch(dispatched)
+          watchRun: (dispatched) => this.completionWatcher?.watch(dispatched),
+          armFreshAutoClose: (receipt) => this.armFreshAutoClose(receipt, run.id)
         },
         automation,
         run,

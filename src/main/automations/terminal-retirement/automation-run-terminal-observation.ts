@@ -78,7 +78,16 @@ function ownedWork(
   const held = host.hasHeldInput(expected.ptyId)
   const childLive = live.some((row) => row.subagentObservation === 'live')
   const childUnknown = live.some((row) => row.subagentObservation === 'unverifiable')
-  if (busy || starting || actionablePrompt || held || subprocess === 'live' || childLive) {
+  const background = live.some((row) => (row.backgroundCommands?.length ?? 0) > 0)
+  if (
+    busy ||
+    starting ||
+    actionablePrompt ||
+    held ||
+    subprocess === 'live' ||
+    childLive ||
+    background
+  ) {
     return { state: 'busy', actionablePrompt, starting }
   }
   if (subprocess === 'unknown' || childUnknown) {

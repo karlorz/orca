@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import type { AutomationRun } from '../../../../shared/automations/history/automation-run'
 import { automationRunHistorySleepingRecord } from './runs/automation-run-resume-target'
 
-it('rebuilds the original provider resume recipe from serialized detached history', () => {
+it('maps a serialized detached-history recipe onto the sleeping resume record', () => {
   const run = JSON.parse(
     JSON.stringify({
       id: 'run-1',

@@ -5,6 +5,7 @@ import type { WorkerTerminalReleaseRuntime } from '../../../../orchestration/ter
 import type { FederatedDispatchRow } from '../../../../orchestration/db/orchestration-records'
 import { keptOpenStopRefusal } from '../../../../orchestration/db/worker-terminal/worker-terminal-user-keep'
 import {
+  findWorkerBoundTerminalByPane,
   keepPaneOpen,
   paneAutoCloseState
 } from '../../../../orchestration/db/worker-terminal/worker-bound-terminals'
@@ -26,12 +27,7 @@ export const ORCHESTRATION_WORKER_KEEP_OPEN_METHODS = [
     share: 'not-shared',
     params: OrchestrationWorkerSubjectParams,
     handler: (params, { runtime }) => {
-      const paneKey = resolveWorkerPaneKey(runtime, params)
-      return {
-        autoClose: paneKey
-          ? paneAutoCloseState(runtime.getOrchestrationDb(), runtime, paneKey)
-          : null
-      }
+      return { autoClose: readAutoClose(runtime, params) }
     }
   }),
   defineOrchestrationMethod({
@@ -43,20 +39,8 @@ export const ORCHESTRATION_WORKER_KEEP_OPEN_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: OrchestrationWorkerKeepOpenParams,
-    handler: (params, { runtime }) => {
-      const paneKey = resolveWorkerPaneKey(runtime, params)
-      if (!paneKey) {
-        return { autoClose: null }
-      }
-      const db = runtime.getOrchestrationDb()
-      if (params.keep) {
-        keepPaneOpen(db, paneKey)
-      } else {
-        db.allowWorkerTerminalAutoClose(paneKey, (resource) =>
-          runtime.isWorkerAgentInTurn(resource) ? null : Date.now()
-        )
-      }
-      return { autoClose: paneAutoCloseState(db, runtime, paneKey) }
+    handler: async (params, { runtime }) => {
+      return { autoClose: await keepAutoClose(runtime, params) }
     }
   }),
   defineOrchestrationMethod({
@@ -85,17 +69,58 @@ export const ORCHESTRATION_WORKER_KEEP_OPEN_METHODS = [
   })
 ]
 
-// Structured workers are named by session; their pane key is a credential the owning runtime resolves.
-function resolveWorkerPaneKey(
+function genuineWorkerPaneKey(
   runtime: OrcaRuntimeService,
   params: { paneKey?: string; sessionId?: string; terminal?: string }
-): string | null | undefined {
+): string | null {
+  const db = runtime.getOrchestrationDb()
   if (params.sessionId) {
-    // Durable identity, not live authority: a closing chat's tab must still be keepable.
-    return resolveStructuredWorkerIdentityForSession(params.sessionId, runtime.getOrchestrationDb())
-      ?.paneKey
+    return (
+      resolveStructuredWorkerIdentityForSession(params.sessionId, db)?.paneKey ?? null
+    )
   }
-  return params.paneKey ?? (params.terminal ? runtime.getTerminalPaneKey(params.terminal) : null)
+  const paneKey =
+    params.paneKey ?? (params.terminal ? runtime.getTerminalPaneKey(params.terminal) : null)
+  if (!paneKey) {
+    return null
+  }
+  if (paneAutoCloseState(db, runtime, paneKey) || findWorkerBoundTerminalByPane(db, paneKey)) {
+    return paneKey
+  }
+  return null
+}
+
+function readAutoClose(
+  runtime: OrcaRuntimeService,
+  params: { paneKey?: string; sessionId?: string; terminal?: string }
+) {
+  const workerPane = genuineWorkerPaneKey(runtime, params)
+  if (workerPane) {
+    return paneAutoCloseState(runtime.getOrchestrationDb(), runtime, workerPane)
+  }
+  return params.sessionId ? runtime.readAutomationChatAutoClose(params.sessionId) : null
+}
+
+async function keepAutoClose(
+  runtime: OrcaRuntimeService,
+  params: { paneKey?: string; sessionId?: string; terminal?: string; keep: boolean }
+) {
+  const workerPane = genuineWorkerPaneKey(runtime, params)
+  if (workerPane) {
+    const db = runtime.getOrchestrationDb()
+    if (params.keep) {
+      keepPaneOpen(db, workerPane)
+    } else {
+      db.allowWorkerTerminalAutoClose(workerPane, (resource) =>
+        runtime.isWorkerAgentInTurn(resource) ? null : Date.now()
+      )
+    }
+    return paneAutoCloseState(db, runtime, workerPane)
+  }
+  if (params.sessionId) {
+    return runtime.setAutomationChatKeptOpen(params.sessionId, params.keep)
+  }
+  return null
 }
 
 /** Stop changes this side before the worker's host can refuse a kept worker, so the host is asked first;

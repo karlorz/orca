@@ -6,50 +6,61 @@ export type AutomationRunTerminalClosingClaim = {
 
 const claims = new Map<string, AutomationRunTerminalClosingClaim>()
 
+function claimKey(ptyId: string, incarnationId: string): string {
+  return `${ptyId}\0${incarnationId}`
+}
+
 export function acquireAutomationRunTerminalClosing(
   claim: AutomationRunTerminalClosingClaim
 ): boolean {
-  const existing = claims.get(claim.ptyId)
+  const key = claimKey(claim.ptyId, claim.incarnationId)
+  const existing = claims.get(key)
   if (existing) {
-    return (
-      existing.ptyId === claim.ptyId &&
-      existing.incarnationId === claim.incarnationId &&
-      existing.operationId === claim.operationId
-    )
+    return existing.operationId === claim.operationId
   }
-  claims.set(claim.ptyId, claim)
+  claims.set(key, claim)
   return true
 }
 
 export function releaseAutomationRunTerminalClosing(
   claim: AutomationRunTerminalClosingClaim
 ): boolean {
-  const existing = claims.get(claim.ptyId)
-  if (
-    !existing ||
-    existing.incarnationId !== claim.incarnationId ||
-    existing.operationId !== claim.operationId
-  ) {
+  const key = claimKey(claim.ptyId, claim.incarnationId)
+  const existing = claims.get(key)
+  if (!existing || existing.operationId !== claim.operationId) {
     return false
   }
-  claims.delete(claim.ptyId)
+  claims.delete(key)
   return true
 }
 
 export function automationRunTerminalClosingClaim(
-  ptyId: string
+  ptyId: string,
+  incarnationId?: string
 ): AutomationRunTerminalClosingClaim | null {
-  return claims.get(ptyId) ?? null
+  if (incarnationId) {
+    return claims.get(claimKey(ptyId, incarnationId)) ?? null
+  }
+  for (const claim of claims.values()) {
+    if (claim.ptyId === ptyId) {
+      return claim
+    }
+  }
+  return null
 }
 
-export function isAutomationRunTerminalClosing(ptyId: string): boolean {
-  return claims.has(ptyId)
+export function isAutomationRunTerminalClosing(ptyId: string, incarnationId?: string): boolean {
+  return automationRunTerminalClosingClaim(ptyId, incarnationId) !== null
 }
 
 export function keepRefusedByAutomationRunTerminalClosing(
   ptyId: string,
-  incarnationId: string
+  incarnationId: string,
+  operationId?: string
 ): boolean {
-  const existing = claims.get(ptyId)
-  return Boolean(existing && existing.incarnationId === incarnationId)
+  const existing = claims.get(claimKey(ptyId, incarnationId))
+  if (!existing) {
+    return false
+  }
+  return operationId === undefined || existing.operationId === operationId
 }

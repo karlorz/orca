@@ -58,19 +58,52 @@ export function splitPane(
   return applied(next.model, { leafId, paneKey }, { startPaneKeys: [paneKey] })
 }
 
+function expectedIdentityMismatches(
+  expected: string | undefined,
+  live: string | undefined
+): boolean {
+  if (expected === undefined) {
+    return false
+  }
+  return (live ?? null) !== expected
+}
+
+function holdingTerminalTab(
+  workspace: WorkspaceLayout,
+  leafId: string
+): LayoutTerminalTab | undefined {
+  return workspace.tabs.find(
+    (entry): entry is LayoutTerminalTab =>
+      entry.kind === 'terminal' && layoutContainsLeafId(entry.panes.root, leafId)
+  )
+}
+
 /** Closing a pane that is already gone succeeds; the last pane closes its tab. */
 export function closePane(model: WorkspaceLayoutModel, command: CommandOf<'closePane'>): Applied {
-  const tab = findTerminal(model.workspaces[command.workspace]!, command.tabId)
-  if (!tab || !layoutContainsLeafId(tab.panes.root, command.leafId)) {
+  const workspace = model.workspaces[command.workspace]
+  const tab = workspace ? findTerminal(workspace, command.tabId) : undefined
+  const fenced =
+    command.expectedPtyId !== undefined || command.expectedIncarnationId !== undefined
+  const holding = workspace ? holdingTerminalTab(workspace, command.leafId) : undefined
+  if (fenced && holding && holding.id !== command.tabId) {
+    return refuse('pane_in_other_tab')
+  }
+  if (!workspace || !tab || !layoutContainsLeafId(tab.panes.root, command.leafId)) {
+    const leftover = workspace?.leaves?.[command.leafId]
+    if (
+      fenced &&
+      leftover &&
+      (expectedIdentityMismatches(command.expectedPtyId, leftover.ptyId) ||
+        expectedIdentityMismatches(command.expectedIncarnationId, leftover.incarnationId))
+    ) {
+      return refuse('pane_structure_changed')
+    }
     return applied(model, { alreadyClosed: true })
   }
-  const workspace = model.workspaces[command.workspace]!
   const leaf = workspace.leaves?.[command.leafId]
   if (
-    (command.expectedPtyId && leaf?.ptyId && leaf.ptyId !== command.expectedPtyId) ||
-    (command.expectedIncarnationId &&
-      leaf?.incarnationId &&
-      leaf.incarnationId !== command.expectedIncarnationId)
+    expectedIdentityMismatches(command.expectedPtyId, leaf?.ptyId) ||
+    expectedIdentityMismatches(command.expectedIncarnationId, leaf?.incarnationId)
   ) {
     return refuse('pane_structure_changed')
   }
@@ -83,7 +116,8 @@ export function closePane(model: WorkspaceLayoutModel, command: CommandOf<'close
         {
           ptyId,
           worktreeId: workspace.worktreeId,
-          ...(leaf.incarnationId ? { incarnationId: leaf.incarnationId } : {})
+          ...(leaf.incarnationId ? { incarnationId: leaf.incarnationId } : {}),
+          ...(fenced ? { requireExactIncarnation: true } : {})
         }
       ]
     : undefined
@@ -97,8 +131,11 @@ export function closePane(model: WorkspaceLayoutModel, command: CommandOf<'close
   )
   return applied(
     retired,
-    { tabClosed },
-    { stopPtyIds: ptyId ? [ptyId] : [], ...(stoppedPtys ? { stoppedPtys } : {}) }
+    { tabClosed, leafRetired: true },
+    {
+      stopPtyIds: fenced ? [] : ptyId ? [ptyId] : [],
+      ...(stoppedPtys ? { stoppedPtys } : {})
+    }
   )
 }
 

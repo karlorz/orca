@@ -56,21 +56,25 @@ function refusal(model: WorkspaceLayoutModel, command: LayoutCommand) {
 const groupOrder = (model: WorkspaceLayoutModel) =>
   model.workspaces[WS]!.groups.map((group) => group.tabOrder)
 
-it('closePane refuses a leaf whose incarnation was replaced', () => {
-  const { model, tabA, leafA } = setup()
+function withLeaf(
+  model: WorkspaceLayoutModel,
+  leafId: string,
+  leaf: { ptyId?: string; incarnationId?: string }
+): WorkspaceLayoutModel {
   const workspace = model.workspaces[WS]!
-  const withIncarnation: WorkspaceLayoutModel = {
+  return {
     ...model,
     workspaces: {
       ...model.workspaces,
-      [WS]: {
-        ...workspace,
-        leaves: { ...workspace.leaves, [leafA]: { ptyId: 'pty-1', incarnationId: 'inc-2' } }
-      }
+      [WS]: { ...workspace, leaves: { ...workspace.leaves, [leafId]: leaf } }
     }
   }
+}
+
+it('closePane refuses a leaf whose incarnation was replaced', () => {
+  const { model, tabA, leafA } = setup()
   expect(
-    refusal(withIncarnation, {
+    refusal(withLeaf(model, leafA, { ptyId: 'pty-1', incarnationId: 'inc-2' }), {
       type: 'closePane',
       workspace: WS,
       tabId: tabA,
@@ -79,6 +83,103 @@ it('closePane refuses a leaf whose incarnation was replaced', () => {
       expectedIncarnationId: 'inc-1'
     })
   ).toBe('pane_structure_changed')
+})
+
+it('closePane refuses a fenced close when live identity is missing', () => {
+  const { model, tabA, leafA } = setup()
+  expect(
+    refusal(withLeaf(model, leafA, {}), {
+      type: 'closePane',
+      workspace: WS,
+      tabId: tabA,
+      leafId: leafA,
+      expectedPtyId: 'pty-1',
+      expectedIncarnationId: 'inc-1'
+    })
+  ).toBe('pane_structure_changed')
+  expect(
+    refusal(withLeaf(model, leafA, { ptyId: 'pty-1' }), {
+      type: 'closePane',
+      workspace: WS,
+      tabId: tabA,
+      leafId: leafA,
+      expectedPtyId: 'pty-1',
+      expectedIncarnationId: 'inc-1'
+    })
+  ).toBe('pane_structure_changed')
+})
+
+it('closePane refuses a fenced close after the pane moves to another tab', () => {
+  const { ctx, model, tabA, leafA2 } = setup()
+  const bound = withLeaf(model, leafA2, { ptyId: 'pty-1', incarnationId: 'inc-1' })
+  const moved = build(
+    ctx,
+    [{ type: 'movePaneToNewTab', workspace: WS, tabId: tabA, leafId: leafA2 }],
+    bound
+  ).model
+  expect(
+    refusal(moved, {
+      type: 'closePane',
+      workspace: WS,
+      tabId: tabA,
+      leafId: leafA2,
+      expectedPtyId: 'pty-1',
+      expectedIncarnationId: 'inc-1'
+    })
+  ).toBe('pane_in_other_tab')
+})
+
+it('closePane treats a missing leaf as already closed and fences stop effects by incarnation', () => {
+  const { model, tabA, leafA2 } = setup()
+  const bound = withLeaf(model, leafA2, { ptyId: 'pty-1', incarnationId: 'inc-1' })
+  const gone = applyLayoutCommand(
+    bound,
+    { type: 'closePane', workspace: WS, tabId: tabA, leafId: 'missing-leaf' },
+    context
+  )
+  expect(gone).toMatchObject({ ok: true, result: { alreadyClosed: true } })
+  const fenced = applyLayoutCommand(
+    bound,
+    {
+      type: 'closePane',
+      workspace: WS,
+      tabId: tabA,
+      leafId: leafA2,
+      expectedPtyId: 'pty-1',
+      expectedIncarnationId: 'inc-1'
+    },
+    context
+  )
+  expect(fenced).toMatchObject({
+    ok: true,
+    result: { leafRetired: true },
+    effects: {
+      stopPtyIds: [],
+      stoppedPtys: [
+        {
+          ptyId: 'pty-1',
+          worktreeId: WS,
+          incarnationId: 'inc-1',
+          requireExactIncarnation: true
+        }
+      ]
+    }
+  })
+  expect(fenced.ok && fenced.model.workspaces[WS]!.leaves?.[leafA2]).toBeUndefined()
+  expect(
+    applyLayoutCommand(
+      fenced.ok ? fenced.model : bound,
+      {
+        type: 'closePane',
+        workspace: WS,
+        tabId: tabA,
+        leafId: leafA2,
+        expectedPtyId: 'pty-1',
+        expectedIncarnationId: 'inc-1'
+      },
+      context
+    )
+  ).toMatchObject({ ok: true, result: { alreadyClosed: true } })
 })
 
 describe('layout command refusals', () => {

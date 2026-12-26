@@ -17,6 +17,7 @@ import {
 import { automationRunOperationId, AUTOMATION_AGENT_CALLER } from './automation-run-operation'
 import { createAutomationDispatchToken } from '../ownership/dispatch-tokens'
 import { tuiAgentDisplayName } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
+import { workspaceChatFreshAutoClose } from './fresh-surface-auto-close'
 
 export type AutomationChatAgentLaunch = AutomationLaunch & {
   terminalHandle: string | null
@@ -64,7 +65,7 @@ async function launchChat(
   if (automation.reuseSession && automation.workspaceId) {
     const reused = await reuseAutomationChat(runtime, request)
     if (reused) {
-      return reused
+      return { ...reused, freshAutoClose: undefined }
     }
   }
   const views = automationLaunchInputs(
@@ -121,7 +122,15 @@ async function launchChat(
         published ?? publishedLaunchTarget(runtime, result)
       )
     }
-    return publishedLaunchTarget(runtime, result)
+    const launched = publishedLaunchTarget(runtime, result)
+    return {
+      ...launched,
+      freshAutoClose: workspaceChatFreshAutoClose({
+        reused: false,
+        recovered: false,
+        sessionId: launched.chatSessionId ?? null
+      })
+    }
   } catch (error) {
     gate.check()
     if (
@@ -134,6 +143,13 @@ async function launchChat(
         `${tuiAgentDisplayName(automation.agentId)} could not start because this run waited too long. Run the automation again.`
       )
     }
-    return automationRunAcceptedTarget(runtime, run, published, error, automation.agentId)
+    const recovered = await automationRunAcceptedTarget(
+      runtime,
+      run,
+      published,
+      error,
+      automation.agentId
+    )
+    return { ...recovered, freshAutoClose: undefined }
   }
 }

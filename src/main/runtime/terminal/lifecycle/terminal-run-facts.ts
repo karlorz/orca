@@ -213,6 +213,11 @@ export class TerminalRunFactsRegister {
     return this.heldMailNoticeAtByPtyId.get(ptyId) ?? null
   }
 
+  /** When an unexplained composer draft was first seen on this PTY; null while there is none. */
+  readUnattributedDraftSeenAt(ptyId: string): number | null {
+    return this.unattributedDraftSeenAtByPtyId.get(ptyId) ?? null
+  }
+
   /** Like readLastDrivingInputAt, but only input that can change what the program reads as text:
    *  pointer reports (hover, clicks, wheel) don't count. */
   readLastTypedInputAt(ptyId: string): number | null {

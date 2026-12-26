@@ -26,6 +26,7 @@ import { AwakeDeadlineError, withinAwakeDeadline } from '../../power/awake-deadl
 import { dispatchStep, precheckStep, type AutomationLaunchStep } from './automation-launch-steps'
 import { createAutomationLaunchGate } from '../launch/automation-launch-gate'
 import type { TrackRunCompletion } from '../run-history/run-writer'
+import type { FreshSurfaceAutoClose } from '../launch/fresh-surface-auto-close'
 
 type RunTarget = Extract<AutomationRunTargetResult, { ok: true }>
 
@@ -42,6 +43,7 @@ export type AutomationLaunchContext<Target extends RunTarget = RunTarget> = {
   runPrecheck: (signal: AbortSignal) => Promise<AutomationPrecheckResult | null>
   markDispatchResult: (result: AutomationDispatchResult) => Promise<AutomationRun>
   watchRun: (run: AutomationRun) => void
+  armFreshAutoClose?: (receipt: FreshSurfaceAutoClose) => Promise<void>
   /** The run still waits on this launch; read synchronously. */
   isDispatching: () => boolean
   /** A launch step outlived its limit and the run failed, so its owner hears of it. */
@@ -191,6 +193,11 @@ export async function runAutomationLaunch<Target extends RunTarget>(
     return updated.run
   }
   dispatched = true
+  if (launch.freshAutoClose) {
+    await ctx.armFreshAutoClose?.(launch.freshAutoClose).catch((error: unknown) => {
+      console.warn('[automations] could not arm fresh auto-close:', error)
+    })
+  }
   // Start observation without waiting for persistence acknowledgement.
   if (!launch.completion) {
     ctx.watchRun({

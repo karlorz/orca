@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { closeAutomationRunTerminal } from './close-automation-run-terminal'
 import type {
   CloseAutomationRunTerminalHost,
+  CloseAutomationRunTerminalInput,
   CloseAutomationRunTerminalResult
 } from './close-automation-run-terminal'
 import type { AutomationRunTerminalObservationHost } from './automation-run-terminal-observation'
@@ -9,6 +10,7 @@ import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contrac
 import {
   acquireAutomationRunTerminalClosing,
   isAutomationRunTerminalClosing,
+  keepRefusedByAutomationRunTerminalClosing,
   releaseAutomationRunTerminalClosing
 } from './automation-run-terminal-closing'
 
@@ -36,7 +38,7 @@ const expected = {
   incarnationId: 'inc-1'
 }
 
-const run = {
+const run: CloseAutomationRunTerminalInput['run'] = {
   id: 'run-1',
   automationId: 'auto-1',
   status: 'completed' as const,
@@ -72,7 +74,10 @@ function host(
         runId: 'run-1',
         agentType: 'claude',
         providerSession: { key: 'session_id', id: 'sess-1' },
-        launchConfig: { agentArgs: '--resume sess-1', agentEnv: {} }
+        launchConfig: {
+          agentArgs: '--resume sess-1',
+          agentEnv: { TERM: 'xterm', ANTHROPIC_API_KEY: 'sk-secret' }
+        }
       })
     ],
     getLivePtyForHandle: () => ({
@@ -99,7 +104,7 @@ function host(
   }
 }
 
-it('archives history before admitted stop and retires after', async () => {
+it('archives history without plaintext credential env before admitted stop and retires after', async () => {
   const order: string[] = []
   const result = await closeAutomationRunTerminal(host({
     stopAndWait: async (_ptyId, opts) => {
@@ -120,7 +125,10 @@ it('archives history before admitted stop and retires after', async () => {
     persistHistory: async (history) => {
       order.push(`persist:${history.state}`)
       expect(history.providerSession.id).toBe('sess-1')
-      expect(history.launchConfig).toEqual({ agentArgs: '--resume sess-1', agentEnv: {} })
+      expect(history.launchConfig).toEqual({
+        agentArgs: '--resume sess-1',
+        agentEnv: { TERM: 'xterm' }
+      })
       expect(history.executionHostId).toBe('local')
       return true
     }
@@ -219,7 +227,7 @@ it('vetoes stop when Keep is set during persist', async () => {
     persistHistory: async () => {
       rows.set(run.id, {
         ...run,
-        terminalAutoClose: { ...run.terminalAutoClose, kept: true, closesAt: null as number | null }
+        terminalAutoClose: { ...run.terminalAutoClose!, kept: true, closesAt: null }
       })
       return true
     }
@@ -331,4 +339,17 @@ it('acquires an exclusive incarnation-scoped closing claim and compare-releases 
   expect(isAutomationRunTerminalClosing('pty-x')).toBe(true)
   expect(releaseAutomationRunTerminalClosing(claim)).toBe(true)
   expect(isAutomationRunTerminalClosing('pty-x')).toBe(false)
+})
+
+it('scopes exclusive claims and Keep refusal by incarnation so a successor is independent', () => {
+  const first = { ptyId: 'pty-x', incarnationId: 'inc-1', operationId: 'op-1' }
+  const successor = { ptyId: 'pty-x', incarnationId: 'inc-2', operationId: 'op-2' }
+  expect(acquireAutomationRunTerminalClosing(first)).toBe(true)
+  expect(acquireAutomationRunTerminalClosing(successor)).toBe(true)
+  expect(keepRefusedByAutomationRunTerminalClosing('pty-x', 'inc-1')).toBe(true)
+  expect(keepRefusedByAutomationRunTerminalClosing('pty-x', 'inc-2')).toBe(true)
+  expect(keepRefusedByAutomationRunTerminalClosing('pty-x', 'inc-3')).toBe(false)
+  expect(releaseAutomationRunTerminalClosing(first)).toBe(true)
+  expect(keepRefusedByAutomationRunTerminalClosing('pty-x', 'inc-1')).toBe(false)
+  expect(releaseAutomationRunTerminalClosing(successor)).toBe(true)
 })
