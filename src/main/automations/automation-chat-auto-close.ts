@@ -1,8 +1,8 @@
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import {
-  type AutomationRunChatAutoClose,
-  type AutomationRunTerminalAutoClose,
-  type ReadonlyAutomationRun
+import type {
+  AutomationRunChatAutoClose,
+  AutomationRunTerminalAutoClose,
+  ReadonlyAutomationRun
 } from '../../shared/automations/history/automation-run'
 import type { WorkerAutoCloseState } from '../../shared/orchestration/workers/worker-auto-close'
 import { automationChatAutoCloseState } from './automation-chat-auto-close-state'
@@ -120,6 +120,10 @@ export class AutomationChatAutoClose {
       }
       this.finish(runId)
     }
+  }
+
+  observeWork(sessionId: string): void {
+    this.chat.observeWork(sessionId)
   }
 
   read(sessionId: string): WorkerAutoCloseState | null {

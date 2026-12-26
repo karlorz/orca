@@ -60,6 +60,7 @@ jobs:
             src/main/ipc/pty/runtime/kill-automatic-admit.test.ts \
             src/main/persistence/scheduling-automations/automation-run-chat-auto-close.test.ts \
             src/main/automations/automation-chat-auto-close.test.ts \
+            src/main/automations/automation-launch-withdrawal.test.ts \
             src/main/automations/launch/fresh-surface-auto-close.test.ts \
             src/shared/orchestration/workers/worker-auto-close.test.ts \
             src/main/runtime/session-tabs/layout/closed-pane-resume.test.ts \

@@ -38,7 +38,7 @@ function deps(recordInput = vi.fn()) {
       terminalRunFacts: { recordInput }
     },
     pendingHeldInputWriteByPty: new Map<string, Promise<void>>()
-  }
+  } as unknown as Parameters<typeof writePtyFromRuntimeController>[0]
 }
 
 it('holds a reservation across a deferred provider settlement until it resolves', async () => {

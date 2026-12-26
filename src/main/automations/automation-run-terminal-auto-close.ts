@@ -152,7 +152,22 @@ export async function sweepTerminalAutoClose(
       incarnationId: lifecycle.incarnationId,
       runId: run.id
     })
-    if (observed?.work.state === 'busy') {
+    if (observed == null) {
+      const historyState = run.terminalHistory?.state
+      const replayable = historyState === 'archived' || historyState === 'stopped'
+      if (!replayable || lifecycle.closesAt === null) {
+        continue
+      }
+      if (lifecycle.closesAt <= ctx.host.now()) {
+        if (!ctx.closing.has(key)) {
+          await closeTerminalAutoClose(ctx, run.id, lifecycle)
+        }
+      } else {
+        scheduleTerminalAutoClose(ctx, run)
+      }
+      continue
+    }
+    if (observed.work.state === 'busy') {
       ctx.clearTimer(key)
       if (lifecycle.closesAt !== null) {
         ctx.writeTerminal(run.id, {
@@ -163,7 +178,7 @@ export async function sweepTerminalAutoClose(
       }
       continue
     }
-    if (observed?.work.state !== 'idle') {
+    if (observed.work.state !== 'idle') {
       continue
     }
     if (lifecycle.closesAt === null) {

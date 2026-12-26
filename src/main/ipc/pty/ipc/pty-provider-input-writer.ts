@@ -82,7 +82,7 @@ export function createPtyProviderInputWriter(deps: {
         ? finish(accepted)
         : accepted.then(finish, (error: unknown) => {
             releaseOnce()
-            return Promise.reject(error)
+            throw error
           })
     }
     try {

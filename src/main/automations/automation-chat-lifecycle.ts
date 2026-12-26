@@ -53,7 +53,7 @@ export class AutomationChatLifecycle {
   }
 
   clearChatTimers(): void {
-    for (const key of [...this.deps.timers.keys()]) {
+    for (const key of this.deps.timers.keys()) {
       if (!key.startsWith('terminal:')) {
         this.clearTimer(key)
       }

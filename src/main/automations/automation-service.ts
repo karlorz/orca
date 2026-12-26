@@ -312,9 +312,7 @@ export class AutomationService {
       requestAutomationServiceDispatch({
         store: this.store,
         runs: this.runs,
-        stopped: this.stopped,
-        dispatchGeneration: this.dispatchGeneration,
-        generation,
+        isActive: () => !this.stopped && generation === this.dispatchGeneration,
         automation,
         run,
         target,

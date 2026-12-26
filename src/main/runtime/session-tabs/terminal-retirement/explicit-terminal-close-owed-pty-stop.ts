@@ -17,7 +17,7 @@ import {
 const EXPLICIT_TERMINAL_CLOSE_STOP_TIMEOUT_MS = IMMEDIATE_KILL_REPLY_BUDGET_MS + 2_000
 
 export type WorktreeTabsOwingPtyStopsContext = {
-  getPtyIdsByTabForExplicitClose(worktreeId: string): Map<string, string[]>
+  getPtyIdsByTabForExplicitClose(worktreeId: string): Map<string, Iterable<string>>
   captureOwedPtyStops(ptyIds: Iterable<string>): OwedPtyIncarnations
   closeHostTerminalTab(
     worktreeSelector: string,

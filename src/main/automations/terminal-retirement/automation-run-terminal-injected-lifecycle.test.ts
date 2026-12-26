@@ -40,7 +40,13 @@ function doneRow(): AgentStatusIpcPayload {
   }
 }
 
-function fixture(stopProof: 'exited' | 'live' | 'unverifiable' = 'exited') {
+function fixture(stopProof: 'exited' | 'live' | 'unverifiable' | 'missing' = 'exited') {
+  const plan: {
+    stopProof: 'exited' | 'live' | 'unverifiable' | 'missing'
+    failNextPersistState: AutomationRunTerminalHistory['state'] | null
+    failNextRetire: boolean
+  } = { stopProof, failNextPersistState: null, failNextRetire: false }
+  const proofReads: string[] = []
   const store = {
     run: {
       id: 'run-1',
@@ -99,14 +105,24 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' = 'exited') {
       }
       return true
     },
-    retireExitedSurface: async () => {
+    retireExitedSurface: async (_expected, admit) => {
       retireCalls += 1
+      if (admit && !admit()) {
+        return false
+      }
+      if (plan.failNextRetire) {
+        plan.failNextRetire = false
+        return false
+      }
       live.alive = false
       return true
     },
     readTypedInputRevision: () => 0,
     readCurrentRun: (runId) => (runId === store.run.id ? store.run : null),
-    readStopProof: () => stopProof
+    readStopProof: () => {
+      proofReads.push(plan.stopProof)
+      return plan.stopProof
+    }
   }
   let clock = 10_000
   const closer = new AutomationChatAutoClose(
@@ -126,6 +142,10 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' = 'exited') {
           ...input,
           persistHistory: async (h: AutomationRunTerminalHistory) => {
             persistStates.push(h.state)
+            if (plan.failNextPersistState === h.state) {
+              plan.failNextPersistState = null
+              return false
+            }
             store.run = { ...store.run, terminalHistory: h }
             return true
           }
@@ -137,6 +157,9 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' = 'exited') {
     closer,
     persistStates,
     stops,
+    plan,
+    live,
+    proofReads,
     get retireCalls() {
       return retireCalls
     },
@@ -144,6 +167,44 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' = 'exited') {
       clock += ms
     }
   }
+}
+
+function historySeed(state: 'archived' | 'stopped'): AutomationRunTerminalHistory {
+  return {
+    worktreeId: 'ws-1',
+    paneKey: 'tab:pane',
+    agent: 'claude',
+    providerSession: { key: 'session_id', id: 'sess-1' },
+    launchConfig: { agentArgs: '--model claude-sonnet-4', agentEnv: { TERM: 'xterm' } },
+    ptyId: 'pty-1',
+    incarnationId: 'inc-1',
+    executionHostId: 'local',
+    accountId: 'acct-1',
+    operationId: 'op-stopped-1',
+    state
+  }
+}
+
+function seedUnobservedRun(f: ReturnType<typeof fixture>, state: 'archived' | 'stopped'): void {
+  f.store.run = { ...f.store.run, terminalHistory: historySeed(state) }
+  f.store.updateAutomationRunTerminalAutoClose(f.store.run, {
+    paneKey: 'tab:pane',
+    ptyId: 'pty-1',
+    incarnationId: 'inc-1',
+    workspaceId: 'ws-1',
+    closesAt: 10_000,
+    kept: false,
+    activityGeneration: 0
+  })
+  f.live.alive = false
+}
+
+function trackRunTerminal(f: ReturnType<typeof fixture>): Promise<void> {
+  return f.closer.trackTerminal('run-1', {
+    paneKey: 'tab:pane',
+    ptyId: 'pty-1',
+    incarnationId: 'inc-1'
+  })
 }
 
 async function drain(): Promise<void> {
@@ -227,5 +288,160 @@ it('refuses real stop retirement when stopAndWait proves not exited', async () =
   expect(f.retireCalls).toBe(0)
   expect(f.store.run.terminalHistory?.state).toBe('archived')
   expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+  f.closer.stop()
+})
+
+it('retains terminal lifecycle and retries after false layout retirement until retired', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const f = fixture('exited')
+  f.plan.failNextRetire = true
+  f.closer.start()
+  await trackRunTerminal(f)
+  f.advanceClock(WORKER_AUTO_CLOSE_GRACE_MS)
+  await vi.advanceTimersByTimeAsync(WORKER_AUTO_CLOSE_GRACE_MS)
+  await drain()
+
+  expect(f.retireCalls).toBe(1)
+  expect(f.live.alive).toBe(true)
+  expect(f.store.run.terminalHistory?.state).toBe('stopped')
+  expect(f.store.run.terminalAutoClose?.paneKey).toBe('tab:pane')
+  expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+
+  f.advanceClock(15_000)
+  await vi.advanceTimersByTimeAsync(15_000)
+  await drain()
+
+  expect(f.retireCalls).toBe(2)
+  expect(f.live.alive).toBe(false)
+  expect(f.store.run.terminalHistory?.state).toBe('retired')
+  expect(f.store.run.terminalAutoClose).toBeUndefined()
+  expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+  f.closer.stop()
+})
+
+it('retains terminal lifecycle and retries after stopped history persist fails', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const f = fixture('exited')
+  f.plan.failNextPersistState = 'stopped'
+  f.closer.start()
+  await trackRunTerminal(f)
+  f.advanceClock(WORKER_AUTO_CLOSE_GRACE_MS)
+  await vi.advanceTimersByTimeAsync(WORKER_AUTO_CLOSE_GRACE_MS)
+  await drain()
+
+  expect(f.persistStates).toEqual(['archived', 'stopped'])
+  expect(f.stops).toHaveLength(1)
+  expect(f.retireCalls).toBe(0)
+  expect(f.store.run.terminalHistory?.state).toBe('archived')
+  expect(f.store.run.terminalAutoClose?.paneKey).toBe('tab:pane')
+  expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+
+  f.advanceClock(15_000)
+  await vi.advanceTimersByTimeAsync(15_000)
+  await drain()
+
+  expect(f.retireCalls).toBe(1)
+  expect(f.store.run.terminalHistory?.state).toBe('retired')
+  expect(f.store.run.terminalAutoClose).toBeUndefined()
+  expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+  f.closer.stop()
+})
+
+it('retains lifecycle after normal retired-persist failure and clears it on replay retry', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const f = fixture('exited')
+  f.plan.failNextPersistState = 'retired'
+  f.closer.start()
+  await trackRunTerminal(f)
+  f.advanceClock(WORKER_AUTO_CLOSE_GRACE_MS)
+  await vi.advanceTimersByTimeAsync(WORKER_AUTO_CLOSE_GRACE_MS)
+  await drain()
+
+  expect(f.persistStates).toEqual(['archived', 'stopped', 'retired'])
+  expect(f.retireCalls).toBe(1)
+  expect(f.live.alive).toBe(false)
+  expect(f.store.run.terminalHistory?.state).toBe('stopped')
+  expect(f.store.run.terminalAutoClose?.paneKey).toBe('tab:pane')
+  expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+
+  f.advanceClock(15_000)
+  await vi.advanceTimersByTimeAsync(15_000)
+  await drain()
+
+  expect(f.store.run.terminalHistory?.state).toBe('retired')
+  expect(f.persistStates.at(-1)).toBe('retired')
+  expect(f.store.run.terminalAutoClose).toBeUndefined()
+  expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+  f.closer.stop()
+})
+
+it('retains lifecycle after replay retired-persist failure and clears it on later retry', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const f = fixture('exited')
+  seedUnobservedRun(f, 'stopped')
+  f.plan.failNextPersistState = 'retired'
+  await f.closer.sweep()
+  await drain()
+
+  expect(f.persistStates).toEqual(['retired'])
+  expect(f.retireCalls).toBe(1)
+  expect(f.store.run.terminalHistory?.state).toBe('stopped')
+  expect(f.store.run.terminalAutoClose?.closesAt).toBe(10_000)
+  expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+
+  f.advanceClock(15_000)
+  await vi.advanceTimersByTimeAsync(15_000)
+  await drain()
+
+  expect(f.retireCalls).toBe(2)
+  expect(f.persistStates).toEqual(['retired', 'retired'])
+  expect(f.store.run.terminalHistory?.state).toBe('retired')
+  expect(f.store.run.terminalAutoClose).toBeUndefined()
+  expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+  f.closer.stop()
+})
+
+it('routes unobserved due stopped history on sweep through guarded replay and retains lifecycle until retired', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const f = fixture('exited')
+  seedUnobservedRun(f, 'stopped')
+  f.plan.stopProof = 'unverifiable'
+
+  await f.closer.sweep()
+  await drain()
+
+  expect(f.proofReads).toEqual(['unverifiable'])
+  expect(f.retireCalls).toBe(0)
+  expect(f.persistStates).toEqual([])
+  expect(f.store.run.terminalHistory?.state).toBe('stopped')
+  expect(f.store.run.terminalAutoClose?.closesAt).toBe(10_000)
+
+  f.plan.stopProof = 'exited'
+  f.advanceClock(15_000)
+  await vi.advanceTimersByTimeAsync(15_000)
+  await drain()
+
+  expect(f.retireCalls).toBe(1)
+  expect(f.persistStates).toEqual(['retired'])
+  expect(f.store.run.terminalHistory?.state).toBe('retired')
+  expect(f.store.run.terminalAutoClose).toBeUndefined()
+  expect(isAutomationRunTerminalClosing('pty-1', 'inc-1')).toBe(false)
+  f.closer.stop()
+})
+
+it('routes unobserved due archived history on sweep through guarded replay to retirement', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const f = fixture('exited')
+  seedUnobservedRun(f, 'archived')
+
+  await f.closer.sweep()
+  await drain()
+
+  expect(f.proofReads.length).toBeGreaterThan(0)
+  expect(f.proofReads.every((proof) => proof === 'exited')).toBe(true)
+  expect(f.retireCalls).toBe(1)
+  expect(f.persistStates).toEqual(['stopped', 'retired'])
+  expect(f.store.run.terminalHistory?.state).toBe('retired')
+  expect(f.store.run.terminalAutoClose).toBeUndefined()
   f.closer.stop()
 })

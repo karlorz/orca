@@ -155,7 +155,7 @@ it('zero stop when original host changes during deferred provider-startup admit 
 })
 
 it('zero stop when recovery account changes or becomes unproven during provider-startup await', async () => {
-  const nextAccounts: Array<{ accountId: string | null } | null> = [{ accountId: 'acct-2' }, null]
+  const nextAccounts: ({ accountId: string | null } | null)[] = [{ accountId: 'acct-2' }, null]
   for (const nextAccount of nextAccounts) {
     const rows = new Map([[baseRun().id, baseRun()]])
     const gate = Promise.withResolvers<void>()
@@ -194,7 +194,7 @@ it('zero stop when recovery account changes or becomes unproven during provider-
 
 it('zero retirement when deferred-save replay Store row is replaced (Keep, operation, identity, lifecycle)', async () => {
   type CloseRow = CloseAutomationRunTerminalInput['run']
-  const mutations: Array<(row: CloseRow) => CloseRow> = [
+  const mutations: ((row: CloseRow) => CloseRow)[] = [
     (row) => ({ ...row, terminalAutoClose: lifecycle({ kept: true, closesAt: null }) }),
     (row) => ({
       ...row,
@@ -475,7 +475,7 @@ it('normal close binds readStopProof to expected incarnation (wrong incarnation 
     const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([
       [baseRun().id, baseRun()]
     ])
-    const seen: Array<string | undefined> = []
+    const seen: (string | undefined)[] = []
     const persisted: string[] = []
     const result = await closeAutomationRunTerminal(
       unitHost(rows, {

@@ -26,9 +26,7 @@ export function resolveAutomationServiceTarget(
 export async function requestAutomationServiceDispatch(args: {
   store: Store
   runs: CancellableRunWriter
-  stopped: boolean
-  dispatchGeneration: number
-  generation: number
+  isActive: () => boolean
   automation: Automation
   run: AutomationRun
   target: AutomationRunTargetResult
@@ -45,7 +43,7 @@ export async function requestAutomationServiceDispatch(args: {
     {
       store: args.store,
       runs: args.runs,
-      isActive: () => !args.stopped && args.generation === args.dispatchGeneration,
+      isActive: args.isActive,
       launcher,
       botDispatcher: args.opts.botDispatcher ?? null,
       chatDispatcher:
