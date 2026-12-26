@@ -84,11 +84,13 @@ it('releases only the rejected write reservation when another write remains unse
 it('records settled input before handing it to the provider', () => {
   const recordInput = vi.fn()
   provider.writeWithSettlement.mockImplementation(() => {
-    expect(recordInput).toHaveBeenCalledWith('ordered-write', 'task\r', 'driving')
+    expect(recordInput).toHaveBeenCalledWith('ordered-write', 'driving', 'task\r')
     return WRITE_ACCEPTED
   })
   const result = writePtyFromRuntimeController(
-    { runtime: { terminalRunFacts: { recordInput } } },
+    {
+      runtime: { terminalRunFacts: { recordInput } }
+    } as unknown as Parameters<typeof writePtyFromRuntimeController>[0],
     'ordered-write',
     'task\r',
     'driving',
