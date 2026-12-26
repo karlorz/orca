@@ -423,7 +423,7 @@ it('leaves the terminal open when launch env requires protected recovery', async
   expect(closedReason(result)).toBe('history-unproven')
 })
 
-it('replays retirement from archived history without a live observation', async () => {
+it('replays archived retirement only with affirmative exit proof and matching identity', async () => {
   const archivedRun: CloseAutomationRunTerminalInput['run'] = {
     ...run,
     terminalHistory: {
@@ -439,10 +439,12 @@ it('replays retirement from archived history without a live observation', async 
     }
   }
   let stopped = false
+  const persisted: string[] = []
   const result = await closeAutomationRunTerminal(
     host({
       getLivePtyForHandle: () => null,
       readCurrentRun: () => archivedRun,
+      readStopProof: () => 'exited',
       stopAndWait: async () => {
         stopped = true
         return true
@@ -452,13 +454,18 @@ it('replays retirement from archived history without a live observation', async 
       expected,
       run: archivedRun,
       wanted: () => true,
-      persistHistory: async () => true
+      persistHistory: async (history) => {
+        persisted.push(history.state)
+        return true
+      }
     }
   )
   expect(stopped).toBe(false)
+  expect(persisted).toEqual(['stopped', 'retired'])
   expect(result.closed).toBe(true)
   if (result.closed) {
     expect(result.history.state).toBe('retired')
+    expect(result.stopped).toBe(true)
     expect(result.retired).toBe(true)
   }
 })
