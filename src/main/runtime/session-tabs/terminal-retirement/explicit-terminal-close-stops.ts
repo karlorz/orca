@@ -17,12 +17,10 @@ import {
 } from '../../../automations/terminal-retirement/automation-run-terminal-observation'
 import {
   closeAutomationRunTerminal,
-  type CloseAutomationRunTerminalHost,
   type CloseAutomationRunTerminalInput
 } from '../../../automations/terminal-retirement/close-automation-run-terminal'
 import { persistAutomationRunTerminalHistoryDurably } from '../../../automations/terminal-retirement/persist-automation-run-terminal-history-flush'
-import { acceptedRetireExitedSurface } from '../../../automations/terminal-retirement/retire-exited-surface-receipt'
-import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session/workspace-session-pane-ownership'
+import { createAutomationRunTerminalHost } from './automation-run-terminal-runtime-host'
 
 export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRuntimeWithOwnedTerminalClose {
   protected abstract getResolvedWorktreeMap(): Promise<Map<string, ResolvedWorktree>>
@@ -282,7 +280,7 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
   }
 
   observeAutomationRunTerminal(expected: AutomationRunTerminalIdentity) {
-    return observeAutomationRunTerminal(this.automationRunTerminalHost(), expected)
+    return observeAutomationRunTerminal(createAutomationRunTerminalHost(this), expected)
   }
 
   closeAutomationRunTerminal(
@@ -293,125 +291,9 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
     const persistHistory =
       input.persistHistory ??
       ((history) => persistAutomationRunTerminalHistoryDurably(this.store, input.run, history))
-    return closeAutomationRunTerminal(this.automationRunTerminalHost(), {
+    return closeAutomationRunTerminal(createAutomationRunTerminalHost(this), {
       ...input,
       persistHistory
     })
-  }
-
-  private automationRunTerminalHost(): CloseAutomationRunTerminalHost {
-    return {
-      getTerminalHandleForPaneKey: (paneKey) => this.getTerminalHandleForPaneKey(paneKey),
-      getTerminalPtyIdForHandle: (handle) => this.getTerminalPtyIdForHandle(handle),
-      getAgentStatusRowsForPane: (paneKey) => this.getAgentStatusRowsForPane(paneKey),
-      getLivePtyForHandle: (handle) => {
-        const live = this.getLivePtyForHandle(handle)
-        return live
-          ? {
-              pty: {
-                ptyId: live.pty.ptyId,
-                worktreeId: live.pty.worktreeId,
-                incarnationId: live.pty.incarnationId
-              }
-            }
-          : null
-      },
-      hasHeldInput: (ptyId) =>
-        Boolean(
-          this.terminalRunFacts?.readHeldMailNoticeAt(ptyId) ||
-          this.terminalRunFacts?.readUnattributedDraftSeenAt(ptyId)
-        ),
-      readExecutionHostId: (worktreeId) =>
-        this.store?.getWorktreeMeta?.(worktreeId)?.hostId ?? null,
-      subprocessState: (ptyId) => {
-        const pty = this.ptysById.get(ptyId)
-        const paneKey = pty ? this.paneOfPty(pty).paneKey : null
-        if (!paneKey) {
-          return 'unknown'
-        }
-        const rows = this.getAgentStatusRowsForPane(paneKey)
-        const child = (row: object) =>
-          'subagentObservation' in row &&
-          (row.subagentObservation === 'live' || row.subagentObservation === 'unverifiable')
-            ? row.subagentObservation
-            : undefined
-        if (
-          rows.some(
-            (row) =>
-              child(row) === 'live' ||
-              ('backgroundCommands' in row &&
-                Array.isArray(row.backgroundCommands) &&
-                row.backgroundCommands.length > 0)
-          )
-        ) {
-          return 'live'
-        }
-        if (rows.some((row) => child(row) === 'unverifiable')) {
-          return 'unknown'
-        }
-        return 'none'
-      },
-      stopAndWait: async (ptyId, opts) => {
-        if (!this.ptyController?.stopAndWait) {
-          return false
-        }
-        return this.ptyController.stopAndWait(ptyId, opts)
-      },
-      readTypedInputRevision: (ptyId) => this.terminalRunFacts?.readTypedInputRevision(ptyId) ?? 0,
-      readCurrentRun: (runId, automationId) => {
-        const run = this.store
-          ?.listAutomationRuns?.(automationId)
-          ?.find((entry: { id: string }) => entry.id === runId)
-        return run ?? null
-      },
-      readStopProof: (ptyId) => {
-        const verdict = this.getPtyLivenessVerdict(ptyId)
-        if (!verdict) {
-          return 'missing'
-        }
-        if (verdict.status === 'exited') {
-          return 'exited'
-        }
-        if (verdict.status === 'live') {
-          return 'live'
-        }
-        return 'unverifiable'
-      },
-      retireExitedSurface: async (expected) => {
-        const parsed = parsePaneKey(expected.paneKey)
-        if (!parsed || !expected.workspaceId || !expected.incarnationId) {
-          return false
-        }
-        const store = this.store
-        if (!store?.applyLayoutCommand) {
-          return false
-        }
-        const holders = this.getWorkspaceSessionHostIdsForTab(expected.workspaceId, parsed.tabId)
-        const reply = await store.applyLayoutCommand(
-          {
-            type: 'closePane',
-            workspace: expected.workspaceId,
-            tabId: parsed.tabId,
-            leafId: parsed.leafId,
-            expectedPtyId: expected.ptyId,
-            expectedIncarnationId: expected.incarnationId
-          },
-          holders,
-          { stopBeforeWrite: () => true }
-        )
-        const sessions = holders
-          .map((hostId) => store.getWorkspaceSession?.(hostId))
-          .filter((session): session is NonNullable<typeof session> => session != null)
-        const originalLeafPresent =
-          sessions.length === 0 ||
-          sessions.some((session) =>
-            terminalLayoutContainsLeaf(
-              session.terminalLayoutsByTabId[parsed.tabId]?.root,
-              parsed.leafId
-            )
-          )
-        return acceptedRetireExitedSurface(reply, originalLeafPresent)
-      }
-    }
   }
 }

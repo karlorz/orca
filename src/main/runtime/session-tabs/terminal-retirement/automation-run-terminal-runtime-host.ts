@@ -1,0 +1,130 @@
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session/workspace-session-pane-ownership'
+import { acceptedRetireExitedSurface } from '../../../automations/terminal-retirement/retire-exited-surface-receipt'
+import { automationRunTerminalIpcSubprocessState } from '../../../automations/terminal-retirement/automation-run-terminal-observation'
+import type { CloseAutomationRunTerminalHost } from '../../../automations/terminal-retirement/close-automation-run-terminal'
+import type { AgentStatusIpcPayload } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
+import type { RuntimeStore } from '../../construction/runtime-store-contract'
+
+export type AutomationRunTerminalRuntimeBindings = {
+  getTerminalHandleForPaneKey(paneKey: string): string | null
+  getTerminalPtyIdForHandle(handle: string): string | null
+  getAgentStatusRowsForPane(paneKey: string): AgentStatusIpcPayload[]
+  getLivePtyForHandle(handle: string): {
+    pty: { ptyId: string; worktreeId: string; incarnationId?: string | null }
+  } | null
+  terminalRunFacts?: {
+    readHeldMailNoticeAt(ptyId: string): number | null
+    readUnattributedDraftSeenAt(ptyId: string): number | null
+    readTypedInputRevision(ptyId: string): number
+  }
+  store?: RuntimeStore | null
+  ptysById: Map<string, { incarnationId?: string | null }>
+  paneOfPty(pty: { incarnationId?: string | null }): { paneKey: string }
+  ptyController?: {
+    stopAndWait?(
+      ptyId: string,
+      opts: { keepHistory: true; expectedIncarnationId: string; admit: () => boolean }
+    ): Promise<boolean>
+  } | null
+  getPtyLivenessVerdict(ptyId: string): { status: string } | null
+  getWorkspaceSessionHostIdsForTab(workspaceId: string, tabId: string): string[]
+}
+
+export function createAutomationRunTerminalHost(
+  runtime: AutomationRunTerminalRuntimeBindings
+): CloseAutomationRunTerminalHost {
+  return {
+    getTerminalHandleForPaneKey: (paneKey) => runtime.getTerminalHandleForPaneKey(paneKey),
+    getTerminalPtyIdForHandle: (handle) => runtime.getTerminalPtyIdForHandle(handle),
+    getAgentStatusRowsForPane: (paneKey) => runtime.getAgentStatusRowsForPane(paneKey),
+    getLivePtyForHandle: (handle) => {
+      const live = runtime.getLivePtyForHandle(handle)
+      return live
+        ? {
+            pty: {
+              ptyId: live.pty.ptyId,
+              worktreeId: live.pty.worktreeId,
+              incarnationId: live.pty.incarnationId
+            }
+          }
+        : null
+    },
+    hasHeldInput: (ptyId) =>
+      Boolean(
+        runtime.terminalRunFacts?.readHeldMailNoticeAt(ptyId) ||
+        runtime.terminalRunFacts?.readUnattributedDraftSeenAt(ptyId)
+      ),
+    readExecutionHostId: (worktreeId) =>
+      runtime.store?.getWorktreeMeta?.(worktreeId)?.hostId ?? null,
+    subprocessState: (ptyId) => {
+      const pty = runtime.ptysById.get(ptyId)
+      const paneKey = pty ? runtime.paneOfPty(pty).paneKey : null
+      if (!paneKey) {
+        return 'unknown'
+      }
+      return automationRunTerminalIpcSubprocessState(runtime.getAgentStatusRowsForPane(paneKey))
+    },
+    stopAndWait: async (ptyId, opts) => {
+      if (!runtime.ptyController?.stopAndWait) {
+        return false
+      }
+      return runtime.ptyController.stopAndWait(ptyId, opts)
+    },
+    readTypedInputRevision: (ptyId) => runtime.terminalRunFacts?.readTypedInputRevision(ptyId) ?? 0,
+    readCurrentRun: (runId, automationId) => {
+      const run = runtime.store
+        ?.listAutomationRuns?.(automationId)
+        ?.find((entry) => entry.id === runId)
+      return run ?? null
+    },
+    readStopProof: (ptyId) => {
+      const verdict = runtime.getPtyLivenessVerdict(ptyId)
+      if (!verdict) {
+        return 'missing'
+      }
+      if (verdict.status === 'exited') {
+        return 'exited'
+      }
+      if (verdict.status === 'live') {
+        return 'live'
+      }
+      return 'unverifiable'
+    },
+    retireExitedSurface: async (expected) => {
+      const parsed = parsePaneKey(expected.paneKey)
+      if (!parsed || !expected.workspaceId || !expected.incarnationId) {
+        return false
+      }
+      const store = runtime.store
+      if (!store?.applyLayoutCommand) {
+        return false
+      }
+      const holders = runtime.getWorkspaceSessionHostIdsForTab(expected.workspaceId, parsed.tabId)
+      const reply = await store.applyLayoutCommand(
+        {
+          type: 'closePane',
+          workspace: expected.workspaceId,
+          tabId: parsed.tabId,
+          leafId: parsed.leafId,
+          expectedPtyId: expected.ptyId,
+          expectedIncarnationId: expected.incarnationId
+        },
+        holders,
+        { stopBeforeWrite: () => true }
+      )
+      const sessions = holders
+        .map((hostId) => store.getWorkspaceSession?.(hostId))
+        .filter((session): session is NonNullable<typeof session> => session != null)
+      const originalLeafPresent =
+        sessions.length === 0 ||
+        sessions.some((session) =>
+          terminalLayoutContainsLeaf(
+            session.terminalLayoutsByTabId[parsed.tabId]?.root,
+            parsed.leafId
+          )
+        )
+      return acceptedRetireExitedSurface(reply, originalLeafPresent)
+    }
+  }
+}

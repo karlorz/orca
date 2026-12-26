@@ -182,6 +182,21 @@ it('reports busy for held input and live subprocess facts', () => {
       expected
     )?.work.state
   ).toBe('busy')
+  expect(
+    observeAutomationRunTerminal(
+      host({
+        getAgentStatusRowsForPane: () => [
+          statusRow({
+            state: 'done',
+            providerSessionOnly: false,
+            paneKey: 'tab:leaf',
+            subagents: [{ id: 'child-1', state: 'unverifiable', startedAt: 1 }]
+          })
+        ]
+      }),
+      expected
+    )?.work.state
+  ).toBe('unknown')
 })
 
 it('returns null when the live PTY is a split sibling or another workspace', () => {

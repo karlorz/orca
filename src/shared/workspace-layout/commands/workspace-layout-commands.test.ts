@@ -152,7 +152,7 @@ it('closePane treats a missing leaf as already closed and fences stop effects by
   )
   expect(fenced).toMatchObject({
     ok: true,
-    result: { leafRetired: true },
+    result: { tabClosed: expect.any(Boolean) },
     effects: {
       stopPtyIds: [],
       stoppedPtys: [

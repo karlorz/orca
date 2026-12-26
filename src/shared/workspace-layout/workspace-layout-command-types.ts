@@ -340,8 +340,6 @@ export type LayoutCommandResult = {
   ptyId?: string | null
   tabClosed?: boolean
   alreadyClosed?: boolean
-  /** Writer receipt: this apply removed the addressed leaf from the tree. */
-  leafRetired?: boolean
   closed?: string[]
   refused?: { tabId: string; code: 'tab_pinned' | 'editor_tab_has_unsaved_draft' }[]
   slept?: string[]

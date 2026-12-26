@@ -26,6 +26,7 @@ import { automationHome } from './bot-conversation-acts-for'
 import { closeSupersededLooks } from './bot-superseded-look-close'
 import { isBotSessionThreadLinked } from './bot-chat-replacement'
 import { botHomeRootOf } from './bot-home-chat-name'
+import { trackBotNewConversation } from './bot-automation-session-track'
 
 const MAX_TRACKED_AUTOMATIONS = 512
 const MAX_TRACKED_FAILED_RUNS_PER_AUTOMATION = 32
@@ -221,11 +222,13 @@ export function runtimeBotAutomationSessions(
         ...input,
         sessionId,
         beforeFirstMessage: async () => {
-          if (runId && input.autoClose && !input.sessionId) {
-            await trackConversation?.(sessionId, runId).catch((error: unknown) => {
-              console.warn('[automations] could not track a new bot conversation:', error)
-            })
-          }
+          await trackBotNewConversation({
+            trackConversation,
+            sessionId,
+            runId,
+            autoClose: input.autoClose,
+            reusedSessionId: input.sessionId
+          })
           await input.beforeFirstMessage?.()
         }
       })

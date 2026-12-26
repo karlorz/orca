@@ -128,13 +128,17 @@ jobs:
           set -euo pipefail
           files=(
             src/main/automations/automation-service.ts
+            src/main/automations/arm-fresh-auto-close.ts
             src/main/automations/dispatch/automation-launch-runner.ts
             src/main/automations/launch/automation-chat-agent-launch.ts
             src/main/bots/bot-automation-sessions.ts
+            src/main/bots/bot-automation-session-track.ts
             src/main/runtime/rpc/methods/orchestration/worker/worker-keep-open.ts
             src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.tsx
             src/shared/workspace-layout/commands/workspace-layout-pane-commands.ts
+            src/shared/workspace-layout/commands/workspace-layout-pane-close.ts
             src/main/runtime/session-tabs/terminal-retirement/explicit-terminal-close-stops.ts
+            src/main/runtime/session-tabs/terminal-retirement/automation-run-terminal-runtime-host.ts
             src/main/automations/terminal-retirement
             src/main/runtime/terminal/recovery/layout-command-pane-starts.ts
             src/main/runtime/terminal/recovery/layout-command-pane-starts.test.ts

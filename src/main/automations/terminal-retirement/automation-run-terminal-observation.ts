@@ -1,5 +1,6 @@
 import type { AgentProviderSessionMetadata } from '../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
+import { agentBackgroundWait } from '../../../shared/agent-status/lifecycle/agent-background-wait'
 import type { AutomationRunTerminalHistory } from '../../../shared/automations/history/automation-run'
 
 export type AutomationRunTerminalIdentity = {
@@ -25,14 +26,12 @@ export type AutomationRunTerminalObservation = AutomationRunTerminalIdentity & {
   connectionId?: string | null
 }
 
-export type AutomationRunTerminalStatusRow = AgentStatusIpcPayload & {
-  subagentObservation?: 'live' | 'unverifiable'
-}
+export type AutomationRunTerminalStatusRow = AgentStatusIpcPayload
 
 export type AutomationRunTerminalObservationHost = {
   getTerminalHandleForPaneKey(paneKey: string): string | null
   getTerminalPtyIdForHandle(handle: string): string | null
-  getAgentStatusRowsForPane(paneKey: string): readonly AutomationRunTerminalStatusRow[]
+  getAgentStatusRowsForPane(paneKey: string): readonly AgentStatusIpcPayload[]
   getLivePtyForHandle(handle: string): {
     pty: { ptyId: string; worktreeId: string; incarnationId?: string | null }
   } | null
@@ -41,10 +40,40 @@ export type AutomationRunTerminalObservationHost = {
   readExecutionHostId(worktreeId: string): string | null
 }
 
+function liveIpcSubagent(row: AgentStatusIpcPayload): boolean {
+  return (row.subagents ?? []).some(
+    (child) => child.state === 'working' || child.state === 'blocked' || child.state === 'waiting'
+  )
+}
+
+function unverifiableIpcSubagent(row: AgentStatusIpcPayload): boolean {
+  return (row.subagents ?? []).some((child) => child.state === 'unverifiable')
+}
+
+/** IPC payload subprocess facts: named background commands, background-wait, and live subagent snapshots. */
+export function automationRunTerminalIpcSubprocessState(
+  rows: readonly AgentStatusIpcPayload[]
+): 'none' | 'live' | 'unknown' {
+  if (
+    rows.some(
+      (row) =>
+        (row.backgroundCommands?.length ?? 0) > 0 ||
+        agentBackgroundWait(row) != null ||
+        liveIpcSubagent(row)
+    )
+  ) {
+    return 'live'
+  }
+  if (rows.some(unverifiableIpcSubagent)) {
+    return 'unknown'
+  }
+  return 'none'
+}
+
 function ownedLiveRows(
-  rows: readonly AutomationRunTerminalStatusRow[],
+  rows: readonly AgentStatusIpcPayload[],
   expected: AutomationRunTerminalIdentity
-): AutomationRunTerminalStatusRow[] {
+): AgentStatusIpcPayload[] {
   return rows.filter((row) => {
     if (row.providerSessionOnly) {
       return false
@@ -63,7 +92,7 @@ function ownedLiveRows(
 }
 
 function ownedWork(
-  rows: readonly AutomationRunTerminalStatusRow[],
+  rows: readonly AgentStatusIpcPayload[],
   expected: AutomationRunTerminalIdentity,
   host: Pick<AutomationRunTerminalObservationHost, 'hasHeldInput' | 'subprocessState'>
 ): AutomationRunTerminalWork {
@@ -78,21 +107,18 @@ function ownedWork(
   )
   const subprocess = host.subprocessState(expected.ptyId)
   const held = host.hasHeldInput(expected.ptyId)
-  const childLive = live.some((row) => row.subagentObservation === 'live')
-  const childUnknown = live.some((row) => row.subagentObservation === 'unverifiable')
-  const background = live.some((row) => (row.backgroundCommands?.length ?? 0) > 0)
+  const ipcSubprocess = automationRunTerminalIpcSubprocessState(live)
   if (
     busy ||
     starting ||
     actionablePrompt ||
     held ||
     subprocess === 'live' ||
-    childLive ||
-    background
+    ipcSubprocess === 'live'
   ) {
     return { state: 'busy', actionablePrompt, starting }
   }
-  if (subprocess === 'unknown' || childUnknown) {
+  if (subprocess === 'unknown' || ipcSubprocess === 'unknown') {
     return { state: 'unknown', actionablePrompt: false, starting: false }
   }
   if (live.length > 0 && live.every((row) => row.state === 'done')) {

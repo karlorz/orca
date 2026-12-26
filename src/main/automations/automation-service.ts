@@ -33,7 +33,7 @@ import {
 } from './dispatch/dispatch-refusal'
 import type { RunTerminalRetention } from './terminal-retention/run-terminal-retention'
 import type { AutomationChatAutoClose } from './automation-chat-auto-close'
-import type { FreshSurfaceAutoClose } from './launch/fresh-surface-auto-close'
+import { armFreshAutoClose } from './arm-fresh-auto-close'
 import { AutomationWakeGate } from './dispatch/automation-wake-settle'
 import type { AutomationsChangedPayload } from '../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
@@ -310,17 +310,6 @@ export class AutomationService {
     return runKeyedSerializedOperation(this.automationLanes, automationId, operation)
   }
 
-  private async armFreshAutoClose(receipt: FreshSurfaceAutoClose, runId: string): Promise<void> {
-    if (
-      receipt.authority === 'workspace-fresh-launch' ||
-      receipt.authority === 'bot-new-conversation'
-    ) {
-      await this.chatAutoClose?.track(receipt.sessionId, runId)
-      return
-    }
-    await this.chatAutoClose?.trackTerminal(runId, receipt)
-  }
-
   private requestDispatch(
     automation: Automation,
     run: AutomationRun,
@@ -346,7 +335,7 @@ export class AutomationService {
           runPrecheck: (signal) => this.runPrecheck(automation.id, run.id, signal),
           markDispatchResult: (result) => this.markDispatchResult(result),
           watchRun: (dispatched) => this.completionWatcher?.watch(dispatched),
-          armFreshAutoClose: (receipt) => this.armFreshAutoClose(receipt, run.id)
+          armFreshAutoClose: (receipt) => armFreshAutoClose(this.chatAutoClose, receipt, run.id)
         },
         automation,
         run,
