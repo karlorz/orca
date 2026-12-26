@@ -100,11 +100,7 @@ export function updateAutomationRunTerminalAutoClose(
   if (!previous || previous.sessionKind !== 'terminal') {
     return null
   }
-  if (
-    lifecycle &&
-    previous.terminalPaneKey &&
-    previous.terminalPaneKey !== lifecycle.paneKey
-  ) {
+  if (lifecycle && previous.terminalPaneKey && previous.terminalPaneKey !== lifecycle.paneKey) {
     return null
   }
   const current = previous.terminalAutoClose
@@ -152,7 +148,11 @@ export function persistAutomationRunTerminalHistory(
   }
   const updated: AutomationRun = { ...previous, terminalHistory: history }
   const previousRuns = operations.state.automationRuns
-  const { nextRuns, delta } = runTracker.replaceAutomationRunById(previousRuns, previous.id, updated)
+  const { nextRuns, delta } = runTracker.replaceAutomationRunById(
+    previousRuns,
+    previous.id,
+    updated
+  )
   operations.state.automationRuns = nextRuns
   operations.recordAutomationRunsDelta?.(delta, previousRuns, nextRuns)
   operations.flush({ touchedAutomations: false })

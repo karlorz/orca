@@ -2,9 +2,17 @@ import { IMMEDIATE_KILL_REPLY_BUDGET_MS } from '../../../daemon/sessions/immedia
 import { SSH_PROVIDER_UNREGISTERED_REASON } from '../../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
 import { errorMessage } from '../../../../shared/errors/error-message'
 import type { PtyIncarnationId } from '../../../../shared/terminal/pty/lifecycle/pty-incarnation'
-import type { MobileSessionTabCloseOptions, MobileSessionTabCloseOutcome } from '../../session-lifecycle/close/mobile-session-tab-close-outcome'
+import type {
+  MobileSessionTabCloseOptions,
+  MobileSessionTabCloseOutcome
+} from '../../session-lifecycle/close/mobile-session-tab-close-outcome'
 import { describeMobileSessionTabCloseRefusal } from '../../session-lifecycle/close/mobile-session-tab-close-refusal-message'
-import { isSuccessor, NO_STOP, type ExplicitCloseStop, type OwedPtyIncarnations } from './explicit-terminal-close-stop-describe'
+import {
+  isSuccessor,
+  NO_STOP,
+  type ExplicitCloseStop,
+  type OwedPtyIncarnations
+} from './explicit-terminal-close-stop-describe'
 
 const EXPLICIT_TERMINAL_CLOSE_STOP_TIMEOUT_MS = IMMEDIATE_KILL_REPLY_BUDGET_MS + 2_000
 
@@ -48,7 +56,9 @@ export async function closeWorktreeTabsOwingPtyStopsWithContext(
   const owed = new Map<string, PtyIncarnationId | null | undefined>()
   const ptyIdsByTab = ctx.getPtyIdsByTabForExplicitClose(worktreeId)
   for (const parentTabId of parentTabIds) {
-    for (const [ptyId, incarnationId] of ctx.captureOwedPtyStops(ptyIdsByTab.get(parentTabId) ?? [])) {
+    for (const [ptyId, incarnationId] of ctx.captureOwedPtyStops(
+      ptyIdsByTab.get(parentTabId) ?? []
+    )) {
       owed.set(ptyId, incarnationId)
     }
     try {

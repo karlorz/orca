@@ -9,7 +9,11 @@ import type { ProfilePreferences } from '../profile-preferences/profile-preferen
 export type AutomationPersistenceOperationsContext = {
   runtime: Pick<
     StoreRuntimeState,
-    'automationListProjectionCache' | 'automationRunsChanges' | 'dirtyProfileStateDomains' | 'state' | 'storageAuthority'
+    | 'automationListProjectionCache'
+    | 'automationRunsChanges'
+    | 'dirtyProfileStateDomains'
+    | 'state'
+    | 'storageAuthority'
   >
   flushBarriers: WriteFlushBarrierOperations
   preferences: ProfilePreferences

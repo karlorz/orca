@@ -77,7 +77,10 @@ export function createChatCloseRunner(
       if (!active()) {
         return
       }
-      if (outcome === 'closed' || (outcome === 'abandoned' && stillWanted(runId, sessionId, snapshot))) {
+      if (
+        outcome === 'closed' ||
+        (outcome === 'abandoned' && stillWanted(runId, sessionId, snapshot))
+      ) {
         deps.write(runId, sessionId, null)
       } else if (outcome === 'busy' && stillWanted(runId, sessionId, snapshot)) {
         const current = deps.store.listAutomationRuns().find((entry) => entry.id === runId)

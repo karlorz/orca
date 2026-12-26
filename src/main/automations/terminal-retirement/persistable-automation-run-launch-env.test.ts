@@ -39,10 +39,12 @@ it('refuses non-allowlisted args, shell syntax, assignments, and executable over
     '--model "a && b"',
     '--model "a;id"',
     '--model `id`',
-    '--model unclosed'
+    '--model "unclosed'
   ]
   for (const agentArgs of refusedArgs) {
-    expect(persistableAutomationRunLaunchConfig({ agentArgs, agentEnv: { TERM: 'xterm' } })).toBeNull()
+    expect(
+      persistableAutomationRunLaunchConfig({ agentArgs, agentEnv: { TERM: 'xterm' } })
+    ).toBeNull()
   }
   expect(
     persistableAutomationRunLaunchConfig({

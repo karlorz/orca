@@ -67,10 +67,16 @@ export type CloseAutomationRunTerminalHost = AutomationRunTerminalObservationHos
       admit: () => boolean
     }
   ): Promise<boolean>
-  retireExitedSurface(expected: AutomationRunTerminalIdentity, admit?: () => boolean): Promise<boolean>
+  retireExitedSurface(
+    expected: AutomationRunTerminalIdentity,
+    admit?: () => boolean
+  ): Promise<boolean>
   readTypedInputRevision(ptyId: string): number
   readCurrentRun(runId: string, automationId: string): CloseAutomationRunTerminalInput['run'] | null
-  readStopProof(ptyId: string, incarnationId?: string): 'exited' | 'live' | 'unverifiable' | 'missing'
+  readStopProof(
+    ptyId: string,
+    incarnationId?: string
+  ): 'exited' | 'live' | 'unverifiable' | 'missing'
 }
 
 function stillWanted(

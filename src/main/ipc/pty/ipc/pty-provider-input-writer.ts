@@ -96,7 +96,15 @@ export function createPtyProviderInputWriter(deps: {
         return settle(writeChunk(provider, id, first.value, verify))
       }
       return settle(
-        writePtyProviderInputChunks(provider, id, chunks, first.value, second.value, verify, noteOnce)
+        writePtyProviderInputChunks(
+          provider,
+          id,
+          chunks,
+          first.value,
+          second.value,
+          verify,
+          noteOnce
+        )
       )
     } catch (error) {
       releaseOnce()

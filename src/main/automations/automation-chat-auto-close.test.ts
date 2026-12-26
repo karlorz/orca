@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
-import type { AutomationRun } from '../../shared/automations/history/automation-run'
+import type {
+  AutomationRun,
+  AutomationRunTerminalHistory
+} from '../../shared/automations/history/automation-run'
 import {
   readWorkerAutoCloseReply,
   WORKER_AUTO_CLOSE_GRACE_MS
@@ -179,9 +182,7 @@ it('keeps terminal Keep unsaved on flush failure and acks after retry plus resta
     })
   )
   closer.start()
-  await expect(closer.setTerminalKeptOpen('run-1', true)).rejects.toBeInstanceOf(
-    OrchestrationError
-  )
+  await expect(closer.setTerminalKeptOpen('run-1', true)).rejects.toBeInstanceOf(OrchestrationError)
   expect(store.run.terminalAutoClose?.kept).toBe(true)
   const unsaved = closer.readTerminal('tab:pane')
   expect(unsaved).toEqual({ kept: true, automation: true, saved: false })
@@ -376,6 +377,7 @@ it('arms a 120s terminal countdown when observation is idle and closes through t
     })
   )
   closer.start()
+  await vi.advanceTimersByTimeAsync(0)
   expect(store.run.terminalAutoClose?.closesAt).toBe(5_000 + WORKER_AUTO_CLOSE_GRACE_MS)
   expect(closer.readTerminal('tab:pane')).toMatchObject({
     kept: false,
@@ -431,5 +433,79 @@ it('arms countdown when tracking a run that already completed', async () => {
   await closer.track('chat-1', 'run-1')
   expect(store.run.chatAutoClose?.closesAt).toBe(5_000 + WORKER_AUTO_CLOSE_GRACE_MS)
   expect(store.run.chatAutoClose?.graceStartedAt).toBe(5_000)
+  closer.stop()
+})
+
+it('keeps terminal lifecycle and stopped history on unretired close and clears on later replay', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const store = memoryStore(
+    chatRun({
+      sessionKind: 'terminal',
+      chatSessionId: null,
+      terminalPaneKey: 'tab:pane',
+      terminalPtyId: 'pty',
+      terminalAutoClose: {
+        paneKey: 'tab:pane',
+        ptyId: 'pty',
+        incarnationId: 'inc-1',
+        workspaceId: 'ws-1',
+        closesAt: null,
+        kept: false,
+        activityGeneration: 0
+      }
+    })
+  )
+  const stoppedHistory: AutomationRunTerminalHistory = {
+    worktreeId: 'ws-1',
+    paneKey: 'tab:pane',
+    agent: 'claude',
+    providerSession: { key: 'session_id', id: 'sess-1' },
+    operationId: 'op-1',
+    state: 'stopped'
+  }
+  let nowMs = 5_000
+  let closeCalls = 0
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      now: () => nowMs,
+      enableTerminalAutoClose: true,
+      observeRunTerminal: () => ({ work: { state: 'idle' } }),
+      closeRunTerminal: async () => {
+        closeCalls += 1
+        if (closeCalls === 1) {
+          store.run = { ...store.run, terminalHistory: stoppedHistory }
+          return { closed: true, history: stoppedHistory, stopped: true, retired: false }
+        }
+        store.run = {
+          ...store.run,
+          terminalHistory: { ...stoppedHistory, state: 'retired' }
+        }
+        return {
+          closed: true,
+          history: { ...stoppedHistory, state: 'retired' },
+          stopped: true,
+          retired: true
+        }
+      }
+    })
+  )
+  closer.start()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(store.run.terminalAutoClose?.closesAt).toBe(5_000 + WORKER_AUTO_CLOSE_GRACE_MS)
+
+  nowMs += WORKER_AUTO_CLOSE_GRACE_MS
+  await vi.advanceTimersByTimeAsync(WORKER_AUTO_CLOSE_GRACE_MS)
+  expect(closeCalls).toBe(1)
+  expect(store.run.terminalAutoClose).toBeDefined()
+  expect(store.run.terminalAutoClose?.paneKey).toBe('tab:pane')
+  expect(store.run.terminalHistory?.state).toBe('stopped')
+
+  nowMs += 15_000
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(closeCalls).toBe(2)
+  expect(store.run.terminalAutoClose).toBeUndefined()
+  expect(store.run.terminalHistory?.state).toBe('retired')
   closer.stop()
 })

@@ -10,8 +10,10 @@ export function automationChatIsPositivelyIdle(
   return Boolean(work) && !work.working && work.actionablePrompts.length === 0
 }
 
-export function runHasAutomationLifecycle(run: Pick<AutomationRun, 'chatAutoClose'> & {
-  terminalAutoClose?: AutomationRun['terminalAutoClose']
-}): boolean {
+export function runHasAutomationLifecycle(
+  run: Pick<AutomationRun, 'chatAutoClose'> & {
+    terminalAutoClose?: AutomationRun['terminalAutoClose']
+  }
+): boolean {
   return Boolean(run.chatAutoClose || run.terminalAutoClose)
 }

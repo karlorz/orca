@@ -215,7 +215,7 @@ export async function closeTerminalAutoClose(
     if (!active()) {
       return
     }
-    if (result.closed) {
+    if (result.closed && result.retired) {
       ctx.writeTerminal(runId, null)
       return
     }

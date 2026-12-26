@@ -21,7 +21,9 @@ const LEAF_ID = '11111111-2222-4333-8444-555555555555'
 const PANE_KEY = makePaneKey('tab-1', LEAF_ID)
 const expected = { paneKey: PANE_KEY, workspaceId: 'ws-1', ptyId: 'pty-1', incarnationId: 'inc-1' }
 
-function lifecycle(overrides: Partial<NonNullable<CloseAutomationRunTerminalInput['run']['terminalAutoClose']>> = {}) {
+function lifecycle(
+  overrides: Partial<NonNullable<CloseAutomationRunTerminalInput['run']['terminalAutoClose']>> = {}
+) {
   return {
     paneKey: PANE_KEY,
     ptyId: 'pty-1',
@@ -45,7 +47,9 @@ function baseRun(): CloseAutomationRunTerminalInput['run'] {
   }
 }
 
-function historyFor(overrides: Partial<AutomationRunTerminalHistory> = {}): AutomationRunTerminalHistory {
+function historyFor(
+  overrides: Partial<AutomationRunTerminalHistory> = {}
+): AutomationRunTerminalHistory {
   return {
     worktreeId: 'ws-1',
     paneKey: PANE_KEY,
@@ -93,7 +97,9 @@ function unitHost(
     getTerminalHandleForPaneKey: () => 'term-1',
     getTerminalPtyIdForHandle: () => 'pty-1',
     getAgentStatusRowsForPane: () => [doneRow()],
-    getLivePtyForHandle: () => ({ pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' } }),
+    getLivePtyForHandle: () => ({
+      pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' }
+    }),
     hasHeldInput: () => false,
     subprocessState: () => 'none',
     readExecutionHostId: () => 'local',
@@ -149,7 +155,8 @@ it('zero stop when original host changes during deferred provider-startup admit 
 })
 
 it('zero stop when recovery account changes or becomes unproven during provider-startup await', async () => {
-  for (const nextAccount of [{ accountId: 'acct-2' }, null] as Array<{ accountId: string | null } | null>) {
+  const nextAccounts: Array<{ accountId: string | null } | null> = [{ accountId: 'acct-2' }, null]
+  for (const nextAccount of nextAccounts) {
     const rows = new Map([[baseRun().id, baseRun()]])
     const gate = Promise.withResolvers<void>()
     const started = Promise.withResolvers<void>()
@@ -186,7 +193,8 @@ it('zero stop when recovery account changes or becomes unproven during provider-
 })
 
 it('zero retirement when deferred-save replay Store row is replaced (Keep, operation, identity, lifecycle)', async () => {
-  const mutations: Array<(row: CloseAutomationRunTerminalInput['run']) => CloseAutomationRunTerminalInput['run']> = [
+  type CloseRow = CloseAutomationRunTerminalInput['run']
+  const mutations: Array<(row: CloseRow) => CloseRow> = [
     (row) => ({ ...row, terminalAutoClose: lifecycle({ kept: true, closesAt: null }) }),
     (row) => ({
       ...row,
@@ -256,6 +264,7 @@ type FakeLayoutState = {
   commits: number
   stoppedPty: boolean
   beforeLayoutAdmit?: () => void
+  layoutQueue?: { started: () => void; gate: Promise<void> }
   verdict: { status: string; incarnationId?: string } | null
   liveIncarnation: string | null
 }
@@ -266,11 +275,18 @@ function runtimeBindings(
 ): AutomationRunTerminalRuntimeBindings {
   const fakeStore = {
     applyLayoutCommand: async (
-      _command: unknown,
+      command: { expectedPtyId?: string; expectedIncarnationId?: string },
       _holders: unknown,
       run?: { admit?: (partitions?: unknown) => boolean; durable?: boolean }
     ) => {
       expect(run?.durable).toBe(true)
+      expect(command.expectedPtyId).toBe('pty-1')
+      expect(command.expectedIncarnationId).toBe('inc-1')
+      const q = state.layoutQueue
+      if (q) {
+        q.started()
+        await q.gate
+      }
       state.beforeLayoutAdmit?.()
       const admitted = run?.admit ? run.admit() : false
       if (!admitted) {
@@ -279,6 +295,9 @@ function runtimeBindings(
       state.commits += 1
       return { ok: true, result: {} }
     },
+    listAutomationRuns: (automationId?: string) =>
+      Array.from(rows.values()).filter((r) => !automationId || r.automationId === automationId),
+    getWorktreeMeta: () => ({ hostId: 'local' }),
     getWorkspaceSession: () => ({
       terminalLayoutsByTabId: { 'tab-1': { root: null } }
     })
@@ -287,8 +306,12 @@ function runtimeBindings(
     getTerminalHandleForPaneKey: () => 'term-1',
     getTerminalPtyIdForHandle: () => 'pty-1',
     getAgentStatusRowsForPane: () => [doneRow()],
-    getLivePtyForHandle: () =>
-      state.stoppedPty ? null : { pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' } },
+    getLivePtyForHandle: () => {
+      if (state.stoppedPty) {
+        return null
+      }
+      return { pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' } }
+    },
     pendingHeldInputWriteByPty: new Map(),
     paneKeyForPtyId: () => PANE_KEY,
     ptyController: {
@@ -391,12 +414,22 @@ it('real runtime layout admit retires positive replay once when admission holds 
 })
 
 it('incarnationBoundStopProof refuses unknown or replacement incarnations and PTY-key-only proof', () => {
-  expect(incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, null, 'inc-1')).toBe('exited')
+  expect(
+    incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, null, 'inc-1')
+  ).toBe('exited')
   expect(incarnationBoundStopProof({ status: 'exited' }, null, 'inc-1')).toBe('unverifiable')
-  expect(incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-2' }, null, 'inc-1')).toBe('unverifiable')
-  expect(incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, 'inc-2', 'inc-1')).toBe('live')
-  expect(incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, 'inc-1', 'inc-1')).toBe('live')
-  expect(incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, null, null)).toBe('unverifiable')
+  expect(
+    incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-2' }, null, 'inc-1')
+  ).toBe('unverifiable')
+  expect(
+    incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, 'inc-2', 'inc-1')
+  ).toBe('live')
+  expect(
+    incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, 'inc-1', 'inc-1')
+  ).toBe('live')
+  expect(
+    incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, null, null)
+  ).toBe('unverifiable')
   expect(incarnationBoundStopProof(null, null, 'inc-1')).toBe('missing')
   expect(incarnationBoundStopProof({ status: 'live' }, null, 'inc-1')).toBe('live')
 })
@@ -439,7 +472,9 @@ it('missing-observation replay refuses PTY-key-only exit verdict or live replace
 
 it('normal close binds readStopProof to expected incarnation (wrong incarnation refuses)', async () => {
   for (const verdictInc of ['inc-1', 'inc-other']) {
-    const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([[baseRun().id, baseRun()]])
+    const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([
+      [baseRun().id, baseRun()]
+    ])
     const seen: Array<string | undefined> = []
     const persisted: string[] = []
     const result = await closeAutomationRunTerminal(
@@ -462,13 +497,81 @@ it('normal close binds readStopProof to expected incarnation (wrong incarnation 
         }
       }
     )
-    expect(seen).toEqual(['inc-1'])
     if (verdictInc === 'inc-1') {
       expect(result.closed).toBe(true)
+      expect(seen.length).toBeGreaterThan(1)
+      expect(seen.every((inc) => inc === 'inc-1')).toBe(true)
     } else {
+      expect(seen).toEqual(['inc-1'])
       expect(closedReason(result)).toBe('stop-unverifiable')
       expect(persisted).toEqual(['archived'])
     }
+    expect(isAutomationRunTerminalClosing('pty-1')).toBe(false)
+  }
+})
+
+it('layout writer admission vetoes queued retirement when row or stop proof changes before dequeue', async () => {
+  for (const variant of [
+    'replay-keep',
+    'replay-operation',
+    'normal-keep',
+    'normal-operation',
+    'normal-wanted',
+    'normal-stop-proof'
+  ] as const) {
+    const mode = variant.startsWith('replay') ? 'replay' : 'normal'
+    const initial: CloseAutomationRunTerminalInput['run'] =
+      mode === 'replay' ? { ...baseRun(), terminalHistory: historyFor() } : baseRun()
+    const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([[initial.id, initial]])
+    const queued = Promise.withResolvers<void>()
+    const gate = Promise.withResolvers<void>()
+    const state: FakeLayoutState = {
+      commits: 0,
+      stoppedPty: mode === 'replay',
+      verdict: { status: 'exited', incarnationId: 'inc-1' },
+      liveIncarnation: mode === 'replay' ? null : 'inc-1',
+      layoutQueue: { started: () => queued.resolve(), gate: gate.promise }
+    }
+    const runtimeHost = {
+      ...createAutomationRunTerminalHost(runtimeBindings(rows, state)),
+      readRecoveryAccount: () => ({ accountId: 'acct-1' })
+    }
+    let wantedValue = true
+    const persisted: string[] = []
+    const pending = closeAutomationRunTerminal(runtimeHost, {
+      expected,
+      run: initial,
+      wanted: () => wantedValue,
+      persistHistory: async (h) => {
+        persisted.push(h.state)
+        const current = rows.get(initial.id) ?? initial
+        rows.set(initial.id, { ...current, terminalHistory: h })
+        return true
+      }
+    })
+    await queued.promise
+    const row = rows.get(initial.id) ?? initial
+    if (variant === 'replay-keep' || variant === 'normal-keep') {
+      rows.set(row.id, { ...row, terminalAutoClose: lifecycle({ kept: true, closesAt: null }) })
+    } else if (variant === 'replay-operation' || variant === 'normal-operation') {
+      rows.set(row.id, {
+        ...row,
+        terminalHistory: { ...row.terminalHistory!, operationId: 'op-replaced-while-queued' }
+      })
+    } else if (variant === 'normal-wanted') {
+      wantedValue = false
+    } else if (variant === 'normal-stop-proof') {
+      state.liveIncarnation = 'inc-replacement'
+    }
+    gate.resolve()
+    const result = await pending
+    expect(result.closed).toBe(false)
+    expect(closedReason(result)).toBe(
+      mode === 'replay' ? 'replay-unproven' : 'changed-before-retire'
+    )
+    expect(state.commits).toBe(0)
+    expect(persisted).not.toContain('retired')
+    expect(rows.get(initial.id)?.terminalHistory?.state).not.toBe('retired')
     expect(isAutomationRunTerminalClosing('pty-1')).toBe(false)
   }
 })

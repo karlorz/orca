@@ -29,6 +29,9 @@ export async function finalizeStoppedAutomationRunTerminal(
 ): Promise<CloseAutomationRunTerminalResult> {
   const { input, origin, history, incarnationId, token } = args
   const admitRetire = (): boolean =>
+    recoveryStillAuthorized(host, origin) &&
+    input.wanted() &&
+    host.readStopProof(input.expected.ptyId, incarnationId) === 'exited' &&
     normalRetireRowAdmitted(host, {
       current: host.readCurrentRun(input.run.id, input.run.automationId),
       origin,

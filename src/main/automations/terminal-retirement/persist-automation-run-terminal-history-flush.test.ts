@@ -27,21 +27,23 @@ it('calls persist and flush on the store receiver', async () => {
   const store = {
     seen: 0,
     persistAutomationRunTerminalHistory(
-      this: { seen: number },
+      this: unknown,
       _run: { id: string; automationId: string },
       next: typeof history
     ) {
-      if (this.seen === undefined) {
+      const s = this as { seen?: number }
+      if (s.seen === undefined) {
         throw new Error('detached')
       }
-      this.seen += 1
+      s.seen += 1
       return { terminalHistory: next }
     },
-    async flushPendingOrThrowAsync(this: { seen: number }) {
-      if (this.seen === undefined) {
+    async flushPendingOrThrowAsync(this: unknown) {
+      const s = this as { seen?: number }
+      if (s.seen === undefined) {
         throw new Error('detached')
       }
-      this.seen += 1
+      s.seen += 1
     }
   }
   const ok = await persistAutomationRunTerminalHistoryDurably(
@@ -55,8 +57,8 @@ it('calls persist and flush on the store receiver', async () => {
 
 it('returns false when persist throws on the store receiver', async () => {
   const proto = {
-    persistAutomationRunTerminalHistory(this: { mark: string }) {
-      if (this.mark !== 'store') {
+    persistAutomationRunTerminalHistory(this: unknown) {
+      if ((this as { mark?: string }).mark !== 'store') {
         throw new Error('detached')
       }
       throw new Error('disk')

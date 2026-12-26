@@ -29,7 +29,10 @@ export type AutomationRunRecoveryAdmissionHost = {
   readExecutionHostId(worktreeId: string): string | null
   readRecoveryAccount(query: AutomationRunRecoveryAccountQuery): { accountId: string | null } | null
   canRecoverHistory(origin: AutomationRunRecoveryOrigin): boolean
-  readStopProof(ptyId: string, incarnationId?: string): 'exited' | 'live' | 'unverifiable' | 'missing'
+  readStopProof(
+    ptyId: string,
+    incarnationId?: string
+  ): 'exited' | 'live' | 'unverifiable' | 'missing'
 }
 
 export function incarnationBoundStopProof(
