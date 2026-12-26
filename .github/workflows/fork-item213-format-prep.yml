@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: fork-item213-format-prep-${ github.run_id }
+  group: fork-item213-format-prep-${{ github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "d462769c3e8049972460983c660a548066edfaac"
           test "$(git rev-parse HEAD^{tree})" = "4c421300fadba0d512fc8dd73d30a96413d3f36c"
           test -z "$(git status --porcelain)"
-          printf 'input_sha=%s workflow_sha=%s workflow_ref=%s\n' "$(git rev-parse HEAD)" "${ github.workflow_sha }" "${ github.workflow_ref }"
+          printf 'input_sha=%s workflow_head_sha=%s workflow_ref=%s\n' "$(git rev-parse HEAD)" "$GITHUB_SHA" "$GITHUB_WORKFLOW_REF"
       - uses: ./.github/actions/install-node-dependencies
         with:
           native-runtime: node
@@ -160,7 +160,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/item213-format-artifact"
           cp /tmp/formatting-d462769c.patch "$RUNNER_TEMP/item213-format-artifact/formatting-d462769c.patch"
           python3 - <<'PY' > "$RUNNER_TEMP/item213-format-artifact/metadata.json"
-          import hashlib, json
+          import hashlib, json, os
           from pathlib import Path
           data = Path('/tmp/formatting-d462769c.patch').read_bytes()
           manifest = Path('/tmp/item213-manifest.txt').read_text().splitlines()
@@ -168,6 +168,8 @@ jobs:
           print(json.dumps({
               'input_sha': 'd462769c3e8049972460983c660a548066edfaac',
               'input_tree': '4c421300fadba0d512fc8dd73d30a96413d3f36c',
+              'workflow_sha': os.environ.get('GITHUB_SHA'),
+              'workflow_ref': os.environ.get('GITHUB_WORKFLOW_REF'),
               'manifest_count': len(manifest),
               'manifest': manifest,
               'files': changed,
@@ -186,6 +188,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: formatting-d462769c
-          path: ${ runner.temp }/item213-format-artifact/
+          path: ${{ runner.temp }}/item213-format-artifact/
           if-no-files-found: error
           retention-days: 7
