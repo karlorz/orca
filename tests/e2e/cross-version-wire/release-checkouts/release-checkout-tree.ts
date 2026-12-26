@@ -3,6 +3,11 @@ import { dirname, join, relative } from 'node:path'
 import { parse } from 'yaml'
 import { createWorkspaceSourceResolver } from '../../../../config/scripts/workspace/source-exports/workspace-source-exports.mjs'
 import {
+  parseReleasePackageImports,
+  rewriteHashImportsInSource,
+  type HashImportMap
+} from './release-hash-imports.ts'
+import {
   collectPackageImports,
   installMissingPackageStandIns,
   type PackageImports
@@ -13,7 +18,7 @@ import { prepareReleaseSnapshotSource } from './release-checkout-prefetch.ts'
 
 // Extract runtime, renderer, codecs and the phone row reader; omit CLI to bound cold-CI extraction.
 // Add source workspace packages from each release’s own policy.
-const ARCHIVE_PATHS = ['src/main', 'src/shared', 'src/preload', 'src/renderer', 'src/types']
+export const ARCHIVE_PATHS = ['src/main', 'src/shared', 'src/preload', 'src/renderer', 'src/types']
 // Why optional: a release may have either or both, and `git archive` refuses a missing pathspec.
 export const OPTIONAL_ARCHIVE_PATHS = [
   'src/relay',
@@ -121,7 +126,8 @@ async function prepareExtractedTree(
   root: string,
   workspacePaths: string[],
   packageImports: PackageImports,
-  hasMobileSource: boolean
+  hasMobileSource: boolean,
+  hashImports: HashImportMap
 ): Promise<void> {
   const resolver = workspacePaths.length > 0 ? createWorkspaceSourceResolver(root) : null
   const rendererRoot = join(root, 'src', 'renderer', 'src')
@@ -142,6 +148,11 @@ async function prepareExtractedTree(
       }
       if (isRewritableSource(entry.name)) {
         let source = await rewriteRendererAliases(full, await readFile(full, 'utf8'), rendererRoot)
+        const withHashImports = rewriteHashImportsInSource(source, hashImports, root, full)
+        if (withHashImports !== source) {
+          await writeFile(full, withHashImports)
+          source = withHashImports
+        }
         if (resolver) {
           source = await rewriteWorkspaceImports(root, full, source, resolver)
         }
@@ -260,11 +271,20 @@ export async function extractReleaseCheckoutTree(
     await rm(archive, { force: true })
   }
   const packageImports: PackageImports = new Map()
+  let hashImports: HashImportMap = new Map()
+  if ((await listReleasePaths(repoRoot, commit, ['package.json'], deadline)).includes('package.json')) {
+    hashImports = parseReleasePackageImports(
+      JSON.parse(
+        await runCheckoutProcess(repoRoot, 'git', ['cat-file', 'blob', `${commit}:package.json`], deadline)
+      )
+    )
+  }
   await prepareExtractedTree(
     staging,
     workspacePaths,
     packageImports,
-    optionalPaths.some((path) => path.startsWith('mobile/src/'))
+    optionalPaths.some((path) => path.startsWith('mobile/src/')),
+    hashImports
   )
   if (!sourceOnly) {
     await installMissingPackageStandIns(
