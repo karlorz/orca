@@ -141,9 +141,20 @@ export function writePtyFromRuntimeController(
   const heldMap = deps.pendingHeldInputWriteByPty
   const heldTail = heldMap?.get(ptyId)
   if (options?.waitForSettlement) {
-    return heldMap && heldTail
-      ? chainBehindHeldInput(heldMap, ptyId, heldTail, executeSettled)
-      : executeSettled()
+    if (heldMap && heldTail) {
+      reserveAutomationRunTerminalInput(ptyId)
+      return chainBehindHeldInput(heldMap, ptyId, heldTail, executeSettled).then(
+        (settlement) => {
+          releaseAutomationRunTerminalInput(ptyId)
+          return settlement
+        },
+        (error: unknown) => {
+          releaseAutomationRunTerminalInput(ptyId)
+          return Promise.reject(error)
+        }
+      )
+    }
+    return executeSettled()
   }
   if (heldMap && heldTail) {
     try {

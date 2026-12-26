@@ -24,9 +24,7 @@ import type {
 } from '../../../../shared/automations/ownership/automation-owner-precondition'
 import type { WorkspaceRunContext } from '../../../../shared/work-items/task-source-context'
 import type { AutomationRunEvent } from '../../../../shared/automation-event-triggers'
-import { getWorktreePathBasenameFromId } from '../../../../shared/worktree/id'
 import {
-  normalizeAutomationRunWorkspaceDisplayName,
   stampLegacyAutomationRunContext as stampLegacyAutomationRunContextOperation
 } from '../../scheduling-automations/automation-context-migration'
 import {
@@ -76,6 +74,11 @@ import {
 import type { StoreRuntimeState } from '../store-runtime-state'
 import type { WriteFlushBarrierOperations } from '../profile-writing/write-flush-barriers'
 import type { ProfilePreferences } from '../profile-preferences/profile-preferences'
+import {
+  buildAutomationDefinitionOperations,
+  buildAutomationRunOperations,
+  resolveAutomationRunWorkspaceDisplayName
+} from './automation-persistence-operations'
 
 type AutomationPersistenceRuntime = Pick<
   StoreRuntimeState,
@@ -295,57 +298,21 @@ export class AutomationPersistence {
 export function getAutomationDefinitionOperations(
   owner: AutomationPersistence
 ): AutomationDefinitionOperations {
-  const { runtime, preferences } = owner[automationPersistenceContext]
-  return {
-    state: runtime.state,
-    storageAuthority: runtime.storageAuthority,
-    flush: flushDefinitionsOf(owner),
-    recordCreated: () => preferences.recordFeatureInteraction('automation-created'),
-    recordAutomationRunsDelta: (delta, prev, next) =>
-      runtime.automationRunsChanges.recordDeltaOrReplace(
-        delta,
-        prev,
-        next,
-        runtime.dirtyProfileStateDomains
-      )
-  }
+  return buildAutomationDefinitionOperations(
+    owner[automationPersistenceContext],
+    flushDefinitionsOf(owner)
+  )
 }
 
 export function getAutomationRunOperations(owner: AutomationPersistence): AutomationRunOperations {
-  const { runtime, flushBarriers, preferences } = owner[automationPersistenceContext]
-  return {
-    state: runtime.state,
-    flush: (options) => {
-      markAutomationDomains(owner, options?.touchedAutomations !== false)
-      flushBarriers.flushTracked()
-    },
-    recordAutomationRunsDelta: (delta, prev, next) =>
-      runtime.automationRunsChanges.recordDeltaOrReplace(delta, prev, next),
-    recordManualRun: () => preferences.recordFeatureInteraction('automation-run'),
-    getWorkspaceDisplayName: (workspaceId) =>
-      getAutomationRunWorkspaceDisplayName(owner, workspaceId)
-  }
+  return buildAutomationRunOperations(owner[automationPersistenceContext])
 }
 
 export function getAutomationRunWorkspaceDisplayName(
   owner: AutomationPersistence,
   workspaceId: string | null | undefined
 ): string | null {
-  if (!workspaceId) {
-    return null
-  }
-  return normalizeAutomationRunWorkspaceDisplayName(
-    owner[automationPersistenceContext].runtime.state.worktreeMeta[workspaceId]?.displayName ??
-      getWorktreePathBasenameFromId(workspaceId)
-  )
-}
-
-function markAutomationDomains(owner: AutomationPersistence, touchedAutomations = true): void {
-  const dirty = owner[automationPersistenceContext].runtime.dirtyProfileStateDomains
-  if (touchedAutomations) {
-    dirty?.add('automations')
-  }
-  dirty?.add('automationRuns')
+  return resolveAutomationRunWorkspaceDisplayName(owner[automationPersistenceContext], workspaceId)
 }
 
 function markAutomationDefinitionDomain(owner: AutomationPersistence): void {

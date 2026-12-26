@@ -54,6 +54,7 @@ function renderPage(viewState: AutomationRunViewState): void {
       <AutomationRunDetailsPage
         automation={null}
         run={run}
+        linkTarget={null}
         relativeNow={1}
         nav={null}
         runs={[run]}
