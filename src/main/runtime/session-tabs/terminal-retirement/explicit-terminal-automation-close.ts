@@ -95,12 +95,10 @@ export abstract class OrcaRuntimeWithAutomationTerminalClose extends OrcaRuntime
         }
       },
       terminalRunFacts: {
-        readHeldMailNoticeAt: (ptyId) =>
-          this.terminalRunFacts?.readHeldMailNoticeAt(ptyId) ?? null,
+        readHeldMailNoticeAt: (ptyId) => this.terminalRunFacts?.readHeldMailNoticeAt(ptyId) ?? null,
         readUnattributedDraftSeenAt: (ptyId) =>
           this.terminalRunFacts?.readUnattributedDraftSeenAt(ptyId) ?? null,
-        readTypedInputRevision: (ptyId) =>
-          this.terminalRunFacts?.readTypedInputRevision(ptyId) ?? 0
+        readTypedInputRevision: (ptyId) => this.terminalRunFacts?.readTypedInputRevision(ptyId) ?? 0
       },
       paneKeyForPtyId: (ptyId) => this.paneOfPty(this.ptysById.get(ptyId)).paneKey,
       ptyController: {

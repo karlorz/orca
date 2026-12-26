@@ -14,9 +14,10 @@ it('keeps only allowlisted non-credential env and safe model/effort args in stri
       agentEnv: { TERM: 'xterm', LANG: 'C.UTF-8' }
     })
   ).toEqual({ agentArgs: '--model claude-sonnet-4', agentEnv: { TERM: 'xterm', LANG: 'C.UTF-8' } })
-  expect(
-    persistableAutomationRunLaunchConfig({ agentArgs: '', agentEnv: {} })
-  ).toEqual({ agentArgs: '', agentEnv: {} })
+  expect(persistableAutomationRunLaunchConfig({ agentArgs: '', agentEnv: {} })).toEqual({
+    agentArgs: '',
+    agentEnv: {}
+  })
 })
 
 it('refuses credential env names even when value looks harmless', () => {

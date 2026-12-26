@@ -196,10 +196,7 @@ export class AutomationChatAutoClose {
     return this.readTerminal(paneKey)
   }
 
-  async setKeptOpen(
-    sessionId: string,
-    keep: boolean
-  ): Promise<WorkerAutoCloseState | null> {
+  async setKeptOpen(sessionId: string, keep: boolean): Promise<WorkerAutoCloseState | null> {
     return this.chat.setKeptOpen(sessionId, keep)
   }
 
@@ -211,10 +208,8 @@ export class AutomationChatAutoClose {
     try {
       await this.chat.sweepChat(this.store.listAutomationRuns(), generation)
       if (this.host.enableTerminalAutoClose) {
-        await sweepTerminalAutoClose(
-          this.terminalCtx(),
-          this.store.listAutomationRuns(),
-          (runId) => this.finish(runId)
+        await sweepTerminalAutoClose(this.terminalCtx(), this.store.listAutomationRuns(), (runId) =>
+          this.finish(runId)
         )
       }
     } catch (error) {

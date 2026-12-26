@@ -90,9 +90,7 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' | 'missing' = 'ex
     getTerminalPtyIdForHandle: () => 'pty-1',
     getAgentStatusRowsForPane: () => [doneRow()],
     getLivePtyForHandle: () =>
-      live.alive
-        ? { pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' } }
-        : null,
+      live.alive ? { pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' } } : null,
     hasHeldInput: (ptyId) => hasAutomationRunTerminalInputReservation(ptyId),
     subprocessState: () => 'none',
     readExecutionHostId: () => 'local',
@@ -125,33 +123,28 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' | 'missing' = 'ex
     }
   }
   let clock = 10_000
-  const closer = new AutomationChatAutoClose(
-    store,
-    {} as never,
-    {
-      now: () => clock,
-      persist: async () => {},
-      isThreadLinked: () => false,
-      publishedWork: () => ({ working: false, actionablePrompts: [] }),
-      closeChat: async () => 'unknown' as const,
-      enableTerminalAutoClose: true,
-      observeRunTerminal: (expected) =>
-        observeAutomationRunTerminal(closeHost, expected) ?? null,
-      closeRunTerminal: (input) =>
-        closeAutomationRunTerminal(closeHost, {
-          ...input,
-          persistHistory: async (h: AutomationRunTerminalHistory) => {
-            persistStates.push(h.state)
-            if (plan.failNextPersistState === h.state) {
-              plan.failNextPersistState = null
-              return false
-            }
-            store.run = { ...store.run, terminalHistory: h }
-            return true
+  const closer = new AutomationChatAutoClose(store, {} as never, {
+    now: () => clock,
+    persist: async () => {},
+    isThreadLinked: () => false,
+    publishedWork: () => ({ working: false, actionablePrompts: [] }),
+    closeChat: async () => 'unknown' as const,
+    enableTerminalAutoClose: true,
+    observeRunTerminal: (expected) => observeAutomationRunTerminal(closeHost, expected) ?? null,
+    closeRunTerminal: (input) =>
+      closeAutomationRunTerminal(closeHost, {
+        ...input,
+        persistHistory: async (h: AutomationRunTerminalHistory) => {
+          persistStates.push(h.state)
+          if (plan.failNextPersistState === h.state) {
+            plan.failNextPersistState = null
+            return false
           }
-        })
-    }
-  )
+          store.run = { ...store.run, terminalHistory: h }
+          return true
+        }
+      })
+  })
   return {
     store,
     closer,

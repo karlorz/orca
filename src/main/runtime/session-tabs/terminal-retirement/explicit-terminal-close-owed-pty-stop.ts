@@ -115,8 +115,7 @@ export async function stopExplicitlyClosedTabPtysWithContext(
       if (!stopped) {
         const verdict = ctx.getPtyLivenessVerdict(ptyId)
         const providerAlreadyRetiredPty =
-          verdict?.status === 'unverifiable' &&
-          verdict.reason === SSH_PROVIDER_UNREGISTERED_REASON
+          verdict?.status === 'unverifiable' && verdict.reason === SSH_PROVIDER_UNREGISTERED_REASON
         const replaced = isSuccessor(expectedIncarnationId, ctx.ptysById.get(ptyId)?.incarnationId)
         if (!providerAlreadyRetiredPty && !replaced) {
           ctx.ptyController.kill(ptyId, {

@@ -24,9 +24,7 @@ import type {
 } from '../../../../shared/automations/ownership/automation-owner-precondition'
 import type { WorkspaceRunContext } from '../../../../shared/work-items/task-source-context'
 import type { AutomationRunEvent } from '../../../../shared/automation-event-triggers'
-import {
-  stampLegacyAutomationRunContext as stampLegacyAutomationRunContextOperation
-} from '../../scheduling-automations/automation-context-migration'
+import { stampLegacyAutomationRunContext as stampLegacyAutomationRunContextOperation } from '../../scheduling-automations/automation-context-migration'
 import {
   createAutomation as createAutomationOperation,
   listAutomations as listAutomationsOperation,

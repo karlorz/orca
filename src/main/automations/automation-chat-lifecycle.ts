@@ -72,9 +72,8 @@ export class AutomationChatLifecycle {
     return (
       this.deps.store
         .listAutomationRuns(tracked.automationId)
-        .find(
-          (run) => run.id === tracked.runId && run.chatAutoClose?.sessionId === sessionId
-        ) ?? null
+        .find((run) => run.id === tracked.runId && run.chatAutoClose?.sessionId === sessionId) ??
+      null
     )
   }
 
@@ -122,10 +121,7 @@ export class AutomationChatLifecycle {
     return automationChatAutoCloseState(lifecycle)
   }
 
-  async setKeptOpen(
-    sessionId: string,
-    keep: boolean
-  ): Promise<WorkerAutoCloseState | null> {
+  async setKeptOpen(sessionId: string, keep: boolean): Promise<WorkerAutoCloseState | null> {
     const run = this.runForSession(sessionId)
     const lifecycle = run?.chatAutoClose
     if (!run || !lifecycle) {

@@ -109,8 +109,7 @@ export abstract class OrcaRuntimeWithExplicitCloseTabPtyStops extends OrcaRuntim
         ptysById: this.ptysById,
         ptyController: this.ptyController,
         markPtyStopRequested: (id) => this.markPtyStopRequested(id),
-        markPtyLivenessUnverifiable: (id, reason) =>
-          this.markPtyLivenessUnverifiable(id, reason),
+        markPtyLivenessUnverifiable: (id, reason) => this.markPtyLivenessUnverifiable(id, reason),
         getPtyLivenessVerdict: (id) => this.getPtyLivenessVerdict(id)
       },
       ptyIds,

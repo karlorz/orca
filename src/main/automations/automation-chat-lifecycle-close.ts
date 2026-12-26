@@ -14,9 +14,7 @@ function chatCloseStillWanted(
   sessionId: string,
   snapshot: AutomationRunChatAutoClose
 ): boolean {
-  const run = deps.store
-    .listAutomationRuns()
-    .find((entry) => entry.id === runId)
+  const run = deps.store.listAutomationRuns().find((entry) => entry.id === runId)
   return (
     run !== null &&
     run !== undefined &&
@@ -39,8 +37,7 @@ export function createChatCloseRunner(
     runId: string,
     sessionId: string,
     snapshot: AutomationRunChatAutoClose
-  ): boolean =>
-    !state.stopped && chatCloseStillWanted(deps, runId, sessionId, snapshot)
+  ): boolean => !state.stopped && chatCloseStillWanted(deps, runId, sessionId, snapshot)
 
   return async (runId, sessionId, snapshot) => {
     if (deps.closing.has(sessionId) || !stillWanted(runId, sessionId, snapshot)) {

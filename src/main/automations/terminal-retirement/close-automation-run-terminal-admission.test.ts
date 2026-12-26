@@ -335,9 +335,7 @@ it('real runtime layout admit vetoes replay and normal retirement on row replace
   for (const mode of ['replay', 'normal'] as const) {
     for (const replace of ['keep', 'operation'] as const) {
       const initial: CloseAutomationRunTerminalInput['run'] =
-        mode === 'replay'
-          ? { ...baseRun(), terminalHistory: historyFor() }
-          : baseRun()
+        mode === 'replay' ? { ...baseRun(), terminalHistory: historyFor() } : baseRun()
       const rows = new Map([[initial.id, initial]])
       const state: FakeLayoutState = {
         commits: 0,
@@ -427,9 +425,9 @@ it('incarnationBoundStopProof refuses unknown or replacement incarnations and PT
   expect(
     incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, 'inc-1', 'inc-1')
   ).toBe('live')
-  expect(
-    incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, null, null)
-  ).toBe('unverifiable')
+  expect(incarnationBoundStopProof({ status: 'exited', incarnationId: 'inc-1' }, null, null)).toBe(
+    'unverifiable'
+  )
   expect(incarnationBoundStopProof(null, null, 'inc-1')).toBe('missing')
   expect(incarnationBoundStopProof({ status: 'live' }, null, 'inc-1')).toBe('live')
 })
