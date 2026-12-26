@@ -1,0 +1,103 @@
+name: Fork cross-version harness qualification
+run-name: "fork-cross-version-harness-qualification | sha ${{ github.sha }} | workflow ${{ github.workflow_sha }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_full_cross_version:
+        description: After focused unit success, also run the whole cross-version-wire directory (180 minutes)
+        type: boolean
+        default: false
+
+concurrency:
+  group: fork-cross-version-harness-qualification-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# install-node-dependencies on this dispatch (not pull_request): hosted Linux ARM uses lookup-only
+# pnpm store (no store restore/save); verification record may restore; save of that record is
+# main-only (github.ref == refs/heads/main). persist-native-cache false restores natives without
+# a post-job save. No artifact or secret upload.
+
+jobs:
+  focused-hash-imports:
+    name: Focused hash-import unit
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04-arm
+    # Entire job including checkout and install-node-dependencies. Cold native/install cache can exhaust this cap before vitest starts.
+    timeout-minutes: 10
+    steps:
+      - name: Checkout dispatched source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify dispatch identity
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -f tests/e2e/cross-version-wire/release-checkouts/release-hash-imports.unit.test.ts
+          printf 'source_sha=%s workflow_sha=%s workflow_blob=%s workflow_ref=%s\n' \
+            "$GITHUB_SHA" \
+            "${{ github.workflow_sha }}" \
+            "$(git rev-parse HEAD:.github/workflows/fork-cross-version-harness-qualification.yml)" \
+            "${{ github.workflow_ref }}"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          persist-native-cache: false
+      - name: Run release-hash-imports unit file
+        env:
+          ORCA_BACKGROUND_LAUNCH: '1'
+        run: |
+          set -euo pipefail
+          pnpm exec vitest run --config config/vitest.config.ts \
+            tests/e2e/cross-version-wire/release-checkouts/release-hash-imports.unit.test.ts
+
+  full-cross-version-wire:
+    name: Whole cross-version-wire directory
+    needs: [focused-hash-imports]
+    if: github.repository == 'karlorz/orca' && github.event.inputs.run_full_cross_version == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    env:
+      ORCA_COMPAT_OLD_RELEASE: '1.4.304'
+      ORCA_COMPAT_OLD_RELEASE_SHA512: 'GNKISpvfZtbN1Wu8F5V5NeJxEbJAypSKS/nDnoIk+0pybkJBxKDYPYJ3lVMvlZupdbzZJlciAAxTTtUmwH5J4g=='
+    steps:
+      - name: Checkout dispatched source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Verify dispatch identity
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'source_sha=%s workflow_sha=%s workflow_blob=%s workflow_ref=%s\n' \
+            "$GITHUB_SHA" \
+            "${{ github.workflow_sha }}" \
+            "$(git rev-parse HEAD:.github/workflows/fork-cross-version-harness-qualification.yml)" \
+            "${{ github.workflow_ref }}"
+      - name: Fetch upstream desktop release tags
+        run: git fetch --no-tags https://github.com/stablyai/orca.git '+refs/tags/v*:refs/tags/v*'
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          persist-native-cache: false
+      - name: Daemon protocol crossing against newest release
+        run: pnpm run check:daemon-protocol-crossing
+      - name: Old/new client and server compatibility journeys
+        env:
+          ORCA_BACKGROUND_LAUNCH: '1'
+        run: pnpm exec vitest run --config config/vitest.config.ts tests/e2e/cross-version-wire/
+      - name: Release reads today's layout wire samples
+        run: node config/scripts/ci/layout-owner/check-wire-samples-with-release.mjs "v$ORCA_COMPAT_OLD_RELEASE"
