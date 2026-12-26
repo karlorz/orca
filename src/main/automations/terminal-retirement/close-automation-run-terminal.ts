@@ -268,9 +268,15 @@ export async function closeAutomationRunTerminal(
     return { closed: false, reason: `stop-${proof}` }
   }
   try {
+    if (!recoveryStillAuthorized(host, origin) || !input.wanted()) {
+      return { closed: false, reason: 'changed-after-stop' }
+    }
     const stoppedHistory: AutomationRunTerminalHistory = { ...history, state: 'stopped' }
     if (!(await input.persistHistory(stoppedHistory))) {
       return { closed: true, history, stopped: true, retired: false }
+    }
+    if (!recoveryStillAuthorized(host, origin) || !input.wanted()) {
+      return { closed: false, reason: 'changed-before-retire' }
     }
     let retired = false
     try {

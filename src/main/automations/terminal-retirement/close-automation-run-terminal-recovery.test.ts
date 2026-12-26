@@ -586,3 +586,150 @@ it('recovers stopped history with explicit exited proof and rechecks proof after
   expect(closedReason(lateChange)).toBe('replay-unproven')
   expect(lateRetireCalls).toBe(0)
 })
+
+it('fails closed after stop when recovery authority is revoked and completes later on exit proof', async () => {
+  let allowed = true
+  let live = true
+  const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([[run.id, run]])
+  const persisted: string[] = []
+  let retireCalls = 0
+  const readLive = () =>
+    live ? { pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' } } : null
+  const persistHistory = async (history: AutomationRunTerminalHistory) => {
+    persisted.push(history.state)
+    const current = rows.get(run.id) ?? run
+    rows.set(run.id, { ...current, terminalHistory: history })
+    return true
+  }
+  const first = await closeAutomationRunTerminal(
+    host({
+      getLivePtyForHandle: readLive,
+      readCurrentRun: (id) => rows.get(id) ?? null,
+      canRecoverHistory: () => allowed,
+      readStopProof: () => 'exited',
+      stopAndWait: async (_ptyId, opts) => {
+        expect(opts.admit()).toBe(true)
+        live = false
+        allowed = false
+        return true
+      },
+      retireExitedSurface: async () => {
+        retireCalls += 1
+        return true
+      }
+    }),
+    { expected, run, wanted: () => true, persistHistory }
+  )
+  expect(closedReason(first)).toBe('changed-after-stop')
+  expect(persisted).toEqual(['archived'])
+  expect(retireCalls).toBe(0)
+  expect(rows.get(run.id)?.terminalHistory?.state).toBe('archived')
+  expect(isAutomationRunTerminalClosing('pty-1')).toBe(false)
+
+  allowed = true
+  persisted.length = 0
+  const currentRun = rows.get(run.id)!
+  const second = await closeAutomationRunTerminal(
+    host({
+      getLivePtyForHandle: readLive,
+      readCurrentRun: (id) => rows.get(id) ?? null,
+      canRecoverHistory: () => allowed,
+      readStopProof: () => 'exited',
+      retireExitedSurface: async () => {
+        retireCalls += 1
+        return true
+      }
+    }),
+    {
+      expected,
+      run: currentRun,
+      wanted: () => true,
+      persistHistory
+    }
+  )
+  expect(second).toMatchObject({ closed: true, stopped: true, retired: true })
+  expect(persisted).toEqual(['stopped', 'retired'])
+  expect(retireCalls).toBe(1)
+})
+
+it('fails closed after stop and before retire when Keep is set during stopAndWait await', async () => {
+  const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([[run.id, run]])
+  const persisted: string[] = []
+  let retireCalls = 0
+  const result = await closeAutomationRunTerminal(
+    host({
+      readCurrentRun: (id) => rows.get(id) ?? null,
+      stopAndWait: async (_ptyId, opts) => {
+        expect(opts.admit()).toBe(true)
+        const current = rows.get(run.id) ?? run
+        const lifecycle = current.terminalAutoClose
+        if (lifecycle) {
+          rows.set(run.id, {
+            ...current,
+            terminalAutoClose: { ...lifecycle, kept: true, closesAt: null }
+          })
+        }
+        return true
+      },
+      retireExitedSurface: async () => {
+        retireCalls += 1
+        return true
+      }
+    }),
+    {
+      expected,
+      run,
+      wanted: () => rows.get(run.id)?.terminalAutoClose?.kept !== true,
+      persistHistory: async (history) => {
+        persisted.push(history.state)
+        const current = rows.get(run.id) ?? run
+        rows.set(run.id, { ...current, terminalHistory: history })
+        return true
+      }
+    }
+  )
+  expect(closedReason(result)).toBe('changed-after-stop')
+  expect(persisted).toEqual(['archived'])
+  expect(retireCalls).toBe(0)
+  expect(isAutomationRunTerminalClosing('pty-1')).toBe(false)
+})
+
+it('skips retire with archive/stopped history retained when authority is revoked after stopped persist', async () => {
+  let allowed = true
+  const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([[run.id, run]])
+  const persisted: string[] = []
+  let retireCalls = 0
+  const result = await closeAutomationRunTerminal(
+    host({
+      readCurrentRun: (id) => rows.get(id) ?? null,
+      canRecoverHistory: () => allowed,
+      stopAndWait: async (_ptyId, opts) => {
+        expect(opts.admit()).toBe(true)
+        return true
+      },
+      retireExitedSurface: async () => {
+        retireCalls += 1
+        return true
+      }
+    }),
+    {
+      expected,
+      run,
+      wanted: () => true,
+      persistHistory: async (history) => {
+        persisted.push(history.state)
+        const current = rows.get(run.id) ?? run
+        rows.set(run.id, { ...current, terminalHistory: history })
+        if (history.state === 'stopped') {
+          allowed = false
+        }
+        return true
+      }
+    }
+  )
+  expect(closedReason(result)).toBe('changed-before-retire')
+  expect(persisted).toEqual(['archived', 'stopped'])
+  expect(rows.get(run.id)?.terminalHistory?.state).toBe('stopped')
+  expect(retireCalls).toBe(0)
+  expect(isAutomationRunTerminalClosing('pty-1')).toBe(false)
+})
