@@ -3,6 +3,15 @@ run-name: 'fork-item213-terminal-retirement | sha ${{ github.sha }} | workflow $
 
 on:
   workflow_dispatch:
+      inputs:
+        mode:
+          description: 'full = complete existing five-job qualification; lint = catalog correction validation (focused mode runs Focused lint only)'
+          required: false
+          type: choice
+          options:
+            - full
+            - lint
+          default: full
 
 concurrency:
   group: fork-item213-terminal-retirement-${{ github.run_id }}
@@ -14,7 +23,7 @@ permissions:
 jobs:
   focused-terminal-retirement:
     name: Focused terminal-retirement units
-    if: github.repository == 'karlorz/orca'
+    if: github.repository == 'karlorz/orca' && (inputs.mode == 'full' || inputs.mode == '')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
@@ -75,7 +84,7 @@ jobs:
 
   focused-node-typecheck:
     name: Focused node typecheck
-    if: github.repository == 'karlorz/orca'
+    if: github.repository == 'karlorz/orca' && (inputs.mode == 'full' || inputs.mode == '')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
@@ -105,7 +114,7 @@ jobs:
 
   focused-web-typecheck:
     name: Focused web typecheck
-    if: github.repository == 'karlorz/orca'
+    if: github.repository == 'karlorz/orca' && (inputs.mode == 'full' || inputs.mode == '')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
@@ -135,7 +144,7 @@ jobs:
 
   focused-format:
     name: Focused format
-    if: github.repository == 'karlorz/orca'
+    if: github.repository == 'karlorz/orca' && (inputs.mode == 'full' || inputs.mode == '')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
