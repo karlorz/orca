@@ -18,6 +18,7 @@ export type TerminalAutoCloseHost = {
   closeRunTerminal?: (
     input: Omit<CloseAutomationRunTerminalInput, 'persistHistory'>
   ) => Promise<CloseAutomationRunTerminalResult>
+  enableTerminalAutoClose?: boolean
 }
 
 const CLOSE_RETRY_MS = 15_000
@@ -46,6 +47,7 @@ export function finishTerminalAutoClose(ctx: TerminalAutoCloseContext, runId: st
   const run = ctx.runById(runId)
   const lifecycle = run?.terminalAutoClose
   if (
+    ctx.host.enableTerminalAutoClose !== true ||
     ctx.stopped ||
     !run ||
     !lifecycle ||
@@ -94,7 +96,12 @@ export function scheduleTerminalAutoClose(
   }
   const key = terminalTimerKey(lifecycle.paneKey)
   ctx.clearTimer(key)
-  if (ctx.stopped || lifecycle.kept || lifecycle.closesAt === null) {
+  if (
+    ctx.host.enableTerminalAutoClose !== true ||
+    ctx.stopped ||
+    lifecycle.kept ||
+    lifecycle.closesAt === null
+  ) {
     return
   }
   const runId = run.id
@@ -117,6 +124,7 @@ function terminalCloseStillWanted(
   const run = ctx.runById(runId)
   const lifecycle = run?.terminalAutoClose
   return (
+    ctx.host.enableTerminalAutoClose === true &&
     !ctx.stopped &&
     run !== null &&
     isFinalAutomationRunStatus(run.status) &&
@@ -135,6 +143,9 @@ export async function sweepTerminalAutoClose(
   runs: readonly ReadonlyAutomationRun[],
   finish: (runId: string) => void
 ): Promise<void> {
+  if (ctx.host.enableTerminalAutoClose !== true) {
+    return
+  }
   for (const run of runs) {
     const lifecycle = run.terminalAutoClose
     if (!lifecycle || ctx.stopped) {

@@ -134,7 +134,12 @@ export class AutomationChatAutoClose {
     const lifecycle = this.store
       .listAutomationRuns()
       .find((run) => run.terminalAutoClose?.paneKey === paneKey)?.terminalAutoClose
-    if (!lifecycle) {
+    // Needs an incarnation to close/Keep; production-off never advertises an unkept countdown.
+    if (
+      !lifecycle ||
+      !lifecycle.incarnationId ||
+      (!lifecycle.kept && !this.host.enableTerminalAutoClose)
+    ) {
       return null
     }
     const state = automationChatAutoCloseState({
@@ -192,8 +197,8 @@ export class AutomationChatAutoClose {
     if (!run) {
       return null
     }
-    await this.setTerminalKeptOpen(run.id, keep)
-    return this.readTerminal(paneKey)
+    const updated = await this.setTerminalKeptOpen(run.id, keep)
+    return updated ? this.readTerminal(paneKey) : null
   }
 
   async setKeptOpen(sessionId: string, keep: boolean): Promise<WorkerAutoCloseState | null> {

@@ -9,7 +9,7 @@ import {
 import type { PaneTopBannerProps } from '../appearance/pane-top-banner/PaneTopWarningBanner'
 import { BoundWorkerTitle } from './BoundWorkerTitle'
 
-/** A temporary orchestration worker's banner, the same in a terminal and a chat; null once kept open. */
+/** Worker or automation run banner for a terminal or chat; null when untracked or kept-saved. */
 export function workerAutoCloseBannerProps(
   state: WorkerAutoCloseState | null,
   nowMs: number,
@@ -20,6 +20,13 @@ export function workerAutoCloseBannerProps(
   if (!state) {
     return null
   }
+  const automation = state.automation === true
+  const badgeLabel = automation
+    ? t('components.orchestration.workerAutoClose.automationBadge', 'Automation')
+    : t('components.orchestration.workerAutoClose.badge', 'Worker')
+  const badgeTooltipLabel = automation
+    ? t('components.orchestration.workerAutoClose.automationBadgeTooltip', 'Automation run')
+    : t('components.orchestration.workerAutoClose.badgeTooltip', 'Orchestration worker')
   if (state.kept) {
     if (state.saved !== false) {
       return null
@@ -31,11 +38,8 @@ export function workerAutoCloseBannerProps(
         'Keep open was not saved'
       ),
       tone: 'quiet',
-      badge: t('components.orchestration.workerAutoClose.badge', 'Worker'),
-      badgeTooltip: t(
-        'components.orchestration.workerAutoClose.badgeTooltip',
-        'Orchestration worker'
-      ),
+      badge: badgeLabel,
+      badgeTooltip: badgeTooltipLabel,
       title: t(
         'components.orchestration.workerAutoClose.keepOpenSaveFailed',
         'Keep open was not saved. Retry.'
@@ -92,25 +96,23 @@ export function workerAutoCloseBannerProps(
               { countdown }
             )
           ]
+  const finishedStatus = automation
+    ? t(
+        'components.orchestration.workerAutoClose.automationFinishedStatus',
+        'Automation finished · closes soon'
+      )
+    : t(
+        'components.orchestration.workerAutoClose.bannerFinishedStatus',
+        'Worker finished · closes soon'
+      )
   return {
     // Why empty while running: one live node that mounts empty is announced reliably when finishing
     // fills it; a pre-filled or re-mounted region may be skipped. The ticking countdown stays outside it.
-    announcement:
-      state.closesAt === null
-        ? ''
-        : t(
-            'components.orchestration.workerAutoClose.bannerFinishedStatus',
-            'Worker finished · closes soon'
-          ),
+    announcement: state.closesAt === null ? '' : finishedStatus,
     tone: 'quiet',
     // Why only unbound: a bound terminal is not a worker; its title already names the worker it closes with.
-    badge: state.boundTo
-      ? undefined
-      : t('components.orchestration.workerAutoClose.badge', 'Worker'),
-    badgeTooltip: t(
-      'components.orchestration.workerAutoClose.badgeTooltip',
-      'Orchestration worker'
-    ),
+    badge: state.boundTo ? undefined : badgeLabel,
+    badgeTooltip: badgeTooltipLabel,
     title,
     narrowTitles,
     actionPlacement: 'start',

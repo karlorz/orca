@@ -104,11 +104,27 @@ export function pollWorkerAutoClose(
   }
 }
 
+type PublicationOrder = {
+  retired: boolean
+  barrier: number
+  nextMutationOrder: number
+  nextReadSeq: number
+  appliedReadSeq: number
+}
+
+type ReadTicket = {
+  key: string
+  entry: PublicationOrder
+  barrier: number
+  readSeq: number
+}
+
 // One state per worker for every surface showing it, so a reply from the tab menu reaches the strip.
 const published = new Map<string, WorkerAutoCloseState | null>()
 const listeners = new Map<string, Set<() => void>>()
+const orderByKey = new Map<string, PublicationOrder>()
 
-export function publishWorkerAutoClose(key: string, state: WorkerAutoCloseState | null): void {
+function emitPublished(key: string, state: WorkerAutoCloseState | null): void {
   const subscribed = listeners.get(key)
   if (subscribed) {
     published.set(key, state)
@@ -116,22 +132,151 @@ export function publishWorkerAutoClose(key: string, state: WorkerAutoCloseState 
   }
 }
 
+function activeOrder(key: string, entry: PublicationOrder): boolean {
+  return !entry.retired && orderByKey.get(key) === entry
+}
+
+function beginWorkerAutoCloseRead(key: string): ReadTicket | null {
+  const entry = orderByKey.get(key)
+  if (!entry || entry.retired) {
+    return null
+  }
+  entry.nextReadSeq += 1
+  return { key, entry, barrier: entry.barrier, readSeq: entry.nextReadSeq }
+}
+
+// A read publishes only if no mutation, direct write or newer read superseded it in this lifetime.
+function publishWorkerAutoCloseRead(
+  ticket: ReadTicket | null,
+  state: WorkerAutoCloseState | null
+): boolean {
+  if (
+    !ticket ||
+    !activeOrder(ticket.key, ticket.entry) ||
+    ticket.barrier !== ticket.entry.barrier ||
+    ticket.readSeq < ticket.entry.appliedReadSeq
+  ) {
+    return false
+  }
+  ticket.entry.appliedReadSeq = ticket.readSeq
+  emitPublished(ticket.key, state)
+  return true
+}
+
+export function publishWorkerAutoClose(key: string, state: WorkerAutoCloseState | null): void {
+  const entry = orderByKey.get(key)
+  if (entry) {
+    entry.barrier += 1
+  }
+  emitPublished(key, state)
+}
+
+/** Polls on the same cadence as pollWorkerAutoClose, publishing only non-superseded reads. */
+export function pollPublishedWorkerAutoClose(
+  key: string,
+  read: () => Promise<WorkerAutoCloseState | null>,
+  initialDelayMs = 0
+): () => void {
+  // pollWorkerAutoClose runs its reads sequentially, so one slot per poller never overlaps.
+  let ticket: ReadTicket | null = null
+  return pollWorkerAutoClose(
+    () => {
+      ticket = beginWorkerAutoCloseRead(key)
+      return read()
+    },
+    (state) => {
+      publishWorkerAutoCloseRead(ticket, state)
+    },
+    initialDelayMs
+  )
+}
+
+/** Publishes a host write reply only while it is the latest-started mutation in this subscription
+ *  lifetime; on rejection, refreshes through an ordered host read before rethrowing the error. */
+export function mutatePublishedWorkerAutoClose(
+  key: string,
+  write: () => Promise<WorkerAutoCloseState | null>,
+  readAfterFailure: () => Promise<WorkerAutoCloseState | null>
+): Promise<WorkerAutoCloseState | null> {
+  const entry = orderByKey.get(key) ?? null
+  if (entry) {
+    entry.barrier += 1
+    entry.nextMutationOrder += 1
+  }
+  const order = entry ? entry.nextMutationOrder : 0
+  const isLatest = (): boolean =>
+    entry !== null && activeOrder(key, entry) && order === entry.nextMutationOrder
+  return write().then(
+    (state) => {
+      if (entry) {
+        entry.barrier += 1
+      }
+      if (isLatest()) {
+        emitPublished(key, state)
+      }
+      return state
+    },
+    (error: unknown) => {
+      if (entry) {
+        entry.barrier += 1
+      }
+      if (!entry || !isLatest()) {
+        throw error
+      }
+      const ticket = beginWorkerAutoCloseRead(key)
+      return readAfterFailure().then(
+        (state): never => {
+          publishWorkerAutoCloseRead(ticket, state)
+          throw error
+        },
+        (): never => {
+          throw error
+        }
+      )
+    }
+  )
+}
+
 export function readPublishedWorkerAutoClose(key: string | null): WorkerAutoCloseState | null {
   return key === null ? null : (published.get(key) ?? null)
+}
+
+function ensureOrder(key: string): PublicationOrder {
+  const existing = orderByKey.get(key)
+  if (existing && listeners.has(key)) {
+    return existing
+  }
+  const entry: PublicationOrder = {
+    retired: false,
+    barrier: 0,
+    nextMutationOrder: 0,
+    nextReadSeq: 0,
+    appliedReadSeq: 0
+  }
+  orderByKey.set(key, entry)
+  return entry
 }
 
 export function subscribeWorkerAutoClose(key: string | null, listener: () => void): () => void {
   if (key === null) {
     return () => {}
   }
-  const subscribed = listeners.get(key) ?? new Set()
+  const subscribed = listeners.get(key) ?? new Set<() => void>()
+  const entry = ensureOrder(key)
   listeners.set(key, subscribed)
   subscribed.add(listener)
   return () => {
+    if (listeners.get(key) !== subscribed) {
+      return
+    }
     subscribed.delete(listener)
     if (subscribed.size === 0) {
       listeners.delete(key)
       published.delete(key)
+      entry.retired = true
+      if (orderByKey.get(key) === entry) {
+        orderByKey.delete(key)
+      }
     }
   }
 }

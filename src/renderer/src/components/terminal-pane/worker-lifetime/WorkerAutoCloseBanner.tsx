@@ -8,7 +8,7 @@ import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-
 import { PaneTopWarningBanner } from '../appearance/pane-top-banner/PaneTopWarningBanner'
 import { workerAutoCloseBannerProps } from './worker-auto-close-banner'
 
-/** Across a temporary orchestration worker's pane, or a terminal that closes with it: when, and Keep open. */
+/** A worker's, bound terminal's, or automation run terminal's banner: when, and Keep open. */
 export function WorkerAutoCloseBanner({
   tabId,
   leafId,
@@ -38,7 +38,8 @@ export function WorkerAutoCloseBanner({
     subject,
     paneKey,
     isVisible,
-    worktreeId
+    worktreeId,
+    true
   )
   const banner = workerAutoCloseBannerProps(state, nowMs, keepOpen, t, environmentId)
   return banner ? <PaneTopWarningBanner {...banner} /> : null

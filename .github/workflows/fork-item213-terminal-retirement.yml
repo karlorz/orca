@@ -248,6 +248,7 @@ jobs:
             src/renderer/src/components/automations/runs/automation-run-workspace-action.ts
             src/renderer/src/components/native-chat/NativeChatStructuredSession.tsx
             src/renderer/src/components/native-chat/worker-lifetime/NativeChatWorkerAutoCloseBanner.tsx
+            src/renderer/src/components/terminal-pane/worker-lifetime/WorkerAutoCloseBanner.tsx
             src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.test.tsx
             src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.tsx
             src/renderer/src/lib/agent-session/resume/sleeping-agent-session-launch.ts
@@ -380,6 +381,7 @@ jobs:
             src/renderer/src/components/automations/runs/automation-run-workspace-action.ts
             src/renderer/src/components/native-chat/NativeChatStructuredSession.tsx
             src/renderer/src/components/native-chat/worker-lifetime/NativeChatWorkerAutoCloseBanner.tsx
+            src/renderer/src/components/terminal-pane/worker-lifetime/WorkerAutoCloseBanner.tsx
             src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.test.tsx
             src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.tsx
             src/renderer/src/lib/agent-session/resume/sleeping-agent-session-launch.ts
@@ -396,3 +398,10 @@ jobs:
 
           )
           node node_modules/oxlint/bin/oxlint --format github "${files[@]}"
+
+      - name: Verify changed localization catalog
+        run: |
+          set -euo pipefail
+          node node_modules/oxfmt/bin/oxfmt --check src/renderer/src/i18n/locales/en.json
+          node config/scripts/localization/catalog-validation/verify-localization-catalog.mjs
+          node config/scripts/localization/catalog-validation/generate-runtime-required-english-catalog.mjs

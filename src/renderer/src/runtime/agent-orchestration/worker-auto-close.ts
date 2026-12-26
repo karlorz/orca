@@ -17,7 +17,8 @@ import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host
 import { toHostSessionPaneKey } from '../../../../shared/workspace-layout/terminal-surface-id'
 import { ORCHESTRATION_WORKER_KEEP_OPEN_RUNTIME_CAPABILITY } from '../../../../shared/orchestration/orchestration-runtime-capabilities'
 import {
-  pollWorkerAutoClose,
+  mutatePublishedWorkerAutoClose,
+  pollPublishedWorkerAutoClose,
   publishWorkerAutoClose,
   readPublishedWorkerAutoClose,
   readWorkerAutoCloseReply,
@@ -80,18 +81,17 @@ export function setWorkerKeptOpen(
   subject: WorkerAutoCloseSubject,
   keep: boolean
 ): Promise<WorkerAutoCloseState | null> {
-  const key = workerAutoCloseKey(target, subject)
-  return callRuntimeRpc<unknown>(
-    target,
-    'orchestration.workerKeepOpen',
-    { ...hostWorkerSubject(target, subject), keep },
-    RPC_OPTIONS
+  return mutatePublishedWorkerAutoClose(
+    workerAutoCloseKey(target, subject),
+    () =>
+      callRuntimeRpc<unknown>(
+        target,
+        'orchestration.workerKeepOpen',
+        { ...hostWorkerSubject(target, subject), keep },
+        RPC_OPTIONS
+      ).then(readWorkerAutoCloseReply),
+    () => readWorkerAutoClose(target, subject)
   )
-    .then(readWorkerAutoCloseReply)
-    .then((state) => {
-      publishWorkerAutoClose(key, state)
-      return state
-    })
 }
 
 export function workerAutoCloseKey(
@@ -128,10 +128,10 @@ function dispatchActivity(
   return `${context.dispatchId}:${context.dispatchStatus ?? ''}:${state.agentStatusByPaneKey.get(paneKey)?.state ?? ''}`
 }
 
-/** The host's auto-close state for a shown pane this client knows is an orchestration worker, plus the
- *  clock its countdown ticks on. Read while `active`, again whenever its Dispatch or agent moves on.
- *  With `worktreeId`, a terminal that is no worker is asked too while a worker runs there.
- *  `automationCandidate` also asks a run-owned automation chat; the host answers null for every other chat. */
+/** The host's auto-close state for a shown worker or candidate pane, plus the clock its countdown
+ *  ticks on. Read while `active`, again whenever its Dispatch or agent moves on. With `worktreeId`,
+ *  a non-worker terminal is asked too while a worker runs there. `automationCandidate` also asks
+ *  run-owned automation chats and terminals; the host returns null for other panes/chats. */
 export function useWorkerAutoClose(
   target: RuntimeClientTarget,
   subject: WorkerAutoCloseSubject,
@@ -159,10 +159,7 @@ export function useWorkerAutoClose(
     if (!active) {
       return
     }
-    return pollWorkerAutoClose(
-      () => readWorkerAutoClose(target, subject),
-      (next) => publishWorkerAutoClose(key, next)
-    )
+    return pollPublishedWorkerAutoClose(key, () => readWorkerAutoClose(target, subject))
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- key covers target and subject by value.
   }, [key, active, activity, candidate])
 
@@ -179,9 +176,7 @@ export function useWorkerAutoClose(
   }, [ticking])
 
   const keepOpen = useCallback(() => {
-    void setWorkerKeptOpen(target, subject, true).catch(() =>
-      readWorkerAutoClose(target, subject).then((next) => publishWorkerAutoClose(key, next))
-    )
+    void setWorkerKeptOpen(target, subject, true).catch(() => {})
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- key covers target and subject by value.
   }, [key])
 

@@ -509,3 +509,139 @@ it('keeps terminal lifecycle and stopped history on unretired close and clears o
   expect(store.run.terminalHistory?.state).toBe('retired')
   closer.stop()
 })
+
+it('hides an unkept run terminal while close is disabled and recovers Keep in memory only', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const store = memoryStore(
+    chatRun({
+      status: 'completed',
+      sessionKind: 'terminal',
+      chatSessionId: null,
+      terminalPaneKey: 'tab:pane',
+      terminalPtyId: 'pty',
+      terminalAutoClose: {
+        paneKey: 'tab:pane',
+        ptyId: 'pty',
+        incarnationId: 'inc-1',
+        workspaceId: 'ws-1',
+        closesAt: null,
+        kept: false,
+        activityGeneration: 0
+      }
+    })
+  )
+  const closer = new AutomationChatAutoClose(store, {} as never, host())
+  closer.start()
+  await vi.advanceTimersByTimeAsync(0)
+
+  expect(closer.readTerminal('tab:pane')).toBeNull()
+  expect(closer.readTerminal('tab:manual')).toBeNull()
+  await expect(closer.setTerminalKeptOpenByPane('tab:manual', true)).resolves.toBeNull()
+  expect(store.run.terminalAutoClose?.kept).toBe(false)
+
+  await expect(closer.setTerminalKeptOpenByPane('tab:pane', true)).resolves.toEqual({
+    kept: true,
+    automation: true
+  })
+  // In-memory snapshot re-instantiation only; real disk reload/process restart is UNRUN/open.
+  const snapshot = structuredClone(store.run)
+  closer.stop()
+
+  const restartedStore = memoryStore(snapshot)
+  const restarted = new AutomationChatAutoClose(restartedStore, {} as never, host())
+  restarted.start()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(restarted.readTerminal('tab:pane')).toEqual({ kept: true, automation: true })
+
+  await expect(restarted.setTerminalKeptOpenByPane('tab:pane', false)).resolves.toBeNull()
+  expect(restartedStore.run.terminalAutoClose?.kept).toBe(false)
+  restarted.stop()
+})
+
+it('never schedules or fires a run terminal close timer while close is disabled', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const stoppedHistory: AutomationRunTerminalHistory = {
+    worktreeId: 'ws-1',
+    paneKey: 'tab:pane',
+    agent: 'claude',
+    providerSession: { key: 'session_id' as const, id: 'sess-1' },
+    operationId: 'op-1',
+    state: 'retired'
+  }
+  let nowMs = 10_000
+  let closeCalls = 0
+  const store = memoryStore(
+    chatRun({
+      status: 'completed',
+      sessionKind: 'terminal',
+      chatSessionId: null,
+      terminalPaneKey: 'tab:pane',
+      terminalPtyId: 'pty',
+      terminalAutoClose: {
+        paneKey: 'tab:pane',
+        ptyId: 'pty',
+        incarnationId: 'inc-1',
+        workspaceId: 'ws-1',
+        closesAt: 130_000,
+        kept: false,
+        activityGeneration: 0
+      }
+    })
+  )
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      now: () => nowMs,
+      observeRunTerminal: () => ({ work: { state: 'idle' } }),
+      closeRunTerminal: async () => {
+        closeCalls += 1
+        return { closed: true, history: stoppedHistory, stopped: true, retired: true }
+      }
+    })
+  )
+  closer.start()
+  await vi.advanceTimersByTimeAsync(0)
+  await closer.setTerminalKeptOpen('run-1', false)
+  nowMs += 120_000
+  await vi.advanceTimersByTimeAsync(120_000)
+  await Promise.resolve()
+
+  expect(closeCalls).toBe(0)
+  expect(store.run.terminalAutoClose).toMatchObject({ kept: false, closesAt: 130_000 })
+  closer.stop()
+})
+
+it('refuses unincarnated run terminal Keep even when close is enabled in a test fixture', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const store = memoryStore(
+    chatRun({
+      status: 'dispatched',
+      sessionKind: 'terminal',
+      chatSessionId: null,
+      terminalPaneKey: 'tab:pane',
+      terminalPtyId: 'pty',
+      terminalAutoClose: {
+        paneKey: 'tab:pane',
+        ptyId: 'pty',
+        incarnationId: null,
+        workspaceId: 'ws-1',
+        closesAt: null,
+        kept: false,
+        activityGeneration: 0
+      }
+    })
+  )
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({ enableTerminalAutoClose: true, observeRunTerminal: () => ({ work: { state: 'idle' } }) })
+  )
+  closer.start()
+  await vi.advanceTimersByTimeAsync(0)
+
+  expect(closer.readTerminal('tab:pane')).toBeNull()
+  await expect(closer.setTerminalKeptOpenByPane('tab:pane', true)).resolves.toBeNull()
+  expect(store.run.terminalAutoClose?.kept).toBe(false)
+  closer.stop()
+})

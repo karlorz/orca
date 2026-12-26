@@ -26769,7 +26769,10 @@
         "boundRunning": "Closes with {{worker}}",
         "boundFinished": "{{worker}} finished · closes in {{countdown}}",
         "boundFinishedShort": "{{worker}} · closes in {{countdown}}",
-        "boundFallbackName": "its worker"
+        "boundFallbackName": "its worker",
+        "automationBadge": "Automation",
+        "automationBadgeTooltip": "Automation run",
+        "automationFinishedStatus": "Automation finished · closes soon"
       }
     },
     "bots": {
