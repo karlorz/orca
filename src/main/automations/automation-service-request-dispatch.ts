@@ -15,6 +15,14 @@ import type { AutomationRunCompletionWatcher } from './observation/run-completio
 import type { AutomationChatAutoClose } from './automation-chat-auto-close'
 import { armFreshAutoClose, availableAutomationLauncher } from './arm-fresh-auto-close'
 
+export function resolveAutomationServiceTarget(
+  store: Store,
+  automation: Automation,
+  allowRemoteHostScheduling: boolean
+): AutomationRunTargetResult {
+  return resolveAutomationRunTarget(store, automation, { allowRemoteHostScheduling })
+}
+
 export async function requestAutomationServiceDispatch(args: {
   store: Store
   runs: CancellableRunWriter
@@ -26,7 +34,7 @@ export async function requestAutomationServiceDispatch(args: {
   target: AutomationRunTargetResult
   allowRemoteHostScheduling: boolean
   opts: AutomationServiceOptions
-  runPrecheck: (signal: AbortSignal) => Promise<AutomationPrecheckResult>
+  runPrecheck: (signal: AbortSignal) => Promise<AutomationPrecheckResult | null>
   markDispatchResult: (result: AutomationDispatchResult) => Promise<AutomationRun>
   completionWatcher: AutomationRunCompletionWatcher | null
   chatAutoClose: AutomationChatAutoClose | null

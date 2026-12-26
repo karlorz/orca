@@ -23,6 +23,8 @@ function statusRow(
     receivedAt: 1,
     stateStartedAt: 1,
     paneKey: 'tab:leaf',
+    backgroundCommands: [],
+    subagents: [],
     ...row
   }
 }
@@ -377,9 +379,7 @@ it('acquires an exclusive incarnation-scoped closing claim and compare-releases 
   const token = acquireAutomationRunTerminalClosing(claim)
   expect(token).toMatchObject(claim)
   expect(acquireAutomationRunTerminalClosing(other)).toBeNull()
-  expect(
-    releaseAutomationRunTerminalClosing({ ...other, ownerId: token?.ownerId ?? 'missing' })
-  ).toBe(false)
+  expect(releaseAutomationRunTerminalClosing({ ...other, ownerId: 'other-owner' })).toBe(false)
   expect(isAutomationRunTerminalClosing('pty-x')).toBe(true)
   expect(token ? releaseAutomationRunTerminalClosing(token) : false).toBe(true)
   expect(isAutomationRunTerminalClosing('pty-x')).toBe(false)

@@ -148,9 +148,6 @@ export async function closeAutomationRunTerminal(
   ) {
     return { closed: false, reason: 'history-unproven' }
   }
-  if (current.terminalHistory?.state === 'retired') {
-    return { closed: false, reason: 'already-retired' }
-  }
   const generation = current.terminalAutoClose?.activityGeneration ?? 0
   const inputRevision = host.readTypedInputRevision(observed.ptyId)
   const operationId = current.terminalHistory?.operationId ?? randomUUID()

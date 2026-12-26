@@ -3,7 +3,6 @@ import type { Store } from '../persistence/loading-store/store'
 import {
   isFinalAutomationRunStatus,
   type AutomationDispatchResult,
-  type AutomationPrecheckResult,
   type AutomationRun,
   type AutomationRunStarter
 } from '../../shared/automations/history/automation-run'
@@ -32,7 +31,10 @@ import {
 import type { RunTerminalRetention } from './terminal-retention/run-terminal-retention'
 import type { AutomationChatAutoClose } from './automation-chat-auto-close'
 import { availableAutomationLauncher } from './arm-fresh-auto-close'
-import { requestAutomationServiceDispatch } from './automation-service-request-dispatch'
+import {
+  requestAutomationServiceDispatch,
+  resolveAutomationServiceTarget
+} from './automation-service-request-dispatch'
 import { AutomationWakeGate } from './dispatch/automation-wake-settle'
 import type { AutomationsChangedPayload } from '../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
@@ -202,11 +204,7 @@ export class AutomationService {
     }
   }
 
-  async runPrecheck(
-    automationId: string,
-    runId: string,
-    signal: AbortSignal
-  ): Promise<AutomationPrecheckResult | null> {
+  async runPrecheck(automationId: string, runId: string, signal: AbortSignal) {
     const { runAutomationRequestPrecheck } = await import('./dispatch/automation-dispatch-request')
     return runAutomationRequestPrecheck(this.store, automationId, runId, this.resolveTarget, signal)
   }
@@ -296,6 +294,9 @@ export class AutomationService {
       once: this.once
     }
   }
+
+  private resolveTarget = (a: Automation) =>
+    resolveAutomationServiceTarget(this.store, a, this.allowRemoteHostScheduling)
 
   runInAutomationLane<T>(automationId: string, operation: () => Promise<T>): Promise<T> {
     return runKeyedSerializedOperation(this.automationLanes, automationId, operation)

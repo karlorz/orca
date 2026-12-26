@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -85,51 +85,55 @@ it('serializes detached history and reconstructs the resume recipe after a JSON 
   expect(serialized.outputSnapshot?.content).toBe('seeded assistant reply')
 })
 
-it('reloads seeded transcript history from temp storage through persist and the production resume launch path', async () => {
+it('serializes seeded transcript history to temp JSON and rebuilds resume argv', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'item213-history-'))
-  const transcriptPath = join(dir, 'sess-seed.jsonl')
-  const seeded = 'seeded assistant reply visible after reload'
-  await writeFile(transcriptPath, `${JSON.stringify({ type: 'assistant', text: seeded })}\n`)
-  const storePath = join(dir, 'automation-runs.json')
-  const operations: AutomationRunOperations = {
-    state: { automations: [], automationRuns: [terminalRun()] } as unknown as PersistedState,
-    flush: () => {},
-    recordManualRun: () => {},
-    getWorkspaceDisplayName: () => null
+  try {
+    const transcriptPath = join(dir, 'sess-seed.jsonl')
+    const seeded = 'seeded assistant reply visible after reload'
+    await writeFile(transcriptPath, `${JSON.stringify({ type: 'assistant', text: seeded })}\n`)
+    const storePath = join(dir, 'automation-runs.json')
+    const operations: AutomationRunOperations = {
+      state: { automations: [], automationRuns: [terminalRun()] } as unknown as PersistedState,
+      flush: () => {},
+      recordManualRun: () => {},
+      getWorkspaceDisplayName: () => null
+    }
+    const history = {
+      worktreeId: 'ws-1',
+      paneKey: 'tab:leaf',
+      agent: 'claude' as const,
+      providerSession: {
+        key: 'session_id' as const,
+        id: 'sess-seed',
+        transcriptPath
+      },
+      launchConfig: { agentArgs: '--resume sess-seed', agentEnv: { TERM: 'xterm-256color' } },
+      executionHostId: 'local',
+      connectionId: null,
+      outputCapturedAt: 9,
+      operationId: 'op-reload',
+      state: 'retired' as const
+    }
+    persistAutomationRunTerminalHistory(operations, terminalRun(), history)
+    await writeFile(storePath, JSON.stringify(operations.state.automationRuns))
+    const reloaded = JSON.parse(await readFile(storePath, 'utf8')) as AutomationRun[]
+    const run = reloaded[0]!
+    expect(run.terminalHistory?.providerSession.id).toBe('sess-seed')
+    expect(run.terminalHistory?.providerSession.transcriptPath).toBe(transcriptPath)
+    expect(run.terminalHistory?.executionHostId).toBe('local')
+    const recipe = resolveResumeLaunchRecipe(
+      run.terminalHistory?.launchConfig,
+      'claude',
+      run.terminalHistory?.providerSession
+    )
+    expect(recipe.agentArgs).toBe('--resume sess-seed')
+    expect(getAgentResumeArgv('claude', run.terminalHistory!.providerSession)).toEqual([
+      'claude',
+      '--resume',
+      'sess-seed'
+    ])
+    expect(await readFile(transcriptPath, 'utf8')).toContain(seeded)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
   }
-  const history = {
-    worktreeId: 'ws-1',
-    paneKey: 'tab:leaf',
-    agent: 'claude' as const,
-    providerSession: {
-      key: 'session_id' as const,
-      id: 'sess-seed',
-      transcriptPath
-    },
-    launchConfig: { agentArgs: '--resume sess-seed', agentEnv: { TERM: 'xterm-256color' } },
-    executionHostId: 'local',
-    connectionId: null,
-    outputCapturedAt: 9,
-    operationId: 'op-reload',
-    state: 'retired' as const
-  }
-  persistAutomationRunTerminalHistory(operations, terminalRun(), history)
-  await writeFile(storePath, JSON.stringify(operations.state.automationRuns))
-  const reloaded = JSON.parse(await readFile(storePath, 'utf8')) as AutomationRun[]
-  const run = reloaded[0]!
-  expect(run.terminalHistory?.providerSession.id).toBe('sess-seed')
-  expect(run.terminalHistory?.providerSession.transcriptPath).toBe(transcriptPath)
-  expect(run.terminalHistory?.executionHostId).toBe('local')
-  const recipe = resolveResumeLaunchRecipe(
-    run.terminalHistory?.launchConfig,
-    'claude',
-    run.terminalHistory?.providerSession
-  )
-  expect(recipe.agentArgs).toBe('--resume sess-seed')
-  expect(getAgentResumeArgv('claude', run.terminalHistory!.providerSession)).toEqual([
-    'claude',
-    '--resume',
-    'sess-seed'
-  ])
-  expect(await readFile(transcriptPath, 'utf8')).toContain(seeded)
 })

@@ -3,6 +3,16 @@ import type { SleepingAgentLaunchConfig } from '../../../shared/agent-session/li
 const CREDENTIAL_ENV_KEY =
   /(?:^|_)(API[_-]?KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|AUTHORIZATION|ACCESS[_-]?KEY|PRIVATE[_-]?KEY)(?:_|$)/i
 
+const PERSISTABLE_LAUNCH_ENV_KEYS = new Set([
+  'TERM',
+  'TERM_PROGRAM',
+  'COLORTERM',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'CLAUDE_CODE_ENTRYPOINT'
+])
+
 export function launchEnvRequiresProtectedRecovery(
   env: Record<string, string> | undefined
 ): boolean {
@@ -32,11 +42,19 @@ export function persistableAutomationRunLaunchEnv(
 export function persistableAutomationRunLaunchConfig(
   config: SleepingAgentLaunchConfig
 ): SleepingAgentLaunchConfig | null {
-  if (launchEnvRequiresProtectedRecovery(config.agentEnv)) {
+  const env = config.agentEnv ?? {}
+  if (launchEnvRequiresProtectedRecovery(env)) {
     return null
   }
-  return {
-    ...config,
-    agentEnv: persistableAutomationRunLaunchEnv(config.agentEnv)
+  if (Object.keys(env).some((key) => !PERSISTABLE_LAUNCH_ENV_KEYS.has(key))) {
+    return null
   }
+  const agentEnv: Record<string, string> = {}
+  for (const key of PERSISTABLE_LAUNCH_ENV_KEYS) {
+    const value = env[key]
+    if (value !== undefined) {
+      agentEnv[key] = value
+    }
+  }
+  return { ...config, agentEnv }
 }
