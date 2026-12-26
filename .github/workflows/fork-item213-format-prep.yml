@@ -1,0 +1,191 @@
+name: Fork item213 format prep d462769c
+run-name: 'fork-item213-format-prep | input d462769c'
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: fork-item213-format-prep-${ github.run_id }
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  format-prep:
+    name: Format reviewed 97-file manifest and upload patch artifact
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact d462769c input
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: d462769c3e8049972460983c660a548066edfaac
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify pinned input and clean checkout
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$(git rev-parse HEAD)" = "d462769c3e8049972460983c660a548066edfaac"
+          test "$(git rev-parse HEAD^{tree})" = "4c421300fadba0d512fc8dd73d30a96413d3f36c"
+          test -z "$(git status --porcelain)"
+          printf 'input_sha=%s workflow_sha=%s workflow_ref=%s\n' "$(git rev-parse HEAD)" "${ github.workflow_sha }" "${ github.workflow_ref }"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          persist-native-cache: false
+      - name: Format strictly the reviewed 97-file manifest
+        run: |
+          set -euo pipefail
+          INPUT_SHA=d462769c3e8049972460983c660a548066edfaac
+          files=(
+            src/main/automations/arm-fresh-auto-close.ts
+            src/main/automations/automation-chat-auto-close-host.ts
+            src/main/automations/automation-chat-auto-close-state.ts
+            src/main/automations/automation-chat-auto-close.test.ts
+            src/main/automations/automation-chat-auto-close.ts
+            src/main/automations/automation-chat-lifecycle-close.ts
+            src/main/automations/automation-chat-lifecycle-deps.ts
+            src/main/automations/automation-chat-lifecycle.ts
+            src/main/automations/automation-chat-positive-idle.ts
+            src/main/automations/automation-run-terminal-auto-close.ts
+            src/main/automations/automation-service-options.ts
+            src/main/automations/automation-service-request-dispatch.ts
+            src/main/automations/automation-service.ts
+            src/main/automations/bot-automation-launch.ts
+            src/main/automations/bot-automation-service-wiring.ts
+            src/main/automations/close-automation-chat.ts
+            src/main/automations/dispatch/automation-dispatch-request.ts
+            src/main/automations/dispatch/automation-launch-runner.ts
+            src/main/automations/launch/automation-chat-agent-launch.ts
+            src/main/automations/launch/automation-launch.ts
+            src/main/automations/launch/automation-terminal-launch.ts
+            src/main/automations/launch/fresh-surface-auto-close.test.ts
+            src/main/automations/launch/fresh-surface-auto-close.ts
+            src/main/automations/observation/automation-agent-commands.ts
+            src/main/automations/runtime-automation-service.ts
+            src/main/automations/terminal-retention/hook-review-blocked-run-terminals.ts
+            src/main/automations/terminal-retention/run-terminal-retention.test.ts
+            src/main/automations/terminal-retention/run-terminal-retention.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-closing.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-history-restart.test.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-injected-lifecycle.test.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-input-reservation.test.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-input-reservation.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-observation.test.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-observation.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-recovery.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-retire.ts
+            src/main/automations/terminal-retirement/close-automation-run-terminal-admission.test.ts
+            src/main/automations/terminal-retirement/close-automation-run-terminal-recovery.test.ts
+            src/main/automations/terminal-retirement/close-automation-run-terminal.test.ts
+            src/main/automations/terminal-retirement/close-automation-run-terminal.ts
+            src/main/automations/terminal-retirement/persist-automation-run-terminal-history-flush.test.ts
+            src/main/automations/terminal-retirement/persist-automation-run-terminal-history-flush.ts
+            src/main/automations/terminal-retirement/persistable-automation-run-launch-env.test.ts
+            src/main/automations/terminal-retirement/persistable-automation-run-launch-env.ts
+            src/main/automations/terminal-retirement/retire-exited-surface-receipt.test.ts
+            src/main/automations/terminal-retirement/retire-exited-surface-receipt.ts
+            src/main/automations/watch-automation-chat-work.ts
+            src/main/bots/bot-automation-session-reconcile.ts
+            src/main/bots/bot-automation-session-track.ts
+            src/main/bots/bot-automation-sessions.ts
+            src/main/ipc/pty/ipc/pty-provider-input-writer.ts
+            src/main/ipc/pty/ipc/write-input.ts
+            src/main/ipc/pty/runtime/kill-automatic-admit.test.ts
+            src/main/ipc/pty/runtime/kill.ts
+            src/main/ipc/pty/runtime/runtime-pty-write-reservation.test.ts
+            src/main/ipc/pty/runtime/runtime-pty-write-settlement-reservation.test.ts
+            src/main/ipc/pty/runtime/runtime-pty-write.ts
+            src/main/persistence/loading-store/automation-state/automation-persistence-operations.ts
+            src/main/persistence/loading-store/automation-state/automation-persistence.ts
+            src/main/persistence/scheduling-automations/automation-run-chat-auto-close.test.ts
+            src/main/persistence/scheduling-automations/automation-run-chat-auto-close.ts
+            src/main/runtime/construction/runtime-store-contract.ts
+            src/main/runtime/rpc/methods/orchestration/worker/worker-keep-open.ts
+            src/main/runtime/rpc/methods/terminal/terminal-gc-close-stop-fence.test.ts
+            src/main/runtime/rpc/methods/terminal/terminal-gc-close-stop-fence.ts
+            src/main/runtime/session-tabs/terminal-retirement/automation-run-terminal-runtime-host.ts
+            src/main/runtime/session-tabs/terminal-retirement/explicit-terminal-automation-close.ts
+            src/main/runtime/session-tabs/terminal-retirement/explicit-terminal-close-owed-pty-stop.ts
+            src/main/runtime/session-tabs/terminal-retirement/explicit-terminal-close-pty-stops.ts
+            src/main/runtime/session-tabs/terminal-retirement/explicit-terminal-close-stops.ts
+            src/main/runtime/terminal/lifecycle/runtime-pty-controller-contract.ts
+            src/main/runtime/terminal/lifecycle/terminal-run-facts.ts
+            src/main/runtime/terminal/recovery/layout-command-pane-starts.test.ts
+            src/main/runtime/workspaces/persisted-surfaces/automation-api-operations.ts
+            src/renderer/src/components/automations/AutomationEditorSettingsSidebar.test.tsx
+            src/renderer/src/components/automations/AutomationRunDetailsPage.test.tsx
+            src/renderer/src/components/automations/automation-run-history-restart.test.ts
+            src/renderer/src/components/automations/automation-run-view-state.test.ts
+            src/renderer/src/components/automations/runs/automation-run-resume-target.ts
+            src/renderer/src/components/automations/runs/automation-run-view-state.ts
+            src/renderer/src/components/automations/runs/automation-run-workspace-action.ts
+            src/renderer/src/components/native-chat/NativeChatStructuredSession.tsx
+            src/renderer/src/components/native-chat/worker-lifetime/NativeChatWorkerAutoCloseBanner.tsx
+            src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.test.tsx
+            src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.tsx
+            src/renderer/src/lib/agent-session/resume/sleeping-agent-session-launch.ts
+            src/renderer/src/runtime/agent-orchestration/worker-auto-close.ts
+            src/shared/automations/history/automation-run-retention.ts
+            src/shared/automations/history/automation-run.ts
+            src/shared/orchestration/workers/worker-auto-close.test.ts
+            src/shared/orchestration/workers/worker-auto-close.ts
+            src/shared/workspace-layout/commands/workspace-layout-commands.test.ts
+            src/shared/workspace-layout/commands/workspace-layout-pane-close.ts
+            src/shared/workspace-layout/commands/workspace-layout-pane-commands.ts
+            src/shared/workspace-layout/commands/workspace-layout-pane-outcomes.ts
+            src/shared/workspace-layout/workspace-layout-command-types.ts
+          )
+          test "${#files[@]}" -eq 97
+          printf '%s\n' "${files[@]}" > /tmp/item213-manifest.txt
+          node node_modules/oxfmt/bin/oxfmt --write "${files[@]}"
+          test -z "$(git ls-files --others --exclude-standard)"
+          git diff --name-only > /tmp/item213-changed.txt
+          node node_modules/oxfmt/bin/oxfmt --check "${files[@]}"
+          git diff --check
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('/tmp/item213-manifest.txt').read_text().splitlines()
+          changed = Path('/tmp/item213-changed.txt').read_text().splitlines()
+          assert len(manifest) == 97 and len(set(manifest)) == 97
+          assert changed and all(p in manifest for p in changed)
+          Path('/tmp/item213-formatted-files.txt').write_text('\n'.join(changed) + '\n')
+          PY
+          git diff --no-ext-diff --binary -- "${files[@]}" > /tmp/formatting-d462769c.patch
+          test -s /tmp/formatting-d462769c.patch
+          PATCH_SHA256="$(sha256sum /tmp/formatting-d462769c.patch | awk '{print $1}')"
+          mkdir -p "$RUNNER_TEMP/item213-format-artifact"
+          cp /tmp/formatting-d462769c.patch "$RUNNER_TEMP/item213-format-artifact/formatting-d462769c.patch"
+          python3 - <<'PY' > "$RUNNER_TEMP/item213-format-artifact/metadata.json"
+          import hashlib, json
+          from pathlib import Path
+          data = Path('/tmp/formatting-d462769c.patch').read_bytes()
+          manifest = Path('/tmp/item213-manifest.txt').read_text().splitlines()
+          changed = Path('/tmp/item213-formatted-files.txt').read_text().splitlines()
+          print(json.dumps({
+              'input_sha': 'd462769c3e8049972460983c660a548066edfaac',
+              'input_tree': '4c421300fadba0d512fc8dd73d30a96413d3f36c',
+              'manifest_count': len(manifest),
+              'manifest': manifest,
+              'files': changed,
+              'patch_bytes': len(data),
+              'patch_sha256': hashlib.sha256(data).hexdigest(),
+              'oxfmt_check_passed': True,
+              'committed': False,
+              'pushed': False,
+              'tests_run': False,
+              'typecheck_run': False,
+              'lint_run': False,
+          }, indent=2))
+          PY
+          printf 'input_sha=%s\npatch_sha256=%s\ncommitted=false\npushed=false\ntests_run=false\n' "$INPUT_SHA" "$PATCH_SHA256" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload formatting-d462769c patch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: formatting-d462769c
+          path: ${ runner.temp }/item213-format-artifact/
+          if-no-files-found: error
+          retention-days: 7
