@@ -3,16 +3,43 @@ import { findQueuedAgentResumeTab } from '@/lib/queued-agent-resume-tab'
 import { stablePaneHasLivePty } from '@/lib/agent-session/resume/sleeping-agent-pane-ownership'
 import {
   agentProviderSessionsEqual,
+  isResumableTuiAgent,
   type SleepingAgentSessionRecord
 } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { terminalLayoutContainsLeaf } from '../../../../../shared/workspace-session/workspace-session-pane-ownership'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 
+export function automationRunHistorySleepingRecord(
+  run: Pick<AutomationRun, 'terminalHistory'>
+): SleepingAgentSessionRecord | undefined {
+  const history = run.terminalHistory
+  if (!history || !isResumableTuiAgent(history.agent)) {
+    return undefined
+  }
+  return {
+    paneKey: history.paneKey,
+    worktreeId: history.worktreeId,
+    agent: history.agent,
+    providerSession: history.providerSession,
+    prompt: '',
+    state: 'done',
+    capturedAt: 0,
+    updatedAt: 0,
+    ...(history.launchConfig ? { launchConfig: history.launchConfig } : {}),
+    ...(history.connectionId !== undefined ? { connectionId: history.connectionId } : {}),
+    origin: 'worktree-sleep'
+  }
+}
+
 export function findAutomationRunSleepingRecord(
   run: AutomationRun,
   state: Pick<AppState, 'sleepingAgentSessionsByPaneKey' | 'pendingStartupByTabId'>
 ): SleepingAgentSessionRecord | undefined {
+  const fromHistory = automationRunHistorySleepingRecord(run)
+  if (fromHistory) {
+    return fromHistory
+  }
   const matchesRun = (record: SleepingAgentSessionRecord | undefined) => {
     const sessionId = run.providerSessionId ?? run.usage?.providerSessionId
     return (

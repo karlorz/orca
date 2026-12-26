@@ -56,6 +56,31 @@ function refusal(model: WorkspaceLayoutModel, command: LayoutCommand) {
 const groupOrder = (model: WorkspaceLayoutModel) =>
   model.workspaces[WS]!.groups.map((group) => group.tabOrder)
 
+it('closePane refuses a leaf whose incarnation was replaced', () => {
+  const { model, tabA, leafA } = setup()
+  const workspace = model.workspaces[WS]!
+  const withIncarnation: WorkspaceLayoutModel = {
+    ...model,
+    workspaces: {
+      ...model.workspaces,
+      [WS]: {
+        ...workspace,
+        leaves: { ...workspace.leaves, [leafA]: { ptyId: 'pty-1', incarnationId: 'inc-2' } }
+      }
+    }
+  }
+  expect(
+    refusal(withIncarnation, {
+      type: 'closePane',
+      workspace: WS,
+      tabId: tabA,
+      leafId: leafA,
+      expectedPtyId: 'pty-1',
+      expectedIncarnationId: 'inc-1'
+    })
+  ).toBe('pane_structure_changed')
+})
+
 describe('layout command refusals', () => {
   it('movePaneToNewTab opens the chat pane’s new tab in chat view, as the window does', () => {
     const { ctx, model, tabA, leafA, leafA2 } = setup()

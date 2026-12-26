@@ -6,6 +6,8 @@ export type TerminalGcCloseStopOptions = {
   gcIdleTermMin?: number
   gcCoordHandle?: string
   originalPresentation?: TerminalSurfaceCloseCapture
+  /** Rechecked immediately before the serialized stop. Missing/false leaves the PTY running. */
+  wanted?: () => boolean
 }
 
 export function capturePtyIncarnationIds(
@@ -109,6 +111,9 @@ export async function finishGuardedPtyStop<Incarnation extends string | null | u
   })
   if (!verdict.ok) {
     throw gcCloseRefuseError(verdict.why, options?.gcIdleTermMin)
+  }
+  if (options?.wanted && !options.wanted()) {
+    throw new Error('automation_run_terminal_unwanted')
   }
   const stop = await host.stopExplicitlyClosedTabPtys(ptyIds, addressedPtyId, capturedIncarnations)
   if (

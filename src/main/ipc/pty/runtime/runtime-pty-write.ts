@@ -13,6 +13,7 @@ import {
   isDrivingInputKind,
   type TerminalInputKind
 } from '../../../../shared/terminal/input/terminal-input-kind'
+import { isAutomationRunTerminalClosing } from '../../../automations/terminal-retirement/automation-run-terminal-closing'
 
 type RuntimeWriteDeps = Pick<PtyRuntimeControllerDeps, 'runtime' | 'pendingHeldInputWriteByPty'>
 
@@ -63,6 +64,9 @@ export function writePtyFromRuntimeController(
     }
   }
   const executeSettled = (): WriteSettlement | Promise<WriteSettlement> => {
+    if (isAutomationRunTerminalClosing(ptyId)) {
+      return writeRefused('provider_refused_write')
+    }
     let provider: IPtyProvider
     try {
       provider = getProviderForPty(ptyId)
@@ -89,6 +93,9 @@ export function writePtyFromRuntimeController(
     }
   }
   const executeFireAndForget = (): boolean => {
+    if (isAutomationRunTerminalClosing(ptyId)) {
+      return false
+    }
     let provider: IPtyProvider
     try {
       provider = getProviderForPty(ptyId)

@@ -150,6 +150,37 @@ export function createAutomationRunWorkspaceAction({
       void openRunChat(run.workspaceId, run.chatSessionId, ownerEnvironmentId, reveal)
       return
     }
+    if (runViewState.availability === 'history') {
+      const record = findAutomationRunSleepingRecord(run, appStore)
+      if (
+        record &&
+        runWorktree.hostId === 'local' &&
+        !ownerEnvironmentId &&
+        !agentResumeOriginNamesAnotherExecutionHost(record.connectionId, runWorktree.hostId)
+      ) {
+        const existing = findAutomationRunResumeTarget(record, appStore)
+        if (existing) {
+          const layout = appStore.terminalLayoutsByTabId[existing.tabId]
+          if (existing.leafId && layout) {
+            appStore.setTabLayout(existing.tabId, { ...layout, activeLeafId: existing.leafId })
+          }
+          appStore.setActiveTab(existing.tabId)
+          appStore.setActiveTabType('terminal', run.workspaceId)
+          return
+        }
+        if (
+          launchSleepingAgentSession(record, {
+            keepRecord: true,
+            onSessionLaunched: (tabId) =>
+              appStore.setTabCustomTitle(tabId, run.title, { recordInteraction: false })
+          })
+        ) {
+          return
+        }
+      }
+      toast.message(runViewState.statusLabel)
+      return
+    }
     if (runViewState.availability === 'terminal' && !terminalTarget) {
       if (!ownerEnvironmentId || !paneRef) {
         toast.error(runViewState.statusLabel)

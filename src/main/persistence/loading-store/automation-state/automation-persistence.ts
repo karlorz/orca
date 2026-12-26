@@ -37,6 +37,11 @@ import {
 } from '../../scheduling-automations/automation-definition-operations'
 import { deleteAutomation as deleteAutomationOperation } from '../../scheduling-automations/automation-definition-removal'
 import { foldAutomationEvent as foldAutomationEventOperation } from '../../scheduling-automations/automation-run-occurrence-folding'
+import {
+  updateAutomationRunChatAutoClose as updateAutomationRunChatAutoCloseOperation,
+  updateAutomationRunTerminalAutoClose as updateAutomationRunTerminalAutoCloseOperation,
+  persistAutomationRunTerminalHistory as persistAutomationRunTerminalHistoryOperation
+} from '../../scheduling-automations/automation-run-chat-auto-close'
 import { moveAutomationRunChat as moveAutomationRunChatOperation } from '../../scheduling-automations/automation-run-chat-move'
 import {
   updateAutomations as updateAutomationsOperation,
@@ -213,6 +218,24 @@ export class AutomationPersistence {
 
   updateAutomationRun(result: AutomationDispatchResult): AutomationRun {
     return updateAutomationRunOperation(getAutomationRunOperations(this), result)
+  }
+
+  updateAutomationRunChatAutoClose(
+    ...args: ArgsAfterOperations<typeof updateAutomationRunChatAutoCloseOperation>
+  ): AutomationRun | null {
+    return updateAutomationRunChatAutoCloseOperation(getAutomationRunOperations(this), ...args)
+  }
+
+  updateAutomationRunTerminalAutoClose(
+    ...args: ArgsAfterOperations<typeof updateAutomationRunTerminalAutoCloseOperation>
+  ): AutomationRun | null {
+    return updateAutomationRunTerminalAutoCloseOperation(getAutomationRunOperations(this), ...args)
+  }
+
+  persistAutomationRunTerminalHistory(
+    ...args: ArgsAfterOperations<typeof persistAutomationRunTerminalHistoryOperation>
+  ): AutomationRun | null {
+    return persistAutomationRunTerminalHistoryOperation(getAutomationRunOperations(this), ...args)
   }
 
   moveAutomationRunChat(...args: ArgsAfterOperations<typeof moveAutomationRunChatOperation>) {

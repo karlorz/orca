@@ -11,6 +11,17 @@ import {
 } from '../../rpc/methods/terminal/terminal-gc-close-stop-fence'
 import { OrcaRuntimeWithOwnedTerminalClose } from '../explicit-terminal-close-owned'
 import { NO_STOP, type OwedPtyIncarnations } from './explicit-terminal-close-pty-stops'
+import {
+  observeAutomationRunTerminal,
+  type AutomationRunTerminalIdentity
+} from '../../../automations/terminal-retirement/automation-run-terminal-observation'
+import {
+  closeAutomationRunTerminal,
+  type CloseAutomationRunTerminalHost,
+  type CloseAutomationRunTerminalInput
+} from '../../../automations/terminal-retirement/close-automation-run-terminal'
+import { persistAutomationRunTerminalHistoryDurably } from '../../../automations/terminal-retirement/persist-automation-run-terminal-history-flush'
+
 
 export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRuntimeWithOwnedTerminalClose {
   protected abstract getResolvedWorktreeMap(): Promise<Map<string, ResolvedWorktree>>
@@ -110,8 +121,12 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
           list,
           tabId,
           pty: pty.pty,
-          ptyIdsToKill: this.getPtyIdsForExplicitTabClose(list, tabId),
-          closeOptions: { localPtyTeardownOwnedExternally: true }
+          // Automation close stops only the proven run-owned PTY; manual close still ends the tab's PTYs.
+          ptyIdsToKill: options
+            ? [pty.pty.ptyId]
+            : this.getPtyIdsForExplicitTabClose(list, tabId),
+          closeOptions: { localPtyTeardownOwnedExternally: true },
+          stopOptions: options
         })
       }
       if (closesTab && surface && ptyCloseAuthority && !this.tabs.has(surface.tab.parentTabId)) {
@@ -127,7 +142,8 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
             localPtyTeardownOwnedExternally: true,
             expectedPtyCloseAuthority: closeAuthority
           },
-          acceptStaleAuthority: true
+          acceptStaleAuthority: true,
+          stopOptions: options
         })
       }
       // Headless hosts have no renderer tab to close through the notifier.
@@ -264,5 +280,113 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
     const reported = await this.closeLeafTabOrStopMissingPty(handle, leaf, hostClose)
     this.claudeAgentTeams.removeTeamForLeaderHandle(handle)
     return reported
+  }
+
+  observeAutomationRunTerminal(expected: AutomationRunTerminalIdentity) {
+    return observeAutomationRunTerminal(this.automationRunTerminalHost(), expected)
+  }
+
+  closeAutomationRunTerminal(
+    input: Omit<CloseAutomationRunTerminalInput, 'persistHistory'> & {
+      persistHistory?: CloseAutomationRunTerminalInput['persistHistory']
+    }
+  ) {
+    const persistHistory =
+      input.persistHistory ??
+      ((history) => persistAutomationRunTerminalHistoryDurably(this.store, input.run, history))
+    return closeAutomationRunTerminal(this.automationRunTerminalHost(), { ...input, persistHistory })
+  }
+
+  private automationRunTerminalHost(): CloseAutomationRunTerminalHost {
+    return {
+      getTerminalHandleForPaneKey: (paneKey) => this.getTerminalHandleForPaneKey(paneKey),
+      getTerminalPtyIdForHandle: (handle) => this.getTerminalPtyIdForHandle(handle),
+      getAgentStatusRowsForPane: (paneKey) => this.getAgentStatusRowsForPane(paneKey),
+      getLivePtyForHandle: (handle) => {
+        const live = this.getLivePtyForHandle(handle)
+        return live
+          ? {
+              pty: {
+                ptyId: live.pty.ptyId,
+                worktreeId: live.pty.worktreeId,
+                incarnationId: live.pty.incarnationId
+              }
+            }
+          : null
+      },
+      hasHeldInput: (ptyId) => Boolean(this.terminalRunFacts?.readHeldMailNoticeAt(ptyId)),
+      readExecutionHostId: (worktreeId) =>
+        this.store?.getWorktreeMeta?.(worktreeId)?.hostId ?? null,
+      subprocessState: (ptyId) => {
+        const pty = this.ptysById.get(ptyId)
+        const paneKey = pty ? this.paneOfPty(pty).paneKey : null
+        if (!paneKey) {
+          return 'unknown'
+        }
+        const rows = this.getAgentStatusRowsForPane(paneKey)
+        if (rows.some((row) => row.subagentObservation === 'live')) {
+          return 'live'
+        }
+        if (rows.some((row) => row.subagentObservation === 'unverifiable')) {
+          return 'unknown'
+        }
+        return 'none'
+      },
+      stopAndWait: async (ptyId, opts) => {
+        if (!this.ptyController?.stopAndWait) {
+          return false
+        }
+        return this.ptyController.stopAndWait(ptyId, opts)
+      },
+      readTypedInputRevision: (ptyId) => this.terminalRunFacts?.readTypedInputRevision(ptyId) ?? 0,
+      readCurrentRun: (runId, automationId) => {
+        const run = this.store
+          ?.listAutomationRuns?.(automationId)
+          ?.find((entry: { id: string }) => entry.id === runId)
+        return run ?? null
+      },
+      readStopProof: (ptyId) => {
+        const verdict = this.getPtyLivenessVerdict(ptyId)
+        if (!verdict) {
+          return 'missing'
+        }
+        if (verdict.status === 'exited') {
+          return 'exited'
+        }
+        if (verdict.status === 'live') {
+          return 'live'
+        }
+        return 'unverifiable'
+      },
+      retireExitedSurface: async (expected) => {
+        const parsed = parsePaneKey(expected.paneKey)
+        if (!parsed || !expected.workspaceId || !expected.incarnationId) {
+          return false
+        }
+        const store = this.store
+        if (!store?.applyLayoutCommand) {
+          return false
+        }
+        const holders = this.getWorkspaceSessionHostIdsForTab(
+          expected.workspaceId,
+          parsed.tabId
+        )
+        const reply = await store.applyLayoutCommand(
+          {
+            type: 'closePane',
+            workspace: expected.workspaceId,
+            tabId: parsed.tabId,
+            leafId: parsed.leafId,
+            expectedPtyId: expected.ptyId,
+            expectedIncarnationId: expected.incarnationId
+          },
+          holders
+        )
+        if (!reply.ok) {
+          return false
+        }
+        return reply.result.alreadyClosed === true || reply.result.tabClosed === true || true
+      }
+    }
   }
 }

@@ -69,6 +69,10 @@ export type LayoutCommand =
       leafId: string
       /** A user split-pane close refuses the last pane; that requires tab-close intent. */
       userPaneClose?: true
+      /** Writer-time fence: refuse if this leaf now names another PTY. */
+      expectedPtyId?: string
+      /** Writer-time fence: refuse if this leaf now names another incarnation. */
+      expectedIncarnationId?: string
     })
   | (On & {
       type: 'closeTabs'

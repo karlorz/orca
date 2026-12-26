@@ -1,4 +1,5 @@
 import { isTerminalInputPaused } from '../../../runtime/terminal/input/terminal-input-admission'
+import { isAutomationRunTerminalClosing } from '../../../automations/terminal-retirement/automation-run-terminal-closing'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { PtyWindowHolderRegistry } from '../delivery/pty-window-holder'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
@@ -63,6 +64,10 @@ export function createPtyWriteInput(deps: {
   ): boolean | Promise<boolean> => {
     const { id, data } = args
     if (runtime && isTerminalInputPaused(runtime, id, 'desktop')) {
+      return false
+    }
+    if (isAutomationRunTerminalClosing(id)) {
+      sendPtyWriteUnavailable(id)
       return false
     }
     if (

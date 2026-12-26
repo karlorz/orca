@@ -31,6 +31,8 @@ export type ResumeSleepingAgentSessionsOptions = {
   /** Called with the tab id of each freshly launched resume tab, so
    *  navigation-suppressed callers can background-mount exactly those tabs. */
   onSessionLaunched?: (tabId: string) => void
+  /** Automation run history stays on the run after a resume tab opens. */
+  keepRecord?: boolean
 }
 
 function getResumeLaunchTarget(worktreeId: string): AgentResumeLaunchTarget {
@@ -174,7 +176,9 @@ export function launchSleepingAgentSession(
     options
   })
   if (opened) {
-    state.clearSleepingAgentSession(record.paneKey)
+    if (!options?.keepRecord) {
+      state.clearSleepingAgentSession(record.paneKey)
+    }
     if (!options?.suppressNavigation) {
       state.setActiveTabType('terminal', record.worktreeId)
     }

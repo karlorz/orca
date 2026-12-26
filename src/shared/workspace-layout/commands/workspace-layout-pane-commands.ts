@@ -66,6 +66,14 @@ export function closePane(model: WorkspaceLayoutModel, command: CommandOf<'close
   }
   const workspace = model.workspaces[command.workspace]!
   const leaf = workspace.leaves?.[command.leafId]
+  if (
+    (command.expectedPtyId && leaf?.ptyId && leaf.ptyId !== command.expectedPtyId) ||
+    (command.expectedIncarnationId &&
+      leaf?.incarnationId &&
+      leaf.incarnationId !== command.expectedIncarnationId)
+  ) {
+    return refuse('pane_structure_changed')
+  }
   if (command.userPaneClose && tab.panes.root?.type === 'leaf') {
     return refuse('last_pane')
   }

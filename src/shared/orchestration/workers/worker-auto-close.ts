@@ -1,8 +1,8 @@
 /** Kept open, or temporary with the host's deadline (null while it runs or works again); the host
  *  answers null when nothing closes it. Hosts without orchestration.worker-keep-open.v1 lack the method. */
 export type WorkerAutoCloseState =
-  | { kept: true }
-  | { kept: false; closesAt: string | null; boundTo?: BoundWorker }
+  | { kept: true; automation?: true; saved?: false }
+  | { kept: false; closesAt: string | null; boundTo?: BoundWorker; automation?: true }
 
 /** On a terminal that closes with a worker: that worker, by its pane and the name its record has.
  *  Older hosts omit it. */
@@ -22,15 +22,22 @@ export function readWorkerAutoCloseReply(result: unknown): WorkerAutoCloseState 
   if (typeof state !== 'object' || state === null || !('kept' in state)) {
     return null
   }
+  const automation = 'automation' in state && state.automation === true
   if (state.kept === true) {
-    return { kept: true }
+    const unsaved = 'saved' in state && state.saved === false
+    return {
+      kept: true,
+      ...(automation ? { automation: true as const } : {}),
+      ...(unsaved ? { saved: false as const } : {})
+    }
   }
   const closesAt = 'closesAt' in state ? state.closesAt : null
   const boundTo = 'boundTo' in state ? readBoundWorker(state.boundTo) : null
   return {
     kept: false,
     closesAt: typeof closesAt === 'string' ? closesAt : null,
-    ...(boundTo ? { boundTo } : {})
+    ...(boundTo ? { boundTo } : {}),
+    ...(automation ? { automation: true as const } : {})
   }
 }
 
@@ -67,7 +74,7 @@ const TEMPORARY_POLL_MS = 15_000
 const SETTLED_POLL_MS = 60_000
 
 export function workerAutoClosePollIntervalMs(state: WorkerAutoCloseState | null): number {
-  return state && !state.kept ? TEMPORARY_POLL_MS : SETTLED_POLL_MS
+  return state && (!state.kept || state.saved === false) ? TEMPORARY_POLL_MS : SETTLED_POLL_MS
 }
 
 /** Reads now and again until the returned stop is called. */

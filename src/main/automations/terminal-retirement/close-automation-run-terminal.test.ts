@@ -1,0 +1,311 @@
+import { expect, it } from 'vitest'
+import { closeAutomationRunTerminal } from './close-automation-run-terminal'
+import type { CloseAutomationRunTerminalHost } from './close-automation-run-terminal'
+import type { AutomationRunTerminalObservationHost } from './automation-run-terminal-observation'
+import {
+  acquireAutomationRunTerminalClosing,
+  isAutomationRunTerminalClosing,
+  releaseAutomationRunTerminalClosing
+} from './automation-run-terminal-closing'
+
+const expected = {
+  paneKey: 'tab:leaf',
+  workspaceId: 'ws-1',
+  ptyId: 'pty-1',
+  incarnationId: 'inc-1'
+}
+
+const run = {
+  id: 'run-1',
+  automationId: 'auto-1',
+  status: 'completed' as const,
+  workspaceId: 'ws-1',
+  outputSnapshot: {
+    format: 'plain_text' as const,
+    content: 'done',
+    capturedAt: 9,
+    truncated: false
+  },
+  terminalAutoClose: {
+    paneKey: 'tab:leaf',
+    ptyId: 'pty-1',
+    incarnationId: 'inc-1',
+    workspaceId: 'ws-1',
+    closesAt: 1,
+    kept: false,
+    activityGeneration: 0
+  }
+}
+
+function host(
+  overrides: Partial<CloseAutomationRunTerminalHost> = {}
+): CloseAutomationRunTerminalHost {
+  const observation: AutomationRunTerminalObservationHost = {
+    getTerminalHandleForPaneKey: () => 'term_1',
+    getTerminalPtyIdForHandle: () => 'pty-1',
+    getAgentStatusRowsForPane: () => [
+      {
+        state: 'done',
+        providerSessionOnly: false,
+        paneKey: 'tab:leaf',
+        runId: 'run-1',
+        agentType: 'claude',
+        providerSession: { key: 'session_id', id: 'sess-1' },
+        launchConfig: { agentArgs: '--resume sess-1', agentEnv: {} }
+      }
+    ],
+    getLivePtyForHandle: () => ({
+      pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' }
+    }),
+    hasHeldInput: () => false,
+    subprocessState: () => 'none',
+    readExecutionHostId: () => 'local'
+  }
+  const rows = new Map([[run.id, run]])
+  return {
+    ...observation,
+    stopAndWait: async (_ptyId, opts) => {
+      expect(opts.keepHistory).toBe(true)
+      expect(opts.expectedIncarnationId).toBe('inc-1')
+      expect(opts.admit()).toBe(true)
+      return true
+    },
+    retireExitedSurface: async () => true,
+    readTypedInputRevision: () => 0,
+    readCurrentRun: (runId) => rows.get(runId) ?? null,
+    readStopProof: () => 'exited',
+    ...overrides
+  }
+}
+
+it('archives history before admitted stop and retires after', async () => {
+  const order: string[] = []
+  const result = await closeAutomationRunTerminal(host({
+    stopAndWait: async (_ptyId, opts) => {
+      order.push('stop')
+      expect(opts.keepHistory).toBe(true)
+      expect(opts.admit()).toBe(true)
+      expect(isAutomationRunTerminalClosing('pty-1')).toBe(true)
+      return true
+    },
+    retireExitedSurface: async () => {
+      order.push('retire')
+      return true
+    }
+  }), {
+    expected,
+    run,
+    wanted: () => true,
+    persistHistory: async (history) => {
+      order.push(`persist:${history.state}`)
+      expect(history.providerSession.id).toBe('sess-1')
+      expect(history.launchConfig).toEqual({ agentArgs: '--resume sess-1', agentEnv: {} })
+      expect(history.executionHostId).toBe('local')
+      return true
+    }
+  })
+  expect(order).toEqual(['persist:archived', 'stop', 'persist:stopped', 'retire', 'persist:retired'])
+  expect(result).toMatchObject({ closed: true, stopped: true, retired: true })
+})
+
+it('leaves the terminal open when recipe or host identity is missing', async () => {
+  const result = await closeAutomationRunTerminal(
+    host({
+      getAgentStatusRowsForPane: () => [
+        {
+          state: 'done',
+          providerSessionOnly: false,
+          paneKey: 'tab:leaf',
+          runId: 'run-1',
+          agentType: 'claude',
+          providerSession: { key: 'session_id', id: 'sess-1' }
+        }
+      ]
+    }),
+    { expected, run, wanted: () => true, persistHistory: async () => true }
+  )
+  expect(result.reason).toBe('history-unproven')
+})
+
+it('leaves the terminal open when archive persist fails', async () => {
+  let stopped = false
+  const result = await closeAutomationRunTerminal(host({
+    stopAndWait: async () => {
+      stopped = true
+      return true
+    }
+  }), {
+    expected,
+    run,
+    wanted: () => true,
+    persistHistory: async () => false
+  })
+  expect(stopped).toBe(false)
+  expect(result).toEqual({ closed: false, reason: 'persist-failed' })
+})
+
+it('leaves the terminal open when work is busy or unknown', async () => {
+  const busy = await closeAutomationRunTerminal(
+    host({
+      getAgentStatusRowsForPane: () => [{ state: 'working', providerSessionOnly: false, paneKey: 'tab:leaf', runId: 'run-1' }]
+    }),
+    { expected, run, wanted: () => true, persistHistory: async () => true }
+  )
+  expect(busy.reason).toBe('work-busy')
+  const unknown = await closeAutomationRunTerminal(
+    host({ getAgentStatusRowsForPane: () => [] }),
+    { expected, run, wanted: () => true, persistHistory: async () => true }
+  )
+  expect(unknown.reason).toBe('work-unknown')
+})
+
+it('rechecks wanted after archive and refuses stop', async () => {
+  let wanted = true
+  let stopped = false
+  const result = await closeAutomationRunTerminal(host({
+    stopAndWait: async () => {
+      stopped = true
+      return true
+    }
+  }), {
+    expected,
+    run,
+    wanted: () => wanted,
+    persistHistory: async () => {
+      wanted = false
+      return true
+    }
+  })
+  expect(stopped).toBe(false)
+  expect(result.reason).toBe('changed-after-persist')
+})
+
+it('vetoes stop when Keep is set during persist', async () => {
+  const rows = new Map([[run.id, run]])
+  let stopped = false
+  const result = await closeAutomationRunTerminal(host({
+    readCurrentRun: (runId) => rows.get(runId) ?? null,
+    stopAndWait: async () => {
+      stopped = true
+      return true
+    }
+  }), {
+    expected,
+    run,
+    wanted: () => true,
+    persistHistory: async () => {
+      rows.set(run.id, {
+        ...run,
+        terminalAutoClose: { ...run.terminalAutoClose, kept: true, closesAt: null }
+      })
+      return true
+    }
+  })
+  expect(stopped).toBe(false)
+  expect(result.reason).toBe('changed-after-persist')
+})
+
+it('vetoes stop when typed input arrives during provider-startup admit', async () => {
+  let revision = 0
+  const result = await closeAutomationRunTerminal(host({
+    readTypedInputRevision: () => revision,
+    stopAndWait: async (_ptyId, opts) => {
+      revision = 1
+      expect(opts.admit()).toBe(false)
+      return false
+    }
+  }), {
+    expected,
+    run,
+    wanted: () => true,
+    persistHistory: async () => true
+  })
+  expect(result.reason).toBe('stop-refused')
+  expect(isAutomationRunTerminalClosing('pty-1')).toBe(false)
+})
+
+it('refuses retirement when stop proof is missing or unknown', async () => {
+  let retired = false
+  const missing = await closeAutomationRunTerminal(host({
+    readStopProof: () => 'missing',
+    retireExitedSurface: async () => {
+      retired = true
+      return true
+    }
+  }), {
+    expected,
+    run,
+    wanted: () => true,
+    persistHistory: async () => true
+  })
+  expect(retired).toBe(false)
+  expect(missing.reason).toBe('stop-missing')
+  const unknown = await closeAutomationRunTerminal(host({
+    readStopProof: () => 'unverifiable',
+    retireExitedSurface: async () => {
+      retired = true
+      return true
+    }
+  }), {
+    expected,
+    run,
+    wanted: () => true,
+    persistHistory: async () => true
+  })
+  expect(retired).toBe(false)
+  expect(unknown.reason).toBe('stop-unverifiable')
+})
+
+it('does not stop a pane already marked retired', async () => {
+  const retiredRun = {
+    ...run,
+    terminalHistory: {
+      worktreeId: 'ws-1',
+      paneKey: 'tab:leaf',
+      agent: 'claude',
+      providerSession: { key: 'session_id' as const, id: 'sess-1' },
+      operationId: 'op-1',
+      state: 'retired' as const
+    }
+  }
+  let stopped = false
+  const result = await closeAutomationRunTerminal(host({
+    readCurrentRun: () => retiredRun,
+    stopAndWait: async () => {
+      stopped = true
+      return true
+    }
+  }), {
+    expected,
+    run: retiredRun,
+    wanted: () => true,
+    persistHistory: async () => true
+  })
+  expect(stopped).toBe(false)
+  expect(result.reason).toBe('already-retired')
+})
+
+it('keeps archived history when retirement persist fails after stop', async () => {
+  const result = await closeAutomationRunTerminal(host(), {
+    expected,
+    run,
+    wanted: () => true,
+    persistHistory: async (history) => history.state !== 'retired'
+  })
+  expect(result.closed).toBe(true)
+  if (result.closed) {
+    expect(result.history.state).toBe('stopped')
+    expect(result.retired).toBe(false)
+  }
+})
+
+it('acquires an exclusive incarnation-scoped closing claim and compare-releases it', () => {
+  const claim = { ptyId: 'pty-x', incarnationId: 'inc-1', operationId: 'op-1' }
+  const other = { ptyId: 'pty-x', incarnationId: 'inc-1', operationId: 'op-2' }
+  expect(acquireAutomationRunTerminalClosing(claim)).toBe(true)
+  expect(acquireAutomationRunTerminalClosing(other)).toBe(false)
+  expect(releaseAutomationRunTerminalClosing(other)).toBe(false)
+  expect(isAutomationRunTerminalClosing('pty-x')).toBe(true)
+  expect(releaseAutomationRunTerminalClosing(claim)).toBe(true)
+  expect(isAutomationRunTerminalClosing('pty-x')).toBe(false)
+})

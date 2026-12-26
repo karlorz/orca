@@ -22,6 +22,10 @@ import {
 import type { RuntimePtyTabCloseAuthority } from '../../terminal/records/runtime-terminal-state-records'
 import { describeMobileSessionTabCloseRefusal } from '../../session-lifecycle/close/mobile-session-tab-close-refusal-message'
 import { isTerminalTabPinnedInSession } from './paired-host-terminal-close'
+import {
+  finishGuardedPtyStop,
+  type TerminalGcCloseStopOptions
+} from '../../rpc/methods/terminal/terminal-gc-close-stop-fence'
 
 export { NO_STOP, type ExplicitCloseStop, type OwedPtyIncarnations }
 
@@ -290,6 +294,8 @@ export abstract class OrcaRuntimeWithExplicitCloseTabPtyStops extends OrcaRuntim
     ptyIdsToKill: readonly string[]
     closeOptions: Omit<MobileSessionTabCloseOptions, 'person'>
     acceptStaleAuthority?: boolean
+    /** Carried through the tab-close await to the serialized stop; omitted for ordinary manual close. */
+    stopOptions?: TerminalGcCloseStopOptions
   }): Promise<RuntimeTerminalClose> {
     const owed = this.captureOwedPtyStops([...new Set([...args.ptyIdsToKill, args.pty.ptyId])])
     try {
@@ -302,6 +308,9 @@ export abstract class OrcaRuntimeWithExplicitCloseTabPtyStops extends OrcaRuntim
       ) {
         const notifyWindow =
           !args.acceptStaleAuthority && args.ptyIdsToKill.every((id) => id === args.pty.ptyId)
+        if (args.stopOptions?.wanted && !args.stopOptions.wanted()) {
+          throw new Error('automation_run_terminal_unwanted')
+        }
         return this.stopMissingTabPty(
           args.handle,
           args.list,
@@ -312,6 +321,9 @@ export abstract class OrcaRuntimeWithExplicitCloseTabPtyStops extends OrcaRuntim
         )
       }
       if (msg !== 'workspace_session_unavailable') {
+        if (args.stopOptions?.wanted && !args.stopOptions.wanted()) {
+          throw new Error('automation_run_terminal_unwanted')
+        }
         return this.stopOwedPtysThenRethrow(
           error,
           { worktreeId: args.list, tabId: args.tabId },
@@ -321,7 +333,20 @@ export abstract class OrcaRuntimeWithExplicitCloseTabPtyStops extends OrcaRuntim
       }
       this.notifyRendererOfHeadlessTerminalClose(args.pty, args.tabId)
     }
-    const stop = await this.stopExplicitlyClosedTabPtys(args.ptyIdsToKill, args.pty.ptyId, owed)
+    const stop = args.stopOptions
+      ? await finishGuardedPtyStop(
+          {
+            ptysById: this.ptysById,
+            stopExplicitlyClosedTabPtys: (ids, addressed, incarnations) =>
+              this.stopExplicitlyClosedTabPtys(ids, addressed, incarnations)
+          },
+          args.handle,
+          args.ptyIdsToKill,
+          args.pty.ptyId,
+          owed,
+          args.stopOptions
+        )
+      : await this.stopExplicitlyClosedTabPtys(args.ptyIdsToKill, args.pty.ptyId, owed)
     return this.describeTerminalClose(args.handle, args.tabId, args.pty.ptyId, stop)
   }
 
