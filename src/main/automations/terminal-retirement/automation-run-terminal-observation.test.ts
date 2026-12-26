@@ -4,6 +4,7 @@ import {
   observeAutomationRunTerminal,
   type AutomationRunTerminalObservationHost
 } from './automation-run-terminal-observation'
+import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
 
 const expected = {
   paneKey: 'tab:leaf',
@@ -12,20 +13,35 @@ const expected = {
   incarnationId: 'inc-1'
 }
 
+function statusRow(
+  row: Partial<AgentStatusIpcPayload> & Pick<AgentStatusIpcPayload, 'state'>
+): AgentStatusIpcPayload {
+  return {
+    prompt: '',
+    connectionId: null,
+    receivedAt: 1,
+    stateStartedAt: 1,
+    paneKey: 'tab:leaf',
+    ...row
+  }
+}
+
 function host(
   overrides: Partial<AutomationRunTerminalObservationHost> = {}
 ): AutomationRunTerminalObservationHost {
   return {
     getTerminalHandleForPaneKey: () => 'term_1',
     getTerminalPtyIdForHandle: () => 'pty-1',
-    getAgentStatusRowsForPane: () => [{
-      state: 'done',
-      providerSessionOnly: false,
-      paneKey: 'tab:leaf',
-      agentType: 'claude',
-      providerSession: { key: 'session_id', id: 'sess-1' },
-      launchConfig: { agentArgs: '', agentEnv: {} }
-    }],
+    getAgentStatusRowsForPane: () => [
+      statusRow({
+        state: 'done',
+        providerSessionOnly: false,
+        paneKey: 'tab:leaf',
+        agentType: 'claude',
+        providerSession: { key: 'session_id', id: 'sess-1' },
+        launchConfig: { agentArgs: '', agentEnv: {} }
+      })
+    ],
     getLivePtyForHandle: () => ({ pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' } }),
     hasHeldInput: () => false,
     subprocessState: () => 'none',
@@ -54,7 +70,7 @@ it('reports busy for working or waiting rows', () => {
   expect(
     observeAutomationRunTerminal(
       host({
-        getAgentStatusRowsForPane: () => [{ state: 'working', providerSessionOnly: false, paneKey: 'tab:leaf' }]
+        getAgentStatusRowsForPane: () => [statusRow({ state: 'working', providerSessionOnly: false, paneKey: 'tab:leaf' })]
       }),
       expected
     )?.work.state
@@ -62,7 +78,7 @@ it('reports busy for working or waiting rows', () => {
   expect(
     observeAutomationRunTerminal(
       host({
-        getAgentStatusRowsForPane: () => [{ state: 'waiting', providerSessionOnly: false, paneKey: 'tab:leaf' }]
+        getAgentStatusRowsForPane: () => [statusRow({ state: 'waiting', providerSessionOnly: false, paneKey: 'tab:leaf' })]
       }),
       expected
     )?.work.actionablePrompt
@@ -80,7 +96,7 @@ it('reports unknown for provider-session-only rows, not vacuous idle', () => {
     observeAutomationRunTerminal(
       host({
         getAgentStatusRowsForPane: () => [
-          { state: 'done', providerSessionOnly: true, providerSession: { key: 'session_id', id: 'sess-1' } }
+          statusRow({ state: 'done', providerSessionOnly: true, providerSession: { key: 'session_id', id: 'sess-1' } })
         ]
       }),
       expected
@@ -93,7 +109,13 @@ it('reports unknown when a done row omits pane identity', () => {
     observeAutomationRunTerminal(
       host({
         getAgentStatusRowsForPane: () => [
-          { state: 'done', providerSessionOnly: false, agentType: 'claude', providerSession: { key: 'session_id', id: 'sess-1' } }
+          statusRow({
+            state: 'done',
+            providerSessionOnly: false,
+            paneKey: '',
+            agentType: 'claude',
+            providerSession: { key: 'session_id', id: 'sess-1' }
+          })
         ]
       }),
       expected
@@ -106,13 +128,13 @@ it('reports unknown for stale rows that name another pane or run', () => {
     observeAutomationRunTerminal(
       host({
         getAgentStatusRowsForPane: () => [
-          {
+          statusRow({
             state: 'done',
             providerSessionOnly: false,
             paneKey: 'tab:other',
             agentType: 'claude',
             providerSession: { key: 'session_id', id: 'sess-1' }
-          }
+          })
         ]
       }),
       expected

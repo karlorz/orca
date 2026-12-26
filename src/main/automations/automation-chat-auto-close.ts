@@ -524,5 +524,5 @@ export class AutomationChatAutoClose {
 function automationChatIsPositivelyIdleFromWork(
   work: { working: boolean; actionablePrompts: readonly unknown[] } | null
 ): boolean {
-  return Boolean(work) && !work.working && work.actionablePrompts.length === 0
+  return work != null && !work.working && work.actionablePrompts.length === 0
 }

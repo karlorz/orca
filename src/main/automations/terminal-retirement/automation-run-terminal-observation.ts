@@ -25,10 +25,14 @@ export type AutomationRunTerminalObservation = AutomationRunTerminalIdentity & {
   connectionId?: string | null
 }
 
+export type AutomationRunTerminalStatusRow = AgentStatusIpcPayload & {
+  subagentObservation?: 'live' | 'unverifiable'
+}
+
 export type AutomationRunTerminalObservationHost = {
   getTerminalHandleForPaneKey(paneKey: string): string | null
   getTerminalPtyIdForHandle(handle: string): string | null
-  getAgentStatusRowsForPane(paneKey: string): readonly AgentStatusIpcPayload[]
+  getAgentStatusRowsForPane(paneKey: string): readonly AutomationRunTerminalStatusRow[]
   getLivePtyForHandle(handle: string): {
     pty: { ptyId: string; worktreeId: string; incarnationId?: string | null }
   } | null
@@ -38,9 +42,9 @@ export type AutomationRunTerminalObservationHost = {
 }
 
 function ownedLiveRows(
-  rows: readonly AgentStatusIpcPayload[],
+  rows: readonly AutomationRunTerminalStatusRow[],
   expected: AutomationRunTerminalIdentity
-): AgentStatusIpcPayload[] {
+): AutomationRunTerminalStatusRow[] {
   return rows.filter((row) => {
     if (row.providerSessionOnly) {
       return false
@@ -59,7 +63,7 @@ function ownedLiveRows(
 }
 
 function ownedWork(
-  rows: readonly AgentStatusIpcPayload[],
+  rows: readonly AutomationRunTerminalStatusRow[],
   expected: AutomationRunTerminalIdentity,
   host: Pick<AutomationRunTerminalObservationHost, 'hasHeldInput' | 'subprocessState'>
 ): AutomationRunTerminalWork {

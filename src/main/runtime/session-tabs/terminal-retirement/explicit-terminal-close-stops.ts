@@ -324,10 +324,15 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
           return 'unknown'
         }
         const rows = this.getAgentStatusRowsForPane(paneKey)
-        if (rows.some((row) => row.subagentObservation === 'live')) {
+        const child = (row: object) =>
+          'subagentObservation' in row &&
+          (row.subagentObservation === 'live' || row.subagentObservation === 'unverifiable')
+            ? row.subagentObservation
+            : undefined
+        if (rows.some((row) => child(row) === 'live')) {
           return 'live'
         }
-        if (rows.some((row) => row.subagentObservation === 'unverifiable')) {
+        if (rows.some((row) => child(row) === 'unverifiable')) {
           return 'unknown'
         }
         return 'none'
