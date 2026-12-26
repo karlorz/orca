@@ -162,6 +162,8 @@ export type AutomationRunTerminalHistory = {
   incarnationId?: string
   connectionId?: string | null
   executionHostId?: string
+  /** Proven account id at archive time (null = proven system default); absent when never proven. */
+  accountId?: string | null
   outputCapturedAt?: number
   operationId: string
   state: 'archived' | 'stopped' | 'retired'

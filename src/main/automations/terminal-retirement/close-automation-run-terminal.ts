@@ -16,6 +16,16 @@ import {
   type AutomationRunTerminalClosingToken
 } from './automation-run-terminal-closing'
 import { persistableAutomationRunLaunchConfig } from './persistable-automation-run-launch-env'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import {
+  archivedReplayCloseAdmitted,
+  liveCloseRecoveryOrigin,
+  liveCloseStillWanted,
+  recoveryStillAuthorized
+} from './automation-run-terminal-recovery'
+import type { AutomationRunRecoveryOrigin } from './automation-run-terminal-recovery'
+
+export type { AutomationRunRecoveryOrigin } from './automation-run-terminal-recovery'
 
 export type CloseAutomationRunTerminalInput = {
   expected: AutomationRunTerminalIdentity
@@ -38,6 +48,16 @@ export type CloseAutomationRunTerminalResult =
   | { closed: false; reason: string }
 
 export type CloseAutomationRunTerminalHost = AutomationRunTerminalObservationHost & {
+  /** True only when original host, connection, and proven account context can be reopened safely. */
+  canRecoverHistory(origin: AutomationRunRecoveryOrigin): boolean
+  /** Returns proven account for the exact pane/incarnation/session, or null when unproven. */
+  readRecoveryAccount(query: {
+    ptyId: string
+    paneKey: string
+    incarnationId: string | null
+    agent: string | null
+    sessionId?: string
+  }): { accountId: string | null } | null
   stopAndWait(
     ptyId: string,
     opts: {
@@ -56,25 +76,18 @@ function stillWanted(
   host: CloseAutomationRunTerminalHost,
   input: CloseAutomationRunTerminalInput,
   generation: number,
-  inputRevision: number
+  inputRevision: number,
+  admittedOrigin: AutomationRunRecoveryOrigin
 ): boolean {
-  const current = host.readCurrentRun(input.run.id, input.run.automationId)
-  const lifecycle = current?.terminalAutoClose
-  const observed = observeAutomationRunTerminal(host, {
-    ...input.expected,
-    runId: input.run.id
+  return liveCloseStillWanted(host, {
+    runId: input.run.id,
+    automationId: input.run.automationId,
+    expected: input.expected,
+    generation,
+    inputRevision,
+    admittedOrigin,
+    wanted: input.wanted
   })
-  return (
-    current !== null &&
-    isFinalAutomationRunStatus(current.status) &&
-    lifecycle != null &&
-    lifecycle.kept !== true &&
-    lifecycle.closesAt !== null &&
-    lifecycle.activityGeneration === generation &&
-    observed?.work.state === 'idle' &&
-    host.readTypedInputRevision(input.expected.ptyId) === inputRevision &&
-    input.wanted()
-  )
 }
 
 export async function closeAutomationRunTerminal(
@@ -95,19 +108,29 @@ export async function closeAutomationRunTerminal(
     (current.terminalHistory?.state === 'archived' || current.terminalHistory?.state === 'stopped')
   ) {
     const replayed = current.terminalHistory
-    const identityMatches =
-      replayed.paneKey === input.expected.paneKey &&
-      replayed.ptyId === input.expected.ptyId &&
-      replayed.incarnationId === input.expected.incarnationId &&
-      Boolean(input.expected.incarnationId)
-    const scopeMatches = replayed.executionHostId === 'local' && current.terminalAutoClose?.kept !== true
-    const exited = host.readStopProof(input.expected.ptyId) === 'exited'
-    if (!identityMatches || !scopeMatches || !exited || !input.wanted()) {
+    const replayAdmitted = (run: CloseAutomationRunTerminalInput['run'] | null): boolean =>
+      run !== null &&
+      run.terminalHistory?.operationId === replayed.operationId &&
+      run.terminalHistory.state !== 'retired' &&
+      archivedReplayCloseAdmitted(host, {
+        expected,
+        lifecycle: run.terminalAutoClose,
+        ...(input.run.terminalAutoClose ? { callerLifecycle: input.run.terminalAutoClose } : {}),
+        ...(input.run.terminalHistory?.operationId !== undefined
+          ? { callerOperationId: input.run.terminalHistory.operationId }
+          : {}),
+        replayed,
+        wanted: input.wanted
+      })
+    if (!replayAdmitted(current)) {
       return { closed: false, reason: 'replay-unproven' }
     }
     if (replayed.state === 'archived') {
       if (!(await input.persistHistory({ ...replayed, state: 'stopped' }))) {
         return { closed: false, reason: 'persist-failed' }
+      }
+      if (!replayAdmitted(host.readCurrentRun(input.run.id, input.run.automationId))) {
+        return { closed: false, reason: 'replay-unproven' }
       }
     }
     let retired = false
@@ -145,20 +168,20 @@ export async function closeAutomationRunTerminal(
   if (!input.wanted()) {
     return { closed: false, reason: 'wanted-false' }
   }
-  const executionHostId = observed.workspaceId
-    ? host.readExecutionHostId(observed.workspaceId)
-    : null
+  const origin = liveCloseRecoveryOrigin(host, observed)
+  const executionHostId = origin.executionHostId
   const launchConfig = observed.launchConfig
     ? persistableAutomationRunLaunchConfig(observed.launchConfig)
     : null
-  const connectionLocal = !observed.connectionId || observed.connectionId === 'local'
+  const connectionLocal = !origin.connectionId || origin.connectionId === LOCAL_EXECUTION_HOST_ID
   if (
     !observed.providerSession ||
     !observed.agent ||
     !observed.workspaceId ||
     !launchConfig ||
-    executionHostId !== 'local' ||
-    !connectionLocal
+    executionHostId !== LOCAL_EXECUTION_HOST_ID ||
+    !connectionLocal ||
+    !recoveryStillAuthorized(host, origin)
   ) {
     return { closed: false, reason: 'history-unproven' }
   }
@@ -186,6 +209,7 @@ export async function closeAutomationRunTerminal(
     incarnationId: observed.incarnationId ?? undefined,
     executionHostId,
     ...(observed.connectionId !== undefined ? { connectionId: observed.connectionId } : {}),
+    ...(origin.accountProven ? { accountId: origin.accountId } : {}),
     ...(current.outputSnapshot?.capturedAt !== undefined
       ? { outputCapturedAt: current.outputSnapshot.capturedAt }
       : {}),
@@ -195,7 +219,7 @@ export async function closeAutomationRunTerminal(
   if (!(await input.persistHistory(history))) {
     return { closed: false, reason: 'persist-failed' }
   }
-  if (!stillWanted(host, input, generation, inputRevision)) {
+  if (!stillWanted(host, input, generation, inputRevision, origin)) {
     return { closed: false, reason: 'changed-after-persist' }
   }
   const incarnationId = observed.incarnationId
@@ -214,7 +238,7 @@ export async function closeAutomationRunTerminal(
       keepHistory: true,
       expectedIncarnationId: incarnationId,
       admit: () => {
-        if (!stillWanted(host, { ...input, expected }, generation, inputRevision)) {
+        if (!stillWanted(host, { ...input, expected }, generation, inputRevision, origin)) {
           return false
         }
         token = acquireAutomationRunTerminalClosing(claim)

@@ -81,33 +81,17 @@ export function writePtyFromRuntimeController(
     if (!provider.writeWithSettlement) {
       return writeRefused('provider_cannot_settle')
     }
-    reserveAutomationRunTerminalInput(ptyId)
-    let released = false
-    const releaseOnce = (): void => {
-      if (!released) {
-        released = true
-        releaseAutomationRunTerminalInput(ptyId)
-      }
-    }
     try {
       const result = provider.writeWithSettlement(ptyId, data)
       const observe = (settlement: WriteSettlement): WriteSettlement => {
-        releaseOnce()
         if (settlement.outcome === 'accepted') {
           deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
           observeAcceptedInput()
         }
         return settlement
       }
-      if (isSettledWrite(result)) {
-        return observe(result)
-      }
-      return result.then(observe, (error: unknown) => {
-        releaseOnce()
-        return Promise.reject(error)
-      })
+      return isSettledWrite(result) ? observe(result) : result.then(observe)
     } catch {
-      releaseOnce()
       // A synchronous throw cannot prove the transport took nothing.
       return writeUnverifiable('provider_threw_after_handoff', true)
     }
@@ -141,20 +125,40 @@ export function writePtyFromRuntimeController(
   const heldMap = deps.pendingHeldInputWriteByPty
   const heldTail = heldMap?.get(ptyId)
   if (options?.waitForSettlement) {
-    if (heldMap && heldTail) {
-      reserveAutomationRunTerminalInput(ptyId)
-      return chainBehindHeldInput(heldMap, ptyId, heldTail, executeSettled).then(
+    if (isAutomationRunTerminalClosing(ptyId)) {
+      return writeRefused('provider_refused_write')
+    }
+    reserveAutomationRunTerminalInput(ptyId)
+    let released = false
+    const releaseOnce = (): void => {
+      if (!released) {
+        released = true
+        releaseAutomationRunTerminalInput(ptyId)
+      }
+    }
+    try {
+      const result: WriteSettlement | Promise<WriteSettlement> =
+        heldMap && heldTail
+          ? chainBehindHeldInput(heldMap, ptyId, heldTail, executeSettled)
+          : executeSettled()
+      if (isSettledWrite(result)) {
+        releaseOnce()
+        return result
+      }
+      return result.then(
         (settlement) => {
-          releaseAutomationRunTerminalInput(ptyId)
+          releaseOnce()
           return settlement
         },
         (error: unknown) => {
-          releaseAutomationRunTerminalInput(ptyId)
+          releaseOnce()
           return Promise.reject(error)
         }
       )
+    } catch (error) {
+      releaseOnce()
+      throw error
     }
-    return executeSettled()
   }
   if (heldMap && heldTail) {
     try {

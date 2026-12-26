@@ -47,6 +47,7 @@ jobs:
           pnpm exec vitest run --config config/vitest.config.ts \
             src/main/automations/terminal-retirement/automation-run-terminal-observation.test.ts \
             src/main/automations/terminal-retirement/close-automation-run-terminal.test.ts \
+            src/main/automations/terminal-retirement/close-automation-run-terminal-recovery.test.ts \
             src/main/automations/terminal-retirement/automation-run-terminal-injected-lifecycle.test.ts \
             src/main/automations/terminal-retirement/automation-run-terminal-history-restart.test.ts \
             src/main/automations/terminal-retirement/persist-automation-run-terminal-history-flush.test.ts \
@@ -191,6 +192,11 @@ jobs:
             src/main/automations/terminal-retirement/automation-run-terminal-observation.test.ts
             src/main/automations/terminal-retirement/automation-run-terminal-observation.ts
             src/main/automations/terminal-retirement/close-automation-run-terminal.test.ts
+            src/main/automations/terminal-retirement/close-automation-run-terminal-recovery.test.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-recovery.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-injected-lifecycle.test.ts
+            src/main/ipc/pty/runtime/runtime-pty-write-reservation.test.ts
+            src/main/ipc/pty/runtime/runtime-pty-write-settlement-reservation.test.ts
             src/main/automations/terminal-retirement/close-automation-run-terminal.ts
             src/main/automations/terminal-retirement/persist-automation-run-terminal-history-flush.test.ts
             src/main/automations/terminal-retirement/persist-automation-run-terminal-history-flush.ts
@@ -304,6 +310,11 @@ jobs:
             src/main/automations/terminal-retirement/automation-run-terminal-observation.test.ts
             src/main/automations/terminal-retirement/automation-run-terminal-observation.ts
             src/main/automations/terminal-retirement/close-automation-run-terminal.test.ts
+            src/main/automations/terminal-retirement/close-automation-run-terminal-recovery.test.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-recovery.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-injected-lifecycle.test.ts
+            src/main/ipc/pty/runtime/runtime-pty-write-reservation.test.ts
+            src/main/ipc/pty/runtime/runtime-pty-write-settlement-reservation.test.ts
             src/main/automations/terminal-retirement/close-automation-run-terminal.ts
             src/main/automations/terminal-retirement/persist-automation-run-terminal-history-flush.test.ts
             src/main/automations/terminal-retirement/persist-automation-run-terminal-history-flush.ts

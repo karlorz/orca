@@ -1,4 +1,7 @@
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { peekTerminalPaneAccount } from '../../terminal/identity/terminal-pane-account-registry'
+import { matchTerminalPaneAccount } from '../../terminal/identity/terminal-pane-account-match'
+import { localAutomationRunRecoveryOriginAllowed } from '../../../automations/terminal-retirement/automation-run-terminal-recovery'
 import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session/workspace-session-pane-ownership'
 import { acceptedRetireExitedSurface } from '../../../automations/terminal-retirement/retire-exited-surface-receipt'
 import { automationRunTerminalIpcSubprocessState } from '../../../automations/terminal-retirement/automation-run-terminal-observation'
@@ -56,6 +59,20 @@ export function createAutomationRunTerminalHost(
       Boolean(runtime.pendingHeldInputWriteByPty?.has(ptyId)),
     readExecutionHostId: (worktreeId) =>
       runtime.store?.getWorktreeMeta?.(worktreeId)?.hostId ?? null,
+    canRecoverHistory: (origin) => localAutomationRunRecoveryOriginAllowed(origin),
+    readRecoveryAccount: (query) => {
+      const provider = query.agent
+      if (provider !== 'claude' && provider !== 'antigravity' && provider !== 'codex') {
+        return null
+      }
+      const match = matchTerminalPaneAccount(peekTerminalPaneAccount(query.ptyId), {
+        provider,
+        paneKey: query.paneKey,
+        incarnationId: query.incarnationId,
+        ...(query.sessionId !== undefined ? { sessionId: query.sessionId } : {})
+      })
+      return match.matched ? { accountId: match.accountId } : null
+    },
     subprocessState: (ptyId) => {
       const paneKey = runtime.paneKeyForPtyId(ptyId)
       if (!paneKey) {

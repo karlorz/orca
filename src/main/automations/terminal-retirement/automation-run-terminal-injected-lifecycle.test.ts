@@ -7,7 +7,9 @@ import { WORKER_AUTO_CLOSE_GRACE_MS } from '../../../shared/orchestration/worker
 import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { AutomationChatAutoClose } from '../automation-chat-auto-close'
 import { observeAutomationRunTerminal } from './automation-run-terminal-observation'
-import { closeAutomationRunTerminal, type CloseAutomationRunTerminalHost } from './close-automation-run-terminal'
+import { closeAutomationRunTerminal } from './close-automation-run-terminal'
+import type { CloseAutomationRunTerminalHost } from './close-automation-run-terminal'
+import { localAutomationRunRecoveryOriginAllowed } from './automation-run-terminal-recovery'
 import { isAutomationRunTerminalClosing } from './automation-run-terminal-closing'
 import {
   hasAutomationRunTerminalInputReservation,
@@ -88,6 +90,8 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' = 'exited') {
     hasHeldInput: (ptyId) => hasAutomationRunTerminalInputReservation(ptyId),
     subprocessState: () => 'none',
     readExecutionHostId: () => 'local',
+    canRecoverHistory: (origin) => localAutomationRunRecoveryOriginAllowed(origin),
+    readRecoveryAccount: () => ({ accountId: 'acct-1' }),
     stopAndWait: async (_ptyId, opts) => {
       stops.push(opts)
       if (!opts.admit()) {
@@ -117,11 +121,15 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' = 'exited') {
       enableTerminalAutoClose: true,
       observeRunTerminal: (expected) =>
         observeAutomationRunTerminal(closeHost, expected) ?? null,
-      closeRunTerminal: (input) => closeAutomationRunTerminal(closeHost, { ...input, persistHistory: async (h: AutomationRunTerminalHistory) => {
-        persistStates.push(h.state)
-        store.run = { ...store.run, terminalHistory: h }
-        return true
-      } })
+      closeRunTerminal: (input) =>
+        closeAutomationRunTerminal(closeHost, {
+          ...input,
+          persistHistory: async (h: AutomationRunTerminalHistory) => {
+            persistStates.push(h.state)
+            store.run = { ...store.run, terminalHistory: h }
+            return true
+          }
+        })
     }
   )
   return {

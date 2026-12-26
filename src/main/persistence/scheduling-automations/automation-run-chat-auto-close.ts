@@ -80,6 +80,7 @@ function sameTerminalHistory(
     a.providerSession.permissionMode === b.providerSession.permissionMode &&
     a.connectionId === b.connectionId &&
     a.executionHostId === b.executionHostId &&
+    a.accountId === b.accountId &&
     JSON.stringify(a.launchConfig ?? null) === JSON.stringify(b.launchConfig ?? null) &&
     a.outputCapturedAt === b.outputCapturedAt &&
     a.operationId === b.operationId &&

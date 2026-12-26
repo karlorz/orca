@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { closeAutomationRunTerminal } from './close-automation-run-terminal'
+import { localAutomationRunRecoveryOriginAllowed } from './automation-run-terminal-recovery'
 import type {
   CloseAutomationRunTerminalHost,
   CloseAutomationRunTerminalInput,
@@ -92,6 +93,8 @@ function host(
   const rows = new Map([[run.id, run]])
   return {
     ...observation,
+    canRecoverHistory: (origin) => localAutomationRunRecoveryOriginAllowed(origin),
+    readRecoveryAccount: () => ({ accountId: 'acct-1' }),
     stopAndWait: async (_ptyId, opts) => {
       expect(opts.keepHistory).toBe(true)
       expect(opts.expectedIncarnationId).toBe('inc-1')
@@ -421,137 +424,6 @@ it('leaves the terminal open when launch env requires protected recovery', async
     { expected, run, wanted: () => true, persistHistory: async () => true }
   )
   expect(closedReason(result)).toBe('history-unproven')
-})
-
-it('replays archived retirement only with affirmative exit proof and matching identity', async () => {
-  const archivedRun: CloseAutomationRunTerminalInput['run'] = {
-    ...run,
-    terminalHistory: {
-      worktreeId: 'ws-1',
-      paneKey: 'tab:leaf',
-      agent: 'claude',
-      providerSession: { key: 'session_id', id: 'sess-1' },
-      ptyId: 'pty-1',
-      incarnationId: 'inc-1',
-      executionHostId: 'local',
-      operationId: 'op-replay',
-      state: 'archived'
-    }
-  }
-  let stopped = false
-  const persisted: string[] = []
-  const result = await closeAutomationRunTerminal(
-    host({
-      getLivePtyForHandle: () => null,
-      readCurrentRun: () => archivedRun,
-      readStopProof: () => 'exited',
-      stopAndWait: async () => {
-        stopped = true
-        return true
-      }
-    }),
-    {
-      expected,
-      run: archivedRun,
-      wanted: () => true,
-      persistHistory: async (history) => {
-        persisted.push(history.state)
-        return true
-      }
-    }
-  )
-  expect(stopped).toBe(false)
-  expect(persisted).toEqual(['stopped', 'retired'])
-  expect(result.closed).toBe(true)
-  if (result.closed) {
-    expect(result.history.state).toBe('retired')
-    expect(result.stopped).toBe(true)
-    expect(result.retired).toBe(true)
-  }
-})
-
-it('refuses crash replay when exit proof is missing or Keep is set after archive', async () => {
-  const base: CloseAutomationRunTerminalInput['run'] = {
-    ...run,
-    terminalHistory: {
-      worktreeId: 'ws-1',
-      paneKey: 'tab:leaf',
-      agent: 'claude',
-      providerSession: { key: 'session_id', id: 'sess-1' },
-      ptyId: 'pty-1',
-      incarnationId: 'inc-1',
-      executionHostId: 'local',
-      operationId: 'op-replay',
-      state: 'archived'
-    }
-  }
-  for (const readStopProof of [() => 'live' as const, () => 'unverifiable' as const]) {
-    let retiredCalled = false
-    const result = await closeAutomationRunTerminal(
-      host({
-        getLivePtyForHandle: () => null,
-        readCurrentRun: () => base,
-        readStopProof,
-        retireExitedSurface: async () => {
-          retiredCalled = true
-          return true
-        }
-      }),
-      {
-        expected,
-        run: base,
-        wanted: () => true,
-        persistHistory: async () => true
-      }
-    )
-    expect(result.closed).toBe(false)
-    expect(retiredCalled).toBe(false)
-  }
-  const keptRun: CloseAutomationRunTerminalInput['run'] = {
-    ...base,
-    terminalAutoClose: {
-      paneKey: 'tab:leaf',
-      ptyId: 'pty-1',
-      incarnationId: 'inc-1',
-      workspaceId: 'ws-1',
-      closesAt: 9,
-      kept: true,
-      activityGeneration: 1
-    }
-  }
-  const kept = await closeAutomationRunTerminal(
-    host({
-      getLivePtyForHandle: () => null,
-      readCurrentRun: () => keptRun
-    }),
-    {
-      expected,
-      run: keptRun,
-      wanted: () => true,
-      persistHistory: async () => true
-    }
-  )
-  expect(kept.closed).toBe(false)
-})
-
-it('refuses non-local execution host before archive', async () => {
-  let persisted = false
-  const result = await closeAutomationRunTerminal(
-    host({
-      readExecutionHostId: () => 'remote-1'
-    }),
-    {
-      expected,
-      run,
-      wanted: () => true,
-      persistHistory: async () => {
-        persisted = true
-        return true
-      }
-    }
-  )
-  expect(result.closed).toBe(false)
-  expect(persisted).toBe(false)
 })
 
 it('does not let a same-operation waiter unclaim the owner', () => {
