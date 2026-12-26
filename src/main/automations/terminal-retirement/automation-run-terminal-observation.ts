@@ -54,6 +54,9 @@ function unverifiableIpcSubagent(row: AgentStatusIpcPayload): boolean {
 export function automationRunTerminalIpcSubprocessState(
   rows: readonly AgentStatusIpcPayload[]
 ): 'none' | 'live' | 'unknown' {
+  if (rows.length === 0) {
+    return 'unknown'
+  }
   if (
     rows.some(
       (row) =>
@@ -67,7 +70,10 @@ export function automationRunTerminalIpcSubprocessState(
   if (rows.some(unverifiableIpcSubagent)) {
     return 'unknown'
   }
-  return 'none'
+  const published = rows.some(
+    (row) => row.backgroundCommands !== undefined || row.subagents !== undefined
+  )
+  return published ? 'none' : 'unknown'
 }
 
 function ownedLiveRows(

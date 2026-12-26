@@ -1,5 +1,5 @@
 name: Fork item213 terminal retirement
-run-name: "fork-item213-terminal-retirement | sha ${{ github.sha }} | workflow ${{ github.workflow_sha }}"
+run-name: 'fork-item213-terminal-retirement | sha ${{ github.sha }} | workflow ${{ github.workflow_sha }}'
 
 on:
   workflow_dispatch:
@@ -133,6 +133,7 @@ jobs:
             src/main/automations/launch/automation-chat-agent-launch.ts
             src/main/bots/bot-automation-sessions.ts
             src/main/bots/bot-automation-session-track.ts
+            src/main/bots/bot-automation-session-reconcile.ts
             src/main/runtime/rpc/methods/orchestration/worker/worker-keep-open.ts
             src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.tsx
             src/shared/workspace-layout/commands/workspace-layout-pane-commands.ts

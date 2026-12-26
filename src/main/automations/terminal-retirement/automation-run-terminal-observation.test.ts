@@ -39,7 +39,9 @@ function host(
         paneKey: 'tab:leaf',
         agentType: 'claude',
         providerSession: { key: 'session_id', id: 'sess-1' },
-        launchConfig: { agentArgs: '', agentEnv: {} }
+        launchConfig: { agentArgs: '', agentEnv: {} },
+        backgroundCommands: [],
+        subagents: []
       })
     ],
     getLivePtyForHandle: () => ({
@@ -56,6 +58,29 @@ it('observes a matching idle pane', () => {
   const observed = observeAutomationRunTerminal(host(), expected)
   expect(observed?.work.state).toBe('idle')
   expect(observed?.providerSession).toEqual({ key: 'session_id', id: 'sess-1' })
+})
+
+it('returns unknown work when IPC rows omit subprocess fields', () => {
+  expect(
+    observeAutomationRunTerminal(
+      host({
+        getAgentStatusRowsForPane: () => [
+          statusRow({
+            state: 'done',
+            providerSessionOnly: false,
+            paneKey: 'tab:leaf',
+            agentType: 'claude',
+            providerSession: { key: 'session_id', id: 'sess-1' }
+          })
+        ]
+      }),
+      expected
+    )?.work.state
+  ).toBe('unknown')
+  expect(
+    observeAutomationRunTerminal(host({ getAgentStatusRowsForPane: () => [] }), expected)?.work
+      .state
+  ).toBe('unknown')
 })
 
 it('returns null when incarnation is missing or replaced', () => {

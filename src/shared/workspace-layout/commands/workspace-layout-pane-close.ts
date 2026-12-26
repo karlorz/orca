@@ -1,10 +1,10 @@
 import { layoutContainsLeafId } from '../terminal-topology/terminal-pane-tree'
 import { applied, findTerminal, refuse, type Applied } from './workspace-layout-command-steps'
 import type { CommandOf } from '../workspace-layout-command-types'
-import {
-  type LayoutTerminalTab,
-  type WorkspaceLayout,
-  type WorkspaceLayoutModel
+import type {
+  LayoutTerminalTab,
+  WorkspaceLayout,
+  WorkspaceLayoutModel
 } from '../workspace-layout-model'
 import { retireTerminalPane } from './workspace-layout-removal'
 

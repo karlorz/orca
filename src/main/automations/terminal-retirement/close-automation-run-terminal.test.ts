@@ -234,7 +234,7 @@ it('rechecks wanted after archive and refuses stop', async () => {
 })
 
 it('vetoes stop when Keep is set during persist', async () => {
-  const rows = new Map([[run.id, run]])
+  const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([[run.id, run]])
   let stopped = false
   const result = await closeAutomationRunTerminal(
     host({
@@ -249,9 +249,13 @@ it('vetoes stop when Keep is set during persist', async () => {
       run,
       wanted: () => true,
       persistHistory: async () => {
+        const lifecycle = run.terminalAutoClose
+        if (!lifecycle) {
+          return true
+        }
         rows.set(run.id, {
           ...run,
-          terminalAutoClose: { ...run.terminalAutoClose!, kept: true, closesAt: null }
+          terminalAutoClose: { ...lifecycle, kept: true, closesAt: null }
         })
         return true
       }

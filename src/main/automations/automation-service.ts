@@ -14,7 +14,6 @@ import {
   type AutomationRunTargetResult
 } from './ownership/run-target-resolution'
 import { writeAutomationRunUsage } from './run-history/run-usage-collection'
-import type * as Launch from './launch/automation-launch'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { createCoalescingKeyedRunner } from '../../shared/concurrency/coalescing-keyed-runner'
 import { clearAutomationDispatchTokens } from './ownership/dispatch-tokens'
@@ -33,7 +32,7 @@ import {
 } from './dispatch/dispatch-refusal'
 import type { RunTerminalRetention } from './terminal-retention/run-terminal-retention'
 import type { AutomationChatAutoClose } from './automation-chat-auto-close'
-import { armFreshAutoClose } from './arm-fresh-auto-close'
+import { armFreshAutoClose, availableAutomationLauncher } from './arm-fresh-auto-close'
 import { AutomationWakeGate } from './dispatch/automation-wake-settle'
 import type { AutomationsChangedPayload } from '../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
@@ -114,7 +113,7 @@ export class AutomationService {
     // Settles unclaimed pending rows before catch-up could claim one again.
     this.completionWatcher?.reconcileRetainedRuns(reconciled)
     reportAutomationScheduleDrift(this.store.listAutomations())
-    if (this.availableLauncher()) {
+    if (availableAutomationLauncher(this.opts.terminalLauncher)) {
       void this.evaluateDueRuns()
     }
   }
@@ -253,7 +252,7 @@ export class AutomationService {
         return
       }
       const generation = this.dispatchGeneration
-      if (this.availableLauncher()) {
+      if (availableAutomationLauncher(this.opts.terminalLauncher)) {
         this.completionWatcher?.markTerminalSurfaceReady()
       }
       const pass = {
@@ -281,7 +280,10 @@ export class AutomationService {
       inLane: (automationId, operation) => this.runInAutomationLane(automationId, operation),
       describeRefusal: (target) => {
         const canDispatch = canDispatchTo(
-          { repo: Boolean(this.availableLauncher()), bot: Boolean(this.opts.botDispatcher) },
+          {
+            repo: Boolean(availableAutomationLauncher(this.opts.terminalLauncher)),
+            bot: Boolean(this.opts.botDispatcher)
+          },
           target
         )
         return describeScheduledTickRefusal(this.store, { target, canDispatch })
@@ -299,11 +301,6 @@ export class AutomationService {
     resolveAutomationRunTarget(this.store, automation, {
       allowRemoteHostScheduling: this.allowRemoteHostScheduling
     })
-
-  /** The terminal launcher, while a window graph can hold run terminals. */
-  private availableLauncher(): Launch.AutomationLauncher | null {
-    return this.opts.terminalLauncher?.available() ? this.opts.terminalLauncher.launch : null
-  }
 
   /** Serialize dispatch and retention per automation until launch, without holding the lane during agent work. */
   runInAutomationLane<T>(automationId: string, operation: () => Promise<T>): Promise<T> {
@@ -323,10 +320,11 @@ export class AutomationService {
           store: this.store,
           runs: this.runs,
           isActive: () => !this.stopped && generation === this.dispatchGeneration,
-          launcher: () => this.availableLauncher(),
+          launcher: () => availableAutomationLauncher(this.opts.terminalLauncher),
           botDispatcher: this.opts.botDispatcher ?? null,
           chatDispatcher:
-            this.allowRemoteHostScheduling || this.availableLauncher()
+            this.allowRemoteHostScheduling ||
+            availableAutomationLauncher(this.opts.terminalLauncher)
               ? (this.opts.chatDispatcher ?? null)
               : null,
           resolveTarget: this.resolveTarget,

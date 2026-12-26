@@ -9,7 +9,7 @@ import type { RuntimeStore } from '../../construction/runtime-store-contract'
 export type AutomationRunTerminalRuntimeBindings = {
   getTerminalHandleForPaneKey(paneKey: string): string | null
   getTerminalPtyIdForHandle(handle: string): string | null
-  getAgentStatusRowsForPane(paneKey: string): AgentStatusIpcPayload[]
+  getAgentStatusRowsForPane(paneKey: string): readonly AgentStatusIpcPayload[]
   getLivePtyForHandle(handle: string): {
     pty: { ptyId: string; worktreeId: string; incarnationId?: string | null }
   } | null
@@ -19,8 +19,8 @@ export type AutomationRunTerminalRuntimeBindings = {
     readTypedInputRevision(ptyId: string): number
   }
   store?: RuntimeStore | null
-  ptysById: Map<string, { incarnationId?: string | null }>
-  paneOfPty(pty: { incarnationId?: string | null }): { paneKey: string }
+  ptysById: { get(id: string): { incarnationId?: string | null } | undefined }
+  paneOfPty(pty: { incarnationId?: string | null }): { paneKey: string | null }
   ptyController?: {
     stopAndWait?(
       ptyId: string,
