@@ -1,10 +1,16 @@
+import { randomUUID } from 'node:crypto'
+
 export type AutomationRunTerminalClosingClaim = {
   ptyId: string
   incarnationId: string
   operationId: string
 }
 
-const claims = new Map<string, AutomationRunTerminalClosingClaim>()
+export type AutomationRunTerminalClosingToken = AutomationRunTerminalClosingClaim & {
+  ownerId: string
+}
+
+const claims = new Map<string, AutomationRunTerminalClosingToken>()
 
 function claimKey(ptyId: string, incarnationId: string): string {
   return `${ptyId}\0${incarnationId}`
@@ -12,22 +18,22 @@ function claimKey(ptyId: string, incarnationId: string): string {
 
 export function acquireAutomationRunTerminalClosing(
   claim: AutomationRunTerminalClosingClaim
-): boolean {
+): AutomationRunTerminalClosingToken | null {
   const key = claimKey(claim.ptyId, claim.incarnationId)
-  const existing = claims.get(key)
-  if (existing) {
-    return existing.operationId === claim.operationId
+  if (claims.has(key)) {
+    return null
   }
-  claims.set(key, claim)
-  return true
+  const token: AutomationRunTerminalClosingToken = { ...claim, ownerId: randomUUID() }
+  claims.set(key, token)
+  return token
 }
 
 export function releaseAutomationRunTerminalClosing(
-  claim: AutomationRunTerminalClosingClaim
+  token: AutomationRunTerminalClosingToken
 ): boolean {
-  const key = claimKey(claim.ptyId, claim.incarnationId)
+  const key = claimKey(token.ptyId, token.incarnationId)
   const existing = claims.get(key)
-  if (!existing || existing.operationId !== claim.operationId) {
+  if (!existing || existing.ownerId !== token.ownerId) {
     return false
   }
   claims.delete(key)

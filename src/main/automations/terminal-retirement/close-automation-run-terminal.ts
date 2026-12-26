@@ -12,9 +12,10 @@ import {
 import {
   acquireAutomationRunTerminalClosing,
   releaseAutomationRunTerminalClosing,
-  type AutomationRunTerminalClosingClaim
+  type AutomationRunTerminalClosingClaim,
+  type AutomationRunTerminalClosingToken
 } from './automation-run-terminal-closing'
-import { persistableAutomationRunLaunchEnv } from './persistable-automation-run-launch-env'
+import { persistableAutomationRunLaunchConfig } from './persistable-automation-run-launch-env'
 
 export type CloseAutomationRunTerminalInput = {
   expected: AutomationRunTerminalIdentity
@@ -82,8 +83,42 @@ export async function closeAutomationRunTerminal(
 ): Promise<CloseAutomationRunTerminalResult> {
   const expected = { ...input.expected, runId: input.run.id }
   const current = host.readCurrentRun(input.run.id, input.run.automationId)
+  if (!current) {
+    return { closed: false, reason: 'identity-mismatch' }
+  }
+  if (current.terminalHistory?.state === 'retired') {
+    return { closed: false, reason: 'already-retired' }
+  }
   const observed = observeAutomationRunTerminal(host, expected)
-  if (!current || !observed) {
+  if (
+    !observed &&
+    (current.terminalHistory?.state === 'archived' || current.terminalHistory?.state === 'stopped')
+  ) {
+    const replayed = current.terminalHistory
+    if (!(await input.persistHistory({ ...replayed, state: 'stopped' }))) {
+      return { closed: false, reason: 'persist-failed' }
+    }
+    let retired = false
+    try {
+      retired = await host.retireExitedSurface(input.expected)
+    } catch {
+      retired = false
+    }
+    const finalHistory: AutomationRunTerminalHistory = {
+      ...replayed,
+      state: retired ? 'retired' : 'stopped'
+    }
+    if (retired && !(await input.persistHistory(finalHistory))) {
+      return {
+        closed: true,
+        history: { ...replayed, state: 'stopped' },
+        stopped: true,
+        retired: false
+      }
+    }
+    return { closed: true, history: finalHistory, stopped: true, retired }
+  }
+  if (!observed) {
     return { closed: false, reason: 'identity-mismatch' }
   }
   if (observed.work.state !== 'idle') {
@@ -101,11 +136,14 @@ export async function closeAutomationRunTerminal(
   const executionHostId = observed.workspaceId
     ? host.readExecutionHostId(observed.workspaceId)
     : null
+  const launchConfig = observed.launchConfig
+    ? persistableAutomationRunLaunchConfig(observed.launchConfig)
+    : null
   if (
     !observed.providerSession ||
     !observed.agent ||
     !observed.workspaceId ||
-    !observed.launchConfig ||
+    !launchConfig ||
     !executionHostId
   ) {
     return { closed: false, reason: 'history-unproven' }
@@ -132,10 +170,7 @@ export async function closeAutomationRunTerminal(
         ? { permissionMode: observed.providerSession.permissionMode }
         : {})
     },
-    launchConfig: {
-      ...observed.launchConfig,
-      agentEnv: persistableAutomationRunLaunchEnv(observed.launchConfig.agentEnv)
-    },
+    launchConfig,
     executionHostId,
     ...(observed.connectionId !== undefined ? { connectionId: observed.connectionId } : {}),
     ...(current.outputSnapshot?.capturedAt !== undefined
@@ -159,6 +194,7 @@ export async function closeAutomationRunTerminal(
     incarnationId,
     operationId
   }
+  let token: AutomationRunTerminalClosingToken | null = null
   let stopped = false
   try {
     stopped = await host.stopAndWait(observed.ptyId, {
@@ -168,23 +204,30 @@ export async function closeAutomationRunTerminal(
         if (!stillWanted(host, { ...input, expected }, generation, inputRevision)) {
           return false
         }
-        return acquireAutomationRunTerminalClosing(claim)
+        token = acquireAutomationRunTerminalClosing(claim)
+        return token !== null
       }
     })
   } catch (error) {
-    releaseAutomationRunTerminalClosing(claim)
+    if (token) {
+      releaseAutomationRunTerminalClosing(token)
+    }
     return {
       closed: false,
       reason: error instanceof Error ? error.message : String(error)
     }
   }
   if (!stopped) {
-    releaseAutomationRunTerminalClosing(claim)
+    if (token) {
+      releaseAutomationRunTerminalClosing(token)
+    }
     return { closed: false, reason: 'stop-refused' }
   }
   const proof = host.readStopProof(observed.ptyId)
   if (proof !== 'exited') {
-    releaseAutomationRunTerminalClosing(claim)
+    if (token) {
+      releaseAutomationRunTerminalClosing(token)
+    }
     return { closed: false, reason: `stop-${proof}` }
   }
   try {
@@ -207,6 +250,8 @@ export async function closeAutomationRunTerminal(
     }
     return { closed: true, history: finalHistory, stopped: true, retired }
   } finally {
-    releaseAutomationRunTerminalClosing(claim)
+    if (token) {
+      releaseAutomationRunTerminalClosing(token)
+    }
   }
 }

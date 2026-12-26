@@ -16,21 +16,25 @@ export async function persistAutomationRunTerminalHistoryDurably(
   run: Pick<AutomationRun, 'id' | 'automationId'>,
   history: AutomationRunTerminalHistory
 ): Promise<boolean> {
-  const persist = store?.persistAutomationRunTerminalHistory
-  const flush = store?.flushPendingOrThrowAsync
-  if (typeof persist !== 'function' || typeof flush !== 'function') {
+  if (!store) {
     return false
   }
-  const updated = persist(run, history)
   if (
-    !updated?.terminalHistory ||
-    updated.terminalHistory.operationId !== history.operationId ||
-    updated.terminalHistory.state !== history.state
+    typeof store.persistAutomationRunTerminalHistory !== 'function' ||
+    typeof store.flushPendingOrThrowAsync !== 'function'
   ) {
     return false
   }
   try {
-    await flush({ drainToStableGeneration: false })
+    const updated = store.persistAutomationRunTerminalHistory(run, history)
+    if (
+      !updated?.terminalHistory ||
+      updated.terminalHistory.operationId !== history.operationId ||
+      updated.terminalHistory.state !== history.state
+    ) {
+      return false
+    }
+    await store.flushPendingOrThrowAsync({ drainToStableGeneration: true })
     return true
   } catch {
     return false

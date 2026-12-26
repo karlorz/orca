@@ -1,6 +1,6 @@
 import type { Bot } from '../../shared/bot-types'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import type { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { botHomes } from '../../shared/bots/bot-home-of'
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { closeSupersededLooks } from './bot-superseded-look-close'

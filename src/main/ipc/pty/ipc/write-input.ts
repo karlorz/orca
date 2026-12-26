@@ -1,5 +1,9 @@
 import { isTerminalInputPaused } from '../../../runtime/terminal/input/terminal-input-admission'
 import { isAutomationRunTerminalClosing } from '../../../automations/terminal-retirement/automation-run-terminal-closing'
+import {
+  releaseAutomationRunTerminalInput,
+  reserveAutomationRunTerminalInput
+} from '../../../automations/terminal-retirement/automation-run-terminal-input-reservation'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { PtyWindowHolderRegistry } from '../delivery/pty-window-holder'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
@@ -76,17 +80,34 @@ export function createPtyWriteInput(deps: {
     ) {
       return false
     }
-    noteRendererPtyInput(args)
+    reserveAutomationRunTerminalInput(id)
+    const settle = (accepted: boolean | Promise<boolean>): boolean | Promise<boolean> => {
+      const finish = (ok: boolean): boolean => {
+        if (ok) {
+          noteRendererPtyInput(args)
+        }
+        releaseAutomationRunTerminalInput(id)
+        return ok
+      }
+      return typeof accepted === 'boolean'
+        ? finish(accepted)
+        : accepted.then(finish, (error: unknown) => {
+            releaseAutomationRunTerminalInput(id)
+            throw error
+          })
+    }
     const chunks = iterateTerminalInputChunks(data)
     const first = chunks.next()
     if (first.done) {
-      return writeChunk(provider, id, data, verify)
+      return settle(writeChunk(provider, id, data, verify))
     }
     const second = chunks.next()
     if (second.done) {
-      return writeChunk(provider, id, first.value, verify)
+      return settle(writeChunk(provider, id, first.value, verify))
     }
-    return writePtyProviderInputChunks(provider, id, chunks, first.value, second.value, verify)
+    return settle(
+      writePtyProviderInputChunks(provider, id, chunks, first.value, second.value, verify)
+    )
   }
 
   const acceptedSettlement = (id: string, settlement: WriteSettlement): boolean => {

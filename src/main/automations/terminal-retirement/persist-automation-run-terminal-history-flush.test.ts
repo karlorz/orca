@@ -23,6 +23,50 @@ it('returns false when the durability flush API is missing', async () => {
   expect(ok).toBe(false)
 })
 
+it('calls persist and flush on the store receiver', async () => {
+  const store = {
+    seen: 0,
+    persistAutomationRunTerminalHistory(
+      this: { seen: number },
+      _run: { id: string; automationId: string },
+      next: typeof history
+    ) {
+      this.seen += 1
+      return { terminalHistory: next }
+    },
+    async flushPendingOrThrowAsync(this: { seen: number }) {
+      this.seen += 1
+    }
+  }
+  const ok = await persistAutomationRunTerminalHistoryDurably(
+    store,
+    { id: 'run-1', automationId: 'auto-1' },
+    history
+  )
+  expect(ok).toBe(true)
+  expect(store.seen).toBe(2)
+})
+
+it('returns false when persist throws on the store receiver', async () => {
+  const proto = {
+    persistAutomationRunTerminalHistory(this: { mark: string }) {
+      if (this.mark !== 'store') {
+        throw new Error('detached')
+      }
+      throw new Error('disk')
+    },
+    async flushPendingOrThrowAsync() {}
+  }
+  const store = Object.create(proto) as typeof proto & { mark: string }
+  store.mark = 'store'
+  const ok = await persistAutomationRunTerminalHistoryDurably(
+    store,
+    { id: 'run-1', automationId: 'auto-1' },
+    history
+  )
+  expect(ok).toBe(false)
+})
+
 it('returns false when persist writes but flush throws', async () => {
   const ok = await persistAutomationRunTerminalHistoryDurably(
     {

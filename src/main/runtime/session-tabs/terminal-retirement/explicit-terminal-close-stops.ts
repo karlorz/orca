@@ -280,7 +280,7 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
   }
 
   observeAutomationRunTerminal(expected: AutomationRunTerminalIdentity) {
-    return observeAutomationRunTerminal(createAutomationRunTerminalHost(this), expected)
+    return observeAutomationRunTerminal(this.terminalHost(), expected)
   }
 
   closeAutomationRunTerminal(
@@ -291,9 +291,22 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
     const persistHistory =
       input.persistHistory ??
       ((history) => persistAutomationRunTerminalHistoryDurably(this.store, input.run, history))
-    return closeAutomationRunTerminal(createAutomationRunTerminalHost(this), {
-      ...input,
-      persistHistory
+    return closeAutomationRunTerminal(this.terminalHost(), { ...input, persistHistory })
+  }
+
+  private terminalHost() {
+    return createAutomationRunTerminalHost({
+      getTerminalHandleForPaneKey: (paneKey) => this.getTerminalHandleForPaneKey(paneKey),
+      getTerminalPtyIdForHandle: (handle) => this.getTerminalPtyIdForHandle(handle),
+      getAgentStatusRowsForPane: (paneKey) => this.getAgentStatusRowsForPane(paneKey),
+      getLivePtyForHandle: (handle) => this.getLivePtyForHandle(handle),
+      terminalRunFacts: this.terminalRunFacts,
+      store: this.store ?? null,
+      paneKeyForPtyId: (ptyId) => this.paneOfPty(this.ptysById.get(ptyId)).paneKey,
+      ptyController: this.ptyController,
+      getPtyLivenessVerdict: (id) => this.getPtyLivenessVerdict(id),
+      getWorkspaceSessionHostIdsForTab: (workspace, tab) =>
+        this.getWorkspaceSessionHostIdsForTab(workspace, tab)
     })
   }
 }

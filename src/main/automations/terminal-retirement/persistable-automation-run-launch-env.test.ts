@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest'
-import { persistableAutomationRunLaunchEnv } from './persistable-automation-run-launch-env'
+import {
+  launchEnvRequiresProtectedRecovery,
+  persistableAutomationRunLaunchConfig,
+  persistableAutomationRunLaunchEnv
+} from './persistable-automation-run-launch-env'
 
 it('drops credential keys and keeps ordinary launch inputs', () => {
   expect(
@@ -13,4 +17,14 @@ it('drops credential keys and keeps ordinary launch inputs', () => {
     CLAUDE_CODE_ENTRYPOINT: '/bin/claude',
     TERM: 'xterm-256color'
   })
+})
+
+it('refuses a recipe that still needs unprotected credentials', () => {
+  expect(launchEnvRequiresProtectedRecovery({ ANTHROPIC_API_KEY: 'sk-secret' })).toBe(true)
+  expect(
+    persistableAutomationRunLaunchConfig({
+      agentArgs: '--resume sess-1',
+      agentEnv: { ANTHROPIC_API_KEY: 'sk-secret', TERM: 'xterm' }
+    })
+  ).toBeNull()
 })

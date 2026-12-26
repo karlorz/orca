@@ -152,11 +152,16 @@ export function createAutomationRunWorkspaceAction({
     }
     if (runViewState.availability === 'history') {
       const record = findAutomationRunSleepingRecord(run, appStore)
+      const historyHost = run.terminalHistory?.executionHostId
       if (
         record &&
+        historyHost === 'local' &&
         runWorktree.hostId === 'local' &&
         !ownerEnvironmentId &&
-        !agentResumeOriginNamesAnotherExecutionHost(record.connectionId, runWorktree.hostId)
+        !agentResumeOriginNamesAnotherExecutionHost(
+          run.terminalHistory?.connectionId ?? record.connectionId,
+          historyHost
+        )
       ) {
         const existing = findAutomationRunResumeTarget(record, appStore)
         if (existing) {
@@ -228,9 +233,14 @@ export function createAutomationRunWorkspaceAction({
     // A missing paired mirror is unverifiable; only a qualified local run may launch here.
     if (runWorktree.hostId === 'local' && !ownerEnvironmentId && paneRef && !run.terminalPtyId) {
       const record = findAutomationRunSleepingRecord(run, appStore)
+      const historyHost = run.terminalHistory?.executionHostId
       if (
         record?.worktreeId === run.workspaceId &&
-        !agentResumeOriginNamesAnotherExecutionHost(record.connectionId, runWorktree.hostId)
+        historyHost === 'local' &&
+        !agentResumeOriginNamesAnotherExecutionHost(
+          run.terminalHistory?.connectionId ?? record.connectionId,
+          historyHost
+        )
       ) {
         const existing = findAutomationRunResumeTarget(record, appStore)
         if (existing) {

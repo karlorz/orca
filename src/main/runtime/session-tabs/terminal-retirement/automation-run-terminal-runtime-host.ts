@@ -2,6 +2,7 @@ import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id
 import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session/workspace-session-pane-ownership'
 import { acceptedRetireExitedSurface } from '../../../automations/terminal-retirement/retire-exited-surface-receipt'
 import { automationRunTerminalIpcSubprocessState } from '../../../automations/terminal-retirement/automation-run-terminal-observation'
+import { hasAutomationRunTerminalInputReservation } from '../../../automations/terminal-retirement/automation-run-terminal-input-reservation'
 import type { CloseAutomationRunTerminalHost } from '../../../automations/terminal-retirement/close-automation-run-terminal'
 import type { AgentStatusIpcPayload } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
@@ -19,8 +20,8 @@ export type AutomationRunTerminalRuntimeBindings = {
     readTypedInputRevision(ptyId: string): number
   }
   store?: RuntimeStore | null
-  ptysById: { get(id: string): { incarnationId?: string | null } | undefined }
-  paneOfPty(pty: { incarnationId?: string | null }): { paneKey: string | null }
+  pendingHeldInputWriteByPty?: { has(ptyId: string): boolean }
+  paneKeyForPtyId(ptyId: string): string | null
   ptyController?: {
     stopAndWait?(
       ptyId: string,
@@ -51,15 +52,12 @@ export function createAutomationRunTerminalHost(
         : null
     },
     hasHeldInput: (ptyId) =>
-      Boolean(
-        runtime.terminalRunFacts?.readHeldMailNoticeAt(ptyId) ||
-        runtime.terminalRunFacts?.readUnattributedDraftSeenAt(ptyId)
-      ),
+      hasAutomationRunTerminalInputReservation(ptyId) ||
+      Boolean(runtime.pendingHeldInputWriteByPty?.has(ptyId)),
     readExecutionHostId: (worktreeId) =>
       runtime.store?.getWorktreeMeta?.(worktreeId)?.hostId ?? null,
     subprocessState: (ptyId) => {
-      const pty = runtime.ptysById.get(ptyId)
-      const paneKey = pty ? runtime.paneOfPty(pty).paneKey : null
+      const paneKey = runtime.paneKeyForPtyId(ptyId)
       if (!paneKey) {
         return 'unknown'
       }

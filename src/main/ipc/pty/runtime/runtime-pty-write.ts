@@ -14,6 +14,10 @@ import {
   type TerminalInputKind
 } from '../../../../shared/terminal/input/terminal-input-kind'
 import { isAutomationRunTerminalClosing } from '../../../automations/terminal-retirement/automation-run-terminal-closing'
+import {
+  releaseAutomationRunTerminalInput,
+  reserveAutomationRunTerminalInput
+} from '../../../automations/terminal-retirement/automation-run-terminal-input-reservation'
 
 type RuntimeWriteDeps = Pick<PtyRuntimeControllerDeps, 'runtime' | 'pendingHeldInputWriteByPty'>
 
@@ -128,7 +132,13 @@ export function writePtyFromRuntimeController(
     } catch {
       return false
     }
-    void chainBehindHeldInput(heldMap, ptyId, heldTail, executeFireAndForget)
+    if (isAutomationRunTerminalClosing(ptyId)) {
+      return false
+    }
+    reserveAutomationRunTerminalInput(ptyId)
+    void chainBehindHeldInput(heldMap, ptyId, heldTail, executeFireAndForget).finally(() => {
+      releaseAutomationRunTerminalInput(ptyId)
+    })
     return true
   }
   return executeFireAndForget()

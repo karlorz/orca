@@ -76,7 +76,7 @@ function host(
         providerSession: { key: 'session_id', id: 'sess-1' },
         launchConfig: {
           agentArgs: '--resume sess-1',
-          agentEnv: { TERM: 'xterm', ANTHROPIC_API_KEY: 'sk-secret' }
+          agentEnv: { TERM: 'xterm' }
         }
       })
     ],
@@ -374,23 +374,99 @@ it('keeps archived history when retirement persist fails after stop', async () =
 it('acquires an exclusive incarnation-scoped closing claim and compare-releases it', () => {
   const claim = { ptyId: 'pty-x', incarnationId: 'inc-1', operationId: 'op-1' }
   const other = { ptyId: 'pty-x', incarnationId: 'inc-1', operationId: 'op-2' }
-  expect(acquireAutomationRunTerminalClosing(claim)).toBe(true)
-  expect(acquireAutomationRunTerminalClosing(other)).toBe(false)
-  expect(releaseAutomationRunTerminalClosing(other)).toBe(false)
+  const token = acquireAutomationRunTerminalClosing(claim)
+  expect(token).toMatchObject(claim)
+  expect(acquireAutomationRunTerminalClosing(other)).toBeNull()
+  expect(
+    releaseAutomationRunTerminalClosing({ ...other, ownerId: token?.ownerId ?? 'missing' })
+  ).toBe(false)
   expect(isAutomationRunTerminalClosing('pty-x')).toBe(true)
-  expect(releaseAutomationRunTerminalClosing(claim)).toBe(true)
+  expect(token ? releaseAutomationRunTerminalClosing(token) : false).toBe(true)
   expect(isAutomationRunTerminalClosing('pty-x')).toBe(false)
 })
 
 it('scopes exclusive claims and Keep refusal by incarnation so a successor is independent', () => {
-  const first = { ptyId: 'pty-x', incarnationId: 'inc-1', operationId: 'op-1' }
-  const successor = { ptyId: 'pty-x', incarnationId: 'inc-2', operationId: 'op-2' }
-  expect(acquireAutomationRunTerminalClosing(first)).toBe(true)
-  expect(acquireAutomationRunTerminalClosing(successor)).toBe(true)
+  const firstClaim = { ptyId: 'pty-x', incarnationId: 'inc-1', operationId: 'op-1' }
+  const successorClaim = { ptyId: 'pty-x', incarnationId: 'inc-2', operationId: 'op-2' }
+  const first = acquireAutomationRunTerminalClosing(firstClaim)
+  const successor = acquireAutomationRunTerminalClosing(successorClaim)
+  expect(first).toMatchObject(firstClaim)
+  expect(successor).toMatchObject(successorClaim)
   expect(keepRefusedByAutomationRunTerminalClosing('pty-x', 'inc-1')).toBe(true)
   expect(keepRefusedByAutomationRunTerminalClosing('pty-x', 'inc-2')).toBe(true)
   expect(keepRefusedByAutomationRunTerminalClosing('pty-x', 'inc-3')).toBe(false)
-  expect(releaseAutomationRunTerminalClosing(first)).toBe(true)
+  expect(first ? releaseAutomationRunTerminalClosing(first) : false).toBe(true)
   expect(keepRefusedByAutomationRunTerminalClosing('pty-x', 'inc-1')).toBe(false)
-  expect(releaseAutomationRunTerminalClosing(successor)).toBe(true)
+  expect(successor ? releaseAutomationRunTerminalClosing(successor) : false).toBe(true)
+})
+
+it('leaves the terminal open when launch env requires protected recovery', async () => {
+  const result = await closeAutomationRunTerminal(
+    host({
+      getAgentStatusRowsForPane: () => [
+        statusRow({
+          state: 'done',
+          providerSessionOnly: false,
+          paneKey: 'tab:leaf',
+          runId: 'run-1',
+          agentType: 'claude',
+          providerSession: { key: 'session_id', id: 'sess-1' },
+          launchConfig: {
+            agentArgs: '--resume sess-1',
+            agentEnv: { TERM: 'xterm', ANTHROPIC_API_KEY: 'sk-secret' }
+          }
+        })
+      ]
+    }),
+    { expected, run, wanted: () => true, persistHistory: async () => true }
+  )
+  expect(closedReason(result)).toBe('history-unproven')
+})
+
+it('replays retirement from archived history without a live observation', async () => {
+  const archivedRun: CloseAutomationRunTerminalInput['run'] = {
+    ...run,
+    terminalHistory: {
+      worktreeId: 'ws-1',
+      paneKey: 'tab:leaf',
+      agent: 'claude',
+      providerSession: { key: 'session_id', id: 'sess-1' },
+      executionHostId: 'local',
+      operationId: 'op-replay',
+      state: 'archived'
+    }
+  }
+  let stopped = false
+  const result = await closeAutomationRunTerminal(
+    host({
+      getLivePtyForHandle: () => null,
+      readCurrentRun: () => archivedRun,
+      stopAndWait: async () => {
+        stopped = true
+        return true
+      }
+    }),
+    {
+      expected,
+      run: archivedRun,
+      wanted: () => true,
+      persistHistory: async () => true
+    }
+  )
+  expect(stopped).toBe(false)
+  expect(result.closed).toBe(true)
+  if (result.closed) {
+    expect(result.history.state).toBe('retired')
+    expect(result.retired).toBe(true)
+  }
+})
+
+it('does not let a same-operation waiter unclaim the owner', () => {
+  const claim = { ptyId: 'pty-x', incarnationId: 'inc-1', operationId: 'op-1' }
+  const owner = acquireAutomationRunTerminalClosing(claim)
+  expect(owner).not.toBeNull()
+  expect(acquireAutomationRunTerminalClosing(claim)).toBeNull()
+  expect(releaseAutomationRunTerminalClosing({ ...claim, ownerId: 'forged' })).toBe(false)
+  expect(isAutomationRunTerminalClosing('pty-x')).toBe(true)
+  expect(owner ? releaseAutomationRunTerminalClosing(owner) : false).toBe(true)
 })
