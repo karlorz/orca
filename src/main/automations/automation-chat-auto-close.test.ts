@@ -85,6 +85,7 @@ function host(overrides: ConstructorParameters<typeof AutomationChatAutoClose>[2
     publishedWork: () => ({ working: false, actionablePrompts: [] }),
     closeChat: async () => 'unknown' as const,
     watchWork: () => () => {},
+    isRunTerminalEligible: () => true,
     ...overrides
   }
 }
@@ -390,6 +391,70 @@ it('arms a 120s terminal countdown when observation is idle and closes through t
   closer.stop()
 })
 
+it('holds automatic close when the busy-reset barrier cannot prove durability', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const durable = chatRun({
+    sessionKind: 'terminal',
+    chatSessionId: null,
+    terminalPaneKey: 'tab:pane',
+    terminalPtyId: 'pty',
+    terminalAutoClose: {
+      paneKey: 'tab:pane',
+      ptyId: 'pty',
+      incarnationId: 'inc-1',
+      workspaceId: 'ws-1',
+      closesAt: 5_000,
+      kept: false,
+      activityGeneration: 0,
+      firstEnableGraceVersion: 1
+    }
+  })
+  const store = memoryStore(structuredClone(durable))
+  let state: 'idle' | 'busy' = 'busy'
+  let closes = 0
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      now: () => 5_000,
+      enableTerminalAutoClose: true,
+      observeRunTerminal: () => ({ work: { state } }),
+      closeRunTerminal: async () => {
+        closes += 1
+        return { closed: false, reason: 'runtime-unarmed' }
+      },
+      persist: async () => {
+        throw new Error('disk full')
+      }
+    })
+  )
+  closer.start()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(store.run.terminalAutoClose).toMatchObject({ closesAt: null, activityGeneration: 1 })
+  state = 'idle'
+  await closer.sweep()
+  expect(store.run.terminalAutoClose?.closesAt).toBeNull()
+  await vi.advanceTimersByTimeAsync(WORKER_AUTO_CLOSE_GRACE_MS)
+  expect(closes).toBe(0)
+  closer.stop()
+
+  const recovered = new AutomationChatAutoClose(
+    memoryStore(structuredClone(durable)),
+    {} as never,
+    host({
+      now: () => 5_000,
+      enableTerminalAutoClose: true,
+      observeRunTerminal: () => ({ work: { state: 'idle' } })
+    })
+  )
+  recovered.start()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(recovered.readTerminal('tab:pane')).toMatchObject({
+    closesAt: new Date(5_000).toISOString()
+  })
+  recovered.stop()
+})
+
 it('resets a terminal countdown when observation becomes busy', async () => {
   vi.useFakeTimers()
   const store = memoryStore(
@@ -422,6 +487,105 @@ it('resets a terminal countdown when observation becomes busy', async () => {
   await vi.runAllTimersAsync()
   expect(store.run.terminalAutoClose?.closesAt).toBeNull()
   expect(store.run.terminalAutoClose?.activityGeneration).toBe(1)
+  closer.stop()
+})
+
+it('grants legacy deadlines one durable first-enable grace without resetting marked restarts', async () => {
+  vi.useFakeTimers()
+  const store = memoryStore(
+    chatRun({
+      sessionKind: 'terminal',
+      chatSessionId: null,
+      terminalPaneKey: 'tab:pane',
+      terminalPtyId: 'pty',
+      terminalAutoClose: {
+        paneKey: 'tab:pane',
+        ptyId: 'pty',
+        incarnationId: 'inc-1',
+        workspaceId: 'ws-1',
+        closesAt: 1,
+        kept: false,
+        activityGeneration: 0
+      }
+    })
+  )
+  let nowMs = 10_000
+  let closes = 0
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      now: () => nowMs,
+      enableTerminalAutoClose: true,
+      observeRunTerminal: () => ({ work: { state: 'idle' } }),
+      closeRunTerminal: async () => {
+        closes += 1
+        return { closed: false, reason: 'runtime-unarmed' }
+      }
+    })
+  )
+  closer.start()
+  await vi.advanceTimersByTimeAsync(0)
+  const granted = structuredClone(store.run)
+  expect(granted.terminalAutoClose).toMatchObject({
+    firstEnableGraceVersion: 1,
+    closesAt: 10_000 + WORKER_AUTO_CLOSE_GRACE_MS
+  })
+  expect(closes).toBe(0)
+  closer.stop()
+
+  nowMs = 20_000
+  const restarted = new AutomationChatAutoClose(
+    memoryStore(granted),
+    {} as never,
+    host({
+      now: () => nowMs,
+      enableTerminalAutoClose: true,
+      observeRunTerminal: () => ({ work: { state: 'idle' } })
+    })
+  )
+  restarted.start()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(restarted.readTerminal('tab:pane')).toMatchObject({
+    closesAt: new Date(130_000).toISOString()
+  })
+  expect(closes).toBe(0)
+  restarted.stop()
+})
+
+it('blocks remote eligibility and leaves the legacy deadline untouched', async () => {
+  vi.useFakeTimers()
+  const store = memoryStore(
+    chatRun({
+      sessionKind: 'terminal',
+      chatSessionId: null,
+      terminalPaneKey: 'tab:pane',
+      terminalPtyId: 'pty',
+      terminalAutoClose: {
+        paneKey: 'tab:pane',
+        ptyId: 'pty',
+        incarnationId: 'inc-1',
+        workspaceId: 'ws-1',
+        closesAt: 1,
+        kept: false,
+        activityGeneration: 0
+      }
+    })
+  )
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      enableTerminalAutoClose: true,
+      isRunTerminalEligible: () => false,
+      observeRunTerminal: () => ({ work: { state: 'idle' } })
+    })
+  )
+  closer.start()
+  await vi.runAllTimersAsync()
+  expect(closer.readTerminal('tab:pane')).toBeNull()
+  expect(store.run.terminalAutoClose).toMatchObject({ closesAt: 1 })
+  expect(store.run.terminalAutoClose?.firstEnableGraceVersion).toBeUndefined()
   closer.stop()
 })
 

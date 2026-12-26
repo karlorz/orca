@@ -154,6 +154,29 @@ function terminalRun(): AutomationRun {
   }
 }
 
+it('persists a marker-only terminal lifecycle change through the tracked flush', () => {
+  const flush: Parameters<AutomationRunOperations['flush']>[0][] = []
+  const operations: AutomationRunOperations = {
+    state: { automations: [], automationRuns: [terminalRun()] } as unknown as PersistedState,
+    flush: (options) => flush.push(options),
+    recordManualRun: () => {},
+    getWorkspaceDisplayName: () => null
+  }
+  const before = operations.state.automationRuns[0]
+  const marked = updateAutomationRunTerminalAutoClose(operations, before, {
+    ...before.terminalAutoClose!,
+    firstEnableGraceVersion: 1
+  })
+  expect(marked).not.toBe(before)
+  expect(marked?.terminalAutoClose).toMatchObject({
+    firstEnableGraceVersion: 1,
+    closesAt: 1
+  })
+  expect(flush).toEqual([{ touchedAutomations: false }])
+  const roundTripped = JSON.parse(JSON.stringify(marked)) as AutomationRun
+  expect(roundTripped.terminalAutoClose?.firstEnableGraceVersion).toBe(1)
+})
+
 it('writes detached history outside terminalAutoClose and prune still keeps the run', () => {
   const operations: AutomationRunOperations = {
     state: { automations: [], automationRuns: [terminalRun()] } as unknown as PersistedState,

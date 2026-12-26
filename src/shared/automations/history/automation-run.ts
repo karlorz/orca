@@ -177,6 +177,8 @@ export type AutomationRunTerminalAutoClose = {
   closesAt: number | null
   kept: boolean
   activityGeneration: number
+  /** Prevents every restart from granting another first-enable grace period. */
+  firstEnableGraceVersion?: 1
 }
 
 export type AutomationRun = {

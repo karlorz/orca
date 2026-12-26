@@ -4,6 +4,8 @@ import { closeAutomationChat } from './close-automation-chat'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { watchAutomationChatWork } from './watch-automation-chat-work'
 import { isBotSessionThreadLinked } from '../bots/bot-chat-replacement'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import { resolveWorktreeMetaOwner } from '../persistence/host-qualified-worktree-meta'
 import type { AutomationRunTerminalIdentity } from './terminal-retirement/automation-run-terminal-observation'
 import type {
   CloseAutomationRunTerminalInput,
@@ -16,7 +18,8 @@ export type AutomationChatAutoCloseStore = Pick<
   | 'updateAutomationRunChatAutoClose'
   | 'updateAutomationRunTerminalAutoClose'
   | 'flushPendingOrThrowAsync'
->
+> &
+  Partial<Pick<Store, 'peekWorktreeMetaForHost' | 'getRepos'>>
 
 export type AutomationChatAutoCloseHost = {
   now: () => number
@@ -33,8 +36,10 @@ export type AutomationChatAutoCloseHost = {
   closeRunTerminal?: (
     input: Omit<CloseAutomationRunTerminalInput, 'persistHistory'>
   ) => Promise<CloseAutomationRunTerminalResult>
-  /** Isolated GitHub fixtures may set this; production defaultHost leaves it unset. */
+  /** The desktop factory explicitly enables terminal retirement; headless callers stay disabled. */
   enableTerminalAutoClose?: boolean
+  /** Observed execution-host provenance, or false when local eligibility is unproven. */
+  isRunTerminalEligible?: (expected: AutomationRunTerminalIdentity) => boolean
 }
 
 type RuntimeTerminalAutoClose = {
@@ -58,7 +63,31 @@ export function defaultAutomationChatAutoCloseHost(
     closeRunTerminal: (input) =>
       terminal.closeAutomationRunTerminal
         ? terminal.closeAutomationRunTerminal(input)
-        : Promise.resolve({ closed: false, reason: 'runtime-unarmed' })
+        : Promise.resolve({ closed: false, reason: 'runtime-unarmed' }),
+    isRunTerminalEligible: (expected) => {
+      if (!expected.workspaceId) {
+        return false
+      }
+      if (
+        typeof terminal.observeAutomationRunTerminal !== 'function' ||
+        typeof terminal.closeAutomationRunTerminal !== 'function'
+      ) {
+        return false
+      }
+      const metadata = store.peekWorktreeMetaForHost?.(expected.workspaceId, LOCAL_EXECUTION_HOST_ID)
+      const repos = store.getRepos?.()
+      if (!metadata || !repos) {
+        return false
+      }
+      const owner = resolveWorktreeMetaOwner(
+        {
+          getWorktreeMeta: () => metadata,
+          getRepos: () => repos
+        },
+        expected.workspaceId
+      )
+      return owner?.hostId === LOCAL_EXECUTION_HOST_ID
+    }
   }
 }
 

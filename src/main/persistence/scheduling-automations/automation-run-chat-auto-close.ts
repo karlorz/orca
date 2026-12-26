@@ -114,7 +114,8 @@ export function updateAutomationRunTerminalAutoClose(
       current.workspaceId === lifecycle.workspaceId &&
       current.closesAt === lifecycle.closesAt &&
       current.kept === lifecycle.kept &&
-      current.activityGeneration === lifecycle.activityGeneration) ||
+      current.activityGeneration === lifecycle.activityGeneration &&
+      current.firstEnableGraceVersion === lifecycle.firstEnableGraceVersion) ||
     (!current && lifecycle === null)
   ) {
     return previous

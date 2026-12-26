@@ -41,6 +41,7 @@ export function createRuntimeAutomationService(input: {
   codexUsage?: AutomationUsageClient
   /** Only server processes execute remote_host_service schedules. */
   allowRemoteHostScheduling: boolean
+  enableTerminalAutoClose?: boolean
   isHostQuitting?: () => boolean
   agentResultSource?: AutomationServiceOptions['agentResultSource']
 }): AutomationService {
@@ -144,7 +145,9 @@ export function createRuntimeAutomationService(input: {
     },
     createRuntimeTerminalBlockedNotifier(runtime, () => store.listAutomations())
   )
-  const chatAutoClose = new AutomationChatAutoClose(store, runtime)
+  const chatAutoClose = new AutomationChatAutoClose(store, runtime, {
+    enableTerminalAutoClose: input.enableTerminalAutoClose === true
+  })
   const service = new AutomationService(store, {
     claudeUsage,
     codexUsage,

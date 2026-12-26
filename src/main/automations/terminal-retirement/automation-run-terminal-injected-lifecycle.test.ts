@@ -130,6 +130,7 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' | 'missing' = 'ex
     publishedWork: () => ({ working: false, actionablePrompts: [] }),
     closeChat: async () => 'unknown' as const,
     enableTerminalAutoClose: true,
+    isRunTerminalEligible: () => true,
     observeRunTerminal: (expected) => observeAutomationRunTerminal(closeHost, expected) ?? null,
     closeRunTerminal: (input) =>
       closeAutomationRunTerminal(closeHost, {
@@ -187,7 +188,8 @@ function seedUnobservedRun(f: ReturnType<typeof fixture>, state: 'archived' | 's
     workspaceId: 'ws-1',
     closesAt: 10_000,
     kept: false,
-    activityGeneration: 0
+    activityGeneration: 0,
+    firstEnableGraceVersion: 1
   })
   f.live.alive = false
 }

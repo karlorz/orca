@@ -12,6 +12,8 @@ import { keepRefusedByAutomationRunTerminalClosing } from './terminal-retirement
 import {
   finishTerminalAutoClose,
   scheduleTerminalAutoClose,
+  terminalAutoCloseEligible,
+  terminalTimerKey,
   sweepTerminalAutoClose,
   type TerminalAutoCloseContext
 } from './automation-run-terminal-auto-close'
@@ -111,14 +113,19 @@ export class AutomationChatAutoClose {
       workspaceId: run.workspaceId,
       closesAt: null,
       kept: false,
-      activityGeneration: 0
+      activityGeneration: 0,
+      ...(terminalAutoCloseEligible(this.host, {
+        ...receipt,
+        workspaceId: run.workspaceId
+      })
+        ? { firstEnableGraceVersion: 1 as const }
+        : {})
     })
     if (updated) {
       scheduleTerminalAutoClose(this.terminalCtx(), updated)
-      if (!(await this.enqueuePersist(receipt.paneKey))) {
-        this.persistFailed.add(receipt.paneKey)
+      if (await this.persistTerminal(receipt.paneKey)) {
+        this.finish(runId)
       }
-      this.finish(runId)
     }
   }
 
@@ -134,11 +141,13 @@ export class AutomationChatAutoClose {
     const lifecycle = this.store
       .listAutomationRuns()
       .find((run) => run.terminalAutoClose?.paneKey === paneKey)?.terminalAutoClose
-    // Needs an incarnation to close/Keep; production-off never advertises an unkept countdown.
+    // Advertise only admitted local lifecycles with an incarnation.
     if (
       !lifecycle ||
       !lifecycle.incarnationId ||
-      (!lifecycle.kept && !this.host.enableTerminalAutoClose)
+      (!lifecycle.kept &&
+        (!terminalAutoCloseEligible(this.host, lifecycle) ||
+          lifecycle.firstEnableGraceVersion !== 1))
     ) {
       return null
     }
@@ -150,7 +159,7 @@ export class AutomationChatAutoClose {
       graceStartedAt: null,
       activityGeneration: lifecycle.activityGeneration
     })
-    if (lifecycle.kept && this.persistFailed.has(paneKey)) {
+    if (lifecycle.kept && this.persistFailed.has(terminalTimerKey(paneKey))) {
       return { kept: true, automation: true, saved: false }
     }
     return state
@@ -176,14 +185,12 @@ export class AutomationChatAutoClose {
     if (updated) {
       scheduleTerminalAutoClose(this.terminalCtx(), updated)
     }
-    if (!(await this.enqueuePersist(lifecycle.paneKey))) {
-      this.persistFailed.add(lifecycle.paneKey)
+    if (!(await this.persistTerminal(lifecycle.paneKey))) {
       throw new OrchestrationError(
         'runtime_unavailable',
         'Could not save Keep open. The terminal stays open on this host until save succeeds.'
       )
     }
-    this.persistFailed.delete(lifecycle.paneKey)
     return updated?.terminalAutoClose?.kept === keep
   }
 
@@ -271,12 +278,22 @@ export class AutomationChatAutoClose {
       timers: this.timers,
       runById: (runId) => this.runById(runId),
       writeTerminal: (runId, lifecycle) => this.writeTerminal(runId, lifecycle),
-      enqueuePersist: (key) => this.enqueuePersist(key),
+      persistTerminal: (paneKey) => this.persistTerminal(paneKey),
       clearTimer: (key) => {
         clearTimeout(this.timers.get(key))
         this.timers.delete(key)
       }
     }
+  }
+
+  private async persistTerminal(paneKey: string): Promise<boolean> {
+    const key = terminalTimerKey(paneKey)
+    this.persistFailed.add(key)
+    const saved = await this.enqueuePersist(key)
+    if (saved) {
+      this.persistFailed.delete(key)
+    }
+    return saved
   }
 
   private enqueuePersist(sessionId: string): Promise<boolean> {

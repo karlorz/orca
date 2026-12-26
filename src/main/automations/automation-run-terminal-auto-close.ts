@@ -19,9 +19,28 @@ export type TerminalAutoCloseHost = {
     input: Omit<CloseAutomationRunTerminalInput, 'persistHistory'>
   ) => Promise<CloseAutomationRunTerminalResult>
   enableTerminalAutoClose?: boolean
+  isRunTerminalEligible?: (expected: AutomationRunTerminalIdentity) => boolean
 }
 
 const CLOSE_RETRY_MS = 15_000
+
+export function terminalAutoCloseEligible(
+  host: Pick<TerminalAutoCloseHost, 'enableTerminalAutoClose' | 'isRunTerminalEligible'>,
+  lifecycle: Pick<
+    AutomationRunTerminalAutoClose,
+    'paneKey' | 'ptyId' | 'incarnationId' | 'workspaceId'
+  >
+): boolean {
+  return (
+    host.enableTerminalAutoClose === true &&
+    host.isRunTerminalEligible?.({
+      paneKey: lifecycle.paneKey,
+      workspaceId: lifecycle.workspaceId,
+      ptyId: lifecycle.ptyId,
+      incarnationId: lifecycle.incarnationId
+    }) === true
+  )
+}
 
 export function terminalTimerKey(paneKey: string): string {
   return `terminal:${paneKey}`
@@ -39,7 +58,7 @@ export type TerminalAutoCloseContext = {
     runId: string,
     lifecycle: AutomationRunTerminalAutoClose | null
   ): ReadonlyAutomationRun | null
-  enqueuePersist(key: string): Promise<boolean>
+  persistTerminal(paneKey: string): Promise<boolean>
   clearTimer(key: string): void
 }
 
@@ -47,11 +66,12 @@ export function finishTerminalAutoClose(ctx: TerminalAutoCloseContext, runId: st
   const run = ctx.runById(runId)
   const lifecycle = run?.terminalAutoClose
   if (
-    ctx.host.enableTerminalAutoClose !== true ||
-    ctx.stopped ||
     !run ||
     !lifecycle ||
+    !terminalAutoCloseEligible(ctx.host, lifecycle) ||
+    ctx.stopped ||
     lifecycle.kept ||
+    ctx.persistFailed.has(terminalTimerKey(lifecycle.paneKey)) ||
     lifecycle.closesAt !== null ||
     !lifecycle.incarnationId ||
     !isFinalAutomationRunStatus(run.status) ||
@@ -73,15 +93,12 @@ export function finishTerminalAutoClose(ctx: TerminalAutoCloseContext, runId: st
   const now = ctx.host.now()
   const updated = ctx.writeTerminal(runId, {
     ...lifecycle,
-    closesAt: now + WORKER_AUTO_CLOSE_GRACE_MS
+    closesAt: now + WORKER_AUTO_CLOSE_GRACE_MS,
+    firstEnableGraceVersion: 1
   })
   if (updated) {
     scheduleTerminalAutoClose(ctx, updated)
-    void ctx.enqueuePersist(lifecycle.paneKey).then((ok) => {
-      if (!ok) {
-        ctx.persistFailed.add(lifecycle.paneKey)
-      }
-    })
+    void ctx.persistTerminal(lifecycle.paneKey)
   }
 }
 
@@ -97,9 +114,10 @@ export function scheduleTerminalAutoClose(
   const key = terminalTimerKey(lifecycle.paneKey)
   ctx.clearTimer(key)
   if (
-    ctx.host.enableTerminalAutoClose !== true ||
+    !terminalAutoCloseEligible(ctx.host, lifecycle) ||
     ctx.stopped ||
     lifecycle.kept ||
+    lifecycle.firstEnableGraceVersion !== 1 ||
     lifecycle.closesAt === null
   ) {
     return
@@ -124,12 +142,13 @@ function terminalCloseStillWanted(
   const run = ctx.runById(runId)
   const lifecycle = run?.terminalAutoClose
   return (
-    ctx.host.enableTerminalAutoClose === true &&
+    lifecycle != null &&
+    terminalAutoCloseEligible(ctx.host, lifecycle) &&
     !ctx.stopped &&
     run !== null &&
     isFinalAutomationRunStatus(run.status) &&
-    lifecycle != null &&
     lifecycle.kept === false &&
+    lifecycle.firstEnableGraceVersion === 1 &&
     lifecycle.closesAt === snapshot.closesAt &&
     lifecycle.activityGeneration === snapshot.activityGeneration &&
     lifecycle.paneKey === snapshot.paneKey &&
@@ -146,16 +165,16 @@ export async function sweepTerminalAutoClose(
   if (ctx.host.enableTerminalAutoClose !== true) {
     return
   }
-  for (const run of runs) {
+  for (const candidate of runs) {
+    const run = ctx.runById(candidate.id)
+    if (!run) {
+      continue
+    }
     const lifecycle = run.terminalAutoClose
-    if (!lifecycle || ctx.stopped) {
+    if (!lifecycle || ctx.stopped || !terminalAutoCloseEligible(ctx.host, lifecycle)) {
       continue
     }
     const key = terminalTimerKey(lifecycle.paneKey)
-    if (lifecycle.kept || !isFinalAutomationRunStatus(run.status)) {
-      ctx.clearTimer(key)
-      continue
-    }
     const observed = ctx.host.observeRunTerminal?.({
       paneKey: lifecycle.paneKey,
       workspaceId: lifecycle.workspaceId,
@@ -163,6 +182,41 @@ export async function sweepTerminalAutoClose(
       incarnationId: lifecycle.incarnationId,
       runId: run.id
     })
+    if (lifecycle.firstEnableGraceVersion !== 1 && lifecycle.closesAt !== null) {
+      ctx.clearTimer(key)
+      const replayable =
+        observed == null &&
+        (run.terminalHistory?.state === 'archived' || run.terminalHistory?.state === 'stopped')
+      const reset = ctx.writeTerminal(run.id, {
+        ...lifecycle,
+        closesAt:
+          !lifecycle.kept &&
+          isFinalAutomationRunStatus(run.status) &&
+          (observed?.work.state === 'idle' || replayable)
+            ? ctx.host.now() + WORKER_AUTO_CLOSE_GRACE_MS
+            : null,
+        activityGeneration:
+          lifecycle.activityGeneration + (observed?.work.state === 'busy' ? 1 : 0),
+        firstEnableGraceVersion: 1
+      })
+      ctx.persistFailed.add(key)
+      if (reset && (await ctx.persistTerminal(lifecycle.paneKey))) {
+        scheduleTerminalAutoClose(ctx, reset)
+      }
+      continue
+    }
+    if (ctx.persistFailed.has(key)) {
+      const saved = await ctx.persistTerminal(lifecycle.paneKey)
+      const latest = ctx.runById(run.id)?.terminalAutoClose
+      if (!saved || latest !== lifecycle || ctx.stopped) {
+        ctx.clearTimer(key)
+        continue
+      }
+    }
+    if (lifecycle.kept || !isFinalAutomationRunStatus(run.status)) {
+      ctx.clearTimer(key)
+      continue
+    }
     if (observed == null) {
       const historyState = run.terminalHistory?.state
       const replayable = historyState === 'archived' || historyState === 'stopped'
@@ -181,11 +235,15 @@ export async function sweepTerminalAutoClose(
     if (observed.work.state === 'busy') {
       ctx.clearTimer(key)
       if (lifecycle.closesAt !== null) {
-        ctx.writeTerminal(run.id, {
+        const reset = ctx.writeTerminal(run.id, {
           ...lifecycle,
           closesAt: null,
           activityGeneration: lifecycle.activityGeneration + 1
         })
+        ctx.persistFailed.add(key)
+        if (reset) {
+          await ctx.persistTerminal(lifecycle.paneKey)
+        }
       }
       continue
     }
@@ -227,6 +285,16 @@ export async function closeTerminalAutoClose(
     return
   }
   try {
+    if (
+      !(await ctx.persistTerminal(snapshot.paneKey)) ||
+      !terminalCloseStillWanted(ctx, runId, snapshot)
+    ) {
+      return
+    }
+    const durable = ctx.runById(runId)
+    if (!durable) {
+      return
+    }
     const result = await ctx.host.closeRunTerminal({
       expected: {
         paneKey: snapshot.paneKey,
@@ -235,8 +303,11 @@ export async function closeTerminalAutoClose(
         incarnationId: snapshot.incarnationId,
         runId
       },
-      run: current,
-      wanted: () => active() && terminalCloseStillWanted(ctx, runId, snapshot)
+      run: durable,
+      wanted: () =>
+        active() &&
+        !ctx.persistFailed.has(key) &&
+        terminalCloseStillWanted(ctx, runId, snapshot)
     })
     if (!active()) {
       return
@@ -246,11 +317,19 @@ export async function closeTerminalAutoClose(
       return
     }
     if (!result.closed && result.reason.startsWith('work-')) {
-      ctx.writeTerminal(runId, {
-        ...snapshot,
-        closesAt: null,
-        activityGeneration: snapshot.activityGeneration + 1
-      })
+      const latest = ctx.runById(runId)
+      const lifecycle = latest?.terminalAutoClose
+      if (lifecycle && terminalCloseStillWanted(ctx, runId, snapshot)) {
+        const reset = ctx.writeTerminal(runId, {
+          ...lifecycle,
+          closesAt: null,
+          activityGeneration: lifecycle.activityGeneration + 1
+        })
+        ctx.persistFailed.add(key)
+        if (reset) {
+          await ctx.persistTerminal(lifecycle.paneKey)
+        }
+      }
     }
   } catch (error) {
     console.warn('[automations] could not close a finished run terminal:', error)
