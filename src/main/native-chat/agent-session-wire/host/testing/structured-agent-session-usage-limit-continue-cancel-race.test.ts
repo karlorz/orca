@@ -25,6 +25,7 @@ async function dueChat() {
   let clock = NOW
   rig = await createQueuedMessageTestRig({
     now: () => clock,
+    restartable: true,
     usageLimitAutoContinue: {
       isEnabled: () => true,
       isWorkspaceAsleep: () => false,
@@ -50,6 +51,12 @@ async function dueChat() {
     host,
     continuations: async () =>
       (await journal.reads.pendingSubmissions()).map(({ origin }) => origin),
+    expectHandedOver: (origin: 'client' | 'host') =>
+      eventually(async () =>
+        expect(await journal.reads.pendingSubmissions()).toMatchObject([
+          { origin, dispatchState: 'pending', handedOverAt: expect.any(Number) }
+        ])
+      ),
     // As the card's Continue sends it: the continue message, naming the cut's turn.
     clickContinue: () => {
       const body = hostTestMessage(NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE)
@@ -92,7 +99,8 @@ async function dueChat() {
 }
 
 it('continues once when Continue and cancel land while the sweep continues the chat', async () => {
-  const { host, continuations, clickContinue, clickCancel, whileAdmitting } = await dueChat()
+  const { host, continuations, expectHandedOver, clickContinue, clickCancel, whileAdmitting } =
+    await dueChat()
   let clicks: Promise<unknown>[] = []
   const fired = whileAdmitting('host', () => {
     clicks = [clickContinue(), clickCancel()]
@@ -108,12 +116,14 @@ it('continues once when Continue and cancel land while the sweep continues the c
   })
   expect(cancelled).toMatchObject({ status: 'fulfilled' })
   expect(await continuations()).toEqual(['host'])
+  await expectHandedOver('host')
   await host.usageLimitContinue.tick()
   expect(await continuations()).toEqual(['host'])
 })
 
 it('still continues by the person when cancel lands first and the sweep races the Continue', async () => {
-  const { host, continuations, clickContinue, clickCancel, whileAdmitting } = await dueChat()
+  const { host, continuations, expectHandedOver, clickContinue, clickCancel, whileAdmitting } =
+    await dueChat()
   let sweep: Promise<void> = Promise.resolve()
   const fired = whileAdmitting('client', () => {
     sweep = host.usageLimitContinue.tick()
@@ -125,6 +135,7 @@ it('still continues by the person when cancel lands first and the sweep races th
   // The cancel stops only the automatic continue, never the person's own.
   expect(sent).toMatchObject({ status: 'fulfilled', value: { ok: true } })
   expect(await continuations()).toEqual(['client'])
+  await expectHandedOver('client')
   await host.usageLimitContinue.tick()
   expect(await continuations()).toEqual(['client'])
 })
