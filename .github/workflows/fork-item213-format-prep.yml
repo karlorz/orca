@@ -1,0 +1,81 @@
+name: Fork item213 format prep 9bd8c165
+run-name: 'fork-item213-format-prep | input 9bd8c165'
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: fork-item213-format-prep-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  format-prep:
+    name: Format four files and upload patch artifact
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact 9bd8c165 input
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 9bd8c165c275bddde6ca27bcca91e8edff334e5e
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify pinned input and clean checkout
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$(git rev-parse HEAD)" = 9bd8c165c275bddde6ca27bcca91e8edff334e5e
+          test -z "$(git status --porcelain)"
+          printf 'input_sha=%s workflow_sha=%s\n' "$(git rev-parse HEAD)" "${{ github.workflow_sha }}"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          persist-native-cache: false
+      - name: Format strictly the four approved files
+        run: |
+          set -euo pipefail
+          INPUT_SHA=9bd8c165c275bddde6ca27bcca91e8edff334e5e
+          files=(
+            src/main/automations/automation-chat-positive-idle.ts
+            src/main/automations/launch/fresh-surface-auto-close.test.ts
+            src/main/persistence/scheduling-automations/automation-run-chat-auto-close.ts
+            src/renderer/src/components/native-chat/NativeChatStructuredSession.tsx
+          )
+          node node_modules/oxfmt/bin/oxfmt --write "${files[@]}"
+          test -z "$(git ls-files --others --exclude-standard)"
+          test "$(git diff --name-only | sort)" = "$(printf '%s\n' "${files[@]}" | sort)"
+          git diff --no-ext-diff --binary -- "${files[@]}" > /tmp/formatting-9bd8c165.patch
+          test -s /tmp/formatting-9bd8c165.patch
+          PATCH_SHA256="$(sha256sum /tmp/formatting-9bd8c165.patch | awk '{print $1}')"
+          mkdir -p "$RUNNER_TEMP/item213-format-artifact"
+          cp /tmp/formatting-9bd8c165.patch "$RUNNER_TEMP/item213-format-artifact/formatting-9bd8c165.patch"
+          python3 - <<'PY' > "$RUNNER_TEMP/item213-format-artifact/metadata.json"
+          import hashlib, json, os
+          from pathlib import Path
+          data = Path('/tmp/formatting-9bd8c165.patch').read_bytes()
+          print(json.dumps({
+              'input_sha': '9bd8c165c275bddde6ca27bcca91e8edff334e5e',
+              'patch_sha256': hashlib.sha256(data).hexdigest(),
+              'files': [
+                  'src/main/automations/automation-chat-positive-idle.ts',
+                  'src/main/automations/launch/fresh-surface-auto-close.test.ts',
+                  'src/main/persistence/scheduling-automations/automation-run-chat-auto-close.ts',
+                  'src/renderer/src/components/native-chat/NativeChatStructuredSession.tsx',
+              ],
+              'committed': False,
+              'pushed': False,
+              'tests_run': False,
+          }))
+          PY
+          printf 'input_sha=%s\npatch_sha256=%s\ncommitted=false\npushed=false\ntests_run=false\n' "$INPUT_SHA" "$PATCH_SHA256" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload formatting-9bd8c165 patch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: formatting-9bd8c165
+          path: ${{ runner.temp }}/item213-format-artifact/
+          if-no-files-found: error
+          retention-days: 3
