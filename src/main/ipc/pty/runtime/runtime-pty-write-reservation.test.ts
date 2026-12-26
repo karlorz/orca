@@ -55,7 +55,10 @@ it('holds a reservation across a deferred provider settlement until it resolves'
     waitForSettlement: true
   })
   expect(hasAutomationRunTerminalInputReservation(ptyId)).toBe(true)
-  expect(recordInput).not.toHaveBeenCalled()
+  expect(recordInput).toHaveBeenCalledTimes(1)
+  expect(recordInput.mock.invocationCallOrder.at(0) ?? -1).toBeLessThan(
+    mocks.writeWithSettlement.mock.invocationCallOrder.at(0) ?? 0
+  )
   resolveWrite?.(WRITE_ACCEPTED)
   await pending
   expect(hasAutomationRunTerminalInputReservation(ptyId)).toBe(false)
@@ -139,7 +142,7 @@ it('refuses stop throughout deferred provider settlement and admits once settled
         runId: 'run-1',
         agentType: 'claude',
         providerSession: { key: 'session_id', id: 'sess-1' },
-        launchConfig: { agentArgs: '--resume sess-1', agentEnv: { TERM: 'xterm' } },
+        launchConfig: { agentArgs: '--model claude-sonnet-4', agentEnv: { TERM: 'xterm' } },
         backgroundCommands: [],
         subagents: []
       }
@@ -180,7 +183,7 @@ it('refuses stop throughout deferred provider settlement and admits once settled
   expect(retireCalls).toBe(0)
   expect(persisted).toEqual([])
   expect(hasAutomationRunTerminalInputReservation(ptyId)).toBe(true)
-  expect(recordInput).not.toHaveBeenCalled()
+  expect(recordInput).toHaveBeenCalledTimes(1)
 
   settle(WRITE_ACCEPTED)
   expect(await pending).toEqual({ outcome: 'accepted' })
@@ -201,36 +204,41 @@ it('refuses stop throughout deferred provider settlement and admits once settled
   expect(retireCalls).toBe(1)
 })
 
-it('does not record input activity for indeterminate or refused settlement outcomes', async () => {
+it('holds reservation through unverifiable/refused/thrown outcomes and records handoff once', async () => {
   const ptyId = 'pty-indeterminate-settle'
-  const recordInput = vi.fn()
+  const recUnverifiable = vi.fn()
   mocks.writeWithSettlement.mockResolvedValueOnce(writeUnverifiable('settlement_timeout', true))
-  const unverifiable = await writePtyFromRuntimeController(
-    deps(recordInput),
+  const pendingUnverifiable = writePtyFromRuntimeController(
+    deps(recUnverifiable),
     ptyId,
     'echo',
     'driving',
     { waitForSettlement: true }
   )
+  expect(hasAutomationRunTerminalInputReservation(ptyId)).toBe(true)
+  expect(recUnverifiable).toHaveBeenCalledTimes(1)
+  const unverifiable = await pendingUnverifiable
   expect(unverifiable).toMatchObject({ outcome: 'unverifiable' })
   expect(hasAutomationRunTerminalInputReservation(ptyId)).toBe(false)
-  expect(recordInput).not.toHaveBeenCalled()
+  expect(recUnverifiable).toHaveBeenCalledTimes(1)
 
+  const recRefused = vi.fn()
   mocks.writeWithSettlement.mockReturnValueOnce(writeRefused('transport_queue_full'))
-  const refused = await writePtyFromRuntimeController(deps(recordInput), ptyId, 'echo', 'driving', {
+  const refused = await writePtyFromRuntimeController(deps(recRefused), ptyId, 'echo', 'driving', {
     waitForSettlement: true
   })
   expect(refused).toMatchObject({ outcome: 'refused' })
   expect(hasAutomationRunTerminalInputReservation(ptyId)).toBe(false)
-  expect(recordInput).not.toHaveBeenCalled()
+  expect(recRefused).toHaveBeenCalledTimes(1)
 
+  const recThrow = vi.fn()
   mocks.writeWithSettlement.mockImplementationOnce(() => {
     throw new Error('sync transport throw')
   })
-  const thrown = writePtyFromRuntimeController(deps(recordInput), ptyId, 'echo', 'driving', {
+  const thrown = writePtyFromRuntimeController(deps(recThrow), ptyId, 'echo', 'driving', {
     waitForSettlement: true
   })
   expect(thrown).toMatchObject({ outcome: 'unverifiable' })
   expect(hasAutomationRunTerminalInputReservation(ptyId)).toBe(false)
-  expect(recordInput).not.toHaveBeenCalled()
+  expect(recThrow).toHaveBeenCalledTimes(1)
 })

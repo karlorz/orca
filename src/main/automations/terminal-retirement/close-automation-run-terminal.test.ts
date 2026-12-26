@@ -78,7 +78,7 @@ function host(
         agentType: 'claude',
         providerSession: { key: 'session_id', id: 'sess-1' },
         launchConfig: {
-          agentArgs: '--resume sess-1',
+          agentArgs: '--model claude-sonnet-4',
           agentEnv: { TERM: 'xterm' }
         }
       })
@@ -133,7 +133,7 @@ it('archives history without plaintext credential env before admitted stop and r
         order.push(`persist:${history.state}`)
         expect(history.providerSession.id).toBe('sess-1')
         expect(history.launchConfig).toEqual({
-          agentArgs: '--resume sess-1',
+          agentArgs: '--model claude-sonnet-4',
           agentEnv: { TERM: 'xterm' }
         })
         expect(history.executionHostId).toBe('local')
@@ -415,7 +415,7 @@ it('leaves the terminal open when launch env requires protected recovery', async
           agentType: 'claude',
           providerSession: { key: 'session_id', id: 'sess-1' },
           launchConfig: {
-            agentArgs: '--resume sess-1',
+            agentArgs: '--model claude-sonnet-4',
             agentEnv: { TERM: 'xterm', ANTHROPIC_API_KEY: 'sk-secret' }
           }
         })

@@ -74,7 +74,7 @@ function host(
         agentType: 'claude',
         providerSession: { key: 'session_id', id: 'sess-1' },
         launchConfig: {
-          agentArgs: '--resume sess-1',
+          agentArgs: '--model claude-sonnet-4',
           agentEnv: { TERM: 'xterm' }
         }
       })
@@ -271,7 +271,7 @@ it('refuses unproven or unsupported host, connection, or account with zero persi
           agentType: 'claude',
           connectionId: 'ssh-conn-9',
           providerSession: { key: 'session_id', id: 'sess-1' },
-          launchConfig: { agentArgs: '--resume sess-1', agentEnv: { TERM: 'xterm' } }
+          launchConfig: { agentArgs: '--model claude-sonnet-4', agentEnv: { TERM: 'xterm' } }
         })
       ]
     }

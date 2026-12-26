@@ -80,3 +80,21 @@ it('releases only the rejected write reservation when another write remains unse
   expect(reservedAfterRejection).toBe(true)
   expect(hasAutomationRunTerminalInputReservation('overlapping-write')).toBe(false)
 })
+
+it('records settled input before handing it to the provider', () => {
+  const recordInput = vi.fn()
+  provider.writeWithSettlement.mockImplementation(() => {
+    expect(recordInput).toHaveBeenCalledWith('ordered-write', 'task\r', 'driving')
+    return WRITE_ACCEPTED
+  })
+  const result = writePtyFromRuntimeController(
+    { runtime: { terminalRunFacts: { recordInput } } },
+    'ordered-write',
+    'task\r',
+    'driving',
+    { waitForSettlement: true }
+  )
+  expect(result).toEqual(WRITE_ACCEPTED)
+  expect(recordInput).toHaveBeenCalledTimes(1)
+  expect(hasAutomationRunTerminalInputReservation('ordered-write')).toBe(false)
+})

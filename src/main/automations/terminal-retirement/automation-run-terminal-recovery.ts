@@ -29,7 +29,30 @@ export type AutomationRunRecoveryAdmissionHost = {
   readExecutionHostId(worktreeId: string): string | null
   readRecoveryAccount(query: AutomationRunRecoveryAccountQuery): { accountId: string | null } | null
   canRecoverHistory(origin: AutomationRunRecoveryOrigin): boolean
-  readStopProof(ptyId: string): 'exited' | 'live' | 'unverifiable' | 'missing'
+  readStopProof(ptyId: string, incarnationId?: string): 'exited' | 'live' | 'unverifiable' | 'missing'
+}
+
+export function incarnationBoundStopProof(
+  verdict: { status: string; incarnationId?: string } | null,
+  currentLiveIncarnationId: string | null,
+  expectedIncarnationId: string | null | undefined
+): 'exited' | 'live' | 'unverifiable' | 'missing' {
+  if (!expectedIncarnationId) {
+    return 'unverifiable'
+  }
+  if (currentLiveIncarnationId) {
+    return 'live'
+  }
+  if (!verdict) {
+    return 'missing'
+  }
+  if (verdict.status === 'live') {
+    return 'live'
+  }
+  if (verdict.status !== 'exited') {
+    return 'unverifiable'
+  }
+  return verdict.incarnationId === expectedIncarnationId ? 'exited' : 'unverifiable'
 }
 
 export type ReplayCloseLifecycle = {
@@ -170,32 +193,51 @@ export function liveCloseStillWanted(
   )
 }
 
-export function archivedReplayCloseAdmitted(
+export type ReplayCloseRow = {
+  status: Parameters<typeof isFinalAutomationRunStatus>[0]
+  terminalAutoClose?: ReplayCloseLifecycle
+  terminalHistory?: AutomationRunTerminalHistory
+}
+
+/** Reusable current-row replay check used before persist, after each persist await, and at layout admit. */
+export function replayCloseRowAdmitted(
   host: Pick<AutomationRunRecoveryAdmissionHost, 'canRecoverHistory' | 'readStopProof'>,
   args: {
+    current: ReplayCloseRow | null
     expected: {
       paneKey: string
       workspaceId: string | null
       ptyId: string
       incarnationId: string | null
     }
-    lifecycle: ReplayCloseLifecycle | null | undefined
+    replayed: AutomationRunTerminalHistory
     callerLifecycle?: Pick<ReplayCloseLifecycle, 'closesAt' | 'kept' | 'activityGeneration'>
     callerOperationId?: string
-    replayed: AutomationRunTerminalHistory
     wanted: () => boolean
   }
 ): boolean {
-  const { expected, lifecycle, replayed } = args
+  const { current, expected, replayed } = args
+  const lifecycle = current?.terminalAutoClose
+  const rowHistory = current?.terminalHistory
   const identityMatches =
-    replayed.paneKey === expected.paneKey &&
-    replayed.ptyId === expected.ptyId &&
+    expected.incarnationId != null &&
+    expected.incarnationId !== '' &&
+    expected.ptyId !== '' &&
     replayed.incarnationId === expected.incarnationId &&
-    Boolean(expected.ptyId) &&
-    Boolean(expected.incarnationId) &&
+    replayed.ptyId === expected.ptyId &&
+    replayed.paneKey === expected.paneKey &&
     Boolean(replayed.operationId) &&
+    rowHistory !== undefined &&
+    rowHistory.operationId === replayed.operationId &&
+    rowHistory.paneKey === replayed.paneKey &&
+    rowHistory.ptyId === replayed.ptyId &&
+    rowHistory.incarnationId === replayed.incarnationId &&
+    rowHistory.worktreeId === replayed.worktreeId &&
+    (rowHistory.state === 'archived' || rowHistory.state === 'stopped') &&
     (args.callerOperationId === undefined || args.callerOperationId === replayed.operationId)
   const lifecycleMatches =
+    current != null &&
+    isFinalAutomationRunStatus(current.status) &&
     lifecycle != null &&
     lifecycle.kept === false &&
     lifecycle.closesAt !== null &&
@@ -215,7 +257,37 @@ export function archivedReplayCloseAdmitted(
     identityMatches &&
     lifecycleMatches &&
     scopeMatches &&
-    host.readStopProof(expected.ptyId) === 'exited' &&
+    host.readStopProof(expected.ptyId, expected.incarnationId ?? undefined) === 'exited' &&
+    args.wanted()
+  )
+}
+
+/** Post-stop layout writer admission for the live close path: archive/stopped row unchanged. */
+export function normalRetireRowAdmitted(
+  host: Pick<AutomationRunRecoveryAdmissionHost, 'canRecoverHistory'>,
+  args: {
+    current: ReplayCloseRow | null
+    origin: AutomationRunRecoveryOrigin
+    history: AutomationRunTerminalHistory
+    wanted: () => boolean
+  }
+): boolean {
+  const current = args.current
+  const rowHistory = current?.terminalHistory
+  const history = args.history
+  return (
+    current != null &&
+    isFinalAutomationRunStatus(current.status) &&
+    current.terminalAutoClose?.kept !== true &&
+    rowHistory !== undefined &&
+    rowHistory.state === 'stopped' &&
+    rowHistory.operationId === history.operationId &&
+    rowHistory.paneKey === history.paneKey &&
+    rowHistory.ptyId === history.ptyId &&
+    rowHistory.incarnationId === history.incarnationId &&
+    rowHistory.worktreeId === history.worktreeId &&
+    (rowHistory.accountId ?? null) === (history.accountId ?? null) &&
+    recoveryStillAuthorized(host, args.origin) &&
     args.wanted()
   )
 }

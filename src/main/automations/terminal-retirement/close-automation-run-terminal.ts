@@ -18,12 +18,13 @@ import {
 import { persistableAutomationRunLaunchConfig } from './persistable-automation-run-launch-env'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import {
-  archivedReplayCloseAdmitted,
   liveCloseRecoveryOrigin,
   liveCloseStillWanted,
-  recoveryStillAuthorized
+  recoveryStillAuthorized,
+  replayCloseRowAdmitted
 } from './automation-run-terminal-recovery'
 import type { AutomationRunRecoveryOrigin } from './automation-run-terminal-recovery'
+import { finalizeStoppedAutomationRunTerminal } from './automation-run-terminal-retire'
 
 export type { AutomationRunRecoveryOrigin } from './automation-run-terminal-recovery'
 
@@ -66,10 +67,10 @@ export type CloseAutomationRunTerminalHost = AutomationRunTerminalObservationHos
       admit: () => boolean
     }
   ): Promise<boolean>
-  retireExitedSurface(expected: AutomationRunTerminalIdentity): Promise<boolean>
+  retireExitedSurface(expected: AutomationRunTerminalIdentity, admit?: () => boolean): Promise<boolean>
   readTypedInputRevision(ptyId: string): number
   readCurrentRun(runId: string, automationId: string): CloseAutomationRunTerminalInput['run'] | null
-  readStopProof(ptyId: string): 'exited' | 'live' | 'unverifiable' | 'missing'
+  readStopProof(ptyId: string, incarnationId?: string): 'exited' | 'live' | 'unverifiable' | 'missing'
 }
 
 function stillWanted(
@@ -108,36 +109,36 @@ export async function closeAutomationRunTerminal(
     (current.terminalHistory?.state === 'archived' || current.terminalHistory?.state === 'stopped')
   ) {
     const replayed = current.terminalHistory
-    const replayAdmitted = (run: CloseAutomationRunTerminalInput['run'] | null): boolean =>
-      run !== null &&
-      run.terminalHistory?.operationId === replayed.operationId &&
-      run.terminalHistory.state !== 'retired' &&
-      archivedReplayCloseAdmitted(host, {
+    const admitReplay = (): boolean =>
+      replayCloseRowAdmitted(host, {
+        current: host.readCurrentRun(input.run.id, input.run.automationId),
         expected,
-        lifecycle: run.terminalAutoClose,
+        replayed,
         ...(input.run.terminalAutoClose ? { callerLifecycle: input.run.terminalAutoClose } : {}),
         ...(input.run.terminalHistory?.operationId !== undefined
           ? { callerOperationId: input.run.terminalHistory.operationId }
           : {}),
-        replayed,
         wanted: input.wanted
       })
-    if (!replayAdmitted(current)) {
+    if (!admitReplay()) {
       return { closed: false, reason: 'replay-unproven' }
     }
     if (replayed.state === 'archived') {
       if (!(await input.persistHistory({ ...replayed, state: 'stopped' }))) {
         return { closed: false, reason: 'persist-failed' }
       }
-      if (!replayAdmitted(host.readCurrentRun(input.run.id, input.run.automationId))) {
+      if (!admitReplay()) {
         return { closed: false, reason: 'replay-unproven' }
       }
     }
     let retired = false
     try {
-      retired = await host.retireExitedSurface(input.expected)
+      retired = await host.retireExitedSurface(input.expected, admitReplay)
     } catch {
       retired = false
+    }
+    if (!retired && !admitReplay()) {
+      return { closed: false, reason: 'replay-unproven' }
     }
     const finalHistory: AutomationRunTerminalHistory = {
       ...replayed,
@@ -260,41 +261,11 @@ export async function closeAutomationRunTerminal(
     }
     return { closed: false, reason: 'stop-refused' }
   }
-  const proof = host.readStopProof(observed.ptyId)
-  if (proof !== 'exited') {
-    if (token) {
-      releaseAutomationRunTerminalClosing(token)
-    }
-    return { closed: false, reason: `stop-${proof}` }
-  }
-  try {
-    if (!recoveryStillAuthorized(host, origin) || !input.wanted()) {
-      return { closed: false, reason: 'changed-after-stop' }
-    }
-    const stoppedHistory: AutomationRunTerminalHistory = { ...history, state: 'stopped' }
-    if (!(await input.persistHistory(stoppedHistory))) {
-      return { closed: true, history, stopped: true, retired: false }
-    }
-    if (!recoveryStillAuthorized(host, origin) || !input.wanted()) {
-      return { closed: false, reason: 'changed-before-retire' }
-    }
-    let retired = false
-    try {
-      retired = await host.retireExitedSurface(input.expected)
-    } catch {
-      retired = false
-    }
-    const finalHistory: AutomationRunTerminalHistory = {
-      ...stoppedHistory,
-      state: retired ? 'retired' : 'stopped'
-    }
-    if (retired && !(await input.persistHistory(finalHistory))) {
-      return { closed: true, history: stoppedHistory, stopped: true, retired: false }
-    }
-    return { closed: true, history: finalHistory, stopped: true, retired }
-  } finally {
-    if (token) {
-      releaseAutomationRunTerminalClosing(token)
-    }
-  }
+  return finalizeStoppedAutomationRunTerminal(host, {
+    input,
+    origin,
+    history,
+    incarnationId,
+    token
+  })
 }

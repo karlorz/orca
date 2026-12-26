@@ -34,7 +34,7 @@ function doneRow(): AgentStatusIpcPayload {
     providerSessionOnly: false,
     agentType: 'claude',
     providerSession: { key: 'session_id', id: 'sess-1' },
-    launchConfig: { agentArgs: '--resume sess-1', agentEnv: { TERM: 'xterm' } },
+    launchConfig: { agentArgs: '--model claude-sonnet-4', agentEnv: { TERM: 'xterm' } },
     backgroundCommands: [],
     subagents: []
   }

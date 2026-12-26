@@ -1,7 +1,10 @@
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { peekTerminalPaneAccount } from '../../terminal/identity/terminal-pane-account-registry'
 import { matchTerminalPaneAccount } from '../../terminal/identity/terminal-pane-account-match'
-import { localAutomationRunRecoveryOriginAllowed } from '../../../automations/terminal-retirement/automation-run-terminal-recovery'
+import {
+  incarnationBoundStopProof,
+  localAutomationRunRecoveryOriginAllowed
+} from '../../../automations/terminal-retirement/automation-run-terminal-recovery'
 import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session/workspace-session-pane-ownership'
 import { acceptedRetireExitedSurface } from '../../../automations/terminal-retirement/retire-exited-surface-receipt'
 import { automationRunTerminalIpcSubprocessState } from '../../../automations/terminal-retirement/automation-run-terminal-observation'
@@ -31,7 +34,8 @@ export type AutomationRunTerminalRuntimeBindings = {
       opts: { keepHistory: true; expectedIncarnationId: string; admit: () => boolean }
     ): Promise<boolean>
   } | null
-  getPtyLivenessVerdict(ptyId: string): { status: string } | null
+  getPtyLivenessVerdict(ptyId: string): { status: string; incarnationId?: string } | null
+  getLivePtyIncarnationForPtyId?(ptyId: string): string | null
   getWorkspaceSessionHostIdsForTab(workspaceId: string, tabId: string): string[]
 }
 
@@ -93,20 +97,13 @@ export function createAutomationRunTerminalHost(
         ?.find((entry) => entry.id === runId)
       return run ?? null
     },
-    readStopProof: (ptyId) => {
-      const verdict = runtime.getPtyLivenessVerdict(ptyId)
-      if (!verdict) {
-        return 'missing'
-      }
-      if (verdict.status === 'exited') {
-        return 'exited'
-      }
-      if (verdict.status === 'live') {
-        return 'live'
-      }
-      return 'unverifiable'
-    },
-    retireExitedSurface: async (expected) => {
+    readStopProof: (ptyId, incarnationId) =>
+      incarnationBoundStopProof(
+        runtime.getPtyLivenessVerdict(ptyId),
+        runtime.getLivePtyIncarnationForPtyId?.(ptyId) ?? null,
+        incarnationId
+      ),
+    retireExitedSurface: async (expected, admit) => {
       const parsed = parsePaneKey(expected.paneKey)
       if (!parsed || !expected.workspaceId || !expected.incarnationId) {
         return false
@@ -126,7 +123,10 @@ export function createAutomationRunTerminalHost(
           expectedIncarnationId: expected.incarnationId
         },
         holders,
-        { stopBeforeWrite: () => true }
+        {
+          durable: true,
+          admit: () => (admit ? admit() : false)
+        }
       )
       const sessions = holders
         .map((hostId) => store.getWorkspaceSession?.(hostId))

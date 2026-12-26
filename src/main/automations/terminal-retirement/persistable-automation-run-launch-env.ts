@@ -1,4 +1,5 @@
 import type { SleepingAgentLaunchConfig } from '../../../shared/agent-session/lifecycle/agent-session-resume'
+import { tokenizeStartupCommand } from '../../../shared/agent-launch/startup/tui-agent-startup-shell'
 
 const CREDENTIAL_ENV_KEY =
   /(?:^|_)(API[_-]?KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|AUTHORIZATION|ACCESS[_-]?KEY|PRIVATE[_-]?KEY)(?:_|$)/i
@@ -13,50 +14,72 @@ const PERSISTABLE_LAUNCH_ENV_KEYS = new Set([
   'CLAUDE_CODE_ENTRYPOINT'
 ])
 
-export function launchEnvRequiresProtectedRecovery(
-  env: Record<string, string> | undefined
-): boolean {
-  if (!env) {
-    return false
-  }
-  return Object.keys(env).some((key) => CREDENTIAL_ENV_KEY.test(key))
-}
+/** Conservative non-credential resume capability flags; provider recipe owns resume selectors. */
+const PERSISTABLE_LAUNCH_ARG_FLAGS = new Set(['--model', '--effort'])
+const SAFE_ARG_VALUE = /^[A-Za-z0-9._:@%+,/-]+$/
 
-/** Persist launch env without plaintext credential values; empty when nothing safe remains. */
-export function persistableAutomationRunLaunchEnv(
-  env: Record<string, string> | undefined
-): Record<string, string> {
-  if (!env) {
-    return {}
+function persistableAgentArgs(args: string): string | null {
+  if (!args.trim()) {
+    return ''
   }
-  const cleaned: Record<string, string> = {}
-  for (const [key, value] of Object.entries(env)) {
-    if (CREDENTIAL_ENV_KEY.test(key)) {
+  const parsed = tokenizeStartupCommand(args.trim(), 'posix')
+  if (!parsed.ok) {
+    return null
+  }
+  for (const span of parsed.spans) {
+    if (span.divergesFromShell || span.shellExpands || span.unquotedShellSyntax) {
+      return null
+    }
+  }
+  const out: string[] = []
+  for (let i = 0; i < parsed.tokens.length; i += 1) {
+    const token = parsed.tokens[i]!
+    if (token.startsWith('--') && token.includes('=')) {
+      const eq = token.indexOf('=')
+      const flag = token.slice(0, eq)
+      const value = token.slice(eq + 1)
+      if (!PERSISTABLE_LAUNCH_ARG_FLAGS.has(flag) || !SAFE_ARG_VALUE.test(value)) {
+        return null
+      }
+      out.push(`${flag}=${value}`)
       continue
     }
-    cleaned[key] = value
+    if (token.startsWith('-')) {
+      if (!PERSISTABLE_LAUNCH_ARG_FLAGS.has(token)) {
+        return null
+      }
+      const value = parsed.tokens[i + 1]
+      if (value === undefined || !SAFE_ARG_VALUE.test(value) || value.startsWith('-')) {
+        return null
+      }
+      out.push(token, value)
+      i += 1
+      continue
+    }
+    return null
   }
-  return cleaned
+  return out.join(' ')
 }
 
-const CREDENTIAL_ARG =
-  /--(?:api[-_]?key|token|secret|password|credential)\b|(?:^|\s)[A-Za-z_][A-Za-z0-9_]*=/i
-
-export function launchArgsRequireProtectedRecovery(args: string): boolean {
-  return CREDENTIAL_ARG.test(args)
-}
-
+/**
+ * Sole launch-config persistence policy for run history (archive uses only this strict wrapper).
+ * Guarantee: returns null when credential-named env keys, non-allowlisted env keys, shell syntax,
+ * expansions, assignments, or non-allowlisted flags (`--model`/`--effort` only) appear. Never persists
+ * `agentCommand` overrides, positional prompt/extra tokens, `ompResumeFilePath`, or `forkParentSessionId`.
+ * Resume reconstructs provider-specific resume argv from `providerSession` via `getAgentResumeArgv`
+ * and shell-quotes tokens through `quoteStartupArg`. Not a claim that arbitrary CLI args are safe.
+ */
 export function persistableAutomationRunLaunchConfig(
   config: SleepingAgentLaunchConfig
 ): SleepingAgentLaunchConfig | null {
-  if (launchArgsRequireProtectedRecovery(config.agentArgs)) {
-    return null
-  }
   const env = config.agentEnv ?? {}
-  if (launchEnvRequiresProtectedRecovery(env)) {
-    return null
+  for (const key of Object.keys(env)) {
+    if (CREDENTIAL_ENV_KEY.test(key) || !PERSISTABLE_LAUNCH_ENV_KEYS.has(key)) {
+      return null
+    }
   }
-  if (Object.keys(env).some((key) => !PERSISTABLE_LAUNCH_ENV_KEYS.has(key))) {
+  const agentArgs = persistableAgentArgs(config.agentArgs)
+  if (agentArgs === null) {
     return null
   }
   const agentEnv: Record<string, string> = {}
@@ -66,5 +89,5 @@ export function persistableAutomationRunLaunchConfig(
       agentEnv[key] = value
     }
   }
-  return { ...config, agentEnv }
+  return { agentArgs, agentEnv }
 }

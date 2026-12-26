@@ -4,7 +4,7 @@ import {
   type AutomationRunTerminalAutoClose,
   type ReadonlyAutomationRun
 } from '../../shared/automations/history/automation-run'
-import { type WorkerAutoCloseState } from '../../shared/orchestration/workers/worker-auto-close'
+import type { WorkerAutoCloseState } from '../../shared/orchestration/workers/worker-auto-close'
 import { automationChatAutoCloseState } from './automation-chat-auto-close-state'
 import { watchAutomationChatWork } from './watch-automation-chat-work'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'

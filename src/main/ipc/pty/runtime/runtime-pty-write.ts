@@ -81,11 +81,11 @@ export function writePtyFromRuntimeController(
     if (!provider.writeWithSettlement) {
       return writeRefused('provider_cannot_settle')
     }
+    deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
     try {
       const result = provider.writeWithSettlement(ptyId, data)
       const observe = (settlement: WriteSettlement): WriteSettlement => {
         if (settlement.outcome === 'accepted') {
-          deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
           observeAcceptedInput()
         }
         return settlement
@@ -108,16 +108,18 @@ export function writePtyFromRuntimeController(
     }
     reserveAutomationRunTerminalInput(ptyId)
     try {
-      const accepted = provider.write(ptyId, data) !== false
-      if (accepted) {
-        deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
-        observeAcceptedInput()
+      deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
+      try {
+        const accepted = provider.write(ptyId, data) !== false
+        if (accepted) {
+          observeAcceptedInput()
+        }
+        return accepted
+      } catch {
+        return false
       }
+    } finally {
       releaseAutomationRunTerminalInput(ptyId)
-      return accepted
-    } catch {
-      releaseAutomationRunTerminalInput(ptyId)
-      return false
     }
   }
 
