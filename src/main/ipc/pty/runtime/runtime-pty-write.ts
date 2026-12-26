@@ -106,20 +106,15 @@ export function writePtyFromRuntimeController(
     } catch {
       return false
     }
-    reserveAutomationRunTerminalInput(ptyId)
+    deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
     try {
-      deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
-      try {
-        const accepted = provider.write(ptyId, data) !== false
-        if (accepted) {
-          observeAcceptedInput()
-        }
-        return accepted
-      } catch {
-        return false
+      const accepted = provider.write(ptyId, data) !== false
+      if (accepted) {
+        observeAcceptedInput()
       }
-    } finally {
-      releaseAutomationRunTerminalInput(ptyId)
+      return accepted
+    } catch {
+      return false
     }
   }
 
@@ -178,5 +173,18 @@ export function writePtyFromRuntimeController(
     )
     return true
   }
-  return executeFireAndForget()
+  if (isAutomationRunTerminalClosing(ptyId)) {
+    return false
+  }
+  try {
+    getProviderForPty(ptyId)
+  } catch {
+    return false
+  }
+  reserveAutomationRunTerminalInput(ptyId)
+  try {
+    return executeFireAndForget()
+  } finally {
+    releaseAutomationRunTerminalInput(ptyId)
+  }
 }

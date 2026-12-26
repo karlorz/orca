@@ -117,7 +117,7 @@ it('refuses stop throughout deferred provider settlement and admits once settled
     kept: false,
     activityGeneration: 0
   }
-  const currentRun: CloseAutomationRunTerminalInput['run'] = {
+  let currentRun: CloseAutomationRunTerminalInput['run'] = {
     id: 'run-1',
     automationId: 'auto-1',
     status: 'completed',
@@ -196,6 +196,7 @@ it('refuses stop throughout deferred provider settlement and admits once settled
     wanted: () => true,
     persistHistory: async (history) => {
       persisted.push(history.state)
+      currentRun = { ...currentRun, terminalHistory: history }
       return true
     }
   })

@@ -111,8 +111,10 @@ function host(
 
 it('archives history without plaintext credential env before admitted stop and retires after', async () => {
   const order: string[] = []
+  const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([[run.id, run]])
   const result = await closeAutomationRunTerminal(
     host({
+      readCurrentRun: (runId) => rows.get(runId) ?? null,
       stopAndWait: async (_ptyId, opts) => {
         order.push('stop')
         expect(opts.keepHistory).toBe(true)
@@ -120,7 +122,10 @@ it('archives history without plaintext credential env before admitted stop and r
         expect(isAutomationRunTerminalClosing('pty-1')).toBe(true)
         return true
       },
-      retireExitedSurface: async () => {
+      retireExitedSurface: async (_expected, admit) => {
+        if (admit && !admit()) {
+          return false
+        }
         order.push('retire')
         return true
       }
@@ -137,6 +142,8 @@ it('archives history without plaintext credential env before admitted stop and r
           agentEnv: { TERM: 'xterm' }
         })
         expect(history.executionHostId).toBe('local')
+        const current = rows.get(run.id) ?? run
+        rows.set(run.id, { ...current, terminalHistory: history })
         return true
       }
     }
@@ -363,12 +370,20 @@ it('does not stop a pane already marked retired', async () => {
 })
 
 it('keeps archived history when retirement persist fails after stop', async () => {
-  const result = await closeAutomationRunTerminal(host(), {
-    expected,
-    run,
-    wanted: () => true,
-    persistHistory: async (history) => history.state !== 'retired'
-  })
+  const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([[run.id, run]])
+  const result = await closeAutomationRunTerminal(
+    host({ readCurrentRun: (runId) => rows.get(runId) ?? null }),
+    {
+      expected,
+      run,
+      wanted: () => true,
+      persistHistory: async (history) => {
+        const current = rows.get(run.id) ?? run
+        rows.set(run.id, { ...current, terminalHistory: history })
+        return history.state !== 'retired'
+      }
+    }
+  )
   expect(result.closed).toBe(true)
   if (result.closed) {
     expect(result.history.state).toBe('stopped')

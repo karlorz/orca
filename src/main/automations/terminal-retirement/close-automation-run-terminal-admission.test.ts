@@ -439,7 +439,7 @@ it('missing-observation replay refuses PTY-key-only exit verdict or live replace
 
 it('normal close binds readStopProof to expected incarnation (wrong incarnation refuses)', async () => {
   for (const verdictInc of ['inc-1', 'inc-other']) {
-    const rows = new Map([[baseRun().id, baseRun()]])
+    const rows = new Map<string, CloseAutomationRunTerminalInput['run']>([[baseRun().id, baseRun()]])
     const seen: Array<string | undefined> = []
     const persisted: string[] = []
     const result = await closeAutomationRunTerminal(
@@ -447,7 +447,8 @@ it('normal close binds readStopProof to expected incarnation (wrong incarnation 
         readStopProof: (_ptyId, inc) => {
           seen.push(inc)
           return inc === 'inc-1' && verdictInc === 'inc-1' ? 'exited' : 'unverifiable'
-        }
+        },
+        retireExitedSurface: async (_expected, admit) => (admit ? admit() : false)
       }),
       {
         expected,
@@ -455,6 +456,8 @@ it('normal close binds readStopProof to expected incarnation (wrong incarnation 
         wanted: () => true,
         persistHistory: async (h) => {
           persisted.push(h.state)
+          const current = rows.get(baseRun().id) ?? baseRun()
+          rows.set(baseRun().id, { ...current, terminalHistory: h })
           return true
         }
       }
