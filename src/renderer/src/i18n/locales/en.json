@@ -21684,6 +21684,7 @@
           "noOutput": "No output."
         },
         "runViewState": {
+          "conversationSaved": "Run conversation is saved.",
           "viewRun": "View run",
           "runOpen": "Run is open",
           "handledInTurn": "Answered in the bot’s conversation",
@@ -26759,6 +26760,9 @@
     },
     "orchestration": {
       "workerAutoClose": {
+        "keepOpenRetry": "Retry",
+        "keepOpenSaveFailed": "Keep open was not saved. Retry.",
+        "keepOpenSaveFailedStatus": "Keep open was not saved",
         "badgeTooltip": "Orchestration worker",
         "keepOpen": "Keep open",
         "badge": "Worker",
