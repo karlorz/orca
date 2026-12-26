@@ -122,9 +122,33 @@ export function writePtyFromRuntimeController(
   const heldMap = deps.pendingHeldInputWriteByPty
   const heldTail = heldMap?.get(ptyId)
   if (options?.waitForSettlement) {
-    return heldMap && heldTail
-      ? chainBehindHeldInput(heldMap, ptyId, heldTail, executeSettled)
-      : executeSettled()
+    if (isAutomationRunTerminalClosing(ptyId)) {
+      return writeRefused('provider_refused_write')
+    }
+    reserveAutomationRunTerminalInput(ptyId)
+    try {
+      const result =
+        heldMap && heldTail
+          ? chainBehindHeldInput(heldMap, ptyId, heldTail, executeSettled)
+          : executeSettled()
+      if (isSettledWrite(result)) {
+        releaseAutomationRunTerminalInput(ptyId)
+        return result
+      }
+      return result.then(
+        (settlement) => {
+          releaseAutomationRunTerminalInput(ptyId)
+          return settlement
+        },
+        (error: unknown) => {
+          releaseAutomationRunTerminalInput(ptyId)
+          throw error
+        }
+      )
+    } catch (error) {
+      releaseAutomationRunTerminalInput(ptyId)
+      throw error
+    }
   }
   if (heldMap && heldTail) {
     try {
