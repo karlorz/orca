@@ -49,6 +49,8 @@ jobs:
             src/main/automations/terminal-retirement/close-automation-run-terminal.test.ts \
             src/main/automations/terminal-retirement/automation-run-terminal-history-restart.test.ts \
             src/main/automations/terminal-retirement/persist-automation-run-terminal-history-flush.test.ts \
+            src/main/automations/terminal-retirement/retire-exited-surface-receipt.test.ts \
+            src/main/automations/terminal-retirement/persistable-automation-run-launch-env.test.ts \
             src/main/ipc/pty/runtime/kill-automatic-admit.test.ts \
             src/main/persistence/scheduling-automations/automation-run-chat-auto-close.test.ts \
             src/main/automations/automation-chat-auto-close.test.ts \
@@ -58,8 +60,11 @@ jobs:
             src/main/runtime/session-tabs/layout/closed-tab-resume.test.ts \
             src/renderer/src/components/automations/automation-run-view-state.test.ts \
             src/renderer/src/components/automations/automation-run-history-restart.test.ts \
+            src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.test.tsx \
             src/shared/workspace-layout/commands/workspace-layout-commands.test.ts \
-            src/main/runtime/rpc/methods/terminal/terminal-gc-close-stop-fence.test.ts
+            src/main/runtime/rpc/methods/terminal/terminal-gc-close-stop-fence.test.ts \
+            src/main/runtime/terminal/recovery/layout-command-pane-starts.test.ts \
+            src/main/automations/terminal-retention/run-terminal-retention.test.ts
 
   focused-node-typecheck:
     name: Focused node typecheck
@@ -90,3 +95,53 @@ jobs:
           persist-native-cache: false
       - name: Typecheck node API
         run: pnpm run typecheck:node
+
+  focused-format-lint:
+    name: Focused format and lint
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Checkout dispatched source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify dispatch identity
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'source_sha=%s workflow_sha=%s workflow_blob=%s workflow_ref=%s\n' \
+            "$GITHUB_SHA" \
+            "${{ github.workflow_sha }}" \
+            "$(git rev-parse HEAD:.github/workflows/fork-item213-terminal-retirement.yml)" \
+            "${{ github.workflow_ref }}"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          persist-native-cache: false
+      - name: Format and lint item213 files
+        run: |
+          set -euo pipefail
+          files=(
+            src/main/automations/automation-service.ts
+            src/main/automations/dispatch/automation-launch-runner.ts
+            src/main/automations/launch/automation-chat-agent-launch.ts
+            src/main/bots/bot-automation-sessions.ts
+            src/main/runtime/rpc/methods/orchestration/worker/worker-keep-open.ts
+            src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.tsx
+            src/shared/workspace-layout/commands/workspace-layout-pane-commands.ts
+            src/main/runtime/session-tabs/terminal-retirement/explicit-terminal-close-stops.ts
+            src/main/automations/terminal-retirement
+            src/main/runtime/terminal/recovery/layout-command-pane-starts.ts
+            src/main/runtime/terminal/recovery/layout-command-pane-starts.test.ts
+            src/main/runtime/terminal/lifecycle/terminal-run-facts.ts
+            src/shared/workspace-layout/commands/workspace-layout-pane-outcomes.ts
+            src/shared/workspace-layout/workspace-layout-command-types.ts
+            src/shared/workspace-layout/commands/workspace-layout-commands.test.ts
+          )
+          node node_modules/oxfmt/bin/oxfmt --check "${files[@]}"
+          node node_modules/oxlint/bin/oxlint --format github "${files[@]}"
