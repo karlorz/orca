@@ -17,8 +17,36 @@ export function workerAutoCloseBannerProps(
   t: Translate,
   environmentId: string | null = null
 ): PaneTopBannerProps | null {
-  if (!state || state.kept) {
+  if (!state) {
     return null
+  }
+  if (state.kept) {
+    if (state.saved !== false) {
+      return null
+    }
+    const retry = t('components.orchestration.workerAutoClose.keepOpenRetry', 'Retry')
+    return {
+      announcement: t(
+        'components.orchestration.workerAutoClose.keepOpenSaveFailedStatus',
+        'Keep open was not saved'
+      ),
+      tone: 'quiet',
+      badge: t('components.orchestration.workerAutoClose.badge', 'Worker'),
+      badgeTooltip: t(
+        'components.orchestration.workerAutoClose.badgeTooltip',
+        'Orchestration worker'
+      ),
+      title: t(
+        'components.orchestration.workerAutoClose.keepOpenSaveFailed',
+        'Keep open was not saved. Retry.'
+      ),
+      actionPlacement: 'start',
+      primaryAction: (
+        <Button type="button" variant="ghost" size="xs-compact" onClick={keepOpen}>
+          {retry}
+        </Button>
+      )
+    }
   }
   const minutes = Math.round(WORKER_AUTO_CLOSE_GRACE_MS / 60_000)
   const countdown =

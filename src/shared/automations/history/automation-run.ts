@@ -127,6 +127,58 @@ export type AutomationRunStarter = {
   sessionId: string
 }
 
+export type AutomationRunChatAutoClose = {
+  sessionId: string
+  workspaceId: string | null
+  /** Null while the run or a follow-up turn is active. */
+  closesAt: number | null
+  kept: boolean
+  /** When the current 120s grace was admitted; person-input cutoff, not the deadline. */
+  graceStartedAt: number | null
+  /** Increments on every accepted follow-up; stale close admissions must not match. */
+  activityGeneration: number
+}
+
+export type AutomationRunTerminalHistory = {
+  worktreeId: string
+  paneKey: string
+  agent: string
+  providerSession: {
+    key: 'session_id' | 'conversation_id'
+    id: string
+    transcriptPath?: string
+    cwd?: string
+    effort?: string
+    permissionMode?: string
+  }
+  launchConfig?: {
+    agentCommand?: string
+    agentArgs: string
+    agentEnv: Record<string, string>
+    ompResumeFilePath?: string
+    forkParentSessionId?: string
+  }
+  ptyId?: string
+  incarnationId?: string
+  connectionId?: string | null
+  executionHostId?: string
+  /** Proven account id at archive time (null = proven system default); absent when never proven. */
+  accountId?: string | null
+  outputCapturedAt?: number
+  operationId: string
+  state: 'archived' | 'stopped' | 'retired'
+}
+
+export type AutomationRunTerminalAutoClose = {
+  paneKey: string
+  ptyId: string
+  incarnationId: string | null
+  workspaceId: string | null
+  closesAt: number | null
+  kept: boolean
+  activityGeneration: number
+}
+
 export type AutomationRun = {
   id: string
   automationId: string
@@ -142,6 +194,12 @@ export type AutomationRun = {
   /** 'chat' for a structured-session run (a bot or a chat-surface automation), whose id is chatSessionId. */
   sessionKind: 'terminal' | 'chat'
   chatSessionId: string | null
+  /** Present only on a new chat owned by an individual run, until its tab closes. */
+  chatAutoClose?: AutomationRunChatAutoClose
+  /** Present only on a fresh run-owned terminal pane, until that pane/PTY incarnation closes. */
+  terminalAutoClose?: AutomationRunTerminalAutoClose
+  /** Immutable original conversation identity; survives terminalAutoClose removal and live-pane deletion. */
+  terminalHistory?: AutomationRunTerminalHistory
   terminalSessionId: string | null
   /** Retain the executed pane/PTY because terminal tabs may later point elsewhere. */
   terminalPaneKey: string | null

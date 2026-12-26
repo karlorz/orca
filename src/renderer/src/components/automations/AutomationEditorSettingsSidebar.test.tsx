@@ -100,6 +100,7 @@ function renderSidebar(onDraftChange: (updater: (d: AutomationDraft) => Automati
       worktrees={[]}
       settings={null}
       attempted={false}
+      workspaceInvalid={false}
       draft={DRAFT}
       visibleAgents={AGENT_CATALOG}
       pickerTriggerClassName=""

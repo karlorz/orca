@@ -24,11 +24,7 @@ import type {
 } from '../../../../shared/automations/ownership/automation-owner-precondition'
 import type { WorkspaceRunContext } from '../../../../shared/work-items/task-source-context'
 import type { AutomationRunEvent } from '../../../../shared/automation-event-triggers'
-import { getWorktreePathBasenameFromId } from '../../../../shared/worktree/id'
-import {
-  normalizeAutomationRunWorkspaceDisplayName,
-  stampLegacyAutomationRunContext as stampLegacyAutomationRunContextOperation
-} from '../../scheduling-automations/automation-context-migration'
+import { stampLegacyAutomationRunContext as stampLegacyAutomationRunContextOperation } from '../../scheduling-automations/automation-context-migration'
 import {
   createAutomation as createAutomationOperation,
   listAutomations as listAutomationsOperation,
@@ -37,6 +33,11 @@ import {
 } from '../../scheduling-automations/automation-definition-operations'
 import { deleteAutomation as deleteAutomationOperation } from '../../scheduling-automations/automation-definition-removal'
 import { foldAutomationEvent as foldAutomationEventOperation } from '../../scheduling-automations/automation-run-occurrence-folding'
+import {
+  updateAutomationRunChatAutoClose as updateAutomationRunChatAutoCloseOperation,
+  updateAutomationRunTerminalAutoClose as updateAutomationRunTerminalAutoCloseOperation,
+  persistAutomationRunTerminalHistory as persistAutomationRunTerminalHistoryOperation
+} from '../../scheduling-automations/automation-run-chat-auto-close'
 import { moveAutomationRunChat as moveAutomationRunChatOperation } from '../../scheduling-automations/automation-run-chat-move'
 import {
   updateAutomations as updateAutomationsOperation,
@@ -71,6 +72,11 @@ import {
 import type { StoreRuntimeState } from '../store-runtime-state'
 import type { WriteFlushBarrierOperations } from '../profile-writing/write-flush-barriers'
 import type { ProfilePreferences } from '../profile-preferences/profile-preferences'
+import {
+  buildAutomationDefinitionOperations,
+  buildAutomationRunOperations,
+  resolveAutomationRunWorkspaceDisplayName
+} from './automation-persistence-operations'
 
 type AutomationPersistenceRuntime = Pick<
   StoreRuntimeState,
@@ -215,6 +221,24 @@ export class AutomationPersistence {
     return updateAutomationRunOperation(getAutomationRunOperations(this), result)
   }
 
+  updateAutomationRunChatAutoClose(
+    ...args: ArgsAfterOperations<typeof updateAutomationRunChatAutoCloseOperation>
+  ): AutomationRun | null {
+    return updateAutomationRunChatAutoCloseOperation(getAutomationRunOperations(this), ...args)
+  }
+
+  updateAutomationRunTerminalAutoClose(
+    ...args: ArgsAfterOperations<typeof updateAutomationRunTerminalAutoCloseOperation>
+  ): AutomationRun | null {
+    return updateAutomationRunTerminalAutoCloseOperation(getAutomationRunOperations(this), ...args)
+  }
+
+  persistAutomationRunTerminalHistory(
+    ...args: ArgsAfterOperations<typeof persistAutomationRunTerminalHistoryOperation>
+  ): AutomationRun | null {
+    return persistAutomationRunTerminalHistoryOperation(getAutomationRunOperations(this), ...args)
+  }
+
   moveAutomationRunChat(...args: ArgsAfterOperations<typeof moveAutomationRunChatOperation>) {
     return moveAutomationRunChatOperation(getAutomationRunOperations(this), ...args)
   }
@@ -272,57 +296,21 @@ export class AutomationPersistence {
 export function getAutomationDefinitionOperations(
   owner: AutomationPersistence
 ): AutomationDefinitionOperations {
-  const { runtime, preferences } = owner[automationPersistenceContext]
-  return {
-    state: runtime.state,
-    storageAuthority: runtime.storageAuthority,
-    flush: flushDefinitionsOf(owner),
-    recordCreated: () => preferences.recordFeatureInteraction('automation-created'),
-    recordAutomationRunsDelta: (delta, prev, next) =>
-      runtime.automationRunsChanges.recordDeltaOrReplace(
-        delta,
-        prev,
-        next,
-        runtime.dirtyProfileStateDomains
-      )
-  }
+  return buildAutomationDefinitionOperations(
+    owner[automationPersistenceContext],
+    flushDefinitionsOf(owner)
+  )
 }
 
 export function getAutomationRunOperations(owner: AutomationPersistence): AutomationRunOperations {
-  const { runtime, flushBarriers, preferences } = owner[automationPersistenceContext]
-  return {
-    state: runtime.state,
-    flush: (options) => {
-      markAutomationDomains(owner, options?.touchedAutomations !== false)
-      flushBarriers.flushTracked()
-    },
-    recordAutomationRunsDelta: (delta, prev, next) =>
-      runtime.automationRunsChanges.recordDeltaOrReplace(delta, prev, next),
-    recordManualRun: () => preferences.recordFeatureInteraction('automation-run'),
-    getWorkspaceDisplayName: (workspaceId) =>
-      getAutomationRunWorkspaceDisplayName(owner, workspaceId)
-  }
+  return buildAutomationRunOperations(owner[automationPersistenceContext])
 }
 
 export function getAutomationRunWorkspaceDisplayName(
   owner: AutomationPersistence,
   workspaceId: string | null | undefined
 ): string | null {
-  if (!workspaceId) {
-    return null
-  }
-  return normalizeAutomationRunWorkspaceDisplayName(
-    owner[automationPersistenceContext].runtime.state.worktreeMeta[workspaceId]?.displayName ??
-      getWorktreePathBasenameFromId(workspaceId)
-  )
-}
-
-function markAutomationDomains(owner: AutomationPersistence, touchedAutomations = true): void {
-  const dirty = owner[automationPersistenceContext].runtime.dirtyProfileStateDomains
-  if (touchedAutomations) {
-    dirty?.add('automations')
-  }
-  dirty?.add('automationRuns')
+  return resolveAutomationRunWorkspaceDisplayName(owner[automationPersistenceContext], workspaceId)
 }
 
 function markAutomationDefinitionDomain(owner: AutomationPersistence): void {

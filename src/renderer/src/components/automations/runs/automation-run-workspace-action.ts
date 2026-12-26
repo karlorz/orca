@@ -150,6 +150,42 @@ export function createAutomationRunWorkspaceAction({
       void openRunChat(run.workspaceId, run.chatSessionId, ownerEnvironmentId, reveal)
       return
     }
+    if (runViewState.availability === 'history') {
+      const record = findAutomationRunSleepingRecord(run, appStore)
+      const historyHost = run.terminalHistory?.executionHostId
+      if (
+        record &&
+        historyHost === 'local' &&
+        runWorktree.hostId === 'local' &&
+        !ownerEnvironmentId &&
+        !agentResumeOriginNamesAnotherExecutionHost(
+          run.terminalHistory?.connectionId ?? record.connectionId,
+          historyHost
+        )
+      ) {
+        const existing = findAutomationRunResumeTarget(record, appStore)
+        if (existing) {
+          const layout = appStore.terminalLayoutsByTabId[existing.tabId]
+          if (existing.leafId && layout) {
+            appStore.setTabLayout(existing.tabId, { ...layout, activeLeafId: existing.leafId })
+          }
+          appStore.setActiveTab(existing.tabId)
+          appStore.setActiveTabType('terminal', run.workspaceId)
+          return
+        }
+        if (
+          launchSleepingAgentSession(record, {
+            keepRecord: true,
+            onSessionLaunched: (tabId) =>
+              appStore.setTabCustomTitle(tabId, run.title, { recordInteraction: false })
+          })
+        ) {
+          return
+        }
+      }
+      toast.message(runViewState.statusLabel)
+      return
+    }
     if (runViewState.availability === 'terminal' && !terminalTarget) {
       if (!ownerEnvironmentId || !paneRef) {
         toast.error(runViewState.statusLabel)
@@ -197,9 +233,14 @@ export function createAutomationRunWorkspaceAction({
     // A missing paired mirror is unverifiable; only a qualified local run may launch here.
     if (runWorktree.hostId === 'local' && !ownerEnvironmentId && paneRef && !run.terminalPtyId) {
       const record = findAutomationRunSleepingRecord(run, appStore)
+      const historyHost = run.terminalHistory?.executionHostId
       if (
         record?.worktreeId === run.workspaceId &&
-        !agentResumeOriginNamesAnotherExecutionHost(record.connectionId, runWorktree.hostId)
+        historyHost === 'local' &&
+        !agentResumeOriginNamesAnotherExecutionHost(
+          run.terminalHistory?.connectionId ?? record.connectionId,
+          historyHost
+        )
       ) {
         const existing = findAutomationRunResumeTarget(record, appStore)
         if (existing) {

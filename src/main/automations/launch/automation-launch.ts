@@ -11,6 +11,7 @@ import type {
 import type { AutomationBotRunTarget } from '../bot-run-target'
 import type { AutomationRepoRunTarget } from '../ownership/run-target-resolution'
 import type { AutomationLaunchGate } from './automation-launch-gate'
+import type { FreshSurfaceAutoClose } from './fresh-surface-auto-close'
 import type { AutomationRunFailureCodeFields } from '../../../shared/automations/history/automation-run-failure-copy'
 
 const MAX_HEADLESS_OUTPUT_SNAPSHOT_CHARS = 256 * 1024
@@ -32,6 +33,8 @@ export type AutomationLaunch = {
   terminalSessionId: string | null
   terminalPaneKey?: string | null
   terminalPtyId?: string | null
+  /** Explicit fresh-creation receipt; omitted for reuse, recovery, Home, selected, and thread destinations. */
+  freshAutoClose?: FreshSurfaceAutoClose
   /** Settles once a newly opened terminal's prompt is handed over, or with why it was not; never rejects. */
   delivery?: Promise<{ error: string | null }>
   setupSkippedReason?: AutomationRunSetupSkippedReason

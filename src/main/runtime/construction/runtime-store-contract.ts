@@ -127,6 +127,7 @@ export type RuntimeStore = {
   automationChangeSelector?: Store['automationChangeSelector']
   getAutomationRunsSnapshot?: Store['getAutomationRunsSnapshot']
   listAutomationRuns?: Store['listAutomationRuns']
+  persistAutomationRunTerminalHistory?: Store['persistAutomationRunTerminalHistory']
   isAutomationStorageUnverified?: Store['isAutomationStorageUnverified']
   listAutomationRunsByAutomation?: Store['listAutomationRunsByAutomation']
   listAutomationRunsPage?: Store['listAutomationRunsPage']

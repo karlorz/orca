@@ -164,10 +164,18 @@ export function retireRejectedPtyFromRuntimeController(
 }
 
 /** Reversible stops must not leave durable kill orders that could destroy a later-woken pane; return failure for retry. */
+export type PtyStopAndWaitOptions = {
+  keepHistory?: boolean
+  deadlineMs?: number
+  expectedIncarnationId?: string
+  /** Rechecked after provider-startup await, immediately before shutdown. False leaves the PTY live. */
+  admit?: () => boolean
+}
+
 export async function stopAndWaitPtyFromRuntimeController(
   deps: PtyRuntimeControllerDeps,
   ptyId: string,
-  opts?: { keepHistory?: boolean; deadlineMs?: number; expectedIncarnationId?: string }
+  opts?: PtyStopAndWaitOptions
 ): Promise<boolean> {
   // A final relay stop is owed until the relay proves it, so an unproven one still reads as closing.
   const relayOwesStop =
@@ -187,7 +195,7 @@ export async function stopAndWaitPtyFromRuntimeController(
 async function stopAndWaitPty(
   deps: PtyRuntimeControllerDeps,
   ptyId: string,
-  opts?: { keepHistory?: boolean; deadlineMs?: number; expectedIncarnationId?: string }
+  opts?: PtyStopAndWaitOptions
 ): Promise<boolean> {
   const {
     runtime,
@@ -199,7 +207,10 @@ async function stopAndWaitPty(
   if (!expectedIncarnationStillLive(ptyId, opts?.expectedIncarnationId)) {
     return false
   }
-  runtime?.markPtyStopRequested?.(ptyId)
+  const automatic = Boolean(opts?.admit)
+  if (!automatic) {
+    runtime?.markPtyStopRequested?.(ptyId)
+  }
   const connectionId = getPtySshConnectionId(ptyId)
   if (connectionId && isLegacyRelayBridgedPty(ptyId)) {
     // A reversible stop must not leave the bridge's durable stop behind, so the pane stays live.
@@ -259,6 +270,12 @@ async function stopAndWaitPty(
     return false
   }
   const stoppingIncarnationId = ptyIncarnationById.get(ptyId)
+  if (opts?.admit && !opts.admit()) {
+    return false
+  }
+  if (automatic) {
+    runtime?.markPtyStopRequested?.(ptyId)
+  }
   let providerExitObserved = false
   try {
     providerExitObserved = await shutdownProviderAndDetectExit(provider, ptyId, {

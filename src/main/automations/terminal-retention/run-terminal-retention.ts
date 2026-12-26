@@ -95,6 +95,9 @@ export function createRunTerminalRetention(deps: RunTerminalRetentionDeps): RunT
           continue
         }
         // The newest run controls a reused pane; older runs retain their links until it closes.
+        if (run.chatAutoClose || run.terminalAutoClose) {
+          continue
+        }
         if (ownedPaneKeys.has(run.terminalPaneKey)) {
           continue
         }
@@ -116,8 +119,8 @@ export function createRunTerminalRetention(deps: RunTerminalRetentionDeps): RunT
         }
         if (await deps.closeRunTerminal(run)) {
           releasedCount += 1
+          await forget(run)
         }
-        await forget(run)
       } catch (error) {
         console.error('[automations] could not close a run terminal:', error)
       }

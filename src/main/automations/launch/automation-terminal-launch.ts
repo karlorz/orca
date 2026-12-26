@@ -13,6 +13,7 @@ import { AutomationRunLaunchError, type AutomationLaunch } from './automation-la
 import { requireWorkspaceId, resolveLocalExistingWorkspace } from './automation-existing-workspace'
 import { sendToReusableSession } from './automation-terminal-reuse'
 import { buildAutomationWorktreeCreateArgs } from './automation-workspace-create'
+import { terminalFreshAutoClose } from './fresh-surface-auto-close'
 import type { AutomationLaunchGate } from './automation-launch-gate'
 import type { AutomationRepoRunTarget } from '../ownership/run-target-resolution'
 
@@ -56,7 +57,7 @@ export async function launchAutomationTerminalAgent(
       selectedWorkspace?.hostId ?? getRepoExecutionHostId(target.repo)
     )
     if (reused) {
-      return reused
+      return { ...reused, freshAutoClose: undefined }
     }
   }
   const execution: AgentLaunchSurfaceExecution = {
@@ -205,7 +206,7 @@ export async function launchAutomationTerminalAgent(
 
 /** A null display name lets the run store resolve it from the workspace's metadata. */
 function runTargetOf(
-  terminal: LaunchedTerminal,
+  terminal: LaunchedTerminal & { incarnationId?: string | null },
   workspaceId: string,
   workspaceDisplayName: string | null
 ): AutomationTerminalAgentLaunch {
@@ -215,7 +216,13 @@ function runTargetOf(
     terminalHandle: terminal.handle,
     terminalSessionId: terminal.tabId ?? null,
     terminalPaneKey: terminal.paneKey ?? null,
-    terminalPtyId: terminal.ptyId ?? null
+    terminalPtyId: terminal.ptyId ?? null,
+    freshAutoClose: terminalFreshAutoClose({
+      reused: false,
+      paneKey: terminal.paneKey ?? null,
+      ptyId: terminal.ptyId ?? null,
+      incarnationId: terminal.incarnationId ?? null
+    })
   }
 }
 

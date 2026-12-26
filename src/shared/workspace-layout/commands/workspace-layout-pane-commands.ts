@@ -25,8 +25,11 @@ import {
   type WorkspaceLayout,
   type WorkspaceLayoutModel
 } from '../workspace-layout-model'
-import { retireTerminalPane, withWorkspace } from './workspace-layout-removal'
+import { withWorkspace } from './workspace-layout-removal'
+import { closePane } from './workspace-layout-pane-close'
 import { withPaneSplitRatios } from '../tab-groups/split-ratio-intents'
+
+export { closePane }
 
 type PaneCommand = { workspace: string; tabId: string }
 
@@ -56,42 +59,6 @@ export function splitPane(
   }
   const paneKey = paneKeyOf(tab.entityId, leafId)
   return applied(next.model, { leafId, paneKey }, { startPaneKeys: [paneKey] })
-}
-
-/** Closing a pane that is already gone succeeds; the last pane closes its tab. */
-export function closePane(model: WorkspaceLayoutModel, command: CommandOf<'closePane'>): Applied {
-  const tab = findTerminal(model.workspaces[command.workspace]!, command.tabId)
-  if (!tab || !layoutContainsLeafId(tab.panes.root, command.leafId)) {
-    return applied(model, { alreadyClosed: true })
-  }
-  const workspace = model.workspaces[command.workspace]!
-  const leaf = workspace.leaves?.[command.leafId]
-  if (command.userPaneClose && tab.panes.root?.type === 'leaf') {
-    return refuse('last_pane')
-  }
-  const ptyId = leaf?.ptyId
-  const stoppedPtys = ptyId
-    ? [
-        {
-          ptyId,
-          worktreeId: workspace.worktreeId,
-          ...(leaf.incarnationId ? { incarnationId: leaf.incarnationId } : {})
-        }
-      ]
-    : undefined
-  const retired = retireTerminalPane(
-    model,
-    { workspaceKey: command.workspace, tab },
-    command.leafId
-  )
-  const tabClosed = !retired.workspaces[command.workspace]!.tabs.some(
-    (entry) => entry.id === tab.id
-  )
-  return applied(
-    retired,
-    { tabClosed },
-    { stopPtyIds: ptyId ? [ptyId] : [], ...(stoppedPtys ? { stoppedPtys } : {}) }
-  )
 }
 
 export function movePane(model: WorkspaceLayoutModel, command: CommandOf<'movePane'>): Applied {

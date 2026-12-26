@@ -91,6 +91,30 @@ describe('automation run view state', () => {
     })
   })
 
+  it('opens the saved conversation from detached history before a workspace fallback', () => {
+    expect(
+      getAutomationRunViewState({
+        run: makeRun({
+          terminalHistory: {
+            worktreeId: 'wt-1',
+            paneKey: 'tab-1:11111111-1111-4111-8111-111111111111',
+            agent: 'claude',
+            providerSession: { key: 'session_id', id: 'sess-1' },
+            operationId: 'op-1',
+            state: 'retired'
+          }
+        }),
+        workspaceExists: true,
+        terminalTargetExists: false
+      })
+    ).toMatchObject({
+      availability: 'history',
+      actionLabel: 'View run',
+      statusLabel: 'Run conversation is saved.',
+      canOpen: true
+    })
+  })
+
   it('keeps View run for a paired server run whose pane slept, which only the server can open', () => {
     const slept = makeRun({ terminalPtyId: null })
     expect(

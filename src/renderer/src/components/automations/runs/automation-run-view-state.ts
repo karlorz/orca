@@ -14,11 +14,12 @@ export type AutomationRunWorkspaceRecord = Pick<
   | 'dispatchedAt'
   | 'handledInTurn'
 > &
-  Partial<Pick<AutomationRun, 'outputSnapshot'>>
+  Partial<Pick<AutomationRun, 'outputSnapshot' | 'terminalHistory'>>
 
 export type AutomationRunViewAvailability =
   | 'chat'
   | 'terminal'
+  | 'history'
   | 'workspace'
   | 'snapshot'
   | 'metadata'
@@ -113,6 +114,18 @@ export function getAutomationRunViewState({
       statusLabel: translate(
         'auto.components.automations.runViewState.terminalOnPairedServer',
         'Run terminal is on the paired server.'
+      ),
+      canOpen: true
+    }
+  }
+
+  if (run.terminalHistory && run.workspaceId && workspaceExists && !terminalTargetExists) {
+    return {
+      availability: 'history',
+      actionLabel: translate('auto.components.automations.runViewState.viewRun', 'View run'),
+      statusLabel: translate(
+        'auto.components.automations.runViewState.conversationSaved',
+        'Run conversation is saved.'
       ),
       canOpen: true
     }

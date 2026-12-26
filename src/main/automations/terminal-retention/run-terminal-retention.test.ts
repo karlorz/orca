@@ -37,4 +37,24 @@ describe('run terminal retention', () => {
     expect(await drainWith(true)).toBe(0)
     expect(await drainWith(false)).toBe(1)
   })
+
+  it('does not forget a run when closeRunTerminal returns false', async () => {
+    const forgotten: string[] = []
+    await createRunTerminalRetention({
+      listRuns: () => [completedRun()],
+      terminalClientUse: () => 'unused',
+      runTerminalAlive: () => true,
+      runPaneKept: () => true,
+      runPaneHoldsLiveWork: () => false,
+      shellAloneAtPrompt: async () => true,
+      closeRunTerminal: async () => false,
+      runOwnsWorkspace: () => false,
+      sleepRunWorkspace: async () => false,
+      forgetRunTerminal: async (run) => {
+        forgotten.push(run.id)
+      },
+      inAutomationLane: (_id, operation) => operation()
+    }).drain()
+    expect(forgotten).toEqual([])
+  })
 })

@@ -640,6 +640,85 @@ describe('a launch step that timed out is withdrawn', () => {
     expect(launchAgentTerminal).not.toHaveBeenCalled()
   })
 
+  it('refuses a queued manual run after a stop and start while an earlier launch holds the lane', async () => {
+    const { store, automation } = await storeWith({
+      rrule: '0 0 1 1 *',
+      dtstart: Date.parse('2027-01-01T00:00:00Z')
+    })
+    const firstRelease = hold(undefined)
+    const firstEntered = hold(undefined)
+    const launchedRunIds: string[] = []
+    const service = new AutomationService(store, {
+      tickMs: 60_000,
+      terminalLauncher: {
+        launch: async (request) => {
+          launchedRunIds.push(request.run.id)
+          firstEntered.release()
+          await firstRelease.held
+          return { workspaceId: 'r1::wt1', terminalSessionId: 'term-1' }
+        },
+        available: () => true
+      }
+    })
+    service.start()
+    const run1 = await service.runNow(automation.id)
+    await vi.waitFor(() => expect(launchedRunIds).toEqual([run1.id]))
+
+    const run2 = await service.runNow(automation.id)
+    expect(launchedRunIds).toEqual([run1.id])
+
+    service.stop()
+    service.start()
+    firstRelease.release()
+    await vi.advanceTimersByTimeAsync(1_000)
+    for (let i = 0; i < 20; i += 1) {
+      await Promise.resolve()
+    }
+
+    expect(launchedRunIds).toEqual([run1.id])
+    const runs = store.listAutomationRuns(automation.id)
+    expect(runs.find((entry) => entry.id === run1.id)?.status).not.toBe('dispatched')
+    expect(runs.find((entry) => entry.id === run2.id)?.status).toBe('pending')
+    service.stop()
+  })
+
+  it('never starts a terminal agent after stop and start during workspace lookup', async () => {
+    const { store, automation } = await storeWith({
+      rrule: '0 0 1 1 *',
+      dtstart: Date.parse('2027-01-01T00:00:00Z')
+    })
+    const lookup = hold({ scope: {}, managedWorktree: { hostId: 'local', displayName: 'wt1' } })
+    const resolveTarget = vi.fn(() => lookup.held)
+    const launchAgentTerminal = vi.fn(() => new Promise(() => {}))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an existing-workspace launch reads only these before its agent starts
+    const runtime = {
+      resolveManagedTerminalWorkspaceTarget: resolveTarget,
+      launchAgentTerminal,
+      getStructuredAgentSessionCreateSupport: () => ({ supported: false }),
+      getSettings: () => ({})
+    } as unknown as OrcaRuntimeService
+    const service = new AutomationService(store, {
+      terminalLauncher: {
+        launch: (request) => launchAutomationTerminalAgent(runtime, { ...request, runs: [] }),
+        available: () => true
+      }
+    })
+    service.start()
+    const run = await service.runNow(automation.id)
+    await vi.waitFor(() => expect(resolveTarget).toHaveBeenCalledTimes(1))
+
+    service.stop()
+    service.start()
+    lookup.release()
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(launchAgentTerminal).not.toHaveBeenCalled()
+    expect(
+      store.listAutomationRuns(automation.id).find((entry) => entry.id === run.id)?.status
+    ).not.toBe('dispatched')
+    service.stop()
+  })
+
   it('records a reused chat that took the prompt as dispatched when opening its tab is slow', async () => {
     const { store, automation } = await storeWith({
       launchSetupPatch: { surface: 'chat' },

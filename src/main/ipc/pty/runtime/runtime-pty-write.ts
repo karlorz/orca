@@ -13,6 +13,11 @@ import {
   isDrivingInputKind,
   type TerminalInputKind
 } from '../../../../shared/terminal/input/terminal-input-kind'
+import { isAutomationRunTerminalClosing } from '../../../automations/terminal-retirement/automation-run-terminal-closing'
+import {
+  releaseAutomationRunTerminalInput,
+  reserveAutomationRunTerminalInput
+} from '../../../automations/terminal-retirement/automation-run-terminal-input-reservation'
 
 type RuntimeWriteDeps = Pick<PtyRuntimeControllerDeps, 'runtime' | 'pendingHeldInputWriteByPty'>
 
@@ -63,6 +68,9 @@ export function writePtyFromRuntimeController(
     }
   }
   const executeSettled = (): WriteSettlement | Promise<WriteSettlement> => {
+    if (isAutomationRunTerminalClosing(ptyId)) {
+      return writeRefused('provider_refused_write')
+    }
     let provider: IPtyProvider
     try {
       provider = getProviderForPty(ptyId)
@@ -89,6 +97,9 @@ export function writePtyFromRuntimeController(
     }
   }
   const executeFireAndForget = (): boolean => {
+    if (isAutomationRunTerminalClosing(ptyId)) {
+      return false
+    }
     let provider: IPtyProvider
     try {
       provider = getProviderForPty(ptyId)
@@ -111,9 +122,40 @@ export function writePtyFromRuntimeController(
   const heldMap = deps.pendingHeldInputWriteByPty
   const heldTail = heldMap?.get(ptyId)
   if (options?.waitForSettlement) {
-    return heldMap && heldTail
-      ? chainBehindHeldInput(heldMap, ptyId, heldTail, executeSettled)
-      : executeSettled()
+    if (isAutomationRunTerminalClosing(ptyId)) {
+      return writeRefused('provider_refused_write')
+    }
+    reserveAutomationRunTerminalInput(ptyId)
+    let released = false
+    const releaseOnce = (): void => {
+      if (!released) {
+        released = true
+        releaseAutomationRunTerminalInput(ptyId)
+      }
+    }
+    try {
+      const result: WriteSettlement | Promise<WriteSettlement> =
+        heldMap && heldTail
+          ? chainBehindHeldInput(heldMap, ptyId, heldTail, executeSettled)
+          : executeSettled()
+      if (isSettledWrite(result)) {
+        releaseOnce()
+        return result
+      }
+      return result.then(
+        (settlement) => {
+          releaseOnce()
+          return settlement
+        },
+        (error: unknown) => {
+          releaseOnce()
+          throw error
+        }
+      )
+    } catch (error) {
+      releaseOnce()
+      throw error
+    }
   }
   if (heldMap && heldTail) {
     try {
@@ -121,8 +163,28 @@ export function writePtyFromRuntimeController(
     } catch {
       return false
     }
-    void chainBehindHeldInput(heldMap, ptyId, heldTail, executeFireAndForget)
+    if (isAutomationRunTerminalClosing(ptyId)) {
+      return false
+    }
+    reserveAutomationRunTerminalInput(ptyId)
+    void chainBehindHeldInput(heldMap, ptyId, heldTail, executeFireAndForget).then(
+      () => releaseAutomationRunTerminalInput(ptyId),
+      () => releaseAutomationRunTerminalInput(ptyId)
+    )
     return true
   }
-  return executeFireAndForget()
+  if (isAutomationRunTerminalClosing(ptyId)) {
+    return false
+  }
+  try {
+    getProviderForPty(ptyId)
+  } catch {
+    return false
+  }
+  reserveAutomationRunTerminalInput(ptyId)
+  try {
+    return executeFireAndForget()
+  } finally {
+    releaseAutomationRunTerminalInput(ptyId)
+  }
 }

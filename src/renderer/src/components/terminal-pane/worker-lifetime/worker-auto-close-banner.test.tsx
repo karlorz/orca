@@ -3,7 +3,10 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Translate } from '@/i18n/use-translate'
-import type { WorkerAutoCloseState } from '../../../../../shared/orchestration/workers/worker-auto-close'
+import {
+  readWorkerAutoCloseReply,
+  type WorkerAutoCloseState
+} from '../../../../../shared/orchestration/workers/worker-auto-close'
 import { PaneTopBanner } from '../appearance/pane-top-banner/PaneTopWarningBanner'
 import { workerAutoCloseBannerProps } from './worker-auto-close-banner'
 
@@ -86,5 +89,18 @@ describe('worker auto-close banner live region', () => {
 
     expect(screen.getByRole('status')).toBe(status)
     expect(status.textContent).toBe('Worker finished · closes soon')
+  })
+
+  it('shows a save-failure retry banner instead of hiding after Keep open', () => {
+    const unsaved = readWorkerAutoCloseReply({
+      autoClose: { kept: true, automation: true, saved: false }
+    })
+    if (!unsaved) {
+      throw new Error('expected decoded unsaved keep')
+    }
+    render(bannerAt(unsaved, '2026-11-17T12:00:00.000Z'))
+    expect(screen.getByText('Keep open was not saved. Retry.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+    expect(screen.queryByText(/closes in/i)).toBeNull()
   })
 })

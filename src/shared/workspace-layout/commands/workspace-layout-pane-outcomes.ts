@@ -8,7 +8,13 @@ export type PaneOutcomes = Readonly<Record<string, PaneOutcome>>
 export type PaneOutcomeChanges = Readonly<Record<string, PaneOutcome | null>>
 
 /** A bound terminal dropped by a close command, fenced by its removed pane's workspace and incarnation. */
-export type LayoutStoppedPty = { ptyId: string; worktreeId: string; incarnationId?: string }
+export type LayoutStoppedPty = {
+  ptyId: string
+  worktreeId: string
+  incarnationId?: string
+  /** When set, a later stop must match this incarnation exactly, including a missing live identity. */
+  requireExactIncarnation?: boolean
+}
 
 /** What the runtime does after applying: stop or start terminals. The reply never waits on them. */
 export type LayoutEffects = {

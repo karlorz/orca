@@ -1,4 +1,5 @@
 import type { AutomationsChangedPayload } from '../../../../shared/remote-runtime/session-graph/runtime-client-events'
+import type { WorkerAutoCloseState } from '../../../../shared/orchestration/workers/worker-auto-close'
 import type {
   AutomationOwnerPrecondition,
   AutomationDestination,
@@ -201,6 +202,33 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
         return result
       })
     })
+  }
+
+  readAutomationChatAutoClose(sessionId: string): WorkerAutoCloseState | null {
+    return this.automation.service?.chatAutoClose?.read(sessionId) ?? null
+  }
+
+  setAutomationChatKeptOpen(
+    sessionId: string,
+    keep: boolean
+  ): Promise<WorkerAutoCloseState | null> {
+    return (
+      this.automation.service?.chatAutoClose?.setKeptOpen(sessionId, keep) ?? Promise.resolve(null)
+    )
+  }
+
+  readAutomationRunTerminalAutoClose(paneKey: string): WorkerAutoCloseState | null {
+    return this.automation.service?.chatAutoClose?.readTerminal(paneKey) ?? null
+  }
+
+  setAutomationTerminalKeptOpen(
+    paneKey: string,
+    keep: boolean
+  ): Promise<WorkerAutoCloseState | null> {
+    return (
+      this.automation.service?.chatAutoClose?.setTerminalKeptOpenByPane(paneKey, keep) ??
+      Promise.resolve(null)
+    )
   }
 
   runAutomationNow(

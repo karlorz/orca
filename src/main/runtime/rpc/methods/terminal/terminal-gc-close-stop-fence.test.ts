@@ -70,4 +70,29 @@ describe('incarnation capture before layout await', () => {
     ).rejects.toThrow('terminal_handle_stale')
     expect(stopped).toBe(false)
   })
+
+  it('rechecks wanted immediately before stop and does not stop when it is false', async () => {
+    const ptys = new Map<string, { incarnationId: string; lastOutputAt: number | null }>([
+      ['pty-a', { incarnationId: 'gen-1', lastOutputAt: null }]
+    ])
+    let stopped = false
+    let admit = true
+    const host = {
+      ptysById: { get: (id: string) => ptys.get(id) },
+      stopExplicitlyClosedTabPtys: async () => {
+        stopped = true
+        return { stopped: true }
+      }
+    }
+    const captured = capturePtyIncarnationIds(host.ptysById, ['pty-a'])
+    await Promise.resolve()
+    admit = false
+    await expect(
+      finishGuardedPtyStop(host, 'term_1', ['pty-a'], 'pty-a', captured, {
+        expectedIncarnationId: 'gen-1',
+        wanted: () => admit
+      })
+    ).rejects.toThrow('automation_run_terminal_unwanted')
+    expect(stopped).toBe(false)
+  })
 })

@@ -41,7 +41,7 @@ type RunTarget = Extract<AutomationRunTargetResult, { ok: true }>
 
 type DispatchContext = Pick<
   AutomationLaunchContext,
-  'runPrecheck' | 'markDispatchResult' | 'watchRun' | 'onLaunchTimedOut'
+  'runPrecheck' | 'markDispatchResult' | 'watchRun' | 'onLaunchTimedOut' | 'armFreshAutoClose'
 > & {
   store: Store
   runs: CancellableRunWriter
