@@ -21,10 +21,7 @@ export function workerAutoCloseBannerProps(
     return null
   }
   if (state.kept && state.saved === false) {
-    const retry = t(
-      'components.orchestration.workerAutoClose.keepOpenRetry',
-      'Retry'
-    )
+    const retry = t('components.orchestration.workerAutoClose.keepOpenRetry', 'Retry')
     return {
       announcement: t(
         'components.orchestration.workerAutoClose.keepOpenSaveFailedStatus',

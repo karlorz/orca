@@ -311,7 +311,10 @@ export class AutomationService {
   }
 
   private async armFreshAutoClose(receipt: FreshSurfaceAutoClose, runId: string): Promise<void> {
-    if (receipt.authority === 'workspace-fresh-launch' || receipt.authority === 'bot-new-conversation') {
+    if (
+      receipt.authority === 'workspace-fresh-launch' ||
+      receipt.authority === 'bot-new-conversation'
+    ) {
       await this.chatAutoClose?.track(receipt.sessionId, runId)
       return
     }

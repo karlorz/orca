@@ -1,4 +1,7 @@
-import type { AutomationRun, AutomationRunTerminalHistory } from '../../../shared/automations/history/automation-run'
+import type {
+  AutomationRun,
+  AutomationRunTerminalHistory
+} from '../../../shared/automations/history/automation-run'
 
 export type AutomationRunTerminalHistoryStore = {
   persistAutomationRunTerminalHistory?(

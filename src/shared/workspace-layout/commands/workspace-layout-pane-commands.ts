@@ -82,8 +82,7 @@ function holdingTerminalTab(
 export function closePane(model: WorkspaceLayoutModel, command: CommandOf<'closePane'>): Applied {
   const workspace = model.workspaces[command.workspace]
   const tab = workspace ? findTerminal(workspace, command.tabId) : undefined
-  const fenced =
-    command.expectedPtyId !== undefined || command.expectedIncarnationId !== undefined
+  const fenced = command.expectedPtyId !== undefined || command.expectedIncarnationId !== undefined
   const holding = workspace ? holdingTerminalTab(workspace, command.leafId) : undefined
   if (fenced && holding && holding.id !== command.tabId) {
     return refuse('pane_in_other_tab')

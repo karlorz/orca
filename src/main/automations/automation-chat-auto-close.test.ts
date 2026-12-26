@@ -90,11 +90,15 @@ it('keeps in-memory Keep open on flush failure, decodes unsaved UI, and recovers
   vi.useFakeTimers()
   const durable = chatRun({ chatAutoClose: { ...preSaveLifecycle } })
   const store = memoryStore(structuredClone(durable))
-  const closer = new AutomationChatAutoClose(store, {} as never, host({
-    persist: async () => {
-      throw new Error('disk full')
-    }
-  }))
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      persist: async () => {
+        throw new Error('disk full')
+      }
+    })
+  )
   closer.start()
   await expect(closer.setKeptOpen('chat-1', true)).rejects.toBeInstanceOf(OrchestrationError)
   expect(store.run.chatAutoClose?.kept).toBe(true)
@@ -109,7 +113,10 @@ it('keeps in-memory Keep open on flush failure, decodes unsaved UI, and recovers
     host()
   )
   recovered.start()
-  expect(recovered.read('chat-1')).toMatchObject({ kept: false, closesAt: new Date(2_000).toISOString() })
+  expect(recovered.read('chat-1')).toMatchObject({
+    kept: false,
+    closesAt: new Date(2_000).toISOString()
+  })
   recovered.stop()
 })
 
@@ -117,13 +124,17 @@ it('acks Keep open after a successful retry and restart from that snapshot', asy
   vi.useFakeTimers()
   const store = memoryStore(chatRun({ chatAutoClose: { ...preSaveLifecycle } }))
   let fail = true
-  const closer = new AutomationChatAutoClose(store, {} as never, host({
-    persist: async () => {
-      if (fail) {
-        throw new Error('disk full')
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      persist: async () => {
+        if (fail) {
+          throw new Error('disk full')
+        }
       }
-    }
-  }))
+    })
+  )
   closer.start()
   await expect(closer.setKeptOpen('chat-1', true)).rejects.toBeInstanceOf(OrchestrationError)
   fail = false
@@ -165,16 +176,20 @@ it('invalidates a close in lane when a follow-up starts and finishes, then start
     actionablePrompts: []
   }
   let cutoff: number | undefined
-  const closer = new AutomationChatAutoClose(store, {} as never, host({
-    now: () => 2_000,
-    publishedWork: () => work,
-    closeChat: async (input) => {
-      cutoff = input.graceStartedAt
-      entered()
-      await hold
-      return input.wanted() ? 'closed' : 'unknown'
-    }
-  }))
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      now: () => 2_000,
+      publishedWork: () => work,
+      closeChat: async (input) => {
+        cutoff = input.graceStartedAt
+        entered()
+        await hold
+        return input.wanted() ? 'closed' : 'unknown'
+      }
+    })
+  )
   closer.start()
   await vi.runAllTimersAsync()
   await enteredClose
@@ -193,7 +208,7 @@ it('invalidates a close in lane when a follow-up starts and finishes, then start
   closer.stop()
 })
 
-it('never invokes terminal close from schedule or sweep', async () => {
+it('leaves a terminal countdown untouched when observation is missing', async () => {
   vi.useFakeTimers()
   const store = memoryStore(
     chatRun({
@@ -217,6 +232,97 @@ it('never invokes terminal close from schedule or sweep', async () => {
   await vi.runAllTimersAsync()
   expect(store.run.terminalAutoClose?.paneKey).toBe('tab:pane')
   expect(store.run.terminalAutoClose?.closesAt).toBe(1)
+  closer.stop()
+})
+
+it('arms a 120s terminal countdown when observation is idle and closes through the runtime path', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const store = memoryStore(
+    chatRun({
+      sessionKind: 'terminal',
+      chatSessionId: null,
+      terminalPaneKey: 'tab:pane',
+      terminalPtyId: 'pty',
+      terminalAutoClose: {
+        paneKey: 'tab:pane',
+        ptyId: 'pty',
+        incarnationId: 'inc-1',
+        workspaceId: 'ws-1',
+        closesAt: null,
+        kept: false,
+        activityGeneration: 0
+      }
+    })
+  )
+  let closed = false
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      now: () => 5_000,
+      observeRunTerminal: () => ({ work: { state: 'idle' } }),
+      closeRunTerminal: async () => {
+        closed = true
+        return {
+          closed: true,
+          history: {
+            worktreeId: 'ws-1',
+            paneKey: 'tab:pane',
+            agent: 'claude',
+            providerSession: { key: 'session_id' as const, id: 'sess-1' },
+            operationId: 'op-1',
+            state: 'retired' as const
+          },
+          stopped: true,
+          retired: true
+        }
+      }
+    })
+  )
+  closer.start()
+  expect(store.run.terminalAutoClose?.closesAt).toBe(5_000 + WORKER_AUTO_CLOSE_GRACE_MS)
+  expect(closer.readTerminal('tab:pane')).toMatchObject({
+    kept: false,
+    automation: true
+  })
+  await vi.advanceTimersByTimeAsync(WORKER_AUTO_CLOSE_GRACE_MS)
+  await Promise.resolve()
+  expect(closed).toBe(true)
+  expect(store.run.terminalAutoClose).toBeUndefined()
+  closer.stop()
+})
+
+it('resets a terminal countdown when observation becomes busy', async () => {
+  vi.useFakeTimers()
+  const store = memoryStore(
+    chatRun({
+      sessionKind: 'terminal',
+      chatSessionId: null,
+      terminalPaneKey: 'tab:pane',
+      terminalPtyId: 'pty',
+      terminalAutoClose: {
+        paneKey: 'tab:pane',
+        ptyId: 'pty',
+        incarnationId: 'inc-1',
+        workspaceId: 'ws-1',
+        closesAt: 1,
+        kept: false,
+        activityGeneration: 0
+      }
+    })
+  )
+  const closer = new AutomationChatAutoClose(
+    store,
+    {} as never,
+    host({
+      now: () => 50_000,
+      observeRunTerminal: () => ({ work: { state: 'busy' } })
+    })
+  )
+  closer.start()
+  await vi.runAllTimersAsync()
+  expect(store.run.terminalAutoClose?.closesAt).toBeNull()
+  expect(store.run.terminalAutoClose?.activityGeneration).toBe(1)
   closer.stop()
 })
 

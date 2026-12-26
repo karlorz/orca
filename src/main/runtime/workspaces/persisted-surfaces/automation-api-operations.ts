@@ -217,6 +217,20 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
     )
   }
 
+  readAutomationRunTerminalAutoClose(paneKey: string): WorkerAutoCloseState | null {
+    return this.automation.service?.chatAutoClose?.readTerminal(paneKey) ?? null
+  }
+
+  setAutomationTerminalKeptOpen(
+    paneKey: string,
+    keep: boolean
+  ): Promise<WorkerAutoCloseState | null> {
+    return (
+      this.automation.service?.chatAutoClose?.setTerminalKeptOpenByPane(paneKey, keep) ??
+      Promise.resolve(null)
+    )
+  }
+
   runAutomationNow(
     id: string,
     expectedOwner?: AutomationOwnerPrecondition,

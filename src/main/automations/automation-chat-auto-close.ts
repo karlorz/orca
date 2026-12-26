@@ -3,6 +3,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
   isFinalAutomationRunStatus,
   type AutomationRunChatAutoClose,
+  type AutomationRunTerminalAutoClose,
   type ReadonlyAutomationRun
 } from '../../shared/automations/history/automation-run'
 import {
@@ -16,6 +17,11 @@ import { watchAutomationChatWork } from './watch-automation-chat-work'
 import { isBotSessionThreadLinked } from '../bots/bot-chat-replacement'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { keepRefusedByAutomationRunTerminalClosing } from './terminal-retirement/automation-run-terminal-closing'
+import type { AutomationRunTerminalIdentity } from './terminal-retirement/automation-run-terminal-observation'
+import type {
+  CloseAutomationRunTerminalInput,
+  CloseAutomationRunTerminalResult
+} from './terminal-retirement/close-automation-run-terminal'
 
 const CLOSE_RETRY_MS = 15_000
 const PERSIST_ATTEMPTS = 3
@@ -37,17 +43,41 @@ export type AutomationChatAutoCloseHost = {
   ) => { working: boolean; actionablePrompts: readonly unknown[] } | null
   closeChat: typeof closeAutomationChat
   watchWork?: (observe: (sessionId: string) => void) => () => void
+  observeRunTerminal?: (
+    expected: AutomationRunTerminalIdentity
+  ) => { work: { state: 'idle' | 'busy' | 'unknown' } } | null
+  closeRunTerminal?: (
+    input: Omit<CloseAutomationRunTerminalInput, 'persistHistory'>
+  ) => Promise<CloseAutomationRunTerminalResult>
 }
 
-function defaultHost(runtime: OrcaRuntimeService, store: AutomationChatAutoCloseStore): AutomationChatAutoCloseHost {
+type RuntimeTerminalAutoClose = {
+  observeAutomationRunTerminal?: AutomationChatAutoCloseHost['observeRunTerminal']
+  closeAutomationRunTerminal?: AutomationChatAutoCloseHost['closeRunTerminal']
+}
+
+function defaultHost(
+  runtime: OrcaRuntimeService,
+  store: AutomationChatAutoCloseStore
+): AutomationChatAutoCloseHost {
+  const terminal = runtime as OrcaRuntimeService & RuntimeTerminalAutoClose
   return {
     now: () => Date.now(),
     persist: () => store.flushPendingOrThrowAsync({ drainToStableGeneration: false }),
     isThreadLinked: (sessionId) => isBotSessionThreadLinked(runtime, sessionId),
     publishedWork: (sessionId) => getStructuredAgentSessionHost()?.publishedWork(sessionId) ?? null,
     closeChat: closeAutomationChat,
-    watchWork: watchAutomationChatWork
+    watchWork: watchAutomationChatWork,
+    observeRunTerminal: (expected) => terminal.observeAutomationRunTerminal?.(expected) ?? null,
+    closeRunTerminal: (input) =>
+      terminal.closeAutomationRunTerminal
+        ? terminal.closeAutomationRunTerminal(input)
+        : Promise.resolve({ closed: false, reason: 'runtime-unarmed' })
   }
+}
+
+function terminalTimerKey(paneKey: string): string {
+  return `terminal:${paneKey}`
 }
 
 export class AutomationChatAutoClose {
@@ -182,6 +212,25 @@ export class AutomationChatAutoClose {
     return state
   }
 
+  readTerminal(paneKey: string): WorkerAutoCloseState | null {
+    const lifecycle = this.runForPane(paneKey)?.terminalAutoClose
+    if (!lifecycle) {
+      return null
+    }
+    const state = automationChatAutoCloseState({
+      sessionId: paneKey,
+      workspaceId: lifecycle.workspaceId,
+      closesAt: lifecycle.closesAt,
+      kept: lifecycle.kept,
+      graceStartedAt: null,
+      activityGeneration: lifecycle.activityGeneration
+    })
+    if (lifecycle.kept && this.persistFailed.has(paneKey)) {
+      return { kept: true, automation: true, saved: false }
+    }
+    return state
+  }
+
   async setTerminalKeptOpen(runId: string, keep: boolean): Promise<boolean> {
     const run = this.runById(runId)
     const lifecycle = run?.terminalAutoClose
@@ -194,8 +243,35 @@ export class AutomationChatAutoClose {
         'Keep open is unavailable while the terminal is closing.'
       )
     }
-    const updated = this.writeTerminal(runId, { ...lifecycle, kept: keep, closesAt: keep ? null : lifecycle.closesAt })
+    const updated = this.writeTerminal(runId, {
+      ...lifecycle,
+      kept: keep,
+      closesAt: keep ? null : lifecycle.closesAt
+    })
+    if (updated) {
+      this.scheduleTerminal(updated)
+    }
+    if (!(await this.enqueuePersist(lifecycle.paneKey))) {
+      this.persistFailed.add(lifecycle.paneKey)
+      throw new OrchestrationError(
+        'runtime_unavailable',
+        'Could not save Keep open. The terminal stays open on this host until save succeeds.'
+      )
+    }
+    this.persistFailed.delete(lifecycle.paneKey)
     return updated?.terminalAutoClose?.kept === keep
+  }
+
+  async setTerminalKeptOpenByPane(
+    paneKey: string,
+    keep: boolean
+  ): Promise<WorkerAutoCloseState | null> {
+    const run = this.runForPane(paneKey)
+    if (!run) {
+      return null
+    }
+    await this.setTerminalKeptOpen(run.id, keep)
+    return this.readTerminal(paneKey)
   }
 
   async setKeptOpen(sessionId: string, keep: boolean): Promise<WorkerAutoCloseState | null> {
@@ -206,12 +282,11 @@ export class AutomationChatAutoClose {
     }
     const now = this.host.now()
     const idle = automationChatIsPositivelyIdleFromWork(this.host.publishedWork(sessionId))
-    const closesAt =
-      keep
-        ? null
-        : isFinalAutomationRunStatus(run.status) && idle
-          ? now + WORKER_AUTO_CLOSE_GRACE_MS
-          : null
+    const closesAt = keep
+      ? null
+      : isFinalAutomationRunStatus(run.status) && idle
+        ? now + WORKER_AUTO_CLOSE_GRACE_MS
+        : null
     const updated = this.write(run.id, sessionId, {
       sessionId,
       workspaceId: run.workspaceId,
@@ -261,6 +336,48 @@ export class AutomationChatAutoClose {
           }
         } else {
           this.schedule(run)
+        }
+      }
+      for (const run of this.store.listAutomationRuns()) {
+        const lifecycle = run.terminalAutoClose
+        if (!lifecycle || this.stopped || generation !== this.generation) {
+          continue
+        }
+        const key = terminalTimerKey(lifecycle.paneKey)
+        if (lifecycle.kept || !isFinalAutomationRunStatus(run.status)) {
+          this.clearTimer(key)
+          continue
+        }
+        const observed = this.host.observeRunTerminal?.({
+          paneKey: lifecycle.paneKey,
+          workspaceId: lifecycle.workspaceId,
+          ptyId: lifecycle.ptyId,
+          incarnationId: lifecycle.incarnationId,
+          runId: run.id
+        })
+        if (observed?.work.state === 'busy') {
+          this.clearTimer(key)
+          if (lifecycle.closesAt !== null) {
+            this.writeTerminal(run.id, {
+              ...lifecycle,
+              closesAt: null,
+              activityGeneration: lifecycle.activityGeneration + 1
+            })
+          }
+          continue
+        }
+        if (observed?.work.state !== 'idle') {
+          continue
+        }
+        if (lifecycle.closesAt === null) {
+          this.clearTimer(key)
+          this.finish(run.id)
+        } else if (lifecycle.closesAt <= this.host.now()) {
+          if (!this.closing.has(key)) {
+            await this.closeTerminal(run.id, lifecycle)
+          }
+        } else {
+          this.scheduleTerminal(run)
         }
       }
     } catch (error) {
@@ -320,6 +437,13 @@ export class AutomationChatAutoClose {
     )
   }
 
+  private runForPane(paneKey: string): ReadonlyAutomationRun | null {
+    return (
+      this.store.listAutomationRuns().find((run) => run.terminalAutoClose?.paneKey === paneKey) ??
+      null
+    )
+  }
+
   private enqueuePersist(sessionId: string): Promise<boolean> {
     this.persistChain = this.persistChain.then(
       () => this.flushLifecycle(sessionId),
@@ -363,13 +487,20 @@ export class AutomationChatAutoClose {
 
   private writeTerminal(
     runId: string,
-    lifecycle: import('../../shared/automations/history/automation-run').AutomationRunTerminalAutoClose | null
+    lifecycle:
+      | import('../../shared/automations/history/automation-run').AutomationRunTerminalAutoClose
+      | null
   ): ReadonlyAutomationRun | null {
     const run = this.runById(runId)
     return run ? this.store.updateAutomationRunTerminalAutoClose(run, lifecycle) : null
   }
 
   finish(runId: string): void {
+    this.finishChat(runId)
+    this.finishTerminal(runId)
+  }
+
+  private finishChat(runId: string): void {
     const run = this.runById(runId)
     const lifecycle = run?.chatAutoClose
     const sessionId = lifecycle?.sessionId
@@ -405,6 +536,47 @@ export class AutomationChatAutoClose {
     }
   }
 
+  private finishTerminal(runId: string): void {
+    const run = this.runById(runId)
+    const lifecycle = run?.terminalAutoClose
+    if (
+      this.stopped ||
+      !run ||
+      !lifecycle ||
+      lifecycle.kept ||
+      lifecycle.closesAt !== null ||
+      !lifecycle.incarnationId ||
+      !isFinalAutomationRunStatus(run.status) ||
+      !this.host.observeRunTerminal ||
+      !this.host.closeRunTerminal
+    ) {
+      return
+    }
+    const observed = this.host.observeRunTerminal({
+      paneKey: lifecycle.paneKey,
+      workspaceId: lifecycle.workspaceId,
+      ptyId: lifecycle.ptyId,
+      incarnationId: lifecycle.incarnationId,
+      runId: run.id
+    })
+    if (observed?.work.state !== 'idle') {
+      return
+    }
+    const now = this.host.now()
+    const updated = this.writeTerminal(runId, {
+      ...lifecycle,
+      closesAt: now + WORKER_AUTO_CLOSE_GRACE_MS
+    })
+    if (updated) {
+      this.scheduleTerminal(updated)
+      void this.enqueuePersist(lifecycle.paneKey).then((ok) => {
+        if (!ok) {
+          this.persistFailed.add(lifecycle.paneKey)
+        }
+      })
+    }
+  }
+
   private schedule(run: ReadonlyAutomationRun, minimumDelayMs = 0): void {
     const lifecycle = run.chatAutoClose
     if (!lifecycle) {
@@ -427,6 +599,28 @@ export class AutomationChatAutoClose {
     this.timers.set(sessionId, timer)
   }
 
+  private scheduleTerminal(run: ReadonlyAutomationRun, minimumDelayMs = 0): void {
+    const lifecycle = run.terminalAutoClose
+    if (!lifecycle) {
+      return
+    }
+    const key = terminalTimerKey(lifecycle.paneKey)
+    this.clearTimer(key)
+    if (this.stopped || lifecycle.kept || lifecycle.closesAt === null) {
+      return
+    }
+    const runId = run.id
+    const snapshot = lifecycle
+    const timer = setTimeout(
+      () => {
+        this.timers.delete(key)
+        void this.closeTerminal(runId, snapshot)
+      },
+      Math.max(minimumDelayMs, lifecycle.closesAt - this.host.now())
+    )
+    this.timers.set(key, timer)
+  }
+
   private clearTimer(sessionId: string): void {
     clearTimeout(this.timers.get(sessionId))
     this.timers.delete(sessionId)
@@ -446,8 +640,7 @@ export class AutomationChatAutoClose {
       run.chatAutoClose.kept === false &&
       run.chatAutoClose.closesAt === snapshot.closesAt &&
       run.chatAutoClose.activityGeneration === snapshot.activityGeneration &&
-      (run.chatAutoClose.workspaceId === null ||
-        run.chatAutoClose.workspaceId === run.workspaceId)
+      (run.chatAutoClose.workspaceId === null || run.chatAutoClose.workspaceId === run.workspaceId)
     )
   }
 
@@ -468,7 +661,11 @@ export class AutomationChatAutoClose {
     const active = () => !this.stopped && generation === this.generation
     this.closing.add(sessionId)
     this.clearTimer(sessionId)
-    if (!(await this.enqueuePersist(sessionId)) || !active() || !this.closeStillWanted(runId, sessionId, snapshot)) {
+    if (
+      !(await this.enqueuePersist(sessionId)) ||
+      !active() ||
+      !this.closeStillWanted(runId, sessionId, snapshot)
+    ) {
       if (active()) {
         this.closing.delete(sessionId)
         const current = this.runById(runId)
@@ -515,6 +712,85 @@ export class AutomationChatAutoClose {
         const current = this.runById(runId)
         if (current?.chatAutoClose?.sessionId === sessionId) {
           this.schedule(current, CLOSE_RETRY_MS)
+        }
+      }
+    }
+  }
+
+  private terminalCloseStillWanted(
+    runId: string,
+    snapshot: AutomationRunTerminalAutoClose
+  ): boolean {
+    const run = this.runById(runId)
+    const lifecycle = run?.terminalAutoClose
+    return (
+      !this.stopped &&
+      run !== null &&
+      isFinalAutomationRunStatus(run.status) &&
+      lifecycle != null &&
+      lifecycle.kept === false &&
+      lifecycle.closesAt === snapshot.closesAt &&
+      lifecycle.activityGeneration === snapshot.activityGeneration &&
+      lifecycle.paneKey === snapshot.paneKey &&
+      lifecycle.ptyId === snapshot.ptyId &&
+      lifecycle.incarnationId === snapshot.incarnationId
+    )
+  }
+
+  private async closeTerminal(
+    runId: string,
+    snapshot: AutomationRunTerminalAutoClose
+  ): Promise<void> {
+    const key = terminalTimerKey(snapshot.paneKey)
+    if (this.closing.has(key) || !this.terminalCloseStillWanted(runId, snapshot)) {
+      return
+    }
+    if (!this.host.closeRunTerminal || !snapshot.incarnationId) {
+      return
+    }
+    const generation = this.generation
+    const active = () => !this.stopped && generation === this.generation
+    this.closing.add(key)
+    this.clearTimer(key)
+    const current = this.runById(runId)
+    if (!current || !active() || !this.terminalCloseStillWanted(runId, snapshot)) {
+      this.closing.delete(key)
+      return
+    }
+    try {
+      const result = await this.host.closeRunTerminal({
+        expected: {
+          paneKey: snapshot.paneKey,
+          workspaceId: snapshot.workspaceId,
+          ptyId: snapshot.ptyId,
+          incarnationId: snapshot.incarnationId,
+          runId
+        },
+        run: current,
+        wanted: () => active() && this.terminalCloseStillWanted(runId, snapshot)
+      })
+      if (!active()) {
+        return
+      }
+      if (result.closed) {
+        this.writeTerminal(runId, null)
+        return
+      }
+      if (!result.closed && result.reason.startsWith('work-')) {
+        this.writeTerminal(runId, {
+          ...snapshot,
+          closesAt: null,
+          activityGeneration: snapshot.activityGeneration + 1
+        })
+      }
+    } catch (error) {
+      console.warn('[automations] could not close a finished run terminal:', error)
+    } finally {
+      if (active()) {
+        this.closing.delete(key)
+        const latest = this.runById(runId)
+        if (latest?.terminalAutoClose?.paneKey === snapshot.paneKey) {
+          this.scheduleTerminal(latest, CLOSE_RETRY_MS)
         }
       }
     }

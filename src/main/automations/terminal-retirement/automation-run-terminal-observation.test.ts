@@ -42,7 +42,9 @@ function host(
         launchConfig: { agentArgs: '', agentEnv: {} }
       })
     ],
-    getLivePtyForHandle: () => ({ pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' } }),
+    getLivePtyForHandle: () => ({
+      pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-1' }
+    }),
     hasHeldInput: () => false,
     subprocessState: () => 'none',
     readExecutionHostId: () => 'local',
@@ -60,7 +62,11 @@ it('returns null when incarnation is missing or replaced', () => {
   expect(observeAutomationRunTerminal(host(), { ...expected, incarnationId: null })).toBeNull()
   expect(
     observeAutomationRunTerminal(
-      host({ getLivePtyForHandle: () => ({ pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-2' } }) }),
+      host({
+        getLivePtyForHandle: () => ({
+          pty: { ptyId: 'pty-1', worktreeId: 'ws-1', incarnationId: 'inc-2' }
+        })
+      }),
       expected
     )
   ).toBeNull()
@@ -70,7 +76,9 @@ it('reports busy for working or waiting rows', () => {
   expect(
     observeAutomationRunTerminal(
       host({
-        getAgentStatusRowsForPane: () => [statusRow({ state: 'working', providerSessionOnly: false, paneKey: 'tab:leaf' })]
+        getAgentStatusRowsForPane: () => [
+          statusRow({ state: 'working', providerSessionOnly: false, paneKey: 'tab:leaf' })
+        ]
       }),
       expected
     )?.work.state
@@ -78,7 +86,9 @@ it('reports busy for working or waiting rows', () => {
   expect(
     observeAutomationRunTerminal(
       host({
-        getAgentStatusRowsForPane: () => [statusRow({ state: 'waiting', providerSessionOnly: false, paneKey: 'tab:leaf' })]
+        getAgentStatusRowsForPane: () => [
+          statusRow({ state: 'waiting', providerSessionOnly: false, paneKey: 'tab:leaf' })
+        ]
       }),
       expected
     )?.work.actionablePrompt
@@ -87,7 +97,8 @@ it('reports busy for working or waiting rows', () => {
 
 it('reports unknown when no status rows exist', () => {
   expect(
-    observeAutomationRunTerminal(host({ getAgentStatusRowsForPane: () => [] }), expected)?.work.state
+    observeAutomationRunTerminal(host({ getAgentStatusRowsForPane: () => [] }), expected)?.work
+      .state
   ).toBe('unknown')
 })
 
@@ -96,7 +107,11 @@ it('reports unknown for provider-session-only rows, not vacuous idle', () => {
     observeAutomationRunTerminal(
       host({
         getAgentStatusRowsForPane: () => [
-          statusRow({ state: 'done', providerSessionOnly: true, providerSession: { key: 'session_id', id: 'sess-1' } })
+          statusRow({
+            state: 'done',
+            providerSessionOnly: true,
+            providerSession: { key: 'session_id', id: 'sess-1' }
+          })
         ]
       }),
       expected

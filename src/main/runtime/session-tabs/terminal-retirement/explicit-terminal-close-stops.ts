@@ -24,7 +24,6 @@ import { persistAutomationRunTerminalHistoryDurably } from '../../../automations
 import { acceptedRetireExitedSurface } from '../../../automations/terminal-retirement/retire-exited-surface-receipt'
 import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session/workspace-session-pane-ownership'
 
-
 export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRuntimeWithOwnedTerminalClose {
   protected abstract getResolvedWorktreeMap(): Promise<Map<string, ResolvedWorktree>>
   protected abstract refreshPtyWorktreeRecordsFromController(
@@ -124,9 +123,7 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
           tabId,
           pty: pty.pty,
           // Automation close stops only the proven run-owned PTY; manual close still ends the tab's PTYs.
-          ptyIdsToKill: options
-            ? [pty.pty.ptyId]
-            : this.getPtyIdsForExplicitTabClose(list, tabId),
+          ptyIdsToKill: options ? [pty.pty.ptyId] : this.getPtyIdsForExplicitTabClose(list, tabId),
           closeOptions: { localPtyTeardownOwnedExternally: true },
           stopOptions: options
         })
@@ -296,7 +293,10 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
     const persistHistory =
       input.persistHistory ??
       ((history) => persistAutomationRunTerminalHistoryDurably(this.store, input.run, history))
-    return closeAutomationRunTerminal(this.automationRunTerminalHost(), { ...input, persistHistory })
+    return closeAutomationRunTerminal(this.automationRunTerminalHost(), {
+      ...input,
+      persistHistory
+    })
   }
 
   private automationRunTerminalHost(): CloseAutomationRunTerminalHost {
@@ -319,7 +319,7 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
       hasHeldInput: (ptyId) =>
         Boolean(
           this.terminalRunFacts?.readHeldMailNoticeAt(ptyId) ||
-            this.terminalRunFacts?.readUnattributedDraftSeenAt(ptyId)
+          this.terminalRunFacts?.readUnattributedDraftSeenAt(ptyId)
         ),
       readExecutionHostId: (worktreeId) =>
         this.store?.getWorktreeMeta?.(worktreeId)?.hostId ?? null,
@@ -386,10 +386,7 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
         if (!store?.applyLayoutCommand) {
           return false
         }
-        const holders = this.getWorkspaceSessionHostIdsForTab(
-          expected.workspaceId,
-          parsed.tabId
-        )
+        const holders = this.getWorkspaceSessionHostIdsForTab(expected.workspaceId, parsed.tabId)
         const reply = await store.applyLayoutCommand(
           {
             type: 'closePane',

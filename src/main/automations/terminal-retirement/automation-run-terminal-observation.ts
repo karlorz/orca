@@ -73,7 +73,9 @@ function ownedWork(
   }
   const starting = live.some((row) => row.state === 'working' && row.stateStartedAt == null)
   const actionablePrompt = live.some((row) => row.state === 'blocked' || row.state === 'waiting')
-  const busy = live.some((row) => row.state === 'working' || row.state === 'blocked' || row.state === 'waiting')
+  const busy = live.some(
+    (row) => row.state === 'working' || row.state === 'blocked' || row.state === 'waiting'
+  )
   const subprocess = host.subprocessState(expected.ptyId)
   const held = host.hasHeldInput(expected.ptyId)
   const childLive = live.some((row) => row.subagentObservation === 'live')

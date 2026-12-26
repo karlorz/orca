@@ -47,10 +47,7 @@ export type CloseAutomationRunTerminalHost = AutomationRunTerminalObservationHos
   ): Promise<boolean>
   retireExitedSurface(expected: AutomationRunTerminalIdentity): Promise<boolean>
   readTypedInputRevision(ptyId: string): number
-  readCurrentRun(
-    runId: string,
-    automationId: string
-  ): CloseAutomationRunTerminalInput['run'] | null
+  readCurrentRun(runId: string, automationId: string): CloseAutomationRunTerminalInput['run'] | null
   readStopProof(ptyId: string): 'exited' | 'live' | 'unverifiable' | 'missing'
 }
 

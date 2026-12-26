@@ -75,9 +75,7 @@ function genuineWorkerPaneKey(
 ): string | null {
   const db = runtime.getOrchestrationDb()
   if (params.sessionId) {
-    return (
-      resolveStructuredWorkerIdentityForSession(params.sessionId, db)?.paneKey ?? null
-    )
+    return resolveStructuredWorkerIdentityForSession(params.sessionId, db)?.paneKey ?? null
   }
   const paneKey =
     params.paneKey ?? (params.terminal ? runtime.getTerminalPaneKey(params.terminal) : null)
@@ -90,6 +88,13 @@ function genuineWorkerPaneKey(
   return null
 }
 
+function automationTerminalPaneKey(
+  runtime: OrcaRuntimeService,
+  params: { paneKey?: string; terminal?: string }
+): string | null {
+  return params.paneKey ?? (params.terminal ? runtime.getTerminalPaneKey(params.terminal) : null)
+}
+
 function readAutoClose(
   runtime: OrcaRuntimeService,
   params: { paneKey?: string; sessionId?: string; terminal?: string }
@@ -98,7 +103,11 @@ function readAutoClose(
   if (workerPane) {
     return paneAutoCloseState(runtime.getOrchestrationDb(), runtime, workerPane)
   }
-  return params.sessionId ? runtime.readAutomationChatAutoClose(params.sessionId) : null
+  if (params.sessionId) {
+    return runtime.readAutomationChatAutoClose(params.sessionId)
+  }
+  const paneKey = automationTerminalPaneKey(runtime, params)
+  return paneKey ? runtime.readAutomationRunTerminalAutoClose(paneKey) : null
 }
 
 async function keepAutoClose(
@@ -120,7 +129,8 @@ async function keepAutoClose(
   if (params.sessionId) {
     return runtime.setAutomationChatKeptOpen(params.sessionId, params.keep)
   }
-  return null
+  const paneKey = automationTerminalPaneKey(runtime, params)
+  return paneKey ? runtime.setAutomationTerminalKeptOpen(paneKey, params.keep) : null
 }
 
 /** Stop changes this side before the worker's host can refuse a kept worker, so the host is asked first;

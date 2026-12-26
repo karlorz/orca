@@ -106,34 +106,43 @@ function host(
 
 it('archives history without plaintext credential env before admitted stop and retires after', async () => {
   const order: string[] = []
-  const result = await closeAutomationRunTerminal(host({
-    stopAndWait: async (_ptyId, opts) => {
-      order.push('stop')
-      expect(opts.keepHistory).toBe(true)
-      expect(opts.admit()).toBe(true)
-      expect(isAutomationRunTerminalClosing('pty-1')).toBe(true)
-      return true
-    },
-    retireExitedSurface: async () => {
-      order.push('retire')
-      return true
+  const result = await closeAutomationRunTerminal(
+    host({
+      stopAndWait: async (_ptyId, opts) => {
+        order.push('stop')
+        expect(opts.keepHistory).toBe(true)
+        expect(opts.admit()).toBe(true)
+        expect(isAutomationRunTerminalClosing('pty-1')).toBe(true)
+        return true
+      },
+      retireExitedSurface: async () => {
+        order.push('retire')
+        return true
+      }
+    }),
+    {
+      expected,
+      run,
+      wanted: () => true,
+      persistHistory: async (history) => {
+        order.push(`persist:${history.state}`)
+        expect(history.providerSession.id).toBe('sess-1')
+        expect(history.launchConfig).toEqual({
+          agentArgs: '--resume sess-1',
+          agentEnv: { TERM: 'xterm' }
+        })
+        expect(history.executionHostId).toBe('local')
+        return true
+      }
     }
-  }), {
-    expected,
-    run,
-    wanted: () => true,
-    persistHistory: async (history) => {
-      order.push(`persist:${history.state}`)
-      expect(history.providerSession.id).toBe('sess-1')
-      expect(history.launchConfig).toEqual({
-        agentArgs: '--resume sess-1',
-        agentEnv: { TERM: 'xterm' }
-      })
-      expect(history.executionHostId).toBe('local')
-      return true
-    }
-  })
-  expect(order).toEqual(['persist:archived', 'stop', 'persist:stopped', 'retire', 'persist:retired'])
+  )
+  expect(order).toEqual([
+    'persist:archived',
+    'stop',
+    'persist:stopped',
+    'retire',
+    'persist:retired'
+  ])
   expect(result).toMatchObject({ closed: true, stopped: true, retired: true })
 })
 
@@ -158,17 +167,20 @@ it('leaves the terminal open when recipe or host identity is missing', async () 
 
 it('leaves the terminal open when archive persist fails', async () => {
   let stopped = false
-  const result = await closeAutomationRunTerminal(host({
-    stopAndWait: async () => {
-      stopped = true
-      return true
+  const result = await closeAutomationRunTerminal(
+    host({
+      stopAndWait: async () => {
+        stopped = true
+        return true
+      }
+    }),
+    {
+      expected,
+      run,
+      wanted: () => true,
+      persistHistory: async () => false
     }
-  }), {
-    expected,
-    run,
-    wanted: () => true,
-    persistHistory: async () => false
-  })
+  )
   expect(stopped).toBe(false)
   expect(result).toEqual({ closed: false, reason: 'persist-failed' })
 })
@@ -177,36 +189,46 @@ it('leaves the terminal open when work is busy or unknown', async () => {
   const busy = await closeAutomationRunTerminal(
     host({
       getAgentStatusRowsForPane: () => [
-        statusRow({ state: 'working', providerSessionOnly: false, paneKey: 'tab:leaf', runId: 'run-1' })
+        statusRow({
+          state: 'working',
+          providerSessionOnly: false,
+          paneKey: 'tab:leaf',
+          runId: 'run-1'
+        })
       ]
     }),
     { expected, run, wanted: () => true, persistHistory: async () => true }
   )
   expect(closedReason(busy)).toBe('work-busy')
-  const unknown = await closeAutomationRunTerminal(
-    host({ getAgentStatusRowsForPane: () => [] }),
-    { expected, run, wanted: () => true, persistHistory: async () => true }
-  )
+  const unknown = await closeAutomationRunTerminal(host({ getAgentStatusRowsForPane: () => [] }), {
+    expected,
+    run,
+    wanted: () => true,
+    persistHistory: async () => true
+  })
   expect(closedReason(unknown)).toBe('work-unknown')
 })
 
 it('rechecks wanted after archive and refuses stop', async () => {
   let wanted = true
   let stopped = false
-  const result = await closeAutomationRunTerminal(host({
-    stopAndWait: async () => {
-      stopped = true
-      return true
+  const result = await closeAutomationRunTerminal(
+    host({
+      stopAndWait: async () => {
+        stopped = true
+        return true
+      }
+    }),
+    {
+      expected,
+      run,
+      wanted: () => wanted,
+      persistHistory: async () => {
+        wanted = false
+        return true
+      }
     }
-  }), {
-    expected,
-    run,
-    wanted: () => wanted,
-    persistHistory: async () => {
-      wanted = false
-      return true
-    }
-  })
+  )
   expect(stopped).toBe(false)
   expect(closedReason(result)).toBe('changed-after-persist')
 })
@@ -214,75 +236,87 @@ it('rechecks wanted after archive and refuses stop', async () => {
 it('vetoes stop when Keep is set during persist', async () => {
   const rows = new Map([[run.id, run]])
   let stopped = false
-  const result = await closeAutomationRunTerminal(host({
-    readCurrentRun: (runId) => rows.get(runId) ?? null,
-    stopAndWait: async () => {
-      stopped = true
-      return true
+  const result = await closeAutomationRunTerminal(
+    host({
+      readCurrentRun: (runId) => rows.get(runId) ?? null,
+      stopAndWait: async () => {
+        stopped = true
+        return true
+      }
+    }),
+    {
+      expected,
+      run,
+      wanted: () => true,
+      persistHistory: async () => {
+        rows.set(run.id, {
+          ...run,
+          terminalAutoClose: { ...run.terminalAutoClose!, kept: true, closesAt: null }
+        })
+        return true
+      }
     }
-  }), {
-    expected,
-    run,
-    wanted: () => true,
-    persistHistory: async () => {
-      rows.set(run.id, {
-        ...run,
-        terminalAutoClose: { ...run.terminalAutoClose!, kept: true, closesAt: null }
-      })
-      return true
-    }
-  })
+  )
   expect(stopped).toBe(false)
   expect(closedReason(result)).toBe('changed-after-persist')
 })
 
 it('vetoes stop when typed input arrives during provider-startup admit', async () => {
   let revision = 0
-  const result = await closeAutomationRunTerminal(host({
-    readTypedInputRevision: () => revision,
-    stopAndWait: async (_ptyId, opts) => {
-      revision = 1
-      expect(opts.admit()).toBe(false)
-      return false
+  const result = await closeAutomationRunTerminal(
+    host({
+      readTypedInputRevision: () => revision,
+      stopAndWait: async (_ptyId, opts) => {
+        revision = 1
+        expect(opts.admit()).toBe(false)
+        return false
+      }
+    }),
+    {
+      expected,
+      run,
+      wanted: () => true,
+      persistHistory: async () => true
     }
-  }), {
-    expected,
-    run,
-    wanted: () => true,
-    persistHistory: async () => true
-  })
+  )
   expect(closedReason(result)).toBe('stop-refused')
   expect(isAutomationRunTerminalClosing('pty-1')).toBe(false)
 })
 
 it('refuses retirement when stop proof is missing or unknown', async () => {
   let retired = false
-  const missing = await closeAutomationRunTerminal(host({
-    readStopProof: () => 'missing',
-    retireExitedSurface: async () => {
-      retired = true
-      return true
+  const missing = await closeAutomationRunTerminal(
+    host({
+      readStopProof: () => 'missing',
+      retireExitedSurface: async () => {
+        retired = true
+        return true
+      }
+    }),
+    {
+      expected,
+      run,
+      wanted: () => true,
+      persistHistory: async () => true
     }
-  }), {
-    expected,
-    run,
-    wanted: () => true,
-    persistHistory: async () => true
-  })
+  )
   expect(retired).toBe(false)
   expect(closedReason(missing)).toBe('stop-missing')
-  const unknown = await closeAutomationRunTerminal(host({
-    readStopProof: () => 'unverifiable',
-    retireExitedSurface: async () => {
-      retired = true
-      return true
+  const unknown = await closeAutomationRunTerminal(
+    host({
+      readStopProof: () => 'unverifiable',
+      retireExitedSurface: async () => {
+        retired = true
+        return true
+      }
+    }),
+    {
+      expected,
+      run,
+      wanted: () => true,
+      persistHistory: async () => true
     }
-  }), {
-    expected,
-    run,
-    wanted: () => true,
-    persistHistory: async () => true
-  })
+  )
   expect(retired).toBe(false)
   expect(closedReason(unknown)).toBe('stop-unverifiable')
 })
@@ -300,18 +334,21 @@ it('does not stop a pane already marked retired', async () => {
     }
   }
   let stopped = false
-  const result = await closeAutomationRunTerminal(host({
-    readCurrentRun: () => retiredRun,
-    stopAndWait: async () => {
-      stopped = true
-      return true
+  const result = await closeAutomationRunTerminal(
+    host({
+      readCurrentRun: () => retiredRun,
+      stopAndWait: async () => {
+        stopped = true
+        return true
+      }
+    }),
+    {
+      expected,
+      run: retiredRun,
+      wanted: () => true,
+      persistHistory: async () => true
     }
-  }), {
-    expected,
-    run: retiredRun,
-    wanted: () => true,
-    persistHistory: async () => true
-  })
+  )
   expect(stopped).toBe(false)
   expect(closedReason(result)).toBe('already-retired')
 })
