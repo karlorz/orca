@@ -39,9 +39,19 @@ export function persistableAutomationRunLaunchEnv(
   return cleaned
 }
 
+const CREDENTIAL_ARG =
+  /--(?:api[-_]?key|token|secret|password|credential)\b|(?:^|\s)[A-Za-z_][A-Za-z0-9_]*=/i
+
+export function launchArgsRequireProtectedRecovery(args: string): boolean {
+  return CREDENTIAL_ARG.test(args)
+}
+
 export function persistableAutomationRunLaunchConfig(
   config: SleepingAgentLaunchConfig
 ): SleepingAgentLaunchConfig | null {
+  if (launchArgsRequireProtectedRecovery(config.agentArgs)) {
+    return null
+  }
   const env = config.agentEnv ?? {}
   if (launchEnvRequiresProtectedRecovery(env)) {
     return null

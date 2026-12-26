@@ -95,8 +95,20 @@ export async function closeAutomationRunTerminal(
     (current.terminalHistory?.state === 'archived' || current.terminalHistory?.state === 'stopped')
   ) {
     const replayed = current.terminalHistory
-    if (!(await input.persistHistory({ ...replayed, state: 'stopped' }))) {
-      return { closed: false, reason: 'persist-failed' }
+    const identityMatches =
+      replayed.paneKey === input.expected.paneKey &&
+      replayed.ptyId === input.expected.ptyId &&
+      replayed.incarnationId === input.expected.incarnationId &&
+      Boolean(input.expected.incarnationId)
+    const scopeMatches = replayed.executionHostId === 'local' && current.terminalAutoClose?.kept !== true
+    const exited = host.readStopProof(input.expected.ptyId) === 'exited'
+    if (!identityMatches || !scopeMatches || !exited || !input.wanted()) {
+      return { closed: false, reason: 'replay-unproven' }
+    }
+    if (replayed.state === 'archived') {
+      if (!(await input.persistHistory({ ...replayed, state: 'stopped' }))) {
+        return { closed: false, reason: 'persist-failed' }
+      }
     }
     let retired = false
     try {
@@ -139,12 +151,14 @@ export async function closeAutomationRunTerminal(
   const launchConfig = observed.launchConfig
     ? persistableAutomationRunLaunchConfig(observed.launchConfig)
     : null
+  const connectionLocal = !observed.connectionId || observed.connectionId === 'local'
   if (
     !observed.providerSession ||
     !observed.agent ||
     !observed.workspaceId ||
     !launchConfig ||
-    !executionHostId
+    executionHostId !== 'local' ||
+    !connectionLocal
   ) {
     return { closed: false, reason: 'history-unproven' }
   }
@@ -168,6 +182,8 @@ export async function closeAutomationRunTerminal(
         : {})
     },
     launchConfig,
+    ptyId: observed.ptyId,
+    incarnationId: observed.incarnationId ?? undefined,
     executionHostId,
     ...(observed.connectionId !== undefined ? { connectionId: observed.connectionId } : {}),
     ...(current.outputSnapshot?.capturedAt !== undefined

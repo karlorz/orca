@@ -20,7 +20,10 @@ import {
   type CloseAutomationRunTerminalInput
 } from '../../../automations/terminal-retirement/close-automation-run-terminal'
 import { persistAutomationRunTerminalHistoryDurably } from '../../../automations/terminal-retirement/persist-automation-run-terminal-history-flush'
-import { createAutomationRunTerminalHost } from './automation-run-terminal-runtime-host'
+import {
+  createAutomationRunTerminalHost,
+  type AutomationRunTerminalRuntimeBindings
+} from './automation-run-terminal-runtime-host'
 
 export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRuntimeWithOwnedTerminalClose {
   protected abstract getResolvedWorktreeMap(): Promise<Map<string, ResolvedWorktree>>
@@ -295,18 +298,47 @@ export abstract class OrcaRuntimeWithStopExplicitlyClosedTabPtys extends OrcaRun
   }
 
   private terminalHost() {
-    return createAutomationRunTerminalHost({
+    const bindings: AutomationRunTerminalRuntimeBindings = {
       getTerminalHandleForPaneKey: (paneKey) => this.getTerminalHandleForPaneKey(paneKey),
       getTerminalPtyIdForHandle: (handle) => this.getTerminalPtyIdForHandle(handle),
       getAgentStatusRowsForPane: (paneKey) => this.getAgentStatusRowsForPane(paneKey),
-      getLivePtyForHandle: (handle) => this.getLivePtyForHandle(handle),
-      terminalRunFacts: this.terminalRunFacts,
-      store: this.store ?? null,
+      getLivePtyForHandle: (handle) => {
+        const live = this.getLivePtyForHandle(handle)
+        if (!live) {
+          return null
+        }
+        return {
+          pty: {
+            ptyId: live.pty.ptyId,
+            worktreeId: live.pty.worktreeId,
+            incarnationId: live.pty.incarnationId ?? null
+          }
+        }
+      },
+      terminalRunFacts: {
+        readHeldMailNoticeAt: (ptyId) =>
+          this.terminalRunFacts?.readHeldMailNoticeAt(ptyId) ?? null,
+        readUnattributedDraftSeenAt: (ptyId) =>
+          this.terminalRunFacts?.readUnattributedDraftSeenAt(ptyId) ?? null,
+        readTypedInputRevision: (ptyId) =>
+          this.terminalRunFacts?.readTypedInputRevision(ptyId) ?? 0
+      },
       paneKeyForPtyId: (ptyId) => this.paneOfPty(this.ptysById.get(ptyId)).paneKey,
-      ptyController: this.ptyController,
-      getPtyLivenessVerdict: (id) => this.getPtyLivenessVerdict(id),
-      getWorkspaceSessionHostIdsForTab: (workspace, tab) =>
-        this.getWorkspaceSessionHostIdsForTab(workspace, tab)
-    })
+      ptyController: {
+        stopAndWait: (ptyId, opts) =>
+          this.ptyController?.stopAndWait?.(ptyId, opts) ?? Promise.resolve(false)
+      },
+      getPtyLivenessVerdict: (ptyId) => {
+        const verdict = this.getPtyLivenessVerdict(ptyId)
+        return verdict ? { status: verdict.status } : null
+      },
+      getWorkspaceSessionHostIdsForTab: (workspaceId, tabId) =>
+        this.getWorkspaceSessionHostIdsForTab(workspaceId, tabId)
+    }
+    const store = this.store
+    if (store) {
+      bindings.store = store
+    }
+    return createAutomationRunTerminalHost(bindings)
   }
 }

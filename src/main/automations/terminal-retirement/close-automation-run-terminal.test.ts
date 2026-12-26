@@ -431,6 +431,8 @@ it('replays retirement from archived history without a live observation', async 
       paneKey: 'tab:leaf',
       agent: 'claude',
       providerSession: { key: 'session_id', id: 'sess-1' },
+      ptyId: 'pty-1',
+      incarnationId: 'inc-1',
       executionHostId: 'local',
       operationId: 'op-replay',
       state: 'archived'
@@ -461,6 +463,90 @@ it('replays retirement from archived history without a live observation', async 
   }
 })
 
+it('refuses crash replay when exit proof is missing or Keep is set after archive', async () => {
+  const base: CloseAutomationRunTerminalInput['run'] = {
+    ...run,
+    terminalHistory: {
+      worktreeId: 'ws-1',
+      paneKey: 'tab:leaf',
+      agent: 'claude',
+      providerSession: { key: 'session_id', id: 'sess-1' },
+      ptyId: 'pty-1',
+      incarnationId: 'inc-1',
+      executionHostId: 'local',
+      operationId: 'op-replay',
+      state: 'archived'
+    }
+  }
+  for (const readStopProof of [() => 'live' as const, () => 'unverifiable' as const]) {
+    let retiredCalled = false
+    const result = await closeAutomationRunTerminal(
+      host({
+        getLivePtyForHandle: () => null,
+        readCurrentRun: () => base,
+        readStopProof,
+        retireExitedSurface: async () => {
+          retiredCalled = true
+          return true
+        }
+      }),
+      {
+        expected,
+        run: base,
+        wanted: () => true,
+        persistHistory: async () => true
+      }
+    )
+    expect(result.closed).toBe(false)
+    expect(retiredCalled).toBe(false)
+  }
+  const keptRun: CloseAutomationRunTerminalInput['run'] = {
+    ...base,
+    terminalAutoClose: {
+      paneKey: 'tab:leaf',
+      ptyId: 'pty-1',
+      incarnationId: 'inc-1',
+      workspaceId: 'ws-1',
+      closesAt: 9,
+      kept: true,
+      activityGeneration: 1
+    }
+  }
+  const kept = await closeAutomationRunTerminal(
+    host({
+      getLivePtyForHandle: () => null,
+      readCurrentRun: () => keptRun
+    }),
+    {
+      expected,
+      run: keptRun,
+      wanted: () => true,
+      persistHistory: async () => true
+    }
+  )
+  expect(kept.closed).toBe(false)
+})
+
+it('refuses non-local execution host before archive', async () => {
+  let persisted = false
+  const result = await closeAutomationRunTerminal(
+    host({
+      readExecutionHostId: () => 'remote-1'
+    }),
+    {
+      expected,
+      run,
+      wanted: () => true,
+      persistHistory: async () => {
+        persisted = true
+        return true
+      }
+    }
+  )
+  expect(result.closed).toBe(false)
+  expect(persisted).toBe(false)
+})
+
 it('does not let a same-operation waiter unclaim the owner', () => {
   const claim = { ptyId: 'pty-x', incarnationId: 'inc-1', operationId: 'op-1' }
   const owner = acquireAutomationRunTerminalClosing(claim)
@@ -468,5 +554,28 @@ it('does not let a same-operation waiter unclaim the owner', () => {
   expect(acquireAutomationRunTerminalClosing(claim)).toBeNull()
   expect(releaseAutomationRunTerminalClosing({ ...claim, ownerId: 'forged' })).toBe(false)
   expect(isAutomationRunTerminalClosing('pty-x')).toBe(true)
+  expect(owner ? releaseAutomationRunTerminalClosing(owner) : false).toBe(true)
+})
+
+it('does not release an in-flight owner when a second close fails before admit', async () => {
+  const owner = acquireAutomationRunTerminalClosing({
+    ptyId: 'pty-1',
+    incarnationId: 'inc-1',
+    operationId: 'op-A'
+  })
+  expect(owner).not.toBeNull()
+  let admitted = false
+  const result = await closeAutomationRunTerminal(
+    host({
+      stopAndWait: async (_ptyId, opts) => {
+        admitted = opts.admit()
+        return false
+      }
+    }),
+    { expected, run, wanted: () => true, persistHistory: async () => true }
+  )
+  expect(admitted).toBe(false)
+  expect(closedReason(result)).toBe('stop-refused')
+  expect(isAutomationRunTerminalClosing('pty-1')).toBe(true)
   expect(owner ? releaseAutomationRunTerminalClosing(owner) : false).toBe(true)
 })

@@ -27,4 +27,25 @@ it('refuses a recipe that still needs unprotected credentials', () => {
       agentEnv: { ANTHROPIC_API_KEY: 'sk-secret', TERM: 'xterm' }
     })
   ).toBeNull()
+  expect(
+    persistableAutomationRunLaunchConfig({
+      agentArgs: 'ACME_CUSTOM_MARKER=synthetic-secret --resume sess-1',
+      agentEnv: {}
+    })
+  ).toBeNull()
+  expect(
+    persistableAutomationRunLaunchConfig({
+      agentArgs: '--api-key synthetic-secret',
+      agentEnv: {}
+    })
+  ).toBeNull()
+  expect(
+    persistableAutomationRunLaunchConfig({
+      agentArgs: '--resume sess-1 --output-format=json',
+      agentEnv: { TERM: 'xterm' }
+    })
+  ).toEqual({
+    agentArgs: '--resume sess-1 --output-format=json',
+    agentEnv: { TERM: 'xterm' }
+  })
 })

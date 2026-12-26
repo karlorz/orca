@@ -182,6 +182,56 @@ it('reports unknown for stale rows that name another pane or run', () => {
   ).toBe('unknown')
 })
 
+it('treats getAgentStatusRowsForPane backgroundCommands, live subagents, and background-wait as live work', () => {
+  expect(
+    observeAutomationRunTerminal(
+      host({
+        getAgentStatusRowsForPane: () => [
+          statusRow({
+            state: 'done',
+            providerSessionOnly: false,
+            paneKey: 'tab:leaf',
+            backgroundCommands: ['pnpm test']
+          })
+        ]
+      }),
+      expected
+    )?.work.state
+  ).toBe('busy')
+  expect(
+    observeAutomationRunTerminal(
+      host({
+        getAgentStatusRowsForPane: () => [
+          statusRow({
+            state: 'done',
+            providerSessionOnly: false,
+            paneKey: 'tab:leaf',
+            subagents: [{ id: 'child-1', state: 'working', startedAt: 1 }]
+          })
+        ]
+      }),
+      expected
+    )?.work.state
+  ).toBe('busy')
+  expect(
+    observeAutomationRunTerminal(
+      host({
+        getAgentStatusRowsForPane: () => [
+          statusRow({
+            state: 'working',
+            workingMode: 'monitoring',
+            providerSessionOnly: false,
+            paneKey: 'tab:leaf',
+            backgroundCommands: ['sleep 10'],
+            mainAgent: { state: 'done', stateStartedAt: 2, outcome: 'success' }
+          })
+        ]
+      }),
+      expected
+    )?.work.state
+  ).toBe('busy')
+})
+
 it('reports busy for held input and live subprocess facts', () => {
   expect(
     observeAutomationRunTerminal(host({ hasHeldInput: () => true }), expected)?.work.state

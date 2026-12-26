@@ -31,10 +31,16 @@ it('calls persist and flush on the store receiver', async () => {
       _run: { id: string; automationId: string },
       next: typeof history
     ) {
+      if (this.seen === undefined) {
+        throw new Error('detached')
+      }
       this.seen += 1
       return { terminalHistory: next }
     },
     async flushPendingOrThrowAsync(this: { seen: number }) {
+      if (this.seen === undefined) {
+        throw new Error('detached')
+      }
       this.seen += 1
     }
   }

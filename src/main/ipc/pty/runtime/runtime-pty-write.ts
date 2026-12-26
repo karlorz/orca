@@ -81,17 +81,33 @@ export function writePtyFromRuntimeController(
     if (!provider.writeWithSettlement) {
       return writeRefused('provider_cannot_settle')
     }
-    deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
+    reserveAutomationRunTerminalInput(ptyId)
+    let released = false
+    const releaseOnce = (): void => {
+      if (!released) {
+        released = true
+        releaseAutomationRunTerminalInput(ptyId)
+      }
+    }
     try {
       const result = provider.writeWithSettlement(ptyId, data)
       const observe = (settlement: WriteSettlement): WriteSettlement => {
+        releaseOnce()
         if (settlement.outcome === 'accepted') {
+          deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
           observeAcceptedInput()
         }
         return settlement
       }
-      return isSettledWrite(result) ? observe(result) : result.then(observe)
+      if (isSettledWrite(result)) {
+        return observe(result)
+      }
+      return result.then(observe, (error: unknown) => {
+        releaseOnce()
+        return Promise.reject(error)
+      })
     } catch {
+      releaseOnce()
       // A synchronous throw cannot prove the transport took nothing.
       return writeUnverifiable('provider_threw_after_handoff', true)
     }
@@ -106,14 +122,17 @@ export function writePtyFromRuntimeController(
     } catch {
       return false
     }
-    deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
+    reserveAutomationRunTerminalInput(ptyId)
     try {
       const accepted = provider.write(ptyId, data) !== false
       if (accepted) {
+        deps.runtime?.terminalRunFacts?.recordInput(ptyId, inputKind, data)
         observeAcceptedInput()
       }
+      releaseAutomationRunTerminalInput(ptyId)
       return accepted
     } catch {
+      releaseAutomationRunTerminalInput(ptyId)
       return false
     }
   }
@@ -136,9 +155,10 @@ export function writePtyFromRuntimeController(
       return false
     }
     reserveAutomationRunTerminalInput(ptyId)
-    void chainBehindHeldInput(heldMap, ptyId, heldTail, executeFireAndForget).finally(() => {
-      releaseAutomationRunTerminalInput(ptyId)
-    })
+    void chainBehindHeldInput(heldMap, ptyId, heldTail, executeFireAndForget).then(
+      () => releaseAutomationRunTerminalInput(ptyId),
+      () => releaseAutomationRunTerminalInput(ptyId)
+    )
     return true
   }
   return executeFireAndForget()

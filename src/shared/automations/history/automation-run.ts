@@ -158,6 +158,8 @@ export type AutomationRunTerminalHistory = {
     ompResumeFilePath?: string
     forkParentSessionId?: string
   }
+  ptyId?: string
+  incarnationId?: string
   connectionId?: string | null
   executionHostId?: string
   outputCapturedAt?: number

@@ -81,33 +81,52 @@ export function createPtyWriteInput(deps: {
       return false
     }
     reserveAutomationRunTerminalInput(id)
+    let released = false
+    let noted = false
+    const noteOnce = (): void => {
+      if (!noted) {
+        noted = true
+        noteRendererPtyInput(args)
+      }
+    }
+    const releaseOnce = (): void => {
+      if (!released) {
+        released = true
+        releaseAutomationRunTerminalInput(id)
+      }
+    }
     const settle = (accepted: boolean | Promise<boolean>): boolean | Promise<boolean> => {
       const finish = (ok: boolean): boolean => {
         if (ok) {
-          noteRendererPtyInput(args)
+          noteOnce()
         }
-        releaseAutomationRunTerminalInput(id)
+        releaseOnce()
         return ok
       }
       return typeof accepted === 'boolean'
         ? finish(accepted)
         : accepted.then(finish, (error: unknown) => {
-            releaseAutomationRunTerminalInput(id)
-            throw error
+            releaseOnce()
+            return Promise.reject(error)
           })
     }
-    const chunks = iterateTerminalInputChunks(data)
-    const first = chunks.next()
-    if (first.done) {
-      return settle(writeChunk(provider, id, data, verify))
+    try {
+      const chunks = iterateTerminalInputChunks(data)
+      const first = chunks.next()
+      if (first.done) {
+        return settle(writeChunk(provider, id, data, verify))
+      }
+      const second = chunks.next()
+      if (second.done) {
+        return settle(writeChunk(provider, id, first.value, verify))
+      }
+      return settle(
+        writePtyProviderInputChunks(provider, id, chunks, first.value, second.value, verify, noteOnce)
+      )
+    } catch (error) {
+      releaseOnce()
+      return failedWrite(id, error, verify)
     }
-    const second = chunks.next()
-    if (second.done) {
-      return settle(writeChunk(provider, id, first.value, verify))
-    }
-    return settle(
-      writePtyProviderInputChunks(provider, id, chunks, first.value, second.value, verify)
-    )
   }
 
   const acceptedSettlement = (id: string, settlement: WriteSettlement): boolean => {
@@ -151,10 +170,32 @@ export function createPtyWriteInput(deps: {
     verify = false
   ): boolean | Promise<boolean> => {
     const { id, data } = args
+    reserveAutomationRunTerminalInput(id)
+    let released = false
+    const releaseOnce = (): void => {
+      if (!released) {
+        released = true
+        releaseAutomationRunTerminalInput(id)
+      }
+    }
     try {
       const tooLarge = isTerminalInputTooLargeWithDeferredMeasurement(data)
       if (typeof tooLarge === 'boolean') {
-        return tooLarge ? false : writePtyProviderInputWithinLimit(provider, args, verify)
+        const result = tooLarge ? false : writePtyProviderInputWithinLimit(provider, args, verify)
+        if (typeof result === 'boolean') {
+          releaseOnce()
+          return result
+        }
+        return result.then(
+          (ok) => {
+            releaseOnce()
+            return ok
+          },
+          (error: unknown) => {
+            releaseOnce()
+            return failedWrite(id, error, verify)
+          }
+        )
       }
       return tooLarge
         .then((result) => {
@@ -163,10 +204,18 @@ export function createPtyWriteInput(deps: {
           }
           return writePtyProviderInputWithinLimit(provider, args, verify)
         })
-        .catch((error) => {
-          return failedWrite(id, error, verify)
-        })
+        .then(
+          (ok) => {
+            releaseOnce()
+            return ok
+          },
+          (error: unknown) => {
+            releaseOnce()
+            return failedWrite(id, error, verify)
+          }
+        )
     } catch (error) {
+      releaseOnce()
       return failedWrite(id, error, verify)
     }
   }
@@ -177,7 +226,8 @@ export function createPtyWriteInput(deps: {
     chunks: Iterator<string>,
     firstChunk: string,
     secondChunk: string,
-    verify: boolean
+    verify: boolean,
+    onPrefixAccepted: () => void
   ): Promise<boolean> => {
     try {
       let chunk: IteratorResult<string> = { done: false, value: firstChunk }
@@ -192,6 +242,7 @@ export function createPtyWriteInput(deps: {
           }
           return false
         }
+        onPrefixAccepted()
         wroteChunk = true
         if (!nextChunk.done) {
           // Yield through the check phase for abort/data callbacks without a clamped timer tick per 16 KiB.

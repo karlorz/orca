@@ -25,8 +25,10 @@ export async function persistAutomationRunTerminalHistoryDurably(
   ) {
     return false
   }
+  const persist = store.persistAutomationRunTerminalHistory
+  const flush = store.flushPendingOrThrowAsync
   try {
-    const updated = store.persistAutomationRunTerminalHistory(run, history)
+    const updated = persist.call(store, run, history)
     if (
       !updated?.terminalHistory ||
       updated.terminalHistory.operationId !== history.operationId ||
@@ -34,7 +36,7 @@ export async function persistAutomationRunTerminalHistoryDurably(
     ) {
       return false
     }
-    await store.flushPendingOrThrowAsync({ drainToStableGeneration: true })
+    await flush.call(store, { drainToStableGeneration: true })
     return true
   } catch {
     return false

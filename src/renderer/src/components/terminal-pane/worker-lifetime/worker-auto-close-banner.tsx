@@ -17,10 +17,13 @@ export function workerAutoCloseBannerProps(
   t: Translate,
   environmentId: string | null = null
 ): PaneTopBannerProps | null {
-  if (!state || (state.kept && state.saved !== false)) {
+  if (!state) {
     return null
   }
-  if (state.kept && state.saved === false) {
+  if (state.kept) {
+    if (state.saved !== false) {
+      return null
+    }
     const retry = t('components.orchestration.workerAutoClose.keepOpenRetry', 'Retry')
     return {
       announcement: t(
