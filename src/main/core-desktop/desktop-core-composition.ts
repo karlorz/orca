@@ -1,4 +1,3 @@
-import { createAutomationAgentResultSource } from '../automations/automation-run-agent-result-source'
 import { registerAgentCliConsent } from '../runtime/host-runtime-capabilities'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -27,7 +26,8 @@ import {
   configureRuntimeServices
 } from '../startup/runtime-startup/main-process-runtime-service'
 import { loadStoredBotGroups } from '../bots/bot-group-runtime-registry'
-import { desktopAutomationService, loadBotSubsystemsForProfile } from './bot-subsystems-demand'
+import { loadBotSubsystemsForProfile } from './bot-subsystems-demand'
+import { composeDesktopAutomationService } from './desktop-automation-service'
 import { createRendererShutdownCheckpointService } from './renderer-shutdown-checkpoint-service'
 import { setupMainProcessPlugins } from '../startup/plugin-startup/lazy-main-process-plugins'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
@@ -234,18 +234,13 @@ export async function composeDesktopCore(
       runtimeRehydration: runtime.windowOwnership.runtimeRehydration
     }
   )
-  core.automations = desktopAutomationService(runtime, {
-    agentResultSource: createAutomationAgentResultSource(agentHookServer),
-    store,
+  core.automations = composeDesktopAutomationService(
     runtime,
-    claudeUsage: core.claudeUsage!,
-    codexUsage: core.codexUsage!,
-    // Remote clients mirror schedules; only server processes execute remote_host_service ownership.
-    allowRemoteHostScheduling: native.isServeMode(),
-    enableTerminalAutoClose: !native.isServeMode(),
-    // A macOS update closes windows long before will-quit.
-    isHostQuitting: () => native.isQuitting() || native.isNativeUpdateInstallUnderWay()
-  })
+    store,
+    core.claudeUsage!,
+    core.codexUsage!,
+    native
+  )
   configureRuntimeServices(core, runtime, {
     store,
     userDataPath: paths.userData,
