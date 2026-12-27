@@ -74,7 +74,10 @@ function fixture() {
   seedDatabase(root)
   const store = new Store({
     dataFile: join(root, 'orca-data.json'),
-    profileStateAuthority: new ProfileStateSqliteAuthority(join(root, 'profile-state.db'), 'item148')
+    profileStateAuthority: new ProfileStateSqliteAuthority(
+      join(root, 'profile-state.db'),
+      'item148'
+    )
   })
   stores.push(store)
   const port = {
@@ -146,7 +149,11 @@ it('desktop serve mode leaves the terminal lifecycle unarmed', async () => {
 
 it('shared factory omission preserves disabled terminal admission', async () => {
   const { store, runtime } = fixture()
-  const service = createRuntimeAutomationService({ store, runtime, allowRemoteHostScheduling: false })
+  const service = createRuntimeAutomationService({
+    store,
+    runtime,
+    allowRemoteHostScheduling: false
+  })
   await service.chatAutoClose!.trackTerminal(RUN_ID, RECEIPT)
   expect(readRun(store).terminalAutoClose?.closesAt).toBeNull()
   expect(service.chatAutoClose!.readTerminal(RECEIPT.paneKey)).toBeNull()
@@ -181,9 +188,16 @@ it('remote metadata and a missing runtime close port fail production ownership a
   const host = defaultAutomationChatAutoCloseHost(runtime, store)
   const local = { ...RECEIPT, workspaceId: 'repo-local::/fixture/local' }
   expect(host.isRunTerminalEligible!(local)).toBe(true)
-  expect(host.isRunTerminalEligible!({ ...local, workspaceId: 'repo-remote::/fixture/remote' })).toBe(false)
-  expect(host.isRunTerminalEligible!({ ...local, workspaceId: 'missing::/fixture/absent' })).toBe(false)
+  expect(
+    host.isRunTerminalEligible!({ ...local, workspaceId: 'repo-remote::/fixture/remote' })
+  ).toBe(false)
+  expect(host.isRunTerminalEligible!({ ...local, workspaceId: 'missing::/fixture/absent' })).toBe(
+    false
+  )
   const unarmed = { ...port, closeAutomationRunTerminal: undefined }
-  const missing = defaultAutomationChatAutoCloseHost(unarmed as unknown as OrcaRuntimeService, store)
+  const missing = defaultAutomationChatAutoCloseHost(
+    unarmed as unknown as OrcaRuntimeService,
+    store
+  )
   expect(missing.isRunTerminalEligible!(local)).toBe(false)
 })
