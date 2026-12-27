@@ -1,203 +1,334 @@
-name: Fork item148 format capture 83f62b3f
-run-name: 'item148 format capture | source 83f62b3f | control ${{ github.workflow_sha }}'
+name: Fork Item148 exact-source runtime control
+run-name: 'item148 runtime | source 7fe41aba | control ${{ github.workflow_sha }}'
 
 on:
   workflow_dispatch:
     inputs:
       control_sha:
-        description: Exact approved workflow-only child commit
-        required: true
+        description: Reviewed full workflow-only child SHA, selected as dispatch ref
         type: string
+        required: true
       control_tree:
-        description: Exact approved child tree
-        required: true
+        description: Reviewed full workflow-only child tree SHA
         type: string
-      workflow_sha256:
-        description: SHA256 of the reviewed capture workflow
         required: true
+      workflow_blob:
+        description: Reviewed workflow blob SHA
         type: string
-
-concurrency:
-  group: item148-format-capture-${{ github.run_id }}
-  cancel-in-progress: false
+        required: true
 
 permissions:
   contents: read
+  actions: read
 
-env:
-  SOURCE_SHA: 83f62b3fffe7f37c8aa726d8a9153b4d099ac273
-  SOURCE_TREE: 93c68b65113f1af20ba2e0a13558b328343d1d77
-  WORKFLOW_PATH: .github/workflows/fork-item213-format-prep.yml
-  ORCA_BACKGROUND_LAUNCH: '1'
+concurrency:
+  group: item148-runtime-qualification
+  cancel-in-progress: false
 
 jobs:
-  format-capture:
-    name: Capture canonical formatting for two source files
+  admit:
     if: github.repository == 'karlorz/orca'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: 5
+    env:
+      CONTROL_SHA: ${{ inputs.control_sha }}
+      CONTROL_TREE: ${{ inputs.control_tree }}
+      WORKFLOW_BLOB: ${{ inputs.workflow_blob }}
+      WORKFLOW_SHA: ${{ github.workflow_sha }}
+      WORKFLOW_REF: ${{ github.workflow_ref }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Checkout dispatched control
+      - timeout-minutes: 1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Admit exact reviewed child and one attempt
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/item148"
+          exec 3>&1
+          trap 'rc=$?; printf "exit=%s\n" "$rc" > "$RUNNER_TEMP/item148/admission-exit.txt"; cat "$RUNNER_TEMP/item148/admission.log" >&3; exit "$rc"' EXIT
+          exec > "$RUNNER_TEMP/item148/admission.log" 2>&1
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$CONTROL_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CONTROL_TREE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$WORKFLOW_BLOB" =~ ^[0-9a-f]{40}$ ]]
+          test "$CONTROL_SHA" = "$GITHUB_SHA"
+          test "$WORKFLOW_SHA" = "$CONTROL_SHA"
+          test "$WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/fork-item213-format-prep.yml@$GITHUB_REF"
+          test "$(git rev-parse HEAD)" = "$CONTROL_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$CONTROL_TREE"
+          test "$(git rev-parse HEAD:.github/workflows/fork-item213-format-prep.yml)" = "$WORKFLOW_BLOB"
+          test "$(git show -s --format=%P HEAD)" = 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          test "$GITHUB_REF" = refs/heads/chief/item213-terminal-retirement-20261226
+          git diff-tree --no-commit-id --name-only -r HEAD | LC_ALL=C sort > "$RUNNER_TEMP/item148/actual-paths.txt"
+          printf '%s\n' .github/workflows/fork-item213-format-prep.yml > "$RUNNER_TEMP/item148/expected-paths.txt"
+          diff -u "$RUNNER_TEMP/item148/expected-paths.txt" "$RUNNER_TEMP/item148/actual-paths.txt"
+          test "$(git rev-parse 7fe41aba3fad7582dace8cbfd381a08f4f5c387f^{tree})" = ae7098c2779ad1a2aa5f7f36fa2decb81677aa99
+          test "$(git show -s --format=%P 7fe41aba3fad7582dace8cbfd381a08f4f5c387f)" = 8b3b5675de799529bc3d0a02060ac44a342f822e
+          test "$(git rev-parse 7fe41aba3fad7582dace8cbfd381a08f4f5c387f:.github/workflows/fork-item148-runtime-qualification.yml)" = 3505bd6e173ce87f49790700b565578328811e13
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/469006697/runs" \
+            -f event=workflow_dispatch -f head_sha="$CONTROL_SHA" -f per_page=100 > "$RUNNER_TEMP/item148/runs.json"
+          jq -e --arg id "$GITHUB_RUN_ID" --arg sha "$CONTROL_SHA" \
+            '.total_count == 1 and (.workflow_runs | length) == 1 and
+             (.workflow_runs[0] | (.id | tostring) == $id and .head_sha == $sha and .run_attempt == 1)' \
+            "$RUNNER_TEMP/item148/runs.json"
+          printf 'control=%s control_tree=%s workflow=%s blob=%s ref=%s run=%s attempt=%s source=7fe41aba3fad7582dace8cbfd381a08f4f5c387f source_tree=ae7098c2779ad1a2aa5f7f36fa2decb81677aa99\n' \
+            "$CONTROL_SHA" "$CONTROL_TREE" "$WORKFLOW_SHA" "$WORKFLOW_BLOB" "$WORKFLOW_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+      - name: Record final job status
+        timeout-minutes: 1
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/item148"
+          printf 'status=%s control=%s run=%s attempt=%s expected_source=7fe41aba3fad7582dace8cbfd381a08f4f5c387f observed_head=%s\n' \
+            "$JOB_STATUS" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$(git rev-parse HEAD 2>/dev/null || printf unavailable)" \
+            > "$RUNNER_TEMP/item148/job-status.txt"
+      - name: Retain admission evidence
+        timeout-minutes: 1
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: item148-admission-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/item148/
+          if-no-files-found: error
+          retention-days: 14
+
+  sqlite-reopen:
+    needs: admit
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    steps:
+      - timeout-minutes: 1
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Admit exact workflow-only child and source
+      - name: Verify admitted source
+        timeout-minutes: 1
+        shell: bash
         env:
-          APPROVED_CONTROL_SHA: ${{ inputs.control_sha }}
-          APPROVED_CONTROL_TREE: ${{ inputs.control_tree }}
-          APPROVED_WORKFLOW_SHA256: ${{ inputs.workflow_sha256 }}
-          WORKFLOW_SHA: ${{ github.workflow_sha }}
-          WORKFLOW_REF: ${{ github.workflow_ref }}
+          CONTROL_TREE: ${{ inputs.control_tree }}
         run: |
           set -euo pipefail
-          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          mkdir -p "$RUNNER_TEMP/item148"
+          printf 'sha=%s tree=%s expected_tree=%s ref=%s run=%s attempt=%s os=%s arch=%s\n' \
+            "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" "$CONTROL_TREE" "$GITHUB_REF" \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RUNNER_OS" "$RUNNER_ARCH" \
+            > "$RUNNER_TEMP/item148/verified-source.txt"
+          trap 'printf "exit=%s\n" "$?" > "$RUNNER_TEMP/item148/verification-exit.txt"' EXIT
           test "$GITHUB_RUN_ATTEMPT" = 1
-          test "$GITHUB_REF" = refs/heads/chief/item213-terminal-retirement-20261226
-          [[ "$APPROVED_CONTROL_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$APPROVED_CONTROL_TREE" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$APPROVED_WORKFLOW_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          test "$GITHUB_SHA" = "$APPROVED_CONTROL_SHA"
-          test "$WORKFLOW_SHA" = "$APPROVED_CONTROL_SHA"
-          test "$WORKFLOW_REF" = "karlorz/orca/$WORKFLOW_PATH@$GITHUB_REF"
-          test "$(git rev-parse HEAD)" = "$APPROVED_CONTROL_SHA"
-          test "$(git rev-parse HEAD^{tree})" = "$APPROVED_CONTROL_TREE"
-          test "$(git show -s --format=%P HEAD)" = "$SOURCE_SHA"
-          test "$(git diff --name-only "$SOURCE_SHA" HEAD)" = "$WORKFLOW_PATH"
-          test -z "$(git status --porcelain)"
-          test "$(sha256sum "$WORKFLOW_PATH" | awk '{print $1}')" = "$APPROVED_WORKFLOW_SHA256"
-          mkdir -p "$RUNNER_TEMP/item148-format-capture/control"
-          cp "$WORKFLOW_PATH" "$RUNNER_TEMP/item148-format-capture/control/workflow.yml"
-          printf 'CONTROL_SHA=%s\nCONTROL_TREE=%s\nCONTROL_WORKFLOW_SHA256=%s\nCONTROL_WORKFLOW_BLOB=%s\nCONTROL_WORKFLOW_REF=%s\n' \
-            "$APPROVED_CONTROL_SHA" "$APPROVED_CONTROL_TREE" "$APPROVED_WORKFLOW_SHA256" \
-            "$(git rev-parse "HEAD:$WORKFLOW_PATH")" "$WORKFLOW_REF" >> "$GITHUB_ENV"
-          git checkout --detach "$SOURCE_SHA"
-          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE"
-          test -z "$(git status --porcelain)"
-          printf 'source_sha=%s source_tree=%s control_sha=%s control_tree=%s workflow_sha256=%s workflow_ref=%s\n' \
-            "$SOURCE_SHA" "$SOURCE_TREE" "$APPROVED_CONTROL_SHA" "$APPROVED_CONTROL_TREE" \
-            "$APPROVED_WORKFLOW_SHA256" "$WORKFLOW_REF"
-      - uses: ./.github/actions/install-node-dependencies
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$CONTROL_TREE"
+          test "$(git show -s --format=%P HEAD)" = 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          git checkout --detach 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          test "$(git rev-parse HEAD)" = 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          test "$(git rev-parse HEAD^{tree})" = ae7098c2779ad1a2aa5f7f36fa2decb81677aa99
+          printf 'source=%s tree=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" \
+            >> "$RUNNER_TEMP/item148/verified-source.txt"
+      - timeout-minutes: 5
+        uses: ./.github/actions/install-node-dependencies
         with:
           native-runtime: node
           persist-native-cache: false
-      - name: Capture preimages and exact formatter environment
+      - name: Real SQLite process reopen and safety
+        timeout-minutes: 10
+        shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          test -z "$(git status --porcelain)"
-          out="$RUNNER_TEMP/item148-format-capture"
-          for file in \
-            src/main/automations/automation-chat-auto-close.ts \
-            src/main/automations/automation-run-terminal-auto-close.ts; do
-            mkdir -p "$out/preimage/$(dirname "$file")"
-            cp "$file" "$out/preimage/$file"
-          done
-          mkdir -p "$out/config"
-          cp .oxfmtrc.json "$out/config/oxfmtrc.json"
-          cp package.json pnpm-lock.yaml "$out/config/"
-          node --version > "$out/node-version.txt"
-          pnpm --version > "$out/pnpm-version.txt"
-          node node_modules/oxfmt/bin/oxfmt --version > "$out/oxfmt-version.txt"
-          node -p 'require("./node_modules/oxfmt/package.json").version' > "$out/oxfmt-package-version.txt"
-          sha256sum node_modules/oxfmt/bin/oxfmt > "$out/oxfmt-launcher-sha256.txt"
-      - name: Format only the two pinned files and capture postimages
+          mkdir -p "$RUNNER_TEMP/item148"
+          pnpm exec vitest run --config config/vitest.config.ts \
+            src/main/automations/terminal-retirement/automation-run-terminal-sqlite-reopen.test.ts \
+            --maxWorkers=1 --no-file-parallelism --testTimeout=420000 --hookTimeout=60000 \
+            2>&1 | tee "$RUNNER_TEMP/item148/sqlite.log"
+      - name: Record final job status
+        timeout-minutes: 1
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
         run: |
-          set -euo pipefail
-          files=(
-            src/main/automations/automation-chat-auto-close.ts
-            src/main/automations/automation-run-terminal-auto-close.ts
-          )
-          out="$RUNNER_TEMP/item148-format-capture"
-          show_failure_logs() {
-            status=$?
-            if [ "$status" != 0 ]; then
-              for log in check-before.txt write.txt check-after.txt write-again.txt check-idempotent.txt; do
-                if [ -f "$out/$log" ]; then
-                  printf '\n%s\n' "$log"
-                  tail -n 80 "$out/$log"
-                fi
-              done
-            fi
-            exit "$status"
-          }
-          trap show_failure_logs EXIT
-          status=0
-          node node_modules/oxfmt/bin/oxfmt --check "${files[@]}" > "$out/check-before.txt" 2>&1 || status=$?
-          printf '%s\n' "$status" > "$out/check-before-exit.txt"
-          test "$status" = 1
-          node node_modules/oxfmt/bin/oxfmt --write "${files[@]}" > "$out/write.txt" 2>&1
-          node node_modules/oxfmt/bin/oxfmt --check "${files[@]}" > "$out/check-after.txt" 2>&1
-          test -z "$(git diff --cached --name-only)"
-          test -z "$(git ls-files --others --exclude-standard)"
-          test "$(git diff --name-only | sort)" = "$(printf '%s\n' "${files[@]}" | sort)"
-          git diff --no-ext-diff --binary -- "${files[@]}" > "$out/formatting-83f62b3f.patch"
-          test -s "$out/formatting-83f62b3f.patch"
-          for file in "${files[@]}"; do
-            mkdir -p "$out/postimage/$(dirname "$file")"
-            cp "$file" "$out/postimage/$file"
-          done
-          sha256sum "${files[@]}" > "$out/postimage-checksums.txt"
-          node node_modules/oxfmt/bin/oxfmt --write "${files[@]}" > "$out/write-again.txt" 2>&1
-          sha256sum --check "$out/postimage-checksums.txt"
-          node node_modules/oxfmt/bin/oxfmt --check "${files[@]}" > "$out/check-idempotent.txt" 2>&1
-          test -z "$(git diff --cached --name-only)"
-          test -z "$(git ls-files --others --exclude-standard)"
-          test "$(git diff --name-only | sort)" = "$(printf '%s\n' "${files[@]}" | sort)"
-      - name: Record capture identity and manifest
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import hashlib, json, os, subprocess
-          from pathlib import Path
-          out = Path(os.environ['RUNNER_TEMP']) / 'item148-format-capture'
-          files = [
-              'src/main/automations/automation-chat-auto-close.ts',
-              'src/main/automations/automation-run-terminal-auto-close.ts',
-          ]
-          def digest(path):
-              return hashlib.sha256(path.read_bytes()).hexdigest()
-          records = []
-          for file in files:
-              before = out / 'preimage' / file
-              after = out / 'postimage' / file
-              original = subprocess.check_output(['git', 'show', os.environ['SOURCE_SHA'] + ':' + file])
-              assert before.read_bytes() == original
-              assert before.read_bytes() != after.read_bytes()
-              records.append({'path': file, 'before_sha256': digest(before), 'after_sha256': digest(after)})
-          metadata = {
-              'source_sha': os.environ['SOURCE_SHA'],
-              'source_tree': os.environ['SOURCE_TREE'],
-              'control_sha': os.environ['CONTROL_SHA'],
-              'control_tree': os.environ['CONTROL_TREE'],
-              'workflow_sha256': os.environ['CONTROL_WORKFLOW_SHA256'],
-              'workflow_blob': os.environ['CONTROL_WORKFLOW_BLOB'],
-              'workflow_ref': os.environ['CONTROL_WORKFLOW_REF'],
-              'run_id': os.environ['GITHUB_RUN_ID'],
-              'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'],
-              'repository': os.environ['GITHUB_REPOSITORY'],
-              'patch_sha256': digest(out / 'formatting-83f62b3f.patch'),
-              'files': records,
-              'formatter_checks': {'before_exit': 1, 'after_exit': 0, 'idempotent_exit': 0},
-              'semantic_equivalence': 'unverified; parent diff review required',
-              'dependency_preparation': 'existing install-node-dependencies action, native-runtime=node',
-              'project_tests_run': False,
-              'committed': False,
-              'pushed': False,
-          }
-          (out / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n')
-          manifest = {str(p.relative_to(out)): digest(p) for p in sorted(out.rglob('*')) if p.is_file()}
-          (out / 'SHA256SUMS.json').write_text(json.dumps(manifest, indent=2) + '\n')
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              summary.write('Captured two-file formatting for ' + metadata['source_sha'] + '\n\n')
-              summary.write('Patch SHA256: ' + metadata['patch_sha256'] + '\n\n')
-              summary.write('Semantic equivalence and promotion require parent review.\n')
-          PY
-      - name: Upload review-only formatting capture
+          mkdir -p "$RUNNER_TEMP/item148"
+          printf 'status=%s control=%s run=%s attempt=%s expected_source=7fe41aba3fad7582dace8cbfd381a08f4f5c387f observed_head=%s\n' \
+            "$JOB_STATUS" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$(git rev-parse HEAD 2>/dev/null || printf unavailable)" \
+            > "$RUNNER_TEMP/item148/job-status.txt"
+      - name: Retain SQLite evidence
+        timeout-minutes: 1
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: item148-format-83f62b3f-${{ github.run_id }}-attempt1
-          path: ${{ runner.temp }}/item148-format-capture/
+          name: item148-sqlite-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/item148/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
+
+  production-eligibility:
+    needs: admit
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    steps:
+      - timeout-minutes: 1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify admitted source
+        timeout-minutes: 1
+        shell: bash
+        env:
+          CONTROL_TREE: ${{ inputs.control_tree }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/item148"
+          printf 'sha=%s tree=%s expected_tree=%s ref=%s run=%s attempt=%s os=%s arch=%s\n' \
+            "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" "$CONTROL_TREE" "$GITHUB_REF" \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RUNNER_OS" "$RUNNER_ARCH" \
+            > "$RUNNER_TEMP/item148/verified-source.txt"
+          trap 'printf "exit=%s\n" "$?" > "$RUNNER_TEMP/item148/verification-exit.txt"' EXIT
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$CONTROL_TREE"
+          test "$(git show -s --format=%P HEAD)" = 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          git checkout --detach 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          test "$(git rev-parse HEAD)" = 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          test "$(git rev-parse HEAD^{tree})" = ae7098c2779ad1a2aa5f7f36fa2decb81677aa99
+          printf 'source=%s tree=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" \
+            >> "$RUNNER_TEMP/item148/verified-source.txt"
+      - timeout-minutes: 4
+        uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          persist-native-cache: false
+      - name: Production eligibility and focused source checks
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/item148"
+          files=(
+            src/main/core-desktop/desktop-automation-service.ts
+            src/main/core-desktop/desktop-core-composition.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-production-eligibility.test.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-sqlite-reopen.test.ts
+            src/main/automations/terminal-retirement/automation-run-terminal-sqlite-reopen.fixture.ts
+          )
+          {
+            pnpm exec vitest run --config config/vitest.config.ts \
+              src/main/automations/terminal-retirement/automation-run-terminal-production-eligibility.test.ts \
+              --maxWorkers=1 --no-file-parallelism --testTimeout=30000 --hookTimeout=60000
+            git show "$GITHUB_SHA:.github/workflows/fork-item213-format-prep.yml" > .github/workflows/fork-item213-format-prep.yml
+            pnpm exec oxfmt --check "${files[@]}" .github/workflows/fork-item148-runtime-qualification.yml .github/workflows/fork-item213-format-prep.yml
+            git checkout -- .github/workflows/fork-item213-format-prep.yml
+            test -z "$(git status --porcelain)"
+            pnpm exec oxlint --deny-warnings "${files[@]}"
+            pnpm run typecheck:node
+          } 2>&1 | tee "$RUNNER_TEMP/item148/eligibility-source.log"
+      - name: Record final job status
+        timeout-minutes: 1
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/item148"
+          printf 'status=%s control=%s run=%s attempt=%s expected_source=7fe41aba3fad7582dace8cbfd381a08f4f5c387f observed_head=%s\n' \
+            "$JOB_STATUS" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$(git rev-parse HEAD 2>/dev/null || printf unavailable)" \
+            > "$RUNNER_TEMP/item148/job-status.txt"
+      - name: Retain eligibility evidence
+        timeout-minutes: 1
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: item148-eligibility-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/item148/
+          if-no-files-found: error
+          retention-days: 14
+
+  mac-writer-smoke:
+    needs: admit
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    steps:
+      - timeout-minutes: 1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify admitted source and architecture
+        timeout-minutes: 1
+        shell: bash
+        env:
+          CONTROL_TREE: ${{ inputs.control_tree }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/item148"
+          printf 'sha=%s tree=%s expected_tree=%s ref=%s run=%s attempt=%s os=%s arch=%s\n' \
+            "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" "$CONTROL_TREE" "$GITHUB_REF" \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RUNNER_OS" "$RUNNER_ARCH" \
+            > "$RUNNER_TEMP/item148/verified-source.txt"
+          trap 'printf "exit=%s\n" "$?" > "$RUNNER_TEMP/item148/verification-exit.txt"' EXIT
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$RUNNER_ARCH" = ARM64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$CONTROL_TREE"
+          test "$(git show -s --format=%P HEAD)" = 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          git checkout --detach 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          test "$(git rev-parse HEAD)" = 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
+          test "$(git rev-parse HEAD^{tree})" = ae7098c2779ad1a2aa5f7f36fa2decb81677aa99
+          printf 'source=%s tree=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" \
+            >> "$RUNNER_TEMP/item148/verified-source.txt"
+      - timeout-minutes: 5
+        uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          persist-native-cache: false
+      - name: macOS ARM64 SQLite process reopen
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/item148"
+          pnpm exec vitest run --config config/vitest.config.ts \
+            src/main/automations/terminal-retirement/automation-run-terminal-sqlite-reopen.test.ts \
+            --maxWorkers=1 --no-file-parallelism --testTimeout=420000 --hookTimeout=60000 \
+            2>&1 | tee "$RUNNER_TEMP/item148/mac-writer.log"
+      - name: Record final job status
+        timeout-minutes: 1
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/item148"
+          printf 'status=%s control=%s run=%s attempt=%s expected_source=7fe41aba3fad7582dace8cbfd381a08f4f5c387f observed_head=%s\n' \
+            "$JOB_STATUS" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$(git rev-parse HEAD 2>/dev/null || printf unavailable)" \
+            > "$RUNNER_TEMP/item148/job-status.txt"
+      - name: Retain Mac writer evidence
+        timeout-minutes: 1
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: item148-mac-writer-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/item148/
+          if-no-files-found: error
+          retention-days: 14
