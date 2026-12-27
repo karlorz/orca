@@ -1,5 +1,5 @@
-name: Fork item148 format capture 7fe41aba
-run-name: 'item148 format capture | source 7fe41aba | control ${{ github.workflow_sha }}'
+name: Fork item148 format capture 7fe41aba evidence repair
+run-name: 'item148 format capture evidence repair | source 7fe41aba | control ${{ github.workflow_sha }}'
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ permissions:
   actions: read
 
 env:
-  CONTROL_PARENT: 4b26147308a7a667365d276734609e4693d5dda6
+  CONTROL_PARENT: 7d71b10f1ce6f98a8d20b5f10f27c641d1db19ad
   SOURCE_SHA: 7fe41aba3fad7582dace8cbfd381a08f4f5c387f
   SOURCE_TREE: ae7098c2779ad1a2aa5f7f36fa2decb81677aa99
   WORKFLOW_PATH: .github/workflows/fork-item213-format-prep.yml
@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - name: Admit exact workflow-only child and source
         timeout-minutes: 1
@@ -69,8 +69,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$APPROVED_CONTROL_SHA"
           test "$(git rev-parse HEAD^{tree})" = "$APPROVED_CONTROL_TREE"
           test "$(git show -s --format=%P HEAD)" = "$CONTROL_PARENT"
-          test "$(git show -s --format=%P "$CONTROL_PARENT")" = "$SOURCE_SHA"
-          test "$(git rev-parse "$CONTROL_PARENT^{tree}")" = 5287d73450cab6221d2e7704c682d610093c46ce
+          test "$(git show -s --format=%P "$CONTROL_PARENT")" = 4b26147308a7a667365d276734609e4693d5dda6
+          test "$(git rev-parse "$CONTROL_PARENT^{tree}")" = 96e6004901562fd9d83a593cb23406e5723ce10f
+          test "$(git show -s --format=%P 4b26147308a7a667365d276734609e4693d5dda6)" = "$SOURCE_SHA"
+          test "$(git rev-parse 4b26147308a7a667365d276734609e4693d5dda6^{tree})" = 5287d73450cab6221d2e7704c682d610093c46ce
           test "$(git rev-parse "$SOURCE_SHA^{tree}")" = "$SOURCE_TREE"
           test "$(git diff --name-only "$CONTROL_PARENT" HEAD)" = "$WORKFLOW_PATH"
           test -z "$(git status --porcelain)"
@@ -112,7 +114,8 @@ jobs:
           cp .oxfmtrc.json "$out/config/oxfmtrc.json"
           cp package.json pnpm-lock.yaml pnpm-workspace.yaml "$out/config/"
           mkdir -p "$out/config/config"
-          cp config/pnpmfile.cjs config/.bun-version "$out/config/config/"
+          cp config/pnpmfile.cjs "$out/config/config/"
+          cp config/.bun-version "$out/config/config/bun-version"
           cp node_modules/oxfmt/package.json "$out/config/oxfmt-package.json"
           sha256sum .oxfmtrc.json package.json pnpm-lock.yaml pnpm-workspace.yaml config/pnpmfile.cjs config/.bun-version \
             > "$out/config/source-config-sha256.txt"
