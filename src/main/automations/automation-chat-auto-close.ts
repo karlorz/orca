@@ -48,9 +48,8 @@ export class AutomationChatAutoClose {
       () => this.host.persist(),
       this.persistFailed,
       (paneKey) =>
-        this.store
-          .listAutomationRuns()
-          .find((run) => run.terminalAutoClose?.paneKey === paneKey)?.terminalAutoClose
+        this.store.listAutomationRuns().find((run) => run.terminalAutoClose?.paneKey === paneKey)
+          ?.terminalAutoClose
     )
     this.chat = new AutomationChatLifecycle(
       {

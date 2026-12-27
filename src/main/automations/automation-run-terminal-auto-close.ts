@@ -199,9 +199,7 @@ export async function closeTerminalAutoClose(
       },
       run: durable,
       wanted: () =>
-        active() &&
-        !ctx.persistFailed.has(key) &&
-        terminalCloseStillWanted(ctx, runId, snapshot)
+        active() && !ctx.persistFailed.has(key) && terminalCloseStillWanted(ctx, runId, snapshot)
     })
     if (!active()) {
       return
