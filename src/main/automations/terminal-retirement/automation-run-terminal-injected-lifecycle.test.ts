@@ -40,7 +40,10 @@ function doneRow(): AgentStatusIpcPayload {
   }
 }
 
-function fixture(stopProof: 'exited' | 'live' | 'unverifiable' | 'missing' = 'exited') {
+function fixture(
+  stopProof: 'exited' | 'live' | 'unverifiable' | 'missing' = 'exited',
+  persist: () => Promise<void> = async () => {}
+) {
   const plan: {
     stopProof: 'exited' | 'live' | 'unverifiable' | 'missing'
     failNextPersistState: AutomationRunTerminalHistory['state'] | null
@@ -125,7 +128,7 @@ function fixture(stopProof: 'exited' | 'live' | 'unverifiable' | 'missing' = 'ex
   let clock = 10_000
   const closer = new AutomationChatAutoClose(store, {} as never, {
     now: () => clock,
-    persist: async () => {},
+    persist,
     isThreadLinked: () => false,
     publishedWork: () => ({ working: false, actionablePrompts: [] }),
     closeChat: async () => 'unknown' as const,
@@ -210,13 +213,29 @@ async function drain(): Promise<void> {
 
 it('drives the real retirement pipeline after 120s when the isolated flag is injected', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  const f = fixture('exited')
+  let releasePersist!: () => void
+  let enteredPersist!: () => void
+  const heldPersist = new Promise<void>((resolve) => {
+    releasePersist = resolve
+  })
+  const persistEntered = new Promise<void>((resolve) => {
+    enteredPersist = resolve
+  })
+  const f = fixture('exited', async () => {
+    enteredPersist()
+    await heldPersist
+  })
   f.closer.start()
-  await f.closer.trackTerminal('run-1', {
+  const tracked = f.closer.trackTerminal('run-1', {
     paneKey: 'tab:pane',
     ptyId: 'pty-1',
     incarnationId: 'inc-1'
   })
+  await persistEntered
+  expect(f.store.run.terminalAutoClose?.closesAt).toBeNull()
+  releasePersist()
+  await tracked
+  await vi.advanceTimersByTimeAsync(0)
   expect(f.store.run.terminalAutoClose?.closesAt).toBe(10_000 + WORKER_AUTO_CLOSE_GRACE_MS)
   f.advanceClock(WORKER_AUTO_CLOSE_GRACE_MS)
   await vi.advanceTimersByTimeAsync(WORKER_AUTO_CLOSE_GRACE_MS)

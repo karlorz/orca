@@ -14,7 +14,6 @@ import {
   scheduleTerminalAutoClose,
   terminalAutoCloseEligible,
   terminalTimerKey,
-  sweepTerminalAutoClose,
   type TerminalAutoCloseContext
 } from './automation-run-terminal-auto-close'
 import {
@@ -23,10 +22,10 @@ import {
   type AutomationChatAutoCloseStore
 } from './automation-chat-auto-close-host'
 import { AutomationChatLifecycle } from './automation-chat-lifecycle'
+import { AutomationAutoClosePersistence } from './automation-auto-close-persistence'
+import { sweepTerminalAutoClose } from './automation-run-terminal-auto-close-sweep'
 
 export type { AutomationChatAutoCloseHost, AutomationChatAutoCloseStore }
-
-const PERSIST_ATTEMPTS = 3
 
 export class AutomationChatAutoClose {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -34,7 +33,7 @@ export class AutomationChatAutoClose {
   private readonly persistFailed = new Set<string>()
   private readonly runsBySession = new Map<string, { runId: string; automationId: string }>()
   private readonly lifecycleState = { stopped: false, generation: 0 }
-  private persistChain: Promise<boolean> = Promise.resolve(true)
+  private readonly persistence: AutomationAutoClosePersistence
   private stopWork: (() => void) | null = null
   private readonly host: AutomationChatAutoCloseHost
   private readonly chat: AutomationChatLifecycle
@@ -45,6 +44,14 @@ export class AutomationChatAutoClose {
     host?: Partial<AutomationChatAutoCloseHost>
   ) {
     this.host = { ...defaultAutomationChatAutoCloseHost(runtime, store), ...host }
+    this.persistence = new AutomationAutoClosePersistence(
+      () => this.host.persist(),
+      this.persistFailed,
+      (paneKey) =>
+        this.store
+          .listAutomationRuns()
+          .find((run) => run.terminalAutoClose?.paneKey === paneKey)?.terminalAutoClose
+    )
     this.chat = new AutomationChatLifecycle(
       {
         store: this.store,
@@ -54,7 +61,7 @@ export class AutomationChatAutoClose {
         closing: this.closing,
         persistFailed: this.persistFailed,
         runsBySession: this.runsBySession,
-        persist: (key) => this.enqueuePersist(key),
+        persist: (key) => this.persistence.chat(key),
         write: (runId, sessionId, lifecycle) => this.write(runId, sessionId, lifecycle),
         read: (sessionId) => this.chat.read(sessionId),
         observeWork: (sessionId) => this.chat.observeWork(sessionId)
@@ -123,7 +130,7 @@ export class AutomationChatAutoClose {
     })
     if (updated) {
       scheduleTerminalAutoClose(this.terminalCtx(), updated)
-      if (await this.persistTerminal(receipt.paneKey)) {
+      if (await this.persistence.terminal(receipt.paneKey)) {
         this.finish(runId)
       }
     }
@@ -185,7 +192,7 @@ export class AutomationChatAutoClose {
     if (updated) {
       scheduleTerminalAutoClose(this.terminalCtx(), updated)
     }
-    if (!(await this.persistTerminal(lifecycle.paneKey))) {
+    if (!(await this.persistence.terminal(lifecycle.paneKey))) {
       throw new OrchestrationError(
         'runtime_unavailable',
         'Could not save Keep open. The terminal stays open on this host until save succeeds.'
@@ -278,47 +285,11 @@ export class AutomationChatAutoClose {
       timers: this.timers,
       runById: (runId) => this.runById(runId),
       writeTerminal: (runId, lifecycle) => this.writeTerminal(runId, lifecycle),
-      persistTerminal: (paneKey) => this.persistTerminal(paneKey),
+      persistTerminal: (paneKey) => this.persistence.terminal(paneKey),
       clearTimer: (key) => {
         clearTimeout(this.timers.get(key))
         this.timers.delete(key)
       }
     }
-  }
-
-  private async persistTerminal(paneKey: string): Promise<boolean> {
-    const key = terminalTimerKey(paneKey)
-    this.persistFailed.add(key)
-    const saved = await this.enqueuePersist(key)
-    if (saved) {
-      this.persistFailed.delete(key)
-    }
-    return saved
-  }
-
-  private enqueuePersist(sessionId: string): Promise<boolean> {
-    this.persistChain = this.persistChain.then(
-      () => this.flushLifecycle(sessionId),
-      () => this.flushLifecycle(sessionId)
-    )
-    return this.persistChain
-  }
-
-  private async flushLifecycle(sessionId?: string): Promise<boolean> {
-    for (let attempt = 0; attempt < PERSIST_ATTEMPTS; attempt += 1) {
-      try {
-        await this.host.persist()
-        if (sessionId) {
-          this.persistFailed.delete(sessionId)
-        }
-        return true
-      } catch (error) {
-        console.warn('[automations] could not persist run chat auto-close:', error)
-      }
-    }
-    if (sessionId) {
-      this.persistFailed.add(sessionId)
-    }
-    return false
   }
 }

@@ -74,7 +74,10 @@ export function defaultAutomationChatAutoCloseHost(
       ) {
         return false
       }
-      const metadata = store.peekWorktreeMetaForHost?.(expected.workspaceId, LOCAL_EXECUTION_HOST_ID)
+      const metadata = store.peekWorktreeMetaForHost?.(
+        expected.workspaceId,
+        LOCAL_EXECUTION_HOST_ID
+      )
       const repos = store.getRepos?.()
       if (!metadata || !repos) {
         return false
