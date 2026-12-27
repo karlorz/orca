@@ -1,5 +1,5 @@
 name: Fork Item148 exact-source runtime control
-run-name: 'item148 runtime | source 71cae676 | control ${{ github.workflow_sha }}'
+run-name: 'item148 runtime evidence repair | source 71cae676 | control ${{ github.workflow_sha }}'
 
 on:
   workflow_dispatch:
@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - name: Admit exact reviewed child and one attempt
         timeout-minutes: 2
@@ -64,11 +64,13 @@ jobs:
           test "$(git rev-parse HEAD)" = "$CONTROL_SHA"
           test "$(git rev-parse HEAD^{tree})" = "$CONTROL_TREE"
           test "$(git rev-parse HEAD:.github/workflows/fork-item213-format-prep.yml)" = "$WORKFLOW_BLOB"
-          test "$(git show -s --format=%P HEAD)" = 71cae676fe97c1900706cd97068b86f75e1c0a31
+          test "$(git show -s --format=%P HEAD)" = 031cd10d256149b238b2c74b55b5c3f9d472d299
           test "$GITHUB_REF" = refs/heads/chief/item213-terminal-retirement-20261226
           git diff-tree --no-commit-id --name-only -r HEAD | LC_ALL=C sort > "$RUNNER_TEMP/item148/actual-paths.txt"
           printf '%s\n' .github/workflows/fork-item213-format-prep.yml > "$RUNNER_TEMP/item148/expected-paths.txt"
           diff -u "$RUNNER_TEMP/item148/expected-paths.txt" "$RUNNER_TEMP/item148/actual-paths.txt"
+          test "$(git show -s --format=%P 031cd10d256149b238b2c74b55b5c3f9d472d299)" = 71cae676fe97c1900706cd97068b86f75e1c0a31
+          test "$(git rev-parse 031cd10d256149b238b2c74b55b5c3f9d472d299^{tree})" = dee8769e87ac221a58d66d494063bd11aeef0945
           test "$(git rev-parse 71cae676fe97c1900706cd97068b86f75e1c0a31^{tree})" = 47c36b1e2aa1fb1bc22614f5b209a0719fe5c9e6
           test "$(git show -s --format=%P 71cae676fe97c1900706cd97068b86f75e1c0a31)" = 1dfc8c2a08c7e3f7bc7aea2f8d351d03fc5538e2
           test "$(git rev-parse 71cae676fe97c1900706cd97068b86f75e1c0a31:.github/workflows/fork-item148-runtime-qualification.yml)" = 3505bd6e173ce87f49790700b565578328811e13
@@ -113,7 +115,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify admitted source
         timeout-minutes: 1
@@ -131,12 +133,12 @@ jobs:
           test "$GITHUB_RUN_ATTEMPT" = 1
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD^{tree})" = "$CONTROL_TREE"
-          test "$(git show -s --format=%P HEAD)" = 71cae676fe97c1900706cd97068b86f75e1c0a31
+          test "$(git show -s --format=%P HEAD)" = 031cd10d256149b238b2c74b55b5c3f9d472d299
           git checkout --detach 71cae676fe97c1900706cd97068b86f75e1c0a31
           test "$(git rev-parse HEAD)" = 71cae676fe97c1900706cd97068b86f75e1c0a31
           test "$(git rev-parse HEAD^{tree})" = 47c36b1e2aa1fb1bc22614f5b209a0719fe5c9e6
           printf 'source=%s tree=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" \
-            >> "$RUNNER_TEMP/item148/verified-source.txt"
+            | tee -a "$RUNNER_TEMP/item148/verified-source.txt"
       - timeout-minutes: 5
         uses: ./.github/actions/install-node-dependencies
         with:
@@ -185,7 +187,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify admitted source
         timeout-minutes: 1
@@ -203,12 +205,12 @@ jobs:
           test "$GITHUB_RUN_ATTEMPT" = 1
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD^{tree})" = "$CONTROL_TREE"
-          test "$(git show -s --format=%P HEAD)" = 71cae676fe97c1900706cd97068b86f75e1c0a31
+          test "$(git show -s --format=%P HEAD)" = 031cd10d256149b238b2c74b55b5c3f9d472d299
           git checkout --detach 71cae676fe97c1900706cd97068b86f75e1c0a31
           test "$(git rev-parse HEAD)" = 71cae676fe97c1900706cd97068b86f75e1c0a31
           test "$(git rev-parse HEAD^{tree})" = 47c36b1e2aa1fb1bc22614f5b209a0719fe5c9e6
           printf 'source=%s tree=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" \
-            >> "$RUNNER_TEMP/item148/verified-source.txt"
+            | tee -a "$RUNNER_TEMP/item148/verified-source.txt"
       - timeout-minutes: 4
         uses: ./.github/actions/install-node-dependencies
         with:
@@ -271,7 +273,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify admitted source and architecture
         timeout-minutes: 1
@@ -290,12 +292,12 @@ jobs:
           test "$RUNNER_ARCH" = ARM64
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD^{tree})" = "$CONTROL_TREE"
-          test "$(git show -s --format=%P HEAD)" = 71cae676fe97c1900706cd97068b86f75e1c0a31
+          test "$(git show -s --format=%P HEAD)" = 031cd10d256149b238b2c74b55b5c3f9d472d299
           git checkout --detach 71cae676fe97c1900706cd97068b86f75e1c0a31
           test "$(git rev-parse HEAD)" = 71cae676fe97c1900706cd97068b86f75e1c0a31
           test "$(git rev-parse HEAD^{tree})" = 47c36b1e2aa1fb1bc22614f5b209a0719fe5c9e6
           printf 'source=%s tree=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" \
-            >> "$RUNNER_TEMP/item148/verified-source.txt"
+            | tee -a "$RUNNER_TEMP/item148/verified-source.txt"
       - timeout-minutes: 5
         uses: ./.github/actions/install-node-dependencies
         with:
