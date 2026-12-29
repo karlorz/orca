@@ -2,6 +2,7 @@ import { getGitCurrentBranchNameStrict } from '../../../shared/git/refs/git-curr
 import { getPublishTargetDisplayName } from '../../../shared/git/remotes/git-publish-target-status'
 import { canonicalHostedReviewBranchIdentity } from '../../../shared/worktree/hosted-review/hosted-review-links'
 import type { GitPushTarget } from '../../../shared/worktree/types'
+import type { GitRemoteExec } from './worktree-push-target-cleanup'
 import { gitExecFileAsync } from '../command-runner/git-exec-file'
 import {
   gitReadOptionsForWorktree,
@@ -55,17 +56,14 @@ export function doesBranchOwnPushTargetSync(args: {
   return matchesLegacyPushTargetBranch(branch, args.pushTarget.branchName)
 }
 
-async function readConfiguredBranchUpstream(
+export async function readConfiguredBranchUpstreamWithExec(
+  execGit: GitRemoteExec,
   worktreePath: string,
-  branchName: string,
-  options: GitRuntimeOptions
+  branchName: string
 ): Promise<{ remote: string; merge: string } | null> {
   const pattern = `^branch\\.${escapeRegExp(branchName)}\\.(remote|merge)$`
   try {
-    const { stdout } = await gitExecFileAsync(
-      ['config', '--null', '--get-regexp', pattern],
-      gitReadOptionsForWorktree(worktreePath, options)
-    )
+    const { stdout } = await execGit(['config', '--null', '--get-regexp', pattern], worktreePath)
     let remote = ''
     let merge = ''
     for (const record of stdout.split('\0')) {
@@ -90,6 +88,18 @@ async function readConfiguredBranchUpstream(
   }
 }
 
+async function readConfiguredBranchUpstream(
+  worktreePath: string,
+  branchName: string,
+  options: GitRuntimeOptions
+): Promise<{ remote: string; merge: string } | null> {
+  return readConfiguredBranchUpstreamWithExec(
+    (args, cwd) => gitExecFileAsync(args, gitReadOptionsForWorktree(cwd, options)),
+    worktreePath,
+    branchName
+  )
+}
+
 /** Return the stored `pushTarget` only while the live checked-out branch still owns it. */
 export async function resolveDefaultWorktreePushTarget(
   worktreePath: string,
@@ -105,13 +115,19 @@ export async function resolveDefaultWorktreePushTarget(
   if (!currentBranch) {
     return { pushTarget: undefined, currentBranch: null }
   }
+  const configured = await readConfiguredBranchUpstream(worktreePath, currentBranch, options)
   if (pushTarget.localBranchName) {
-    return canonicalHostedReviewBranchIdentity(currentBranch) ===
+    const ownsBranch =
+      canonicalHostedReviewBranchIdentity(currentBranch) ===
       canonicalHostedReviewBranchIdentity(pushTarget.localBranchName)
+    const upstreamChanged =
+      configured &&
+      (configured.remote !== pushTarget.remoteName ||
+        configured.merge !== `refs/heads/${pushTarget.branchName}`)
+    return ownsBranch && !upstreamChanged
       ? { pushTarget, currentBranch }
       : { pushTarget: undefined, currentBranch }
   }
-  const configured = await readConfiguredBranchUpstream(worktreePath, currentBranch, options)
   if (configured) {
     const matches =
       configured.remote === pushTarget.remoteName &&

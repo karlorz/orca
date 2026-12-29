@@ -8,6 +8,7 @@ import { getGitCurrentBranchName } from '../../../shared/git/refs/git-current-br
 import { canonicalHostedReviewBranchIdentity } from '../../../shared/worktree/hosted-review/hosted-review-links'
 import { probeExactRefs, probeExactRefsViaForEachRef } from '../refs/resolution/exact-ref-probe'
 import { sameGitHubRemoteUrl, type GitRemoteExec } from './worktree-push-target-cleanup'
+import { readConfiguredBranchUpstreamWithExec } from './worktree-push-target-ownership'
 import { parseGitHubRemoteIdentity } from '../../github/repositories/github-remote-identity-parsing'
 import {
   buildNarrowForkFetchRefspec,
@@ -221,7 +222,7 @@ export async function prepareWorktreePushTargetWithExec(
   }
 }
 
-// Every materialization path, including reuse, needs this local branch's upstream; PR head and local HEAD can differ.
+// Configure a missing upstream without replacing an explicitly configured branch upstream.
 export async function restoreUpstreamAfterMaterialize(
   execGit: GitRemoteExec,
   worktreePath: string,
@@ -237,6 +238,14 @@ export async function restoreUpstreamAfterMaterialize(
       canonicalHostedReviewBranchIdentity(checkedOutBranch) !==
         canonicalHostedReviewBranchIdentity(target.localBranchName))
   ) {
+    return target
+  }
+  const configured = await readConfiguredBranchUpstreamWithExec(
+    execGit,
+    worktreePath,
+    checkedOutBranch
+  )
+  if (configured) {
     return target
   }
   return configureCreatedWorktreePushTargetWithExec(execGit, worktreePath, checkedOutBranch, target)
