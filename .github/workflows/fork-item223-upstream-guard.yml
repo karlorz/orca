@@ -41,22 +41,24 @@ jobs:
         with:
           bun-version-file: config/.bun-version
           no-cache: true
-      - name: Capture canonical formatting for the failing source file
+      - name: Verify changed source formatting and lint
         run: |
           set -euo pipefail
-          file=src/main/git/remotes/worktree-push-target-ownership.ts
-          mkdir -p "$RUNNER_TEMP/upstream-format"
-          node node_modules/oxfmt/bin/oxfmt --write "$file"
-          node node_modules/oxfmt/bin/oxfmt --check "$file"
-          test "$(git diff --name-only)" = "$file"
-          git diff --binary -- "$file" > "$RUNNER_TEMP/upstream-format/formatting.patch"
-          cp "$file" "$RUNNER_TEMP/upstream-format/postimage.ts"
-          printf 'source=%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/upstream-format/identity.txt"
-          sha256sum "$file" "$RUNNER_TEMP/upstream-format/formatting.patch" >> "$RUNNER_TEMP/upstream-format/identity.txt"
-      - name: Upload exact formatter postimage and patch
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: upstream-guard-format-${{ github.sha }}
-          path: ${{ runner.temp }}/upstream-format/
-          if-no-files-found: error
-          retention-days: 3
+          files=(
+            src/main/git/remotes/worktree-push-target-ownership.ts
+            src/main/git/remotes/worktree-push-target-setup.ts
+            src/main/git/remotes/worktree-push-target-setup.test.ts
+            src/main/git/remotes/worktree-push-target-pushremote-real-git.test.ts
+          )
+          node node_modules/oxfmt/bin/oxfmt --check "${files[@]}"
+          node node_modules/oxlint/bin/oxlint --format github "${files[@]}"
+      - name: Run focused upstream regressions
+        env:
+          ORCA_BACKGROUND_LAUNCH: '1'
+        run: |
+          pnpm test \
+            src/main/git/remotes/worktree-push-target-pushremote-real-git.test.ts \
+            src/main/git/remotes/worktree-push-target-setup.test.ts \
+            --maxWorkers=2
+      - name: Typecheck node source
+        run: pnpm tc:node
