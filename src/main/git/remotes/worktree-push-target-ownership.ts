@@ -46,7 +46,11 @@ export function doesBranchOwnPushTargetSync(args: {
     return false
   }
   if (args.pushTarget.localBranchName) {
-    return branch === canonicalHostedReviewBranchIdentity(args.pushTarget.localBranchName)
+    return (
+      branch === canonicalHostedReviewBranchIdentity(args.pushTarget.localBranchName) &&
+      (!args.upstreamName ||
+        args.upstreamName.replace(/^remotes\//, '') === getPublishTargetDisplayName(args.pushTarget))
+    )
   }
   if (args.upstreamName) {
     return (

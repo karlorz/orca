@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -7,7 +7,14 @@ import { afterEach, expect, it } from 'vitest'
 import { getRemoteFetchRefspecs } from '../refs/fork-remotes/fork-remote-refspec'
 import { hasBranchConfigUsingRemote, type GitRemoteExec } from './worktree-push-target-cleanup'
 import { migrateForkRemoteRefspecsWithExec } from './worktree-push-target-refspec-migration'
-import { configureCreatedWorktreePushTargetWithExec } from './worktree-push-target-setup'
+import {
+  configureCreatedWorktreePushTargetWithExec,
+  restoreUpstreamAfterMaterialize
+} from './worktree-push-target-setup'
+import {
+  doesBranchOwnPushTargetSync,
+  resolveDefaultWorktreePushTarget
+} from './worktree-push-target-ownership'
 
 const execFileAsync = promisify(execFile)
 const tempPaths: string[] = []
@@ -94,4 +101,50 @@ it('skips upstream when the PR branch has no tracking ref and sets it when it do
   git('update-ref', 'refs/remotes/origin/topic', 'HEAD')
   await configure()
   expect(await upstream()).toBe('refs/remotes/origin/topic')
+})
+
+it('preserves explicit upstream config and rejects a stale fork target on the same local branch', async () => {
+  const { repoPath, git, execGit } = createRealGitRepo('orca-preserve-upstream-')
+  git('symbolic-ref', 'HEAD', 'refs/heads/main')
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--allow-empty', '-qm', 'init')
+  git('remote', 'add', 'origin', 'https://github.com/owner/app.git')
+  git('remote', 'add', 'pr-contributor', 'https://github.com/contributor/app.git')
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  git('update-ref', 'refs/remotes/pr-contributor/main', 'HEAD')
+  git('branch', '--set-upstream-to=origin/main', 'main')
+  const target = {
+    remoteName: 'pr-contributor',
+    branchName: 'main',
+    localBranchName: 'main',
+    remoteUrl: 'https://github.com/contributor/app.git'
+  }
+  const configPath = join(repoPath, '.git', 'config')
+  const before = readFileSync(configPath)
+
+  await restoreUpstreamAfterMaterialize(execGit, repoPath, target)
+  expect(readFileSync(configPath)).toEqual(before)
+  await expect(resolveDefaultWorktreePushTarget(repoPath, target)).resolves.toEqual({
+    pushTarget: undefined,
+    currentBranch: 'main'
+  })
+  expect(
+    doesBranchOwnPushTargetSync({
+      currentBranch: 'main',
+      upstreamName: 'origin/main',
+      pushTarget: target
+    })
+  ).toBe(false)
+
+  git('update-ref', '-d', 'refs/remotes/origin/main')
+  await restoreUpstreamAfterMaterialize(execGit, repoPath, target)
+  expect(readFileSync(configPath)).toEqual(before)
+
+  git('branch', '--unset-upstream', 'main')
+  await restoreUpstreamAfterMaterialize(execGit, repoPath, target)
+  const configured = await execGit(['config', '--get', 'branch.main.remote'], repoPath)
+  expect(configured.stdout.trim()).toBe('pr-contributor')
+  await expect(resolveDefaultWorktreePushTarget(repoPath, target)).resolves.toEqual({
+    pushTarget: target,
+    currentBranch: 'main'
+  })
 })

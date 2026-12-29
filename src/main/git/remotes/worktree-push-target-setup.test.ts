@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  prepareWorktreePushTargetWithExec,
-  restoreUpstreamAfterMaterialize
-} from './worktree-push-target-setup'
+import { prepareWorktreePushTargetWithExec } from './worktree-push-target-setup'
 import type { GitRemoteExec } from './worktree-push-target-cleanup'
 
 function fakeGit(remotes: Record<string, string>): { execGit: GitRemoteExec; calls: string[][] } {
@@ -22,54 +19,6 @@ function fakeGit(remotes: Record<string, string>): { execGit: GitRemoteExec; cal
   }
   return { execGit, calls }
 }
-
-describe('restoreUpstreamAfterMaterialize upstream ownership', () => {
-  const target = {
-    remoteName: 'pr-contributor',
-    branchName: 'main',
-    localBranchName: 'main',
-    remoteUrl: 'https://github.com/contributor/app.git'
-  }
-
-  function fakeBranchGit(configured: { remote: string; merge: string } | null) {
-    const calls: string[][] = []
-    const execGit: GitRemoteExec = async (args) => {
-      calls.push(args)
-      if (args[0] === 'symbolic-ref') {
-        return { stdout: 'refs/heads/main\n' }
-      }
-      if (args[0] === 'config') {
-        if (!configured) {
-          throw Object.assign(new Error('no configured upstream'), { code: 1 })
-        }
-        return {
-          stdout: `branch.main.remote\n${configured.remote}\0branch.main.merge\n${configured.merge}\0`
-        }
-      }
-      return { stdout: '' }
-    }
-    return { execGit, calls }
-  }
-
-  it('preserves an explicitly configured upstream on the stored local branch', async () => {
-    const { execGit, calls } = fakeBranchGit({ remote: 'origin', merge: 'refs/heads/main' })
-    await expect(
-      restoreUpstreamAfterMaterialize(execGit, '/repo', target)
-    ).resolves.toEqual(target)
-    expect(calls.some((args) => args[0] === 'branch')).toBe(false)
-  })
-
-  it('configures a missing upstream for the stored local branch', async () => {
-    const { execGit, calls } = fakeBranchGit(null)
-    await restoreUpstreamAfterMaterialize(execGit, '/repo', target)
-    expect(calls.find((args) => args[0] === 'branch')).toEqual([
-      'branch',
-      '--set-upstream-to=pr-contributor/main',
-      '--',
-      'main'
-    ])
-  })
-})
 
 const notAuthenticated = async (): Promise<boolean> => false
 
