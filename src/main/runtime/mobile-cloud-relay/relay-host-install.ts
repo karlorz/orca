@@ -1,4 +1,6 @@
 // The cloud relay on any host: the desktop app, Electron `orca serve` and orcad.
+import { recordRelayHistory } from '../../observability/relay-history'
+import { onSystemResume } from '../../power/system-power-lifecycle'
 import { getOrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import { onTeamFeatureBlockChanged } from '../../orca-profiles/cloud-auth/active-team-capabilities'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../shared/orca-profiles/orca-cloud-team-policy'
@@ -54,36 +56,17 @@ export function installRelayHost(options: RelayHostOptions): RelayHost {
         userDataPath: options.userDataPath,
         appVersion: options.appVersion,
         runtimeRpc: options.runtimeRpc,
-        onStatus: options.onStatus
+        onStatus: (status, ...detail) => {
+          recordRelayHistory('status', status)
+          options.onStatus(status, ...detail)
+        }
       })
     },
     onInstalled: (installed) => {
       service = installed
     }
   })
-  const cancelInstallRetry = (): void => {
-    if (installRetry) {
-      clearTimeout(installRetry)
-      installRetry = null
-    }
-  }
-  const retryInstall = (attempt = 0): void => {
-    if (stopped || signingOut || options.isFenced()) {
-      return
-    }
-    void installer.ensure().then((installed) => {
-      const delay = [1_000, 5_000, 15_000, 60_000][attempt]
-      if (installed || delay === undefined || stopped || signingOut || options.isFenced()) {
-        return
-      }
-      cancelInstallRetry()
-      installRetry = setTimeout(() => {
-        installRetry = null
-        retryInstall(attempt + 1)
-      }, delay)
-      installRetry.unref?.()
-    })
-  }
+  const stopWatchingWake = onSystemResume(() => recordRelayHistory('computer-woke'))
   const stopWatchingPolicy = onTeamFeatureBlockChanged(
     ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay,
     (blocked) => {
@@ -97,35 +80,23 @@ export function installRelayHost(options: RelayHostOptions): RelayHost {
     }
   )
   options.runtimeRpc.setMobileRelayPairingProviderInstaller(() => installer.ensure())
-  retryInstall()
+  void installer.ensure()
   return {
     accountChanged: () => {
       signingOut = false
-      cancelInstallRetry()
-      void installer.authChanged().then((installed) => {
-        if (!installed) {
-          retryInstall()
-        }
-      })
+      void installer.authChanged()
       service?.authMutated()
     },
     signOutStarted: () => {
       signingOut = true
-      cancelInstallRetry()
       installer.suspend()
       service?.fenceAndCloseNow(RELAY_HOST_CLOSE_REASON.SIGNED_OUT)
     },
-    fence: () => {
-      stopped = true
-      installer.suspend()
-      cancelInstallRetry()
-      service?.fenceAndCloseNow()
-    },
+    fence: () => service?.fenceAndCloseNow(),
     ensureLive: () => service?.ensureLive(),
     stop: () => {
-      stopped = true
-      cancelInstallRetry()
       stopWatchingPolicy()
+      stopWatchingWake()
       options.runtimeRpc.setMobileRelayPairingProviderInstaller(null)
       options.runtimeRpc.setMobileRelayPairingProvider(null)
       service?.stop()

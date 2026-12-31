@@ -17,7 +17,7 @@ import type { StoreRuntimeState } from '../store-runtime-state'
 export function migrateLoadedAutomations<T extends PersistedState>(
   loaded: T,
   projects: Pick<PersistedState, 'repos' | 'projectHostSetups'>,
-  runtime: Pick<StoreRuntimeState, 'automationRunsChanges' | 'loadNeedsSave' | 'storageAuthority'>
+  runtime: Pick<StoreRuntimeState, 'automationRunsChanges' | 'load' | 'storageAuthority'>
 ): T {
   const flags = migrateLegacyAutomationAgentFlags(loaded.automations)
   let launchChanged = flags.changed
@@ -33,7 +33,7 @@ export function migrateLoadedAutomations<T extends PersistedState>(
   }
   const contexts = backfillLegacyAutomationContexts({ ...loaded, ...projects, automations })
   if (contexts.changed) {
-    runtime.loadNeedsSave = true
+    runtime.load.requestSave()
   }
   runtime.automationRunsChanges.initializeFromLoad(
     consumeLoadedAutomationRunsUnchanged(contexts.state.automationRuns),
@@ -50,7 +50,7 @@ export function migrateLoadedAutomations<T extends PersistedState>(
     storageAuthority: runtime.storageAuthority
   })
   if (owners.changed) {
-    runtime.loadNeedsSave = true
+    runtime.load.requestSave()
   }
   return reseedLoadedAutomationZones(
     {

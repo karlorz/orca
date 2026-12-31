@@ -34,6 +34,8 @@ import {
   collectHostRetiredTerminals,
   isTerminalRowRetiredByHost
 } from '../tab-projection/host-retired-terminal-rows'
+import { LOCAL_STRUCTURED_SESSION_OWNER } from '../../native-chat/local-sessions/local-structured-session-owner'
+import { wslMovedLocalChatIds } from '@/runtime/workspace-layout/server/wsl-moved-host-chat-copies'
 import { hostSnapshotAffirmsWorktreeContents } from '../../../../../shared/remote-runtime/session-graph/host-session-snapshot-authority'
 import { logHostTerminalTabsShrunk } from '../tab-projection/host-terminal-tab-drop-log'
 import { crossRuntimeMirrorSuppressesFrame } from '../cross-runtime-mirror-suppression'
@@ -54,21 +56,15 @@ export function prepareWebSessionTabsSnapshotBase(
     worktreeId,
     new Set(rawSnapshot.tabs.map((tab) => snapshotHostTabId(tab)))
   )
-  const snapshot: RuntimeMobileSessionTabsResult = rawSnapshot.tabs.some((tab) =>
+  const localChatIds =
+    environmentId === LOCAL_STRUCTURED_SESSION_OWNER
+      ? undefined
+      : wslMovedLocalChatIds(state.wslMovedProjects)
+  const isLeftOut = (tab: RuntimeMobileSessionTabsResult['tabs'][number]): boolean =>
+    (tab.type === 'agent-session' && localChatIds?.has(tab.sessionId) === true) ||
     isWebSessionCloseIntentPending({ environmentId }, worktreeId, snapshotHostTabId(tab), now)
-  )
-    ? {
-        ...rawSnapshot,
-        tabs: rawSnapshot.tabs.filter(
-          (tab) =>
-            !isWebSessionCloseIntentPending(
-              { environmentId },
-              worktreeId,
-              snapshotHostTabId(tab),
-              now
-            )
-        )
-      }
+  const snapshot: RuntimeMobileSessionTabsResult = rawSnapshot.tabs.some(isLeftOut)
+    ? { ...rawSnapshot, tabs: rawSnapshot.tabs.filter((tab) => !isLeftOut(tab)) }
     : rawSnapshot
   carryBrowserInitializationReceipt(rawSnapshot, snapshot)
   // Why: only a caller-recorded create intent may focus its arriving tab; unsolicited server-active must not steal focus (#5435).
@@ -117,16 +113,8 @@ export function prepareWebSessionTabsSnapshotBase(
   const currentTerminalTabs = state.tabsByWorktree[worktreeId] ?? []
   const existingTerminalById = new Map(currentTerminalTabs.map((tab) => [tab.id, tab]))
   const reconcilesNonAgentTabs = options?.contentScope !== 'agent-session'
-  // Why: a live row from another runtime is that runtime's to retire. Skip unhydrated
-  // retractions so a browser-only or subset frame cannot cull terminals it never owned.
-  // Still admit this frame's own surfaces — blanking the snapshot dropped desktop-A
-  // browsers and unique terminals in a shared workspace (#31983).
-  const mirrorsOwnedByOtherRuntime =
-    reconcilesNonAgentTabs && crossRuntimeMirrorSuppressesFrame(currentTerminalTabs, environmentId)
-  const admittedSnapshot = snapshot
-  const terminalSurfaceTabs = reconcilesNonAgentTabs
-    ? admittedSnapshot.tabs.filter(isTerminalSurfaceTab)
-    : []
+  const reconcilesTerminals = reconcilesNonAgentTabs && options?.contentScope !== 'browser'
+  const terminalSurfaceTabs = reconcilesTerminals ? snapshot.tabs.filter(isTerminalSurfaceTab) : []
   const readyTerminalTabs = terminalSurfaceTabs.filter(isReadyTerminalTab)
   const nextRemotePtyIds = new Set(
     readyTerminalTabs.map((tab) => toRemoteRuntimePtyId(tab.terminal, environmentId))
@@ -160,40 +148,27 @@ export function prepareWebSessionTabsSnapshotBase(
   }
   const exactProvisionalHandoffs = new Set(provisionalHandoffHostTabIds.keys())
   const hostRetiredTerminals = collectHostRetiredTerminals(snapshot, environmentId)
-  const contentsAffirmed = hostSnapshotAffirmsWorktreeContents(snapshot)
-  const isWorktreeRemovalFrame = isWebSessionTabsWorktreeRemovalFrame(snapshot)
-  const retainedTerminalTabs = reconcilesNonAgentTabs
-    ? currentTerminalTabs.filter((tab) => {
-        if (
-          isTerminalRowRetiredByHost(
+  const retainedTerminalTabs = reconcilesTerminals
+    ? currentTerminalTabs.filter(
+        (tab) =>
+          !shouldReplaceTerminalTab(
+            state,
+            tab,
+            environmentId,
+            nextRemotePtyIds,
+            nextMirroredTerminalIds,
+            exactProvisionalHandoffs,
+            state.terminalLayoutsByTabId[tab.id]?.ptyIdsByLeafId
+          ) &&
+          !isTerminalRowRetiredByHost(
             tab,
             state.terminalLayoutsByTabId[tab.id],
             hostRetiredTerminals
           )
-        ) {
-          return false
-        }
-        // Unpublished absence cannot cull; listed surfaces on the same frame still rebuild.
-        if (
-          !contentsAffirmed &&
-          isMirroredTerminalSurfaceId(tab.id) &&
-          !nextMirroredTerminalIds.has(tab.id)
-        ) {
-          return true
-        }
-        return !shouldReplaceTerminalTab(
-          state,
-          tab,
-          environmentId,
-          nextRemotePtyIds,
-          nextMirroredTerminalIds,
-          exactProvisionalHandoffs,
-          state.terminalLayoutsByTabId[tab.id]?.ptyIdsByLeafId
-        )
-      })
+      )
     : currentTerminalTabs
   const mirroredTerminalTabs = buildMirroredTerminalTabs(
-    admittedSnapshot,
+    snapshot,
     environmentId,
     existingTerminalById,
     state.terminalLayoutsByTabId,
@@ -214,10 +189,11 @@ export function prepareWebSessionTabsSnapshotBase(
   const nextTerminalTabs =
     retainedTerminalTabs.length + mirroredTerminalTabEntries.length > 0
       ? [...retainedTerminalTabs, ...mirroredTerminalTabEntries]
-      : isWorktreeRemovalFrame || !contentsAffirmed
+      : isWebSessionTabsWorktreeRemovalFrame(snapshot) ||
+          !hostSnapshotAffirmsWorktreeContents(snapshot)
         ? null
         : []
-  if (reconcilesNonAgentTabs) {
+  if (reconcilesTerminals) {
     logHostTerminalTabsShrunk(
       environmentId,
       worktreeId,
@@ -230,12 +206,7 @@ export function prepareWebSessionTabsSnapshotBase(
   const removedTerminalIds = new Set(
     currentTerminalTabs.filter((tab) => !retainedTerminalIds.has(tab.id)).map((tab) => tab.id)
   )
-  if (
-    reconcilesNonAgentTabs &&
-    !isWorktreeRemovalFrame &&
-    contentsAffirmed &&
-    !mirrorsOwnedByOtherRuntime
-  ) {
+  if (reconcilesTerminals && !isWebSessionTabsWorktreeRemovalFrame(snapshot)) {
     for (const tabId of collectUnhydratedMirroredTabRetractions({
       state,
       environmentId,

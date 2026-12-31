@@ -1,6 +1,6 @@
 import type { AgentProcessPresence } from '../../../shared/agent-status/process/agent-process-presence'
 import { isSystemSessionEnding } from '../../crash-reporting/process-exits/expected-teardown-state'
-import { isHostShuttingDown } from '../../startup/quit/host-shutdown-state'
+import { isHostShuttingDown } from '../../host/host-shutdown-state'
 import type { AgentHookEventPayload } from '../../../shared/agent-hook-listener/listener-event'
 import type { WithAgentStatusObservation } from '../../../shared/agent-status/contracts/agent-status-observation'
 import { recordAgentExit } from './agent-exit-evidence'

@@ -62,19 +62,15 @@ export async function configureGoldenStubAgent(
   )
 }
 
-async function waitForGoldenStubReady(page: Page, timeoutMs: number): Promise<void> {
-  await waitForTerminalOutput(page, GOLDEN_STUB_READY_MARKER, timeoutMs)
-}
-
 export async function launchGoldenStubAgentFromNewTab(
   page: Page,
-  menuItemName: string | RegExp = TUI_AGENT_DISPLAY_NAMES.codex
+  menuItemName: RegExp = /^Codex(?:\s|$)/i
 ): Promise<void> {
   await openNewTabMenu(page)
-  await expect(page.getByRole('menu')).toBeVisible()
   const launchOption = page.getByRole('menuitem', { name: menuItemName }).first()
   await expect(launchOption).toBeVisible({ timeout: 15_000 })
   await launchOption.click()
+  await waitForTerminalOutput(page, GOLDEN_STUB_READY_MARKER, 20_000)
+  // Focus after the new agent tab is mounted and ready; focusing earlier can hit the prior tab and abort menu focus handoff.
   await focusActiveTerminalInput(page)
-  await waitForGoldenStubReady(page, 45_000)
 }

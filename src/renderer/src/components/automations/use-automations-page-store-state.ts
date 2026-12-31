@@ -41,9 +41,6 @@ export function useAutomationsPageStoreState() {
   const fetchRuntimeEnvironmentRepos = appStoreActions.fetchRuntimeEnvironmentRepos
   const fetchAllWorktrees = appStoreActions.fetchAllWorktrees
   const startupWorktreeRefreshCompleted = useAppStoreKey('startupWorktreeRefreshCompleted')
-  const updateSettings = appStoreActions.updateSettings
-  const openSettingsPage = appStoreActions.openSettingsPage
-  const openSettingsTarget = appStoreActions.openSettingsTarget
   const closeAutomationsPage = appStoreActions.closeAutomationsPage
   const activeModal = useAppStoreKey('activeModal')
   const sshConnectionStates = useAppStoreKey('sshConnectionStates')
@@ -97,9 +94,6 @@ export function useAutomationsPageStoreState() {
     fetchRuntimeEnvironmentRepos,
     fetchAllWorktrees,
     startupWorktreeRefreshCompleted,
-    updateSettings,
-    openSettingsPage,
-    openSettingsTarget,
     closeAutomationsPage,
     activeModal,
     sshConnectionStates,

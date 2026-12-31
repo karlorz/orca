@@ -1,11 +1,6 @@
-import {
-  hasUnsafeProviderSessionIdChars,
-  normalizeSessionId,
-  readPathFromKeys
-} from '../../agent-provider-session-extract'
 import type { SleepingAgentLaunchConfig } from './resume/sleeping-agent-launch-config'
-import { readAgentEffortLevel } from '../../agent-launch/choices/agent-effort-level'
-import { readClaudePermissionMode } from './resume/provider-session-live-settings'
+import { normalizeProviderSessionLiveSettings } from './resume/provider-session-live-settings'
+import type { AgentHookSource } from '../../agent-hook-listener/transport/agent-hook-relay'
 import type {
   AgentStatusCacheIdentity,
   RefusedPaneResume
@@ -13,6 +8,12 @@ import type {
 import type { AgentStatusState } from '../../agent-status/contracts/agent-status-types'
 import type { AgentMainAgentStatus } from '../../agent-status/lifecycle/main-agent-status'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
+import {
+  hasUnsafeProviderSessionIdChars,
+  normalizeSessionId,
+  readPathFromKeys
+} from '../../agent-provider-session-extract'
+import { readAgentEffortLevel } from '../../agent-launch/choices/agent-effort-level'
 
 export const RESUMABLE_TUI_AGENTS = [
   'claude',
@@ -54,6 +55,8 @@ export type AgentProviderSessionMetadata = {
   transcriptPath?: string
   /** Folder the agent ran in; resume runs there, not the pane's start folder (#16960). */
   cwd?: string
+  /** Antigravity's live concrete model id (e.g. `gemini-helium-low`); `agy --conversation` does not restore it. */
+  model?: string
   /** Claude's live effort level; resume replays it because Claude restores only its saved per-model default. */
   effort?: string
   /** Claude's live permission mode; a resume with no recorded recipe takes its permission from it. */
@@ -93,20 +96,6 @@ export function isPaneSleepRecord(record: Pick<SleepingAgentSessionRecord, 'orig
   return record.origin === undefined || record.origin === 'worktree-sleep'
 }
 
-/** Only host-wake sleep records count: live/quit panes restore themselves, and done or tab-open-only panes wait for their tab. */
-export function hasSleptAgentToWake(
-  records: Record<string, SleepingAgentSessionRecord> | undefined,
-  worktreeId: string
-): boolean {
-  return Object.values(records ?? {}).some(
-    (record) =>
-      record.worktreeId === worktreeId &&
-      isPaneSleepRecord(record) &&
-      record.state !== 'done' &&
-      record.restoreOnTabOpenOnly !== true
-  )
-}
-
 const RESUMABLE_TUI_AGENT_SET: ReadonlySet<string> = new Set(RESUMABLE_TUI_AGENTS)
 
 export function isResumableTuiAgent(value: unknown): value is ResumableTuiAgent {
@@ -125,15 +114,12 @@ export function normalizeAgentProviderSession(raw: unknown): AgentProviderSessio
   // Persisted/relay paths cross trust boundaries too; reject controls as for hook paths.
   const transcriptPath = readPathFromKeys(record, ['transcriptPath'])
   const cwd = readPathFromKeys(record, ['cwd'])
-  const effort = readAgentEffortLevel(record.effort)
-  const permissionMode = readClaudePermissionMode(record.permissionMode)
   return {
     key: record.key,
     id,
     ...(transcriptPath ? { transcriptPath } : {}),
     ...(cwd ? { cwd } : {}),
-    ...(effort ? { effort } : {}),
-    ...(permissionMode ? { permissionMode } : {})
+    ...normalizeProviderSessionLiveSettings(record)
   }
 }
 

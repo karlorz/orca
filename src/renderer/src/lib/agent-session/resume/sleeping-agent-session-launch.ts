@@ -8,7 +8,6 @@ import { getConnectionIdFromState } from '@/lib/workspace/ownership/connection-o
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { buildAgentResumeStartupPlan } from '../../../../../shared/agent-launch/startup/tui-agent-resume-startup'
-import '@/diagnostics/telemetry/telemetry'
 import { tuiAgentToAgentKind } from '../../../../../shared/agent-status/identity/agent-kind'
 import { persistAgentLaunchTabOrder } from '@/lib/agent-session/launch/pane/launch-agent-tab-order'
 import {
@@ -19,7 +18,10 @@ import {
 } from '@/lib/agent-session/resume/agent-resume-launch-target'
 import type { AgentResumeLaunchTarget } from '@/lib/agent-session/resume/agent-resume-launch-target'
 import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
-import { runtimeEnvironmentIdUnlessTwin } from '@/lib/workspace/ownership/resolve-owner'
+import {
+  clientRunsWorkspace,
+  runtimeEnvironmentIdUnlessTwin
+} from '@/lib/workspace/ownership/resolve-owner'
 import { getLocalProjectExecutionRuntimeContext } from '@/runtime/hosts/preflight/local-preflight-context'
 import { resolveResumeLaunchRecipe } from '../../../../../shared/agent-launch/choices/resume-launch-recipe'
 import { translate } from '@/i18n/i18n'
@@ -154,30 +156,75 @@ export function launchSleepingAgentSession(
     agent: record.agent,
     providerSession: record.providerSession,
     cmdOverrides: state.settings?.agentCmdOverrides ?? {},
-    ...resolveResumeLaunchRecipe(launchConfig, record.agent, record.providerSession),
+    ...resolveResumeLaunchRecipe(
+      launchConfig,
+      record.agent,
+      record.providerSession,
+      // Why null: this client's proxy and CA paths are wrong on a paired server.
+      clientRunsWorkspace(state, record.worktreeId) ? state.settings : null
+    ),
     platform: resumeTarget.platform,
     agentHostPlatform: resumeTarget.agentHostPlatform,
     shell: resumeTarget.shell,
     launchCwd: state.getKnownWorktreeById(record.worktreeId)?.path
   })
   if (!startupPlan) {
-    return cannotResumeSession()
+    toast.error(
+      translate(
+        'auto.lib.resume.sleeping.agent.session.f235f604fd',
+        'This agent session cannot be resumed.'
+      )
+    )
+    return false
   }
 
-  const opened = openResumeTab({
-    worktreeId: record.worktreeId,
-    agent: record.agent,
-    startupPlan,
-    providerSession: record.providerSession,
-    savedRecord: record,
-    ...(launchConfig ? { agentArgsOverride: startupPlan.launchConfig.agentArgs } : {}),
-    options
+  const expectedStatus = state.agentStatusByPaneKey.get(record.paneKey)
+  const tab = state.createTab(record.worktreeId, undefined, undefined, {
+    launchAgent: record.agent,
+    pendingStartup: {
+      command: startupPlan.launchCommand,
+      ...(startupPlan.env ? { env: startupPlan.env } : {}),
+      launchConfig: startupPlan.launchConfig,
+      resumeProviderSession: record.providerSession,
+      resumeOrigin: 'saved',
+      resumeSource: {
+        cancelled: false,
+        record,
+        ...(expectedStatus
+          ? {
+              expectedStatus: {
+                paneKey: record.paneKey,
+                receivedAt: expectedStatus.updatedAt,
+                stateStartedAt: expectedStatus.stateStartedAt
+              }
+            }
+          : {})
+      },
+      launchAgent: record.agent,
+      ...(launchConfig ? { agentArgsOverride: startupPlan.launchConfig.agentArgs } : {}),
+      ...(startupPlan.startupCommandDelivery
+        ? { startupCommandDelivery: startupPlan.startupCommandDelivery }
+        : {}),
+      showSessionRestoredBanner: true,
+      telemetry: {
+        agent_kind: tuiAgentToAgentKind(record.agent),
+        launch_source: 'sidebar',
+        request_kind: 'resume'
+      }
+    },
+    automaticResumeClaim: {
+      worktreeId: record.worktreeId,
+      launchAgent: record.agent,
+      providerSession: record.providerSession,
+      recordPaneKey: record.paneKey
+    },
+    ...(options?.suppressNavigation ? { activate: false, recordInteraction: false } : {})
   })
-  if (opened) {
-    state.clearSleepingAgentSession(record.paneKey)
-    if (!options?.suppressNavigation) {
-      state.setActiveTabType('terminal', record.worktreeId)
-    }
+  state.clearSleepingAgentSession(record.paneKey)
+  if (!options?.suppressNavigation) {
+    state.setActiveTabType('terminal', record.worktreeId)
   }
-  return opened
+  persistAgentLaunchTabOrder(record.worktreeId, tab.id)
+  options?.onSessionLaunched?.(tab.id)
+  return true
 }

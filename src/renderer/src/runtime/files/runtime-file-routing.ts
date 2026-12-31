@@ -138,7 +138,23 @@ export function getRelativePathInsideWorktree(
   return relativePathInsideRoot(worktreePath, absolutePath)
 }
 
-/** Host `path:` selector for a file whose relative path is already known. */
+/** `worktreePath` decides whether `\\` separates folders or is part of a POSIX name. */
+export function joinRuntimeRelativePath(
+  basePath: string,
+  relativePath: string,
+  worktreePath: string | null | undefined
+): string {
+  const normalizedBase = normalizeRelativePath(basePath, worktreePath)
+  const normalizedRelative = normalizeRelativePath(relativePath, worktreePath)
+  if (!normalizedBase) {
+    return normalizedRelative
+  }
+  if (!normalizedRelative) {
+    return normalizedBase
+  }
+  return `${normalizedBase}/${normalizedRelative}`
+}
+
 export function pathWorktreeSelectorForContainedFile(
   absolutePath: string,
   relativePath: string
@@ -154,16 +170,4 @@ export function pathWorktreeSelectorForContainedFile(
   }
   const root = abs.slice(0, -suffix.length)
   return root.length > 0 ? `path:${root}` : null
-}
-
-export function joinRuntimeRelativePath(basePath: string, relativePath: string): string {
-  const normalizedBase = normalizeRelativePath(basePath)
-  const normalizedRelative = normalizeRelativePath(relativePath)
-  if (!normalizedBase) {
-    return normalizedRelative
-  }
-  if (!normalizedRelative) {
-    return normalizedBase
-  }
-  return `${normalizedBase}/${normalizedRelative}`
 }

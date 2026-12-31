@@ -1,4 +1,4 @@
-import { foldBotItemNotes } from '../../../../../../src/shared/bots/bot-item-note-runs'
+import { foldBotItemNotes } from '../../../../../../src/shared/bots/items/bot-item-note-runs'
 import { nativeChatTurnMembership } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-membership'
 import { nativeChatRowsInDrawOrder } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-grouping'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'

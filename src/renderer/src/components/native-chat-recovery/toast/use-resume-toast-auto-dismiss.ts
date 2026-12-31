@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react'
 import { isWindowVisible } from '@/lib/window-activity/window-visibility-interval'
 import { subscribeWindowParkVisibility } from '@/lib/window-activity/window-park-visibility'
-import { isDocumentVisibilityProvenStale } from '@/components/terminal-pane/viewport/visibility/stale-document-visibility'
+import { isDocumentVisibilityProvenStale } from '@/lib/window-activity/stale-document-visibility'
 
 /** How long an all-resumed report stays on its own. */
 export const RESUMED_TOAST_MS = 8000
@@ -24,23 +24,19 @@ function canBeSeen(visibility: WindowVisibility, windowFocused: boolean): boolea
  * The report owns its timer because Sonner's stays paused while Chromium reports a focused
  * window as hidden. The countdown runs only while the report can be seen, restarts each time
  * the window regains focus, and holds while the pointer or keyboard focus is on the toast.
- * Opening Details keeps the report until it is closed, while the report still offers Details.
  */
 export function useResumeToastAutoDismiss(
   transient: boolean,
   onExpire: () => void,
-  rootRef: RefObject<HTMLElement | null>,
-  detailsShown = true
-): { onDetailsOpened: () => void } {
-  const [detailsOpened, setDetailsOpened] = useState(false)
+  rootRef: RefObject<HTMLElement | null>
+): void {
   const [focusWithin, setFocusWithin] = useState(false)
   const [pointerWithin, setPointerWithin] = useState(false)
   const [windowFocused, setWindowFocused] = useState(() => document.hasFocus())
   const [focusReturns, setFocusReturns] = useState(0)
   const visibility = useSyncExternalStore(subscribeWindowParkVisibility, getWindowVisibility)
   const visible = canBeSeen(visibility, windowFocused)
-  const autoDismiss =
-    transient && visible && !(detailsOpened && detailsShown) && !focusWithin && !pointerWithin
+  const autoDismiss = transient && visible && !focusWithin && !pointerWithin
 
   useEffect(() => {
     const onFocus = (): void => {
@@ -74,25 +70,29 @@ export function useResumeToastAutoDismiss(
         setFocusWithin(false)
       }
     }
-    // Removing a focused action does not emit focusout.
-    const observer = new MutationObserver(() => {
-      if (!boundary.contains(document.activeElement)) {
-        setFocusWithin(false)
-      }
-    })
-    observer.observe(boundary, { childList: true, subtree: true })
     boundary.addEventListener('pointerenter', onPointerEnter)
     boundary.addEventListener('pointerleave', onPointerLeave)
     boundary.addEventListener('focusin', onFocusIn)
     boundary.addEventListener('focusout', onFocusOut)
     return () => {
-      observer.disconnect()
       boundary.removeEventListener('pointerenter', onPointerEnter)
       boundary.removeEventListener('pointerleave', onPointerLeave)
       boundary.removeEventListener('focusin', onFocusIn)
       boundary.removeEventListener('focusout', onFocusOut)
     }
   }, [rootRef])
+
+  // A focused button that unmounts (Retry, Show all) leaves without a focusout.
+  useEffect(() => {
+    if (!focusWithin) {
+      return
+    }
+    const root = rootRef.current
+    const boundary = root?.closest<HTMLElement>('[data-sonner-toast]') ?? root
+    if (!boundary?.contains(document.activeElement)) {
+      setFocusWithin(false)
+    }
+  }, [focusWithin, transient, rootRef])
 
   // Becoming visible or regaining focus starts a fresh countdown, even if autoDismiss stayed true.
   useEffect(() => {
@@ -111,6 +111,4 @@ export function useResumeToastAutoDismiss(
     }, RESUMED_TOAST_MS)
     return () => window.clearTimeout(timer)
   }, [autoDismiss, onExpire, focusReturns, visibility])
-
-  return { onDetailsOpened: () => setDetailsOpened(true) }
 }

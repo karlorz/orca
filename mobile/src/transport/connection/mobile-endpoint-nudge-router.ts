@@ -17,8 +17,8 @@ export class MobileEndpointNudgeRouter {
       controller: RelayReconnectController
       isStopped: () => boolean
       isForeground: () => boolean
-      shouldRetainHostConnection?: () => boolean
       setForeground: (foreground: boolean, fromBackground?: boolean) => void
+      hedgeNetworkChange: () => void
       scheduleDirectProbe: () => void
       readLocalNetwork: () => Promise<string | null>
       onNetworkChange: () => void
@@ -43,16 +43,17 @@ export class MobileEndpointNudgeRouter {
       return
     }
     if (!args.isForeground()) {
-      // Why: persist FGS / expo-router focus can nudge after Home while the
-      // activity is already paused. Faking foreground here cancelled the 30s
-      // relay grace on A35. AppState is the only visibility signal.
-      // Keep-host retain may revive without pretending the UI is foreground.
-      if (!args.shouldRetainHostConnection?.()) {
+      // Background handoffs must not reopen billed relay splices; focus/resume imply visibility even before AppState catches up.
+      if (reason === 'network-change') {
+        args.hedgeNetworkChange()
         return
       }
+      args.setForeground(true, reason === 'app-resume')
     }
     args.controller.handleActiveNudge(args.logical, reason)
-    if (reason !== 'network-change') {
+    if (reason === 'network-change') {
+      args.hedgeNetworkChange()
+    } else {
       args.scheduleDirectProbe()
     }
     // The phone usually joins home Wi-Fi in a pocket, so a resume can be the first sight of the new network.

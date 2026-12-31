@@ -1,7 +1,7 @@
 import {
   antigravityChatAuthEnvironment,
   launchAntigravityChatAuth
-} from '../../antigravity/antigravity-chat-auth-environment'
+} from '../../antigravity/chat/antigravity-chat-auth-environment'
 import { acpSpecRelays } from '../process/acp-relay-work-markers'
 import {
   overlayEnvironmentVariables,

@@ -16,7 +16,9 @@ import { useDictationSetupPoller } from '../dictation/use-dictation-setup-poller
 import {
   DictationHostUpdateError,
   dictationModelLabel,
+  dictationSetupErrorMessage,
   isModelInFlight,
+  modelPolling,
   type MobileSpeechModel,
   type MobileSpeechSetup
 } from '../dictation/mobile-dictation-setup'
@@ -32,6 +34,35 @@ import { dictationModes, isDictationShortcutMode } from './voice-dictation-modes
 const POLL_INTERVAL_MS = 1500
 
 type ModelBusyAction = { modelId: string; type: 'download' | 'select' | 'delete' }
+type VoiceSettingsError =
+  | { message: string }
+  | 'loadFailed'
+  | 'updateFailed'
+  | 'selectModelFailed'
+  | 'downloadFailed'
+  | 'deleteFailed'
+
+function voiceSettingsErrorMessage(t: Translate, error: VoiceSettingsError | null): string | null {
+  if (error === null) {
+    return null
+  }
+  if (typeof error === 'object') {
+    return dictationSetupErrorMessage(error.message, t)
+  }
+  switch (error) {
+    case 'loadFailed':
+      return t('settings.voiceSettingsScreen.loadFailed', 'Failed to load voice settings')
+    case 'updateFailed':
+      return t('settings.voiceSettingsScreen.updateFailed', 'Could not update')
+    case 'selectModelFailed':
+      return t('settings.voiceSettingsScreen.selectModelFailed', 'Could not select model')
+    case 'downloadFailed':
+      return t('settings.voiceSettingsScreen.downloadFailed', 'Download failed')
+    case 'deleteFailed':
+      return t('settings.voiceSettingsScreen.deleteFailed', 'Delete failed')
+  }
+}
+
 export default function VoiceSettingsScreen({
   operations,
   hostId,
@@ -65,7 +96,7 @@ export default function VoiceSettingsScreen({
   const rereadWhenSettled = useRef(false)
   const [modelDrawerOpen, setModelDrawerOpen] = useState(false)
   const [modePickerOpen, setModePickerOpen] = useState(false)
-  const refresh = useCallback(async (): Promise<boolean | undefined> => {
+  const refresh = useCallback(async () => {
     if (!operations) {
       return false
     }
@@ -84,7 +115,7 @@ export default function VoiceSettingsScreen({
       setSetup(next)
       setLoadError(null)
       setHostTooOld(false)
-      return next.models.some(isModelInFlight)
+      return modelPolling(next.models)
     } catch (err) {
       if (epoch === requestEpoch.current) {
         setLoadError(err instanceof Error ? { message: err.message } : 'loadFailed')

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Orca",
     "slug": "orca-mobile",
-    "version": "0.0.81",
+    "version": "0.0.85",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -30,6 +30,7 @@
       "backgroundColor": "#111111"
     },
     "ios": {
+      "icon": "../resources/icon-source/icon.icon",
       "deploymentTarget": "16.4",
       "supportsTablet": true,
       "bundleIdentifier": "com.stably.orca.mobile",
@@ -64,15 +65,21 @@
         "NSPrivacyAccessedAPITypes": [
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
-            "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
           },
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
-            "NSPrivacyAccessedAPITypeReasons": ["C617.1"]
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
           },
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
-            "NSPrivacyAccessedAPITypeReasons": ["35F9.1"]
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
           }
         ]
       }
@@ -95,7 +102,7 @@
         "android.permission.USE_FINGERPRINT"
       ],
       "package": "com.stably.orca.mobile",
-      "versionCode": 45,
+      "versionCode": 49,
       "googleServicesFile": "./google-services.json"
     },
     "plugins": [
@@ -104,20 +111,45 @@
         "expo-localization",
         {
           "supportedLocales": {
-            "ios": ["en", "zh-Hans", "zh-Hant", "ja", "ko", "es", "fr", "pt-BR", "ru", "tr", "de"]
+            "ios": [
+              "en",
+              "zh-Hans",
+              "zh-Hant",
+              "ja",
+              "ko",
+              "es",
+              "fr",
+              "pt-BR",
+              "ru",
+              "tr",
+              "de"
+            ]
           }
         }
       ],
       [
         "./plugins/android-locale-config.js",
         {
-          "locales": ["en", "zh-Hans", "zh-Hant", "ja", "ko", "es", "fr", "pt-BR", "ru", "tr", "de"]
+          "locales": [
+            "en",
+            "zh-Hans",
+            "zh-Hant",
+            "ja",
+            "ko",
+            "es",
+            "fr",
+            "pt-BR",
+            "ru",
+            "tr",
+            "de"
+          ]
         }
       ],
       "expo-notifications",
       "./plugins/android-respect-rotation-lock.js",
       "./plugins/android-optional-hardware-features.js",
       "./plugins/android-window-density.js",
+      "./plugins/android-websocket-writes.js",
       "./plugins/android-release-signing.js",
       "./plugins/android-dependency-constraints.js",
       "./plugins/android-navigation-bar-theme.js",

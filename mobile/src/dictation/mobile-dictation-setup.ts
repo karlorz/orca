@@ -4,7 +4,7 @@ import {
   hostDictationErrorMessage
 } from '../../../src/shared/speech/dictation/host-dictation-error-messages'
 import { translate, type Translate } from '../i18n/mobile-i18n'
-import { MOBILE_DICTATION_CONNECTION_SLOW_ERROR_MESSAGE } from '../hooks/mobile-dictation-pending-audio-budget'
+import { MOBILE_DICTATION_CONNECTION_SLOW_ERROR_MESSAGE } from './recording/mobile-dictation-pending-audio-budget'
 import type { UnvalidatedRpcRequestPort } from '../transport/rpc/unvalidated-rpc-request-port'
 import type { RpcResponse } from '../transport/rpc/rpc-wire-types'
 import { interpretOrThrowRefusalMessage } from '../transport/rpc/rpc-refusal-message'
@@ -17,21 +17,70 @@ import {
 } from './mobile-dictation-operations'
 import { phoneSpeechLocale } from '../platform/speech/on-device-speech-locale'
 import type { MobileSpeechModelReply, MobileSpeechSetupReply } from './dictation-reply-schema'
-import {
-  DictationHostUpdateError,
-  isDictationHostUpdateRefusal,
-  isLegacyDesktopSpeechSetupReply,
-  isSpeechlessServerError,
-  isSpeechlessServerReply,
-  speechlessServerMessage
-} from './mobile-dictation-setup-legacy'
 
+// Expose the reader’s salvaged shape; guarded members need not satisfy the host’s full setup type.
 export type MobileSpeechSetup = MobileSpeechSetupReply
 export type MobileSpeechModel = MobileSpeechModelReply
-export { DictationHostUpdateError, isDictationHostUpdateRefusal, isSpeechlessServerError }
 
 // Map setup errors to the setup sheet instead of leaving the mic entry point at a toast.
 const SETUP_REQUIRED_CODES = new Set(['voice_dictation_disabled', 'voice_model_not_selected'])
+
+// Older runtimes predate models.list; show upgrade guidance. Keep the raw refusal because guidance needs both code and message.
+function isLegacyDesktopSpeechSetupReply(reply: RpcResponse): boolean {
+  if (reply.ok) {
+    return false
+  }
+  const message = reply.error?.message ?? ''
+  return (
+    message.includes('speech.models.list') &&
+    (reply.error?.code === 'method_not_found' ||
+      message.includes('not available to mobile clients'))
+  )
+}
+
+// Headless servers lacked speech from 1.4.229 until #31174; name the required fix.
+function speechlessServerMessage(t: Translate): string {
+  return t(
+    'dictation.setup.serverUpdateRequired',
+    'Update Orca on this server to use voice dictation.'
+  )
+}
+
+export function isSpeechlessServerError(message: string): boolean {
+  return message.startsWith('speech_unavailable')
+}
+
+/** A dictation refusal only a newer Orca on the computer, or the server it reaches, fixes. */
+export function isDictationHostUpdateRefusal(message: string): boolean {
+  return isSpeechlessServerError(message) || message === 'dictation_already_active'
+}
+
+/** A setup read only a newer Orca on the computer, or on the server it reaches, can answer. Its
+ *  message is the old sentence, for a screen that doesn't show the shared update notice. */
+export class DictationHostUpdateError extends Error {}
+
+/** Translates host speech catalog error tokens into localized guidance; other messages pass through. */
+export function dictationSetupErrorMessage(message: string, t: Translate): string {
+  switch (message) {
+    case 'voice_model_in_use':
+      return t(
+        'dictation.setup.modelInUse',
+        'This speech model is busy. Wait a moment and try again.'
+      )
+    case 'voice_model_not_downloadable':
+      return t('dictation.setup.modelNotDownloadable', 'This speech model cannot be downloaded.')
+    case 'voice_model_unknown':
+      return t('dictation.setup.modelUnknown', 'This speech model is no longer available.')
+    case 'voice_model_not_deletable':
+      return t('dictation.setup.modelNotDeletable', 'This speech model cannot be deleted.')
+    case 'voice_model_delete_failed':
+      return t('dictation.setup.deleteFailed', 'Failed to delete model')
+    case 'voice_dictation_unavailable':
+      return t('dictation.setup.dictationUnavailable', 'Voice dictation is unavailable right now.')
+    default:
+      return hostDictationErrorMessage(message) ?? message
+  }
+}
 
 /**
  * Why dictation failed, in words. `hostUpdate` is the shared update line for the computer or server
@@ -62,7 +111,7 @@ export function dictationFailureMessage(
   }
   const fallback = hostDictationErrorMessage(message)
   if (fallback === undefined) {
-    return message
+    return dictationSetupErrorMessage(message, t)
   }
   switch (message) {
     case 'dictation_already_active':
@@ -258,7 +307,18 @@ export async function setDictationConfig(
 }
 
 export function isModelInFlight(model: MobileSpeechModel): boolean {
-  return model.status === 'downloading' || model.status === 'extracting'
+  return (
+    model.status === 'downloading' ||
+    model.status === 'extracting' ||
+    (model.status === 'not-downloaded' && model.restoring === true)
+  )
+}
+
+export function modelPolling(models: readonly MobileSpeechModel[]): boolean | 'restoring' {
+  if (models.some((m) => m.status !== 'not-downloaded' && isModelInFlight(m))) {
+    return true
+  }
+  return models.some(isModelInFlight) && 'restoring'
 }
 
 // Hide the mic only when dictation was turned off with a model chosen; with none chosen a tap explains setup.
@@ -316,5 +376,6 @@ export function dictationModelRowAction(
   if (model.provider === 'openai') {
     return 'needs-api-key'
   }
-  return isModelInFlight(model) ? 'downloading' : 'download'
+  // Continue polling a slow restore even after a manual download becomes available.
+  return model.status !== 'not-downloaded' && isModelInFlight(model) ? 'downloading' : 'download'
 }

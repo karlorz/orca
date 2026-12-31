@@ -1,18 +1,35 @@
-import { getRuntimeOwnerEnvironments } from '@/lib/runtime-owner-catalog'
-import { worktreeIdentityKey, worktreeIdsEqual } from '../../../../../shared/worktree/id'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { OpenFile } from '../../../store/slices/editor/types/open-file'
 import {
-  resolveEditorFileIdForOwner,
+  buildDiffEditorFileId,
+  buildOwnedEditorFileId,
+  diffIdentitySource,
   runtimeOwnerKey
 } from '../../../store/slices/editor/file-ids/editor-file-ids'
 import type { ReadyEditorSurface } from '../state'
+import { getRuntimeOwnerEnvironments } from '@/lib/runtime-owner-catalog'
+import { worktreeIdentityKey, worktreeIdsEqual } from '../../../../../shared/worktree/id'
+
+type EditorView = Pick<OpenFile, 'mode' | 'diffSource' | 'branchOldPath' | 'stagedInSubmodule'>
+
+/** What a host's tab shows. Its row can't describe a branch or commit diff, so those show the file. */
+export function mirroredEditorView(tab: ReadyEditorSurface): EditorView {
+  if (tab.type === 'markdown') {
+    return { mode: tab.mode }
+  }
+  return tab.mode === 'diff' && tab.diffSource
+    ? {
+        mode: 'diff',
+        diffSource: tab.diffSource,
+        branchOldPath: tab.oldPath,
+        stagedInSubmodule: tab.stagedInSubmodule
+      }
+    : { mode: 'edit' }
+}
 
 type FileIndex = {
-  environments: ReturnType<typeof getRuntimeOwnerEnvironments>
   byId: Map<string, OpenFile>
   byOwner: Map<string, OpenFile>
-  reservedSourceIds: Map<string, OpenFile>
 }
 const indexes = new WeakMap<readonly OpenFile[], FileIndex>()
 
@@ -20,40 +37,31 @@ function ownerKey(
   filePath: string,
   worktreeId: string,
   environmentId: string | null | undefined,
-  mode: OpenFile['mode']
+  { mode, diffSource, stagedInSubmodule }: EditorView
 ): string {
   return JSON.stringify([
-    worktreeIdentityKey(worktreeId),
+    worktreeId,
     runtimeOwnerKey(environmentId),
     mode ?? 'edit',
+    // One file's staged and unstaged diffs are separate tabs.
+    mode === 'diff' ? diffIdentitySource(diffSource, stagedInSubmodule) : undefined,
     filePath
   ])
 }
 
 function fileIndex(files: readonly OpenFile[]): FileIndex {
   const cached = indexes.get(files)
-  if (cached && cached.environments === getRuntimeOwnerEnvironments()) {
+  if (cached) {
     return cached
   }
-  const index: FileIndex = {
-    environments: getRuntimeOwnerEnvironments(),
-    byId: new Map(),
-    byOwner: new Map(),
-    reservedSourceIds: new Map()
-  }
+  const index: FileIndex = { byId: new Map(), byOwner: new Map() }
   for (const file of files) {
     if (!index.byId.has(file.id)) {
       index.byId.set(file.id, file)
     }
-    const key = ownerKey(file.filePath, file.worktreeId, file.runtimeEnvironmentId, file.mode)
+    const key = ownerKey(file.filePath, file.worktreeId, file.runtimeEnvironmentId, file)
     if (!index.byOwner.has(key)) {
       index.byOwner.set(key, file)
-    }
-    if (
-      file.markdownPreviewSourceFileId &&
-      !index.reservedSourceIds.has(file.markdownPreviewSourceFileId)
-    ) {
-      index.reservedSourceIds.set(file.markdownPreviewSourceFileId, file)
     }
   }
   indexes.set(files, index)
@@ -67,32 +75,31 @@ export function createMirroredEditorFileResolver(
 ) {
   const index = fileIndex(files)
   const retainedFiles = new Map<string, OpenFile>()
-  const ownedFile = (filePath: string, mode: OpenFile['mode']) =>
-    index.byOwner.get(ownerKey(filePath, worktreeId, environmentId, mode))
+  const ownedFile = (filePath: string, view: EditorView) =>
+    index.byOwner.get(ownerKey(filePath, worktreeId, environmentId, view))
   const editFileId = (filePath: string): string => {
-    const existing = ownedFile(filePath, 'edit')
+    const existing = ownedFile(filePath, { mode: 'edit' })
     if (existing) {
       return existing.id
     }
-    const previewSourceId = ownedFile(filePath, 'markdown-preview')?.markdownPreviewSourceFileId
+    const previewSourceId = ownedFile(filePath, {
+      mode: 'markdown-preview'
+    })?.markdownPreviewSourceFileId
     if (previewSourceId) {
       return previewSourceId
     }
-    const reserved = index.byId.get(filePath) ?? index.reservedSourceIds.get(filePath)
-    const openFiles = reserved ? [reserved] : []
-    return resolveEditorFileIdForOwner({ openFiles }, filePath, worktreeId, environmentId, ['edit'])
+    // A server's file never takes its bare path, so no other owner's id can collide with it.
+    return buildOwnedEditorFileId(filePath, worktreeId, environmentId)
   }
   return (tab: ReadyEditorSurface, existingTab: Tab | null) => {
-    const mode = tab.type === 'markdown' ? tab.mode : 'edit'
-    const key = ownerKey(tab.filePath, worktreeId, environmentId, mode)
+    const view = mirroredEditorView(tab)
+    const key = ownerKey(tab.filePath, worktreeId, environmentId, view)
     const retained = existingTab ? index.byId.get(existingTab.entityId) : undefined
     // Quiesce retained relay saves before changing ownership: live routes may hold drafts under the old ID.
     const preservesOwner =
       retained &&
       existingTab?.id === tab.id &&
-      worktreeIdsEqual(retained.worktreeId, worktreeId) &&
-      retained.filePath === tab.filePath &&
-      (retained.mode ?? 'edit') === mode &&
+      ownerKey(retained.filePath, retained.worktreeId, environmentId, retained) === key &&
       !retained.runtimeEnvironmentId?.trim()
     if (preservesOwner) {
       retainedFiles.set(key, retained)
@@ -107,13 +114,23 @@ export function createMirroredEditorFileResolver(
       }
     }
     const sourceFileId =
-      mode === 'markdown-preview' && tab.type === 'markdown'
+      tab.type === 'markdown' && tab.mode === 'markdown-preview'
         ? editFileId(tab.sourceFilePath)
         : undefined
-    const existingFile = ownedFile(tab.filePath, mode)
+    const existingFile = ownedFile(tab.filePath, view)
     const fileId =
       existingFile?.id ??
-      (sourceFileId ? `markdown-preview::${sourceFileId}` : editFileId(tab.filePath))
+      (view.diffSource
+        ? buildDiffEditorFileId(
+            worktreeId,
+            view.diffSource,
+            tab.relativePath,
+            environmentId,
+            view.stagedInSubmodule
+          )
+        : sourceFileId
+          ? `markdown-preview::${sourceFileId}`
+          : editFileId(tab.filePath))
     return {
       fileId,
       sourceFileId,
