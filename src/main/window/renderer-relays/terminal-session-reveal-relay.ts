@@ -1,28 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import { app, ipcMain, type BrowserWindow } from 'electron'
+import { ipcMain } from 'electron'
 import type { RuntimeNotifier } from '../../runtime/client/events/runtime-notifier-contract'
 import type { TerminalTabCreateReply } from '../../../shared/workspace-layout/terminal-surfaces/terminal-reveal-identity'
-import type { PtyRendererDelivery } from '../../ipc/pty/session'
-import { safelyRevealWindow } from '../activation/focus-existing-window'
-import { isBackgroundLaunch } from '../activation/foreground-activation-policy'
+import type { PtyRendererDelivery } from '../../runtime/terminal/pty/pty-host-bindings'
 import {
   resolveRevealTargetWindow,
   type ResolveRevealTargetWindowArgs
 } from '../workspace-window-owner'
-
-function revealableBrowserWindow(window: PtyRendererDelivery): BrowserWindow | null {
-  return typeof (window as BrowserWindow).restore === 'function'
-    ? (window as unknown as BrowserWindow)
-    : null
-}
+import { safelyRevealWindow } from '../activation/focus-existing-window'
+import { isBackgroundLaunch } from '../activation/foreground-activation-policy'
 
 type RevealSessionOpts = Parameters<NonNullable<RuntimeNotifier['revealTerminalSession']>>[1]
 type RevealSessionResult = {
   tabId: string
   title?: string | null
   identity?: TerminalTabCreateReply['identity']
-  windowFocused?: boolean
-  paneFocused?: boolean
 }
 
 export function revealTerminalSessionInHoldingWindow(args: {
@@ -143,4 +135,10 @@ export function revealTerminalSessionInHoldingWindow(args: {
       reject(new Error('runtime_unavailable'))
     }
   })
+}
+
+function revealableBrowserWindow(window: PtyRendererDelivery): BrowserWindow | null {
+  return typeof (window as BrowserWindow).restore === 'function'
+    ? (window as unknown as BrowserWindow)
+    : null
 }

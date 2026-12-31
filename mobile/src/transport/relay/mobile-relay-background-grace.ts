@@ -11,6 +11,16 @@ export const RELAY_BACKGROUND_GRACE_MS = 30_000
 // A retained Relay silent this long after the foreground probe gets a parallel replacement dial instead
 // of waiting out the 4s liveness timeout; a live splice answers within one round trip.
 export const RELAY_FOREGROUND_HEDGE_MS = 500
+// The watchdog defers a probe that follows another within 4 s, and silence without a probe proves nothing: only
+// a network change after this much quiet hedges. It also keeps a flapping network from piling up dead splices.
+export const RELAY_NETWORK_HEDGE_QUIET_MS = 10_000
+
+export type RelayHedge = {
+  inboundBefore: number
+  resumeGeneration: number
+  // A dial begun as the network moved may never open, so it ends with the old session and recovery dials anew.
+  endsWithSession: boolean
+}
 
 type RelayBackgroundGraceDependencies = {
   now: () => number
@@ -71,6 +81,7 @@ export class MobileRelayBackgroundGrace {
   private readonly timer: MobileRelayBackgroundGraceTimer
   private hedgeTimer: ReturnType<typeof setTimeout> | null = null
   private hedgeGeneration = 0
+  private lastCheckAt = Number.NEGATIVE_INFINITY
 
   constructor(
     private readonly dependencies: RelayBackgroundGraceDependencies,
@@ -80,10 +91,7 @@ export class MobileRelayBackgroundGrace {
     private readonly directProbe: DirectProbe,
     private readonly directGrace: DirectGrace,
     private readonly onForegroundReturn: () => void = () => {},
-    private readonly onForegroundHedge: (
-      inboundBefore: number,
-      resumeGeneration: number
-    ) => void = () => {}
+    private readonly onForegroundHedge: (hedge: RelayHedge) => void = () => {}
   ) {
     this.timer = new MobileRelayBackgroundGraceTimer(dependencies, () => this.suspendRelay())
   }
@@ -180,7 +188,16 @@ export class MobileRelayBackgroundGrace {
     }
   }
 
-  private armForegroundHedge(): void {
+  /** A moved phone's old splice is usually dead: check it as on resume. While inactive it is only probed. */
+  hedgeNetworkChange(): void {
+    const quietMs = this.dependencies.now() - this.lastCheckAt
+    this.lastCheckAt = this.dependencies.now()
+    if (this.foregroundState && quietMs >= RELAY_NETWORK_HEDGE_QUIET_MS) {
+      this.armForegroundHedge(true)
+    }
+  }
+
+  private armForegroundHedge(endsWithSession = false): void {
     this.clearHedge()
     if (this.logical.getActivePath() !== 'relay' || this.logical.getState() !== 'connected') {
       return
@@ -191,6 +208,7 @@ export class MobileRelayBackgroundGrace {
     if (inboundBefore == null) {
       return
     }
+    this.lastCheckAt = this.dependencies.now()
     const resumeGeneration = this.logical.getGeneration()
     const token = this.hedgeGeneration
     this.hedgeTimer = this.dependencies.setTimer(() => {
@@ -209,7 +227,7 @@ export class MobileRelayBackgroundGrace {
       if (lastInboundAt != null && lastInboundAt !== inboundBefore) {
         return
       }
-      this.onForegroundHedge(inboundBefore, resumeGeneration)
+      this.onForegroundHedge({ inboundBefore, resumeGeneration, endsWithSession })
     }, RELAY_FOREGROUND_HEDGE_MS)
   }
 

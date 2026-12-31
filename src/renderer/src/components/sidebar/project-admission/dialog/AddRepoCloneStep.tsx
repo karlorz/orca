@@ -9,6 +9,7 @@ import { CreateProjectParentBrowser } from '../create/CreateProjectLocationField
 import { shouldUseInAppLocalFolderPicker } from '../../should-use-in-app-local-folder-picker'
 import type { CloneFolderOverride } from '../clone-folder/use-clone-folder-override'
 import { CloneFolderNameField } from '../clone-folder/CloneFolderNameField'
+import { localizeCloneFailureGuidance } from './clone-failure-guidance'
 
 type CloneStepProps = {
   cloneUrl: string
@@ -194,7 +195,9 @@ export function CloneStep({
         )}
 
         {cloneError && (
-          <p className="text-[11px] text-destructive [overflow-wrap:anywhere]">{cloneError}</p>
+          <p className="text-[11px] text-destructive [overflow-wrap:anywhere]">
+            {localizeCloneFailureGuidance(cloneError, t)}
+          </p>
         )}
 
         <Button onClick={submit} disabled={isCloning || submitDisabled} className="w-full">

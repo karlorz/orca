@@ -16,9 +16,15 @@ export const CLI_MAIN_ENTRY_NAMES = [
   // The CLI checks a relocated runtime socket dir before it sends the auth token.
   'daemon/endpoint/identity/daemon-pid-file-parse',
   'daemon/endpoint/publication/daemon-socket-endpoint-path',
+  // Plugin checks on a Bun server run on the Node server beside it.
+  'daemon/executable-host/linux/orcad-node-partner-daemon',
   'skills/bundled-skill-install/bundled-skill-local-host',
   'skills/bundled-skill-install/bundled-skill-installation',
   'filesystem/macos-tree-clone',
+  // `orca open` checks which process holds the profile lock.
+  'orcad/instance-lock/orcad-instance-lock',
+  'orcad/instance-lock/orcad-instance-lock-record',
+  'orcad/instance-lock/orcad-process-start-time',
   'orcad/instance-lock/orcad-stale-lock-reclaim',
   'orcad/profile-state/orcad-host-identity-reset',
   'managed-server/orcad-serve-update-runtime',

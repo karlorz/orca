@@ -1,9 +1,9 @@
 // Attempt every teardown phase despite earlier failures; drain conversation writes before closing
 // the shared database last. Queued sends recover on next open.
 
-import { closeStructuredAgentSessionHandovers } from '../delivery/structured-agent-session-handing-over'
 import type { AgentSessionResumeTrigger } from '../../../../shared/agent-session/lifecycle/resume/agent-session-resume-marker'
 import { SUPERVISED_GRACEFUL_EXIT_MS } from '../../../claude/child-process/claude-child-exit-proof-ladder'
+import { CLAUDE_REFRESH_WAIT_MS } from '../../../claude-accounts/runtime-auth/claude-refresh-lock'
 import { PROVIDER_SUPERVISOR_MAX_STOP_MS } from '../../../provider-process/provider-process-supervisor'
 import { SNAPSHOT_DRAIN_TIMEOUT_MS } from './structured-agent-session-eviction'
 import type { StructuredAgentSessionRestartResume } from '../recovery/structured-agent-session-restart-resume-contract'
@@ -46,6 +46,7 @@ export const EVICTION_MARGIN_MS = 1_000
 /** Cover drain and supervised graceful exit within quit’s deadline; supervisors own later tree cleanup. */
 export const CHILD_EVICTION_TIMEOUT_MS =
   SNAPSHOT_DRAIN_TIMEOUT_MS +
+  CLAUDE_REFRESH_WAIT_MS +
   Math.max(SUPERVISED_GRACEFUL_EXIT_MS, PROVIDER_SUPERVISOR_MAX_STOP_MS) +
   EVICTION_MARGIN_MS
 
@@ -166,41 +167,31 @@ export async function flushStructuredAgentSessionHost(
       restartResume: StructuredAgentSessionRestartResume
       serialize: (sessionId: string, task: () => Promise<void>) => Promise<void>
       trigger: AgentSessionResumeTrigger
-      stopDelivery: () => void
-      closeAll: () => void
     }
 ): Promise<void> {
-  context.stopDelivery()
-  try {
-    for (const session of context.sessions.values()) {
-      closeStructuredAgentSessionHandovers(session.journal, 'hostRestarted')
-    }
-    const retainSessionIds = new Set<string>()
-    await tearDownStructuredAgentSessionHost({
-      phases: structuredAgentSessionHostTeardownPhases({
-        ...context,
-        evictOwnedSessions: () =>
-          evictOwnedStructuredAgentSessions(
-            {
-              ...context,
-              restartWitness: {
-                beforeStop: context.restartResume.captureBeforeStop,
-                stopped: context.restartResume.confirmStopped
-              }
-            },
-            retainSessionIds,
-            context.trigger
-          ),
-        beginResumeMarkers: () => context.restartResume.beginTeardown(context.trigger),
-        recordResumeMarkers: context.restartResume.recordMarkers,
-        logger: context.deps.logger
-      }),
-      sessions: context.sessions,
-      retainSessionIds,
-      acknowledgeSessionRelease: (sessionId) =>
-        context.deps.adapter.acknowledgeSessionRelease?.(sessionId)
-    })
-  } finally {
-    context.closeAll()
-  }
+  const retainSessionIds = new Set<string>()
+  await tearDownStructuredAgentSessionHost({
+    phases: structuredAgentSessionHostTeardownPhases({
+      ...context,
+      evictOwnedSessions: () =>
+        evictOwnedStructuredAgentSessions(
+          {
+            ...context,
+            restartWitness: {
+              beforeStop: context.restartResume.captureBeforeStop,
+              stopped: context.restartResume.confirmStopped
+            }
+          },
+          retainSessionIds,
+          context.trigger
+        ),
+      beginResumeMarkers: () => context.restartResume.beginTeardown(context.trigger),
+      recordResumeMarkers: context.restartResume.recordMarkers,
+      logger: context.deps.logger
+    }),
+    sessions: context.sessions,
+    retainSessionIds,
+    acknowledgeSessionRelease: (sessionId) =>
+      context.deps.adapter.acknowledgeSessionRelease?.(sessionId)
+  })
 }

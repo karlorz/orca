@@ -6,25 +6,20 @@ import type {
   PageBackConsumer,
   PageBackHold
 } from '../../mobile-web-shell/bridge/page-lifecycle/page-back-consumers'
-import { BackClaimScopeContext, RouteShownContext } from '../../navigation/route-shown'
+import {
+  BackClaimScopeContext,
+  RouteBackActiveContext,
+  RouteShownContext
+} from '../../navigation/route-shown'
 import type { ConnectionState } from './connection-state'
 import type { HostProfile } from '../../host-catalog/host-profile'
-import type { RpcClientContextValue } from './rpc-client-context-contract'
-import { RpcClientContext, useRpcClientContext } from './rpc-client-context.web'
+import {
+  RpcClientContext,
+  useOptionalRpcClientContext,
+  type RpcClientContextValue
+} from './rpc-client-context-contract'
 
-export {
-  useDisconnectHostClient,
-  useForceReconnect,
-  useForgetHostClient,
-  useHostClient,
-  usePrimeHosts,
-  useRefreshHostClient
-} from './host-client-hooks'
-
-const Ctx = RpcClientContext
-/** The page's own client, which is more than an `RpcClient`: the route seam reads the session off
- *  it to decide which screens are this document's. Separate from `Ctx` so the shared contract above
- *  stays the one every screen sees, page or native. */
+// Keep page session routing separate from the shared screen client contract.
 const PageClientCtx = createContext<BridgeRpcClient | null>(null)
 
 // Inject the entry’s initialized client; building another would compete for the channel’s one onmessage slot.
@@ -63,8 +58,10 @@ export function RpcClientProvider({
       forgetHostClient: () => {},
       disconnectHostClient: () => {},
       getState: () => client.getState(),
+      hasPendingAcquisition: () => false,
       // Nothing mounts before `init`, so the page's state is never the unknown this answers null for.
       getKnownState: () => client.getState(),
+      getExistingClient: (hostId) => (acquiredRef.current.has(hostId) ? client : null),
       /** A placeholder the shell swaps for this device's real identity, never the credential. */
       getClientId: () => BRIDGE_PAGE_CLIENT_ID,
       getReconnectAttempt: () => client.getReconnectAttempt(),
@@ -77,7 +74,15 @@ export function RpcClientProvider({
       getRelayHostReachability: () => client.getRelayHostReachability(),
       subscribeHostState: (_hostId: string, listener: (next: ConnectionState) => void) =>
         subscribeHostState(listener),
-      getAllClients: () => [...acquiredRef.current].map((hostId) => ({ hostId, client })),
+      getAllClients: () =>
+        [...acquiredRef.current].map((hostId) => ({
+          hostId,
+          client,
+          pairedPeerFingerprint:
+            hostId === client.getShellSession()?.host?.id
+              ? client.getShellSession()?.host?.pairedPeerFingerprint
+              : undefined
+        })),
       subscribeAllHosts: (listener: () => void) => subscribeHostState(() => listener()),
       primeHosts: (_hosts: HostProfile[]) => {}
     }
@@ -85,7 +90,7 @@ export function RpcClientProvider({
 
   return (
     <PageClientCtx.Provider value={client}>
-      <Ctx.Provider value={value}>{children}</Ctx.Provider>
+      <RpcClientContext.Provider value={value}>{children}</RpcClientContext.Provider>
     </PageClientCtx.Provider>
   )
 }
@@ -101,7 +106,8 @@ export function usePageBackClaim(
   placement: PageBackHold['placement'] = 'top'
 ): void {
   const scope = useContext(BackClaimScopeContext)
-  const shown = useContext(RouteShownContext)
+  const active = useContext(RouteBackActiveContext)
+  const shown = useContext(RouteShownContext) && active
   const client = useContext(PageClientCtx) ?? null
   const latest = useRef({ claim, client, shown })
   // Refresh refs after commit before registration so discarded renders cannot change active behavior.
@@ -130,4 +136,12 @@ export function usePageBridgeClient(): BridgeRpcClient {
   return client
 }
 
-export { useRpcClientContext }
+export { useOptionalRpcClientContext }
+
+export function useRpcClientContext(): RpcClientContextValue {
+  const value = useContext(RpcClientContext)
+  if (!value) {
+    throw new Error('useRpcClientContext must be used within RpcClientProvider')
+  }
+  return value
+}

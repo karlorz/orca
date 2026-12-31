@@ -87,33 +87,3 @@ export function captureTerminalSurfaceIdentity(
     incarnationId: state.terminalPtyIncarnationsByPaneKey?.[`${tabId}:${leafId}`] ?? null
   }
 }
-
-export function matchesTerminalSurfaceCapture(
-  original: TerminalSurfaceCloseCapture,
-  hostIds: readonly ExecutionHostId[],
-  read: (hostId: ExecutionHostId) => Parameters<typeof captureTerminalSurfaceIdentity>[0]
-): boolean {
-  return (
-    original.identity.hasLeaf &&
-    original.holders.length > 0 &&
-    original.holders.every((holder) =>
-      isRetainedTerminalSurfaceIdentity(original.identity, holder.identity)
-    ) &&
-    [...new Set([...original.holders.map((holder) => holder.hostId), ...hostIds])].every(
-      (hostId) => {
-        const holder = original.holders.find((entry) => entry.hostId === hostId)
-        const next = captureTerminalSurfaceIdentity(
-          read(hostId),
-          original.identity.worktreeId,
-          original.identity.tabId,
-          original.identity.leafId
-        )
-        return holder
-          ? holder.identity
-            ? isRetainedTerminalSurfaceIdentity(holder.identity, next)
-            : next === null
-          : next === null
-      }
-    )
-  )
-}

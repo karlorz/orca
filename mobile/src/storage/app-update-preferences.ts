@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as z from 'zod'
+import { createStoredSetting } from './create-stored-setting'
 
 const LAST_CHECKED_AT_KEY = 'orca:appUpdate:lastCheckedAt'
 const LATEST_KEY = 'orca:appUpdate:latest'
@@ -62,7 +63,18 @@ export async function saveDismissedAppUpdateVersion(version: string): Promise<vo
   await AsyncStorage.setItem(DISMISSED_VERSION_KEY, version)
 }
 
-/** Development-only `owner/repo` the Android updater reads instead of the build default. */
+/** When the person last chose to keep the retired GitHub app, or null. */
+export const { load: loadKeptRetiredAppAt, save: saveKeptRetiredAppAt } = createStoredSetting<
+  number | null
+>({
+  key: 'orca:appUpdate:keptRetiredAppAt',
+  decode: (raw) => {
+    const keptAt = raw === null ? null : Number(raw)
+    return keptAt !== null && Number.isFinite(keptAt) ? keptAt : null
+  },
+  encode: String
+})
+
 export async function loadAppUpdateRepoOverride(): Promise<string | null> {
   try {
     const raw = await AsyncStorage.getItem(REPO_OVERRIDE_KEY)
@@ -72,28 +84,10 @@ export async function loadAppUpdateRepoOverride(): Promise<string | null> {
   }
 }
 
-/** Stores the override, or clears it when `repo` is null (reset to the build default). */
 export async function saveAppUpdateRepoOverride(repo: string | null): Promise<void> {
   if (repo === null) {
     await AsyncStorage.removeItem(REPO_OVERRIDE_KEY)
     return
   }
   await AsyncStorage.setItem(REPO_OVERRIDE_KEY, repo)
-}
-
-const KEPT_RETIRED_APP_AT_KEY = 'orca:appUpdate:keptRetiredAppAt'
-
-/** When the person last chose to keep the retired GitHub app, or null. */
-export async function loadKeptRetiredAppAt(): Promise<number | null> {
-  try {
-    const raw = await AsyncStorage.getItem(KEPT_RETIRED_APP_AT_KEY)
-    const keptAt = raw === null ? null : Number(raw)
-    return keptAt !== null && Number.isFinite(keptAt) ? keptAt : null
-  } catch {
-    return null
-  }
-}
-
-export async function saveKeptRetiredAppAt(keptAt: number): Promise<void> {
-  await AsyncStorage.setItem(KEPT_RETIRED_APP_AT_KEY, String(keptAt))
 }

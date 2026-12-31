@@ -1,11 +1,18 @@
-import type { UiPersistedStateApi } from './ui-persisted-state-api'
+import type { ActivityMarkPatch } from '../../../shared/agent-status/activity-marks/activity-mark-patch'
 import type { SleepingMailUiApi } from './ui-sleeping-mail-api'
+import type { WslMoveTypingLockUiApi } from './ui-wsl-move-typing-lock-api'
 import type {
   RuntimeEditorTabReveal,
   RuntimeFileOpenPosition
 } from '../../../shared/file-access/runtime-editor-file-open'
+import type { JiraQuickFilterState } from '../../../shared/jira/jira-quick-filters'
+import type {
+  JiraSavedFilterState,
+  JiraSavedFilterMutation
+} from '../../../shared/jira/jira-saved-filters'
 import type { BrowserTabCreateRequest } from '../../../shared/browser/workspaces/browser-tab-create-request'
 import type { MarkdownDocument } from '../../../shared/file-listing/file-document'
+import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-ui-state-types'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type {
   AgentLaunchTabPublishReply,
@@ -29,11 +36,13 @@ import type {
 } from '../../../shared/agent-status/presentation/agent-list-status'
 import type { RuntimeNavigationTarget } from '../../../shared/remote-runtime/session-graph/runtime-navigation'
 import type {
-  ProjectMovePauseRequest,
+  ProjectMovePauseMessage,
   ProjectMovePauseResponse
 } from '../../../shared/project/move/project-move-pause'
 import type { TerminalSurfaceCloseTarget } from '../../../shared/workspace-layout/terminal-surfaces/terminal-surface-close-target'
+import type { FeatureInteractionId } from '../../../shared/feature-education/interactions/feature-interaction-catalog'
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
+import type { AppMenuSelectionAction } from '../../../shared/ui-chrome/app-menu-selection-action'
 import type { BrowserFindSource } from '../../../shared/browser/guest-lifecycle/browser-find-source'
 import type {
   BrowserHistoryNavigateCommand,
@@ -67,10 +76,27 @@ import type {
   RemoteCliBrowserScopeReply
 } from '../../../shared/browser/client-hosting/desktop-browser-bridge-protocol'
 import type { OpenInMainWindowRequest } from '../../../shared/window-ownership/main-window-view-request'
+import type { AgentHeldForUnsentTextEvent } from '../../../shared/agent-accounts/usage-limited-switch'
+import type { UiPersistedStateApi } from './ui-persisted-state-api'
 
 export type CloseActiveTabPayload = { sourceId: string }
 
 export type UiCommandEventApi = {
+  /** Desktop only. */
+  onAgentHeldForUnsentText?: (callback: (event: AgentHeldForUnsentTextEvent) => void) => () => void
+  getJiraQuickFilters?: () => Promise<JiraQuickFilterState>
+  setJiraQuickFilters?: (state: JiraQuickFilterState) => Promise<JiraQuickFilterState>
+  getJiraSavedFilters?: () => Promise<JiraSavedFilterState>
+  mutateJiraSavedFilters?: (mutation: JiraSavedFilterMutation) => Promise<JiraSavedFilterState>
+  get: () => Promise<PersistedUIState>
+  set: (args: Partial<PersistedUIState>) => Promise<void>
+  /** Unlike web set, rejects transport failures so the diff writer retries unacknowledged patches. */
+  setWithAck?: (args: Partial<PersistedUIState>) => Promise<void>
+  /** Activity marks per key, so another device's change to a different key is never overwritten. Desktop only. */
+  /** `live`: the panes open in this window, sent near the cap so eviction keeps their marks. */
+  patchActivityMarks?: (patch: ActivityMarkPatch, live?: readonly string[]) => Promise<void>
+  recordFeatureInteraction: (id: FeatureInteractionId) => Promise<PersistedUIState>
+  onStateChanged: (callback: (ui: PersistedUIState) => void) => () => void
   onOpenSettings: (callback: () => void) => () => void
   consumePendingOpenSettings: () => Promise<boolean>
   openInMainWindow?: (request: OpenInMainWindowRequest) => Promise<{ ok: boolean }>
@@ -101,6 +127,8 @@ export type UiCommandEventApi = {
   /** `openOnly` comes from the View menu item, which opens but never closes the palette. */
   onToggleWorktreePalette: (callback: (options?: { openOnly?: boolean }) => void) => () => void
   onToggleFloatingTerminal: (callback: () => void) => () => void
+  /** A shortcut press main handled, so the page got no keydown for it. */
+  onWindowShortcutConsumed: (callback: () => void) => () => void
   onTerminalShortcutCaptured: (
     callback: (data: { actionId: KeybindingActionId }) => void
   ) => () => void
@@ -169,7 +197,7 @@ export type UiCommandEventApi = {
   onDictationKeyDown: (callback: () => void) => () => void
   onExportPdfRequested: (callback: () => void) => () => void
   onAppMenuPaste: (callback: () => void) => () => void
-  onAppMenuSelectionAction: (callback: (action: 'copy' | 'select-all') => void) => () => void
+  onAppMenuSelectionAction: (callback: (action: AppMenuSelectionAction) => void) => () => void
   onEditableContextPaste: (callback: (data: { plainTextOnly: boolean }) => void) => () => void
   onActivateWorktree: (callback: (data: UiActivateWorktreePayload) => void) => () => void
   onCreateTerminal: (
@@ -225,6 +253,7 @@ export type UiCommandEventApi = {
   onSetPaneTitle?: (
     callback: (data: { tabId: string; leafId: string; title: string | null }) => void
   ) => () => void
+  onDismissWorkspaceOverlays?: (callback: () => void) => () => void
   onFocusTerminal: (
     callback: (data: {
       tabId: string
@@ -244,6 +273,8 @@ export type UiCommandEventApi = {
       userInitiated?: boolean
       /** The host selects a chat in its own worktree without showing that worktree. */
       inPlace?: boolean
+      /** This group member's chat opens as its room, even when it has a tab. */
+      roomMemberSessionId?: string
     }) => void
   ) => () => void
   onCloseSessionTab: (callback: (data: { tabId: string; worktreeId: string }) => void) => () => void
@@ -283,9 +314,9 @@ export type UiCommandEventApi = {
   respondTerminalTabClose: (response: TerminalTabCloseResponse) => void
   /** Follow main's workspace sleep even when another client requested it. */
   onWorkspaceSleep: (callback: (notice: WorkspaceSleepNotice) => void) => () => void
-  onProjectMovePause?: (callback: (request: ProjectMovePauseRequest) => void) => () => void
+  onProjectMovePause?: (callback: (request: ProjectMovePauseMessage) => void) => () => void
   respondProjectMovePause?: (response: ProjectMovePauseResponse) => void
   onTerminalZoom: (callback: (direction: 'in' | 'out' | 'reset') => void) => () => void
   onSystemResumed: (callback: () => void) => () => void
 } & SleepingMailUiApi &
-  UiPersistedStateApi
+  WslMoveTypingLockUiApi

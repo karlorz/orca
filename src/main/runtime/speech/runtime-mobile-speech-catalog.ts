@@ -23,6 +23,10 @@ import {
   suggestSpeechModel
 } from '../../../shared/speech/models/speech-model-suggestion'
 import { getSpeechModelManager, getSpeechSttService } from '../../speech/speech-runtime-service'
+import {
+  assertTeamAllowsCloudVoice,
+  isCloudVoiceBlockedByTeam
+} from '../../speech/voice-team-policy'
 import { hasLocalSpeechRecognizer } from '../../speech/stt-worker-paths'
 import {
   deleteLocalSpeechModel,
@@ -68,14 +72,16 @@ export class RuntimeMobileSpeechCatalog {
   }: { worktreeId?: string; locale?: string } = {}): Promise<RuntimeSpeechSetupState> {
     const store = this.requireStore()
     const voice = store.getSettings().voice ?? getDefaultVoiceSettings()
-    const states = await getSpeechModelManager(store).getModelStates()
+    const states = await getSpeechModelManager(store).getModelStates({
+      setup: voice.sttModel ?? ''
+    })
     const stateById = new Map(states.map((state) => [state.id, state]))
+    const cloudBlocked = isCloudVoiceBlockedByTeam()
     // Omit unsupported status variants; older phones could treat them as pickable models.
     const runnable = SPEECH_MODEL_CATALOG.filter(
       (manifest) =>
-        manifest.provider !== 'system' &&
         isOfferedSpeechModel(manifest) &&
-        (!isLocalSpeechModel(manifest) || hasLocalSpeechRecognizer()) &&
+        (isLocalSpeechModel(manifest) ? hasLocalSpeechRecognizer() : !cloudBlocked) &&
         // Phones offer an unready cloud row as "add an OpenAI key", which can't set this one up.
         (manifest.provider !== 'openai-compatible' ||
           stateById.get(manifest.id)?.status === 'ready')
@@ -91,6 +97,7 @@ export class RuntimeMobileSpeechCatalog {
         sizeBytes: manifest.sizeBytes ?? null,
         recommended: manifest.id === recommendedId,
         status: state?.status ?? 'not-downloaded',
+        ...(state?.restoring ? { restoring: true } : {}),
         progress: state?.progress ?? null
       }
     })
@@ -116,7 +123,11 @@ export class RuntimeMobileSpeechCatalog {
     if (!manifest || !isLocalSpeechModel(manifest) || !hasLocalSpeechRecognizer()) {
       throw new Error('voice_model_not_downloadable')
     }
-    void getSpeechModelManager(store)
+    const manager = getSpeechModelManager(store)
+    if (manager.isModelDownloadBlocked(modelId)) {
+      throw new Error('voice_model_in_use')
+    }
+    void manager
       .downloadModel(modelId)
       .catch((err) =>
         console.error('[runtime] mobile speech model download failed', { modelId, err })
@@ -145,47 +156,25 @@ export class RuntimeMobileSpeechCatalog {
   async configure(params: {
     enabled?: boolean
     modelId?: string
-    useMacSpeech?: boolean
     dictationMode?: 'toggle' | 'hold'
     dictationHoldToRecord?: boolean
     locale?: string
   }): Promise<RuntimeSpeechSetupState> {
     const store = this.requireWritableStore()
     const current = store.getSettings().voice ?? getDefaultVoiceSettings()
-    let desiredUseMacSpeech = params.useMacSpeech
-    let desiredModelId = params.modelId
-    // Older phones select Mac speech through the model sentinel.
-    if (desiredModelId === MAC_SYSTEM_SPEECH_MODEL_ID) {
-      desiredUseMacSpeech = true
-      desiredModelId = undefined
-    } else if (desiredUseMacSpeech === undefined && desiredModelId) {
-      desiredUseMacSpeech = false
-    }
-
-    if (desiredUseMacSpeech === true && process.platform !== 'darwin') {
-      throw new Error('voice_model_unavailable_on_host')
-    }
-
-    if (desiredModelId !== undefined && desiredModelId !== '') {
-      const manifest = getCatalogModel(desiredModelId)
+    if (params.modelId !== undefined && params.modelId !== '') {
+      const manifest = getCatalogModel(params.modelId)
       if (!manifest || !isOfferedSpeechModel(manifest)) {
         throw new Error('voice_model_unknown')
       }
-      if (manifest.provider === 'system' && process.platform !== 'darwin') {
-        throw new Error('voice_model_unavailable_on_host')
+      if (!isLocalSpeechModel(manifest)) {
+        assertTeamAllowsCloudVoice()
       }
     }
-
-    let macSpeechUpdates: Partial<VoiceSettings> = {}
-    if (desiredUseMacSpeech !== undefined) {
-      macSpeechUpdates = resolveMacSpeechToggleUpdates(current, desiredUseMacSpeech)
-    }
-
     const nextVoice: VoiceSettings = {
       ...current,
       ...(params.enabled !== undefined ? { enabled: params.enabled } : {}),
-      ...(desiredModelId !== undefined ? { sttModel: desiredModelId } : {}),
-      ...macSpeechUpdates,
+      ...(params.modelId !== undefined ? { sttModel: params.modelId } : {}),
       ...(params.dictationMode !== undefined ? { dictationMode: params.dictationMode } : {}),
       ...(params.dictationHoldToRecord !== undefined
         ? { dictationHoldToRecord: params.dictationHoldToRecord }

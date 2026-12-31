@@ -125,6 +125,8 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
   )
   const [dontAskDeleteAgain, setDontAskDeleteAgain] = useState(false)
   const editRequestRef = useRef(0)
+  // Counts editors opened on screen; headless Migrate sessions do not count.
+  const editorOpensRef = useRef(0)
   const deleteConfirmButtonRef = useRef<HTMLButtonElement>(null)
   const externalDeleteConfirmButtonRef = useRef<HTMLButtonElement>(null)
   const rerunRunIdsInFlightRef = useRef<Set<string>>(new Set())
@@ -248,6 +250,7 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
     dontAskDeleteAgain,
     setDontAskDeleteAgain,
     editRequestRef,
+    editorOpensRef,
     deleteConfirmButtonRef,
     externalDeleteConfirmButtonRef,
     rerunRunIdsInFlightRef,

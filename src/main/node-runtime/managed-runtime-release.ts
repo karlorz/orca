@@ -175,24 +175,6 @@ export async function runtimeReleaseMayBePublished(root: string): Promise<boolea
   return receipts.some(Boolean)
 }
 
-/** Require every pinned companion beside the resolved executable; never launch an isolated server file. */
-export function copyBesidePinnedMembers(
-  command: string,
-  pin: ManagedRuntimePin | null
-): string | null {
-  try {
-    const real = realpathSync(command)
-    const members = pin && 'members' in pin ? pin.members : []
-    const whole = members.every((member) => {
-      const file = statSync(join(dirname(real), basename(member.path)))
-      return file.isFile() && (process.platform === 'win32' || (file.mode & 0o111) !== 0)
-    })
-    return whole ? real : null
-  } catch {
-    return null
-  }
-}
-
 /** Write before atomic rename so published releases cannot carry partial receipts. */
 export async function writeRuntimeReleaseReceipt(
   folder: string,
@@ -274,6 +256,23 @@ function readRelease(folder: string, version: string): ReleaseRead {
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+export function copyBesidePinnedMembers(
+  command: string,
+  pin: ManagedRuntimePin | null
+): string | null {
+  try {
+    const real = realpathSync(command)
+    const members = pin && 'members' in pin ? pin.members : []
+    const whole = members.every((member) => {
+      const file = statSync(join(dirname(real), basename(member.path)))
+      return file.isFile() && (process.platform === 'win32' || (file.mode & 0o111) !== 0)
+    })
+    return whole ? real : null
   } catch {
     return null
   }

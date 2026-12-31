@@ -9,9 +9,8 @@ const {
   macTerminalHostPaths
 } = require('../../macos/terminal-host-bundle/macos-terminal-host-bundle.cjs')
 const {
-  createTerminalHostSmokeDiagnostics,
-  readTerminalHostEndpointState
-} = require('../../terminal-host-smoke-diagnostics.cjs')
+  macHelperPaths
+} = require('../../macos/terminal-host-bundle/macos-daemon-jit-host-bundle.cjs')
 const {
   daemonProtocolVersion
 } = require('../../../../src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.json')
@@ -287,90 +286,96 @@ async function runTerminalHostRoundTrip({
           cols: 80,
           rows: 24,
           cwd: scratch,
-          // Command launches use a ready wrapper; hold stdin until its first prompt.
-          shellReadySupported: true,
           command: TERMINAL_HOST_BOOT_COMMAND
         }
       })}\n`
     )
     try {
       await beforeDeadline(
-        Promise.race([sawOutput, createFailed, control.broken, stream.broken]),
+        Promise.race([sawOutput, control.broken, stream.broken]),
         deadline,
         `"${TERMINAL_HOST_BOOT_OUTPUT}" from the PTY`
       )
-      diagnostics.stage('computed-output-received')
     } catch (error) {
-      const outputKind = output.length === 0 ? 'empty' : 'captured (content withheld)'
-      throw new Error(`${error.message}; output: ${outputKind}`)
+      throw new Error(`${error.message}; output: ${output.slice(-400)}`)
     }
-  } catch (error) {
-    failure = error
   } finally {
     for (const connection of connections) {
       connection.socket.destroy()
     }
-    diagnostics.beforeCleanup(socketPath, tokenPath, exited)
-    try {
-      await stopDaemon(daemon, () => exited)
-    } catch (error) {
-      failure ??= error
-    } finally {
-      diagnostics.stage('daemon-stop-finished')
-      try {
-        report = diagnostics.snapshot()
-      } catch {
-        report = JSON.stringify({ status: 'diagnostics-unavailable' })
-      }
-      process.removeListener('exit', cleanupOnExit)
-      try {
-        rmSync(scratch, { recursive: true, force: true })
-      } catch (error) {
-        failure ??= error
-      }
-    }
+    await stopDaemon(daemon, () => exited)
+    process.removeListener('exit', cleanupOnExit)
+    rmSync(scratch, { recursive: true, force: true })
   }
-  if (failure) {
-    failure.message += `; diagnostics: ${report}`
-    throw failure
-  }
-  return JSON.parse(report)
 }
 
-// Probe helper’s own Node/node-pty round trip under release hardened runtime to exercise allow-jit and same-team library validation before notarization.
-async function verifyPackagedMacTerminalHostBoots(appPath, { arch, required }) {
-  const paths = macTerminalHostPaths(appPath)
+/** Boots a clone outside the build tree, so ancestor files cannot satisfy a missing dependency. */
+async function verifyClonedBundleServesPty({
+  bundle,
+  executable,
+  leadingArgs = [],
+  entry,
+  arch,
+  required,
+  name
+}) {
   const prefix = macCommandPrefixForArch(arch)
   if (!prefix) {
-    const message = `terminal host boot on ${arch} cannot run on this ${process.arch} host`
+    const message = `${name} boot on ${arch} cannot run on this ${process.arch} host`
     if (required) {
       throw new Error(`[verify-packaged-daemon-entry] the ${message}`)
     }
     console.log(`[verify-packaged-daemon-entry] skipped ${message}`)
     return
   }
-  // Boot a clone outside the build tree, as installs do, so no ancestor node_modules can
-  // satisfy a require the helper lacks.
+  const stderr = []
   const isolated = mkdtempSync(join(tmpdir(), 'orca-terminal-host-boot-'))
-  const clone = join(isolated, basename(paths.bundle))
+  const clone = join(isolated, basename(bundle))
   try {
-    const cloned = spawnSync('/bin/cp', ['-cR', paths.bundle, clone], { encoding: 'utf8' })
+    const cloned = spawnSync('/bin/cp', ['-cR', bundle, clone], { encoding: 'utf8' })
     if (cloned.status !== 0) {
       throw new Error(`could not clone the helper: ${cloned.stderr.trim()}`)
     }
     await runTerminalHostRoundTrip({
-      command: [...prefix, join(clone, relative(paths.bundle, paths.executable))],
-      entry: join(clone, relative(paths.bundle, paths.entry)),
-      deadline: Date.now() + TERMINAL_HOST_BOOT_TIMEOUT_MS
+      command: [...prefix, join(clone, relative(bundle, executable)), ...leadingArgs],
+      entry: entry(clone),
+      deadline: Date.now() + TERMINAL_HOST_BOOT_TIMEOUT_MS,
+      stderr
     })
   } catch (error) {
     throw new Error(
-      `[verify-packaged-daemon-entry] the ${arch} terminal host did not serve a PTY: ${error.message}`
+      `[verify-packaged-daemon-entry] the ${arch} ${name} did not serve a PTY: ${error.message}\n${stderr.join('').slice(-2000)}`
     )
   } finally {
     rmSync(isolated, { recursive: true, force: true })
   }
-  console.log(`[verify-packaged-daemon-entry] OK — ${arch} terminal host served a PTY`)
+  console.log(`[verify-packaged-daemon-entry] OK — ${arch} ${name} served a PTY`)
+}
+
+// Probe helper’s own Node/node-pty round trip under release hardened runtime to exercise allow-jit and same-team library validation before notarization.
+async function verifyPackagedMacTerminalHostBoots(appPath, { arch, required }) {
+  const paths = macTerminalHostPaths(appPath)
+  await verifyClonedBundleServesPty({
+    bundle: paths.bundle,
+    executable: paths.executable,
+    entry: (clone) => join(clone, relative(paths.bundle, paths.entry)),
+    arch,
+    required,
+    name: 'terminal host'
+  })
+}
+
+async function verifyPackagedMacDaemonJitHostBoots(bundle, { arch, required }) {
+  const paths = macHelperPaths(bundle)
+  await verifyClonedBundleServesPty({
+    bundle: paths.bundle,
+    executable: paths.executable,
+    leadingArgs: ['--orca-internal-child'],
+    entry: () => 'daemon-entry',
+    arch,
+    required,
+    name: 'JIT terminal daemon'
+  })
 }
 
 module.exports = {
@@ -378,5 +383,6 @@ module.exports = {
   macCommandPrefixForArch,
   runTerminalHostRoundTrip,
   verifyPackagedDaemonEntryBoots,
+  verifyPackagedMacDaemonJitHostBoots,
   verifyPackagedMacTerminalHostBoots
 }
