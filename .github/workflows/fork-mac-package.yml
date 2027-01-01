@@ -75,6 +75,7 @@ jobs:
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$BUILD_LABEL" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          echo "Source tree: $(git rev-parse HEAD^{tree})" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Checkout trusted admission code
         if: inputs.validation
@@ -83,6 +84,14 @@ jobs:
           ref: ${{ inputs.workflow_sha }}
           path: .validation-host
           persist-credentials: false
+
+      - name: Verify trusted workflow checkout
+        if: inputs.validation
+        env:
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C .validation-host rev-parse HEAD)" = "$WORKFLOW_SHA"
 
       - uses: ./.github/actions/install-node-dependencies
 
@@ -142,6 +151,7 @@ jobs:
         run: node config/scripts/orcad-template-app-version.mjs --assert-file out/orcad-template/out/package.json
 
       - name: Verify same-run template provenance
+        id: provenance
         if: inputs.validation
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -151,6 +161,7 @@ jobs:
           rm out/orcad-template/validation-provenance.json
 
       - name: Recheck source and trusted workflow before signing
+        id: recheck
         if: inputs.validation
         env:
           GH_TOKEN: ${{ github.token }}
@@ -237,6 +248,94 @@ jobs:
           name: fork-mac-package-log-${{ inputs.runner }}
           path: ${{ runner.temp }}/fork-mac-package.log
           if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stage success-only validation installers (no auto-update feed or blockmaps)
+        id: stage-validation
+        if: ${{ success() && inputs.validation && steps.package.outcome == 'success' && steps.provenance.outcome == 'success' && steps.recheck.outcome == 'success' && steps.cleanup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          rm -rf qual-export
+          mkdir -p qual-export
+          for f in orca-macos-arm64.dmg orca-macos-x64.dmg orca-macos-arm64.zip orca-macos-x64.zip; do
+            test -s "dist/$f"
+            cp "dist/$f" qual-export/
+          done
+          test ! -e qual-export/latest-mac.yml
+          (cd qual-export && shasum -a 256 orca-macos-arm64.dmg orca-macos-x64.dmg orca-macos-arm64.zip orca-macos-x64.zip > sha256sums.txt)
+
+      - name: Write darwin-template-only artifact manifest with installation block
+        id: manifest
+        if: ${{ success() && inputs.validation && steps.package.outcome == 'success' && steps.provenance.outcome == 'success' && steps.recheck.outcome == 'success' && steps.cleanup.outcome == 'success' }}
+        env:
+          REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUNNER_NAME: ${{ runner.name }}
+          RUNNER_LABEL: ${{ inputs.runner }}
+          RUNNER_OS: ${{ runner.os }}
+          RUNNER_ARCH: ${{ runner.arch }}
+          BUILD_LABEL: ${{ inputs.build_label }}
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          PACKAGE_OUTCOME: ${{ steps.package.outcome }}
+          PROVENANCE_OUTCOME: ${{ steps.provenance.outcome }}
+          RECHECK_OUTCOME: ${{ steps.recheck.outcome }}
+          CLEANUP_OUTCOME: ${{ steps.cleanup.outcome }}
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const crypto = require("node:crypto");
+          const shaFile = (p) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+          const names = ["orca-macos-arm64.dmg", "orca-macos-x64.dmg", "orca-macos-arm64.zip", "orca-macos-x64.zip"];
+          const files = names.map((name) => ({ name, bytes: fs.statSync("qual-export/" + name).size, sha256: shaFile("qual-export/" + name) }));
+          const templateManifestPath = "out/orcad-template/orcad-template.json";
+          const templateManifest = JSON.parse(fs.readFileSync(templateManifestPath, "utf8"));
+          const sourceTree = require("node:child_process").execFileSync("git", ["rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).trim();
+          const block = "INSTALLATION BLOCKED: template_scope=darwin-only includes only darwin-arm64 and darwin-x64 orcad template targets (no Linux/Windows/musl/glibc217 remote-host orcad slots) and no remote-host scope acceptance has been given. Installation also requires explicit grants for exact artifact, quiesced app+data backup, copy-tested downgrade/schema rollback, proven independent quit-surviving operator, no-overlap lifecycle, and 30-minute non-provider UAT.";
+          const manifest = {
+            repository: process.env.REPO,
+            sourceCommit: process.env.SOURCE_SHA,
+            sourceTree,
+            trustedWorkflowCommit: process.env.WORKFLOW_SHA,
+            workflowRef: process.env.WORKFLOW_REF,
+            eventName: process.env.EVENT_NAME,
+            runId: process.env.RUN_ID,
+            runAttempt: process.env.RUN_ATTEMPT,
+            runner: { name: process.env.RUNNER_NAME, label: process.env.RUNNER_LABEL, os: process.env.RUNNER_OS, arch: process.env.RUNNER_ARCH, imageOS: process.env.ImageOS || null, imageVersion: process.env.ImageVersion || null },
+            buildLabel: process.env.BUILD_LABEL,
+            appVersion: process.env.APP_VERSION,
+            basePackageVersion: JSON.parse(fs.readFileSync("package.json", "utf8")).version,
+            templateScope: "darwin-only",
+            templateTargets: Object.keys(templateManifest.targets || {}),
+            templateManifestSha256: shaFile(templateManifestPath),
+            nonDarwinRemoteHostTargetsIncluded: false,
+            signature: { identity: "Orca Fork (karlorz)", kind: "self-signed-fork", appleNotarized: false, packageVerificationAndArchiveVerifierOutcomes: process.env.PACKAGE_OUTCOME, provenanceVerifyOutcome: process.env.PROVENANCE_OUTCOME, preSignAdmissionRecheckOutcome: process.env.RECHECK_OUTCOME, cleanupOutcome: process.env.CLEANUP_OUTCOME },
+            upstreamGatePolicy: "validate-mac ran only because admit, qual-typecheck-linux, qual-tests-generated-linux (including generate-rpc-params-catalog.mjs --check and clean git diff), qual-win-typecheck-parity (node and remaining), and qual-template-merge all succeeded in this run_id and run_attempt",
+            installationApproved: false,
+            installationBlock: block,
+            files
+          };
+          fs.writeFileSync("qual-export/fork-qualification-manifest.json", JSON.stringify(manifest, null, 2) + "\n");
+          fs.writeFileSync("qual-export/INSTALLATION-BLOCKED.md", "# Installation blocked\n\n" + block + "\n\nSource commit: " + process.env.SOURCE_SHA + "\nSource tree: " + sourceTree + "\nTrusted workflow: " + process.env.WORKFLOW_SHA + "\nRun: " + process.env.RUN_ID + " attempt " + process.env.RUN_ATTEMPT + "\nApp version: " + process.env.APP_VERSION + "\n");
+          ' 
+          {
+            echo "### darwin-template-only qualification package — INSTALLATION BLOCKED"
+            echo "Source: $SOURCE_SHA (tree recorded in manifest); Workflow: $WORKFLOW_SHA; Run: $RUN_ID attempt $RUN_ATTEMPT"
+            echo "Template scope: darwin-only (darwin-arm64, darwin-x64 only); non-Darwin remote-host orcad slots omitted."
+            echo "Installation is blocked pending explicit Lead/owner remote-host template scope acceptance and lifecycle/rollback/quit-survival/UAT grants."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload success-only validation installers and manifest
+        if: ${{ success() && inputs.validation && steps.stage-validation.outcome == 'success' && steps.manifest.outcome == 'success' && steps.cleanup.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: fork-qual-macos-darwin-template-only-${{ inputs.build_label }}-run-${{ github.run_id }}
+          path: qual-export/
+          if-no-files-found: error
           retention-days: 14
 
       - name: Stage mac artifacts

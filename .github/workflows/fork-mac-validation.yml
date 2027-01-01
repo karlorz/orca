@@ -37,6 +37,9 @@ jobs:
     if: github.repository == 'karlorz/orca'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       source_sha: ${{ steps.admission.outputs.source_sha }}
     steps:
@@ -61,21 +64,323 @@ jobs:
           GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
         run: node config/scripts/fork-mac-validation-admission.mjs
 
-  orcad-template:
+  qual-typecheck-linux:
     needs: admit
     if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.admit.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source checkout
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          echo "Checked out source $SOURCE_SHA tree $(git rev-parse HEAD^{tree})"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Find installed Bun
+        id: installed-bun
+        shell: bash
+        run: |
+          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
+          if [ -x "$bun" ] && [ "$("$bun" --version)" = "$(cat config/.bun-version)" ]; then
+            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.installed-bun.outputs.found != 'true'
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Typecheck
+        run: pnpm run typecheck:ci
+
+  qual-tests-generated-linux:
+    needs: admit
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.admit.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source checkout
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          echo "Checked out source $SOURCE_SHA tree $(git rev-parse HEAD^{tree})"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          cache-electron-package: 'true'
+          restore-xterm-build: 'false'
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Install Electron package binary for tests
+        run: node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
+      - name: Find installed Bun
+        id: installed-bun
+        shell: bash
+        run: |
+          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
+          if [ -x "$bun" ] && [ "$("$bun" --version)" = "$(cat config/.bun-version)" ]; then
+            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.installed-bun.outputs.found != 'true'
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Check every test file has a runner
+        run: node config/scripts/ci/unit-selection/check-test-file-runners.mjs
+      - name: Verify generated RPC params catalog and clean tree
+        env:
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+        run: |
+          set -euo pipefail
+          node config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs --check
+          git diff --exit-code
+      - name: Verify generated ACP protocol schema
+        run: node config/scripts/acp/generate-protocol.mjs --check
+      - name: Verify localization catalogs and coverage
+        run: |
+          set -euo pipefail
+          bun config/scripts/localization/source-extraction/verify-localization-extraction.mjs
+          bun config/scripts/localization/catalog-validation/verify-localization-catalogs.mjs
+          bun config/scripts/localization/source-extraction/audit-localization-coverage.mjs --check
+          pnpm run verify:startup-worktree-localization-coverage
+      - name: Run targeted A5, B, automation, startup, and fork fence suites
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/orca-node-compile-cache
+          ORCA_BACKGROUND_LAUNCH: '1'
+          ORCA_UNIT_MODULE_CACHE_PATH: ${{ runner.temp }}/orca-vitest-cache
+        run: |
+          set -euo pipefail
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts --maxWorkers=4 \
+            src/main/acp/session/acp-control-binding.test.ts src/main/native-chat/agent-session-wire/structured-agent-session-bound-control-races.test.ts \
+            src/main/native-chat/agent-session-wire/structured-agent-session-bound-controls.test.ts \
+            src/main/runtime/rpc/methods/structured-agent-session-bound-control.test.ts src/shared/automation-agent-flags.test.ts \
+            src/shared/rpc-contract/automations/automation-agent-flags-params.test.ts \
+            src/main/persistence/scheduling-automations/automation-agent-flags-migration.test.ts \
+            src/shared/automations/launch/automation-fork-launch-migration.test.ts src/shared/agent-launch/startup/tui-agent-startup.test.ts \
+            src/renderer/src/components/automations/authoring/automation-launch-draft.test.ts \
+            src/renderer/src/components/automations/automation-edit-draft-launch-normalization.test.ts \
+            src/renderer/src/components/automations/AutomationEditorSettingsSidebar.test.tsx \
+            src/renderer/src/components/automations/AutomationSchedulePicker.test.ts \
+            src/renderer/src/components/automations/AutomationSchedulePicker.render.test.tsx \
+            src/renderer/src/components/automations/authoring/automation-draft-model.test.ts src/main/automations/launch/automation-terminal-reuse.test.ts \
+            src/main/automations/launch/automation-terminal-reuse-draft.test.ts src/main/automations/automation-launch-acceptance.test.ts \
+            src/main/automations/automation-launch-withdrawal.test.ts src/shared/agent-launch/startup/tui-agent-launch-command-override.test.ts \
+            src/shared/agent-launch/startup/tui-agent-resume-startup.test.ts src/shared/agent-launch/choices/agent-launch-preferences.test.ts \
+            config/scripts/fork-tag-fence-audit.test.mjs config/scripts/fork-next-desktop-tag.test.mjs config/scripts/fork-desktop-build-version.test.mjs \
+            config/scripts/fork-desktop-voice-release.test.mjs config/scripts/verify-fork-desktop-release-artifacts.test.mjs
+
+  qual-win-typecheck-parity:
+    needs: admit
+    if: github.repository == 'karlorz/orca'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: true
+      matrix:
+        group: [node, remaining]
+    permissions:
+      contents: read
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Parallelize Windows checkout
+        shell: bash
+        run: git config --global checkout.workers 0
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.admit.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source checkout
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Compare compiler diagnostics and project file lists
+        run: node config/scripts/preflight/benchmarks/benchmark-preflight-compilers.mjs --parity-only=${{ matrix.group }}
+
+  qual-mac-slot-prebuild:
+    needs: admit
+    if: github.repository == 'karlorz/orca'
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.admit.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source checkout
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          echo "Checked out source $SOURCE_SHA tree $(git rev-parse HEAD^{tree})"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+          restore-xterm-build: 'false'
+          cache-pnpm-store: 'false'
+      - uses: ./.github/actions/prepare-orcad-prebuilds
+        with:
+          resolve-windows-cache: 'false'
+          restore-windows-cache: 'false'
+      - name: Keep this runner's qualified darwin slot for the template
+        uses: actions/upload-artifact@v7
+        with:
+          name: orcad-prebuild-${{ matrix.os }}
+          path: out/orcad-prebuilds/
+          if-no-files-found: error
+          retention-days: 1
+
+  qual-mobile-web-bundle:
+    needs: admit
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.admit.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source checkout
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          echo "Checked out source $SOURCE_SHA tree $(git rev-parse HEAD^{tree})"
+      - uses: ./.github/actions/install-node-dependencies
+      - uses: ./.github/actions/build-mobile-web-bundle
+      - name: Upload unsigned darwin qualification mobile page bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: orcad-mobile-web-bundle
+          path: out/mobile-web/
+          if-no-files-found: error
+          retention-days: 1
+
+  qual-template-merge:
+    needs: [admit, qual-mac-slot-prebuild, qual-mobile-web-bundle]
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       actions: read
-    uses: ./.github/workflows/node-server-tests.yml
-    with:
-      ref: ${{ needs.admit.outputs.source_sha }}
-      build_template: true
-      fork_desktop_tag: ${{ inputs.build_label }}
-      validation_source_sha: ${{ needs.admit.outputs.source_sha }}
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.admit.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source checkout
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          echo "Checked out source $SOURCE_SHA tree $(git rev-parse HEAD^{tree})"
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+          cache-pnpm-store: 'false'
+          restore-xterm-build: 'false'
+      - name: Collect macos-15 darwin slot
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-prebuild-macos-15
+          path: ${{ runner.temp }}/orcad-prebuild-lanes/macos-15
+      - name: Collect macos-15-intel darwin slot
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-prebuild-macos-15-intel
+          path: ${{ runner.temp }}/orcad-prebuild-lanes/macos-15-intel
+      - name: Merge the two darwin lanes and gate only darwin slots
+        shell: bash
+        run: |
+          set -euo pipefail
+          node config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs "$RUNNER_TEMP"/orcad-prebuild-lanes/*
+          pnpm build:orcad-prebuilds --require-slots darwin-arm64,darwin-x64
+      - name: Download the qualification mobile web bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-mobile-web-bundle
+          path: out/mobile-web
+      - name: Build darwin-only template, stamp fork version, write provenance
+        shell: bash
+        env:
+          ORCA_ORCAD_STANDALONE_BUN: '0'
+          ORCA_SIDEBAR_INPUTS: 'window'
+          FORK_DESKTOP_TAG: ${{ inputs.build_label }}
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          pnpm build:orcad-template --targets darwin-arm64,darwin-x64
+          canonical_version="$(node --input-type=module -e 'import { parseForkDesktopTag } from "./config/scripts/fork-desktop-build-version.mjs"; process.stdout.write(parseForkDesktopTag(process.env.FORK_DESKTOP_TAG).canonicalVersion)')"
+          ORCA_FORK_VOICE_BUILD_VERSION="$canonical_version" node config/scripts/orcad-template-app-version.mjs --assert-file out/orcad-template/out/package.json
+          SOURCE_SHA="$SOURCE_SHA" node config/scripts/fork-mac-template-provenance.mjs write out/orcad-template/validation-provenance.json
+          SOURCE_SHA="$SOURCE_SHA" node config/scripts/fork-mac-template-provenance.mjs verify out/orcad-template/validation-provenance.json
+      - name: Upload darwin-only orcad template
+        uses: actions/upload-artifact@v7
+        with:
+          name: orcad-template
+          path: out/orcad-template/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
   validate-mac:
-    needs: [admit, orcad-template]
+    needs: [admit, qual-typecheck-linux, qual-tests-generated-linux, qual-win-typecheck-parity, qual-template-merge]
     if: github.repository == 'karlorz/orca'
     permissions:
       contents: read
