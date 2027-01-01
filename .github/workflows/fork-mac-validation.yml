@@ -1,29 +1,24 @@
-name: Publication-disabled exact-head Mac validation
+name: Stage Q bounded candidate generation
 
 on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Full 40-character parent-reviewed source SHA; fresh signing approval required
+        description: Exact reviewed initial candidate source SHA (parent C_final)
+        type: string
+        required: true
+      source_tree_sha:
+        description: Exact reviewed initial candidate tree SHA
         type: string
         required: true
       workflow_sha:
-        description: Full 40-character reviewed trusted workflow revision selected with --ref
+        description: Exact reviewed generation workflow branch SHA
         type: string
         required: true
-      source_pr:
-        description: Open same-repository PR targeting fork-main, or 0 for merged fork-main
+      fork_main_sha:
+        description: Exact fork-main SHA required at admission
         type: string
         required: true
-      source_branch:
-        description: Exact reviewed PR branch, or fork-main with source_pr 0
-        type: string
-        required: true
-      build_label:
-        description: Isolated local build label only; creates no tag or release
-        type: string
-        required: true
-        default: v1.4.224-3
 
 permissions:
   contents: read
@@ -35,58 +30,361 @@ concurrency:
 jobs:
   admit:
     if: github.repository == 'karlorz/orca'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       source_sha: ${{ steps.admission.outputs.source_sha }}
+      workflow_sha: ${{ steps.admission.outputs.workflow_sha }}
     steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.workflow_sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - name: Verify reviewed source and trusted workflow
+      - name: Verify exact source, generation ref, registered path and fork-main admission
         id: admission
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ inputs.source_sha }}
-          SOURCE_PR: ${{ inputs.source_pr }}
-          SOURCE_BRANCH: ${{ inputs.source_branch }}
-          REVIEWED_WORKFLOW_SHA: ${{ inputs.workflow_sha }}
-          BUILD_LABEL: ${{ inputs.build_label }}
+          SOURCE_TREE_SHA: ${{ inputs.source_tree_sha }}
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          FORK_MAIN_SHA: ${{ inputs.fork_main_sha }}
           GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
           GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
-        run: node config/scripts/fork-mac-validation-admission.mjs
+        run: |
+          set -euo pipefail
+          test "$GITHUB_WORKFLOW_SHA" = "$WORKFLOW_SHA"
+          case "$GITHUB_WORKFLOW_REF" in
+            *"@refs/heads/chief/stage-q-generation-20270102") ;;
+            *) echo "workflow ref drift: $GITHUB_WORKFLOW_REF"; exit 1 ;;
+          esac
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$SOURCE_TREE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$FORK_MAIN_SHA" = "d6f59db54fa37457b6977dd739974eb89b57a0d5"
+          commit_meta="$(gh api "repos/karlorz/orca/git/commits/$SOURCE_SHA" --jq '[(.parents | length), .parents[0].sha, .tree.sha] | @tsv')"
+          test "$commit_meta" = "$(printf '1\td6f59db54fa37457b6977dd739974eb89b57a0d5\t%s' "$SOURCE_TREE_SHA")"
+          cmp="$(gh api "repos/karlorz/orca/compare/$FORK_MAIN_SHA...$SOURCE_SHA" --jq '[.files[].filename] | sort | join(",")')"
+          expected="mobile/patches/@react-native__codegen@0.88.2.patch,mobile/patches/sprintf-js@1.1.3.patch,mobile/pnpm-workspace.yaml,src/main/runtime/rpc/methods/lazy-rpc-method-groups.ts,src/preload/api/window-ui/ui-command-event-api.ts,src/renderer/src/components/automations/AutomationEditorSettingsSidebar.test.tsx,src/renderer/src/components/automations/authoring/automation-launch-draft.ts,src/renderer/src/components/automations/authoring/automation-orca-save.ts,src/renderer/src/components/automations/runs/automation-run-resume-target.ts,src/renderer/src/components/sidebar/worktree-list/listing/rendered-sidebar-worktree-order.ts,src/renderer/src/components/task-page/linear/issue-workspace/LinearIssueTextEditor.tsx,src/shared/agent-launch/startup/tui-agent-launch-command.ts"
+          test "$cmp" = "$expected"
+          fm="$(gh api repos/karlorz/orca/git/ref/heads/fork-main --jq '.object.sha')"
+          test "$fm" = "$FORK_MAIN_SHA"
+          gr="$(gh api repos/karlorz/orca/git/ref/heads/chief/stage-q-generation-20270102 --jq '.object.sha')"
+          test "$gr" = "$WORKFLOW_SHA"
+          cr="$(gh api repos/karlorz/orca/git/ref/heads/chief/stage-q-repair-20270102 --jq '.object.sha')"
+          test "$cr" = "$SOURCE_SHA"
+          reg="$(gh api repos/karlorz/orca/actions/workflows/381711936 --jq '[.id,.path,.state] | @tsv')"
+          test "$reg" = "$(printf '381711936\t.github/workflows/fork-mac-validation.yml\tactive')"
+          echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "workflow_sha=$WORKFLOW_SHA" >> "$GITHUB_OUTPUT"
 
-  orcad-template:
+  generate:
     needs: admit
     if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
-    uses: ./.github/workflows/node-server-tests.yml
-    with:
-      ref: ${{ needs.admit.outputs.source_sha }}
-      build_template: true
-      fork_desktop_tag: ${{ inputs.build_label }}
-      validation_source_sha: ${{ needs.admit.outputs.source_sha }}
+    env:
+      BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.admit.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
 
-  validate-mac:
-    needs: [admit, orcad-template]
-    if: github.repository == 'karlorz/orca'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/fork-mac-package.yml
-    with:
-      source_sha: ${{ needs.admit.outputs.source_sha }}
-      build_label: ${{ inputs.build_label }}
-      validation: true
-      workflow_sha: ${{ inputs.workflow_sha }}
-      source_pr: ${{ inputs.source_pr }}
-      source_branch: ${{ inputs.source_branch }}
-    secrets:
-      ORCA_FORK_CSC_LINK: ${{ secrets.ORCA_FORK_CSC_LINK }}
-      ORCA_FORK_CSC_KEY_PASSWORD: ${{ secrets.ORCA_FORK_CSC_KEY_PASSWORD }}
+      - name: Verify exact initial candidate source and reviewed blob identities
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+          SOURCE_TREE_SHA: ${{ inputs.source_tree_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE_SHA"
+          test "$(git rev-parse HEAD^)" = "d6f59db54fa37457b6977dd739974eb89b57a0d5"
+          while IFS='|' read -r path oid; do
+            test -n "$path"
+            test "$(git rev-parse "$SOURCE_SHA:$path")" = "$oid"
+          done <<'MAP'
+          mobile/patches/@react-native__codegen@0.88.2.patch|338d1eb9ce70b426acad17048633de30e7659c52
+          mobile/patches/sprintf-js@1.1.3.patch|a841e9c64fa328428029b18bc101e4a776b6b438
+          mobile/pnpm-workspace.yaml|e1802725f38315f9ec8e2f87761246fe561ade3e
+          src/main/runtime/rpc/methods/lazy-rpc-method-groups.ts|445e5c349fca7a7384f487956f764d112cf41950
+          src/preload/api/window-ui/ui-command-event-api.ts|ac5d159481dc87d3cf364909180b58c624278d10
+          src/renderer/src/components/automations/AutomationEditorSettingsSidebar.test.tsx|38c1a1df31cc4aedbccc42e97fb091989fe3263e
+          src/renderer/src/components/automations/authoring/automation-launch-draft.ts|37f18b8c3e23b2e48cb138453a4bc00febfbde43
+          src/renderer/src/components/automations/authoring/automation-orca-save.ts|8e8b39328fc401d0ec2d6848a4ab62ae204da967
+          src/renderer/src/components/automations/runs/automation-run-resume-target.ts|dfde535bea4b5f2cf34fe832aef5bd354e8072f2
+          src/renderer/src/components/sidebar/worktree-list/listing/rendered-sidebar-worktree-order.ts|d97f459236f442a4564784b8d1c81b5288acdafd
+          src/renderer/src/components/task-page/linear/issue-workspace/LinearIssueTextEditor.tsx|1721cc9247e7386f0dae5fcd87d5c88d3b4b9a26
+          src/shared/agent-launch/startup/tui-agent-launch-command.ts|1b0fb04e76b2fb6ce48641f0a4b6ea047dfdbee2
+          MAP
+          test "$(git rev-parse "$SOURCE_SHA:config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs")" = "8ca19bd426d6dd46147ab62f5f208359dba2e5ef"
+
+      - uses: actions/checkout@v6
+        with:
+          path: .gen-control
+          ref: ${{ needs.admit.outputs.workflow_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact generation workflow revision
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ needs.admit.outputs.workflow_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C .gen-control rev-parse HEAD)" = "$WORKFLOW_SHA"
+          test -f .gen-control/.github/workflows/fork-mac-validation.yml
+          rm -rf .gen-control
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+          cache-pnpm-store: 'false'
+          restore-xterm-build: 'false'
+
+      - name: Find installed Bun
+        id: installed-bun
+        shell: bash
+        run: |
+          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
+          if [ -x "$bun" ] && [ "$("$bun" --version)" = "$(cat config/.bun-version)" ]; then
+            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.installed-bun.outputs.found != 'true'
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - name: Generate both RPC catalogs with the default write invocation
+        shell: bash
+        env:
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+        run: |
+          set -euo pipefail
+          test "$(git hash-object config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs)" = "8ca19bd426d6dd46147ab62f5f208359dba2e5ef"
+          pnpm run generate:rpc-params-catalog
+
+      - name: Refresh mobile lockfile with pinned pnpm and no lifecycle scripts
+        shell: bash
+        working-directory: mobile
+        env:
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          test "$(pnpm --version)" = "12.18.0"
+          test "$(git hash-object pnpm-workspace.yaml)" = "e1802725f38315f9ec8e2f87761246fe561ade3e"
+          test "$(git hash-object patches/@react-native__codegen@0.88.2.patch)" = "338d1eb9ce70b426acad17048633de30e7659c52"
+          test "$(git hash-object patches/sprintf-js@1.1.3.patch)" = "a841e9c64fa328428029b18bc101e4a776b6b438"
+          pnpm install --lockfile-only --ignore-scripts
+
+      - name: Admit exact generated outputs, lock patches and idempotent checks
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+        run: |
+          set -euo pipefail
+          untracked="$(git ls-files --others --exclude-standard)"
+          test -z "$untracked" || { echo "Unexpected untracked files produced:"; echo "$untracked"; exit 1; }
+          changed="$(git diff --name-only --no-renames "$SOURCE_SHA")"
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              src/shared/rpc-contract/rpc-params-catalog.generated.ts|src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts|mobile/pnpm-lock.yaml) ;;
+              *) echo "Unadmitted generated output path changed: $f"; exit 1 ;;
+            esac
+          done <<< "$changed"
+          case "$changed" in
+            *mobile/pnpm-lock.yaml*) ;;
+            *) echo "mobile/pnpm-lock.yaml was not refreshed"; exit 1 ;;
+          esac
+          before="$(shasum -a 256 src/shared/rpc-contract/rpc-params-catalog.generated.ts src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts)"
+          node config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs --check
+          after="$(shasum -a 256 src/shared/rpc-contract/rpc-params-catalog.generated.ts src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts)"
+          test "$before" = "$after"
+          node - <<'NODE'
+          const fs = require('node:fs')
+          const cp = require('node:child_process')
+          const yaml = require('yaml')
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+          if (pkg.dependencies?.yaml !== '^2.9.1') throw new Error('root package.json yaml dependency drift: ' + pkg.dependencies?.yaml)
+          if (require('yaml/package.json').version !== '2.9.1') throw new Error('provisioned yaml parser version drift: ' + require('yaml/package.json').version)
+          const H1 = 'ba8ab8c32f49709ae727760018305ce1914916b75d26929e741d77f6c2464f99'
+          const H2 = '05316a8b01f155fe19a1e0cb4042c81d43d798a76755c407684e1199a18b1e08'
+          const P1 = '@react-native/codegen'
+          const P2 = 'sprintf-js'
+          const parseTwo = (text, label) => {
+            const docs = yaml.parseAllDocuments(text, { maxAliasCount: 100, uniqueKeys: true, prettyErrors: true })
+            if (docs.length !== 2) throw new Error(label + ' lock must have exactly 2 YAML documents, got ' + docs.length)
+            const values = []
+            for (let i = 0; i < docs.length; i++) {
+              if (docs[i].errors.length !== 0) throw new Error(label + ' document ' + i + ' YAML errors: ' + docs[i].errors[0].message)
+              const v = docs[i].toJS({ maxAliasCount: 100 })
+              if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(label + ' document ' + i + ' is not a mapping')
+              values.push(v)
+            }
+            return values
+          }
+          const baseText = cp.execFileSync('git', ['show', `${process.env.SOURCE_SHA}:mobile/pnpm-lock.yaml`], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+          const baseDocs = parseTwo(baseText, 'C_final')
+          const genDocs = parseTwo(fs.readFileSync('mobile/pnpm-lock.yaml', 'utf8'), 'generated')
+          const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null)
+          const exact = (a, b, ptr) => {
+            if (a === null || typeof a !== 'object') {
+              if (typeof a === 'number' && !Number.isFinite(a)) throw new Error('non-finite number at ' + ptr)
+              if (b !== a) throw new Error('exact drift at ' + ptr)
+              return
+            }
+            if (Array.isArray(a)) {
+              if (!Array.isArray(b) || b.length !== a.length) throw new Error('array drift at ' + ptr)
+              for (let i = 0; i < a.length; i++) exact(a[i], b[i], ptr + '/' + i)
+              return
+            }
+            if (!isPlain(a) || !isPlain(b)) throw new Error('object drift at ' + ptr)
+            const ak = Object.keys(a), bk = Object.keys(b)
+            if (ak.length !== bk.length) throw new Error('key count drift at ' + ptr)
+            for (const k of ak) {
+              if (!Object.prototype.hasOwnProperty.call(b, k)) throw new Error('missing key at ' + ptr + '/' + k)
+              exact(a[k], b[k], ptr + '/' + k)
+            }
+            return
+          }
+          exact(baseDocs[0], genDocs[0], 'doc0')
+          const base = baseDocs[1], gen = genDocs[1]
+          const expectedTop = ['lockfileVersion', 'settings', 'overrides', 'pnpmfileChecksum', 'patchedDependencies', 'importers', 'packages', 'snapshots'].sort()
+          if (JSON.stringify(Object.keys(base).sort()) !== JSON.stringify(expectedTop)) throw new Error('C_final application document top-level keys unexpected: ' + JSON.stringify(Object.keys(base).sort()))
+          if (JSON.stringify(Object.keys(gen).sort()) !== JSON.stringify(expectedTop)) throw new Error('generated application document top-level keys unexpected: ' + JSON.stringify(Object.keys(gen).sort()))
+          for (const key of ['lockfileVersion', 'settings', 'overrides', 'pnpmfileChecksum', 'packages']) exact(base[key], gen[key], 'doc1/' + key)
+          const bp = base.patchedDependencies, gp = gen.patchedDependencies
+          if (!isPlain(bp) || !isPlain(gp)) throw new Error('patchedDependencies missing or malformed')
+          const basePatchKeys = Object.keys(bp).sort()
+          if (basePatchKeys.length !== 7 || basePatchKeys.includes('@react-native/codegen@0.88.2') || basePatchKeys.includes('sprintf-js@1.1.3')) throw new Error('C_final patchedDependencies must be exactly the 7 upstream keys: ' + JSON.stringify(basePatchKeys))
+          const expectedPatchKeys = [...basePatchKeys, '@react-native/codegen@0.88.2', 'sprintf-js@1.1.3'].sort()
+          if (JSON.stringify(Object.keys(gp).sort()) !== JSON.stringify(expectedPatchKeys)) throw new Error('generated patchedDependencies keys drift: ' + JSON.stringify(Object.keys(gp).sort()))
+          for (const k of basePatchKeys) if (gp[k] !== bp[k]) throw new Error('upstream patch hash drift for ' + k)
+          if (gp['@react-native/codegen@0.88.2'] !== H1) throw new Error('codegen patch hash drift')
+          if (gp['sprintf-js@1.1.3'] !== H2) throw new Error('sprintf-js patch hash drift')
+          const insertVersion = (baseValue, version, hash) => {
+            if (typeof baseValue !== 'string') return []
+            const out = [baseValue]
+            if (baseValue === version || baseValue.startsWith(version + '(')) {
+              const idx = version.length
+              if (!baseValue.startsWith('(patch_hash=', idx)) out.push(baseValue.slice(0, idx) + `(patch_hash=${hash})` + baseValue.slice(idx))
+            }
+            return out
+          }
+          const allowedValue = (depName, baseValue, ptr) => {
+            if (depName === P1) return insertVersion(baseValue, '0.88.2', H1)
+            if (depName === P2) return insertVersion(baseValue, '1.1.3', H2)
+            return [baseValue]
+          }
+          const compareDepMap = (baseMap, genMap, ptr, allowPatched) => {
+            if (!isPlain(baseMap) || !isPlain(genMap)) throw new Error('dependency map malformed at ' + ptr)
+            const bk = Object.keys(baseMap), gk = Object.keys(genMap)
+            if (bk.length !== gk.length) throw new Error('dependency count drift at ' + ptr)
+            for (const name of bk) {
+              if (!Object.prototype.hasOwnProperty.call(genMap, name)) throw new Error('missing dependency at ' + ptr + '/' + name)
+              const bv = baseMap[name], gv = genMap[name]
+              if (!allowPatched) { exact(bv, gv, ptr + '/' + name); continue }
+              const allowed = allowedValue(name, bv, ptr + '/' + name)
+              if (!allowed.includes(gv)) throw new Error('unreviewed dependency version drift at ' + ptr + '/' + name + ': ' + JSON.stringify(bv) + ' -> ' + JSON.stringify(gv))
+            }
+          }
+          // importers: specifiers and all fields except reviewed dependency version values stay exact
+          if (!isPlain(base.importers) || !isPlain(gen.importers)) throw new Error('importers malformed')
+          if (JSON.stringify(Object.keys(base.importers)) !== JSON.stringify(Object.keys(gen.importers))) throw new Error('importer key drift')
+          for (const imp of Object.keys(base.importers)) {
+            const bi = base.importers[imp], gi = gen.importers[imp]
+            if (!isPlain(bi) || !isPlain(gi)) throw new Error('importer malformed: ' + imp)
+            const bkeys = Object.keys(bi).sort(), gkeys = Object.keys(gi).sort()
+            if (JSON.stringify(bkeys) !== JSON.stringify(gkeys)) throw new Error('importer field drift: ' + imp)
+            for (const group of bkeys) {
+              if (['dependencies', 'devDependencies', 'optionalDependencies'].includes(group)) {
+                if (!isPlain(bi[group]) || !isPlain(gi[group])) throw new Error('importer dependency group malformed: ' + imp + '/' + group)
+                if (JSON.stringify(Object.keys(bi[group])) !== JSON.stringify(Object.keys(gi[group]))) throw new Error('importer dependency names drift: ' + imp + '/' + group)
+                for (const dep of Object.keys(bi[group])) {
+                  const be = bi[group][dep], ge = gi[group][dep]
+                  if (!isPlain(be) || !isPlain(ge)) throw new Error('importer dependency entry malformed: ' + imp + '/' + group + '/' + dep)
+                  const ek = Object.keys(be).sort(), gek = Object.keys(ge).sort()
+                  if (JSON.stringify(ek) !== JSON.stringify(gek) || !ek.includes('version')) throw new Error('importer dependency entry schema drift: ' + imp + '/' + group + '/' + dep)
+                  for (const field of ek) {
+                    if (field === 'version') {
+                      const allowed = allowedValue(dep, be.version, '')
+                      if (!allowed.includes(ge.version)) throw new Error('importer version drift: ' + imp + '/' + group + '/' + dep + ' ' + JSON.stringify(be.version) + ' -> ' + JSON.stringify(ge.version))
+                    } else {
+                      exact(be[field], ge[field], 'doc1/importers/' + imp + '/' + group + '/' + dep + '/' + field)
+                    }
+                  }
+                }
+              } else {
+                exact(bi[group], gi[group], 'doc1/importers/' + imp + '/' + group)
+              }
+            }
+          }
+          // snapshots: only patched package snapshot keys and reviewed dependency version values may change
+          if (!isPlain(base.snapshots) || !isPlain(gen.snapshots)) throw new Error('snapshots malformed')
+          const snapshotKeyVariants = (key) => {
+            const out = [key]
+            if (key.startsWith('@react-native/codegen@0.88.2') && (key.length === '@react-native/codegen@0.88.2'.length || key['@react-native/codegen@0.88.2'.length] === '(')) {
+              out.push('@react-native/codegen@0.88.2(patch_hash=' + H1 + ')' + key.slice('@react-native/codegen@0.88.2'.length))
+            }
+            if (key === 'sprintf-js@1.1.3' || key.startsWith('sprintf-js@1.1.3(')) {
+              out.push('sprintf-js@1.1.3(patch_hash=' + H2 + ')' + key.slice('sprintf-js@1.1.3'.length))
+            }
+            return out
+          }
+          const baseSnapKeys = Object.keys(base.snapshots)
+          const genSnapKeys = Object.keys(gen.snapshots)
+          if (baseSnapKeys.length !== genSnapKeys.length) throw new Error('snapshot count drift')
+          const usedGenKeys = new Set()
+          for (const bk of baseSnapKeys) {
+            const matches = snapshotKeyVariants(bk).filter((cand) => Object.prototype.hasOwnProperty.call(gen.snapshots, cand) && !usedGenKeys.has(cand))
+            if (matches.length !== 1) throw new Error('snapshot key drift for ' + bk + ': ' + JSON.stringify(matches))
+            const gk = matches[0]
+            usedGenKeys.add(gk)
+            const be = base.snapshots[bk], ge = gen.snapshots[gk]
+            if (!isPlain(be) || !isPlain(ge)) throw new Error('snapshot entry malformed: ' + bk)
+            const bfields = Object.keys(be).sort(), gfields = Object.keys(ge).sort()
+            if (JSON.stringify(bfields) !== JSON.stringify(gfields)) throw new Error('snapshot field drift: ' + bk)
+            for (const field of bfields) {
+              if (field === 'dependencies' || field === 'optionalDependencies') compareDepMap(be[field], ge[field], 'doc1/snapshots/' + gk + '/' + field, true)
+              else exact(be[field], ge[field], 'doc1/snapshots/' + gk + '/' + field)
+            }
+          }
+          if (usedGenKeys.size !== genSnapKeys.length) throw new Error('unused generated snapshot keys')
+          console.log('two-document mobile lock admission passed: doc0 exact; doc1 exact except reviewed codegen/sprintf patch keys and dependency/snapshot patch_hash insertions (yaml 2.9.1)')
+          NODE
+
+      - name: Stage only the three generated files with size bounds
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/stage-q-generated"
+          rm -rf "$stage"
+          mkdir -p "$stage/src/shared/rpc-contract" "$stage/src/main/runtime/rpc/callers" "$stage/mobile"
+          cp src/shared/rpc-contract/rpc-params-catalog.generated.ts "$stage/src/shared/rpc-contract/"
+          cp src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts "$stage/src/main/runtime/rpc/callers/"
+          cp mobile/pnpm-lock.yaml "$stage/mobile/"
+          test "$(find "$stage" -type f | wc -l | tr -d ' ')" = "3"
+          test -z "$(find "$stage" -type l)"
+          test "$(stat -c %s "$stage/src/shared/rpc-contract/rpc-params-catalog.generated.ts")" -le 1048576
+          test "$(stat -c %s "$stage/src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts")" -le 1048576
+          test "$(stat -c %s "$stage/mobile/pnpm-lock.yaml")" -le 2097152
+          total=0
+          for f in $(find "$stage" -type f); do total=$((total + $(stat -c %s "$f"))); done
+          test "$total" -le 4194304
+          find "$stage" -type f -print0 | sort -z | xargs -0 shasum -a 256
+
+      - name: Upload the three generated files only
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stage-q-generated-${{ github.run_id }}
+          path: ${{ runner.temp }}/stage-q-generated/
+          if-no-files-found: error
+          retention-days: 1
