@@ -1,5 +1,4 @@
 import type { AppState } from '@/store/types'
-import { findQueuedAgentResumeTab } from '@/lib/queued-agent-resume-tab'
 import { stablePaneHasLivePty } from '@/lib/agent-session/resume/sleeping-agent-pane-ownership'
 import type { SleepingAgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { agentProviderSessionsEqual } from '../../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
@@ -7,12 +6,40 @@ import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane
 import { terminalLayoutContainsLeaf } from '../../../../../shared/workspace-session/workspace-session-pane-ownership'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 
+function findQueuedAgentResumeTab(
+  record: SleepingAgentSessionRecord,
+  state: Pick<AppState, 'tabsByWorktree' | 'pendingStartupByTabId' | 'automaticAgentResumeClaimsByTabId'>
+): string | null {
+  const worktreeTabIds = new Set((state.tabsByWorktree[record.worktreeId] ?? []).map((tab) => tab.id))
+  for (const [tabId, startup] of Object.entries(state.pendingStartupByTabId)) {
+    if (
+      worktreeTabIds.has(tabId) &&
+      !startup.resumeSource?.cancelled &&
+      startup.launchAgent === record.agent &&
+      agentProviderSessionsEqual(record.agent, startup.resumeProviderSession, record.providerSession)
+    ) {
+      return tabId
+    }
+  }
+  for (const [tabId, claim] of Object.entries(state.automaticAgentResumeClaimsByTabId)) {
+    if (
+      worktreeTabIds.has(tabId) &&
+      claim.worktreeId === record.worktreeId &&
+      claim.launchAgent === record.agent &&
+      agentProviderSessionsEqual(record.agent, claim.providerSession, record.providerSession)
+    ) {
+      return tabId
+    }
+  }
+  return null
+}
+
 export function findAutomationRunSleepingRecord(
   run: AutomationRun,
   state: Pick<AppState, 'sleepingAgentSessionsByPaneKey' | 'pendingStartupByTabId'>
 ): SleepingAgentSessionRecord | undefined {
   const matchesRun = (record: SleepingAgentSessionRecord | undefined) => {
-    const sessionId = run.providerSessionId ?? run.usage?.providerSessionId
+    const sessionId = run.usage?.providerSessionId ?? null
     return (
       record?.worktreeId === run.workspaceId &&
       record?.paneKey === run.terminalPaneKey &&

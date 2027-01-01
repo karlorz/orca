@@ -107,6 +107,7 @@ function renderSidebar(onDraftChange: (updater: (d: AutomationDraft) => Automati
       chatSupported={false}
       bots={[]}
       isEditing={false}
+      workspaceInvalid={false}
       onClose={vi.fn()}
       onProjectChange={vi.fn()}
       onDraftChange={onDraftChange}

@@ -11,6 +11,14 @@ import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AutomationDraft } from './AutomationEditorDialog'
 
+function canonicalLaunchSetupForDraft(
+  draft: AutomationDraft
+): ReturnType<typeof automationCanonicalLaunchSetup> {
+  return automationCanonicalLaunchSetup(
+    draft.reasoningEffort === '' ? { ...draft, reasoningEffort: undefined } : draft
+  )
+}
+
 export function editsSupplementalArguments(draft: AutomationDraft, modern: boolean): boolean {
   const input = draft.launchArgumentsInput
   return (
@@ -42,7 +50,7 @@ export function pickAutomationLaunch(
   if (!rebound && !pickedSurface && !choicesChanged && edits?.arguments === undefined) {
     return current
   }
-  let setup = automationCanonicalLaunchSetup(current)
+  let setup = canonicalLaunchSetupForDraft(current)
   let patch: AutomationLaunchEdit = { ...current.launchSetupPatch }
   if (rebound) {
     const extraAgentArgs = editsSupplementalArguments(current, modern)
@@ -117,7 +125,7 @@ export function editAutomationLegacyDraft(
   const kind = modern ? 'supplemental' : 'legacy'
   const { setup, patch } = foldAutomationSourceEdit(
     current.agentId,
-    automationCanonicalLaunchSetup(current),
+    canonicalLaunchSetupForDraft(current),
     current.launchSetupPatch,
     { kind, value }
   )

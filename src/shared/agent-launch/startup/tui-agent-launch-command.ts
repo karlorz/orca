@@ -283,6 +283,7 @@ export function terminalSessionOptionInputs(args: {
     const merged = mergeParsedExtraAgentArgs({
       agent: args.agent,
       defaultArgs: raw,
+      extraAgentArgs: args.extraAgentArgs,
       extras,
       shell: args.shell
     })

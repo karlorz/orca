@@ -14,7 +14,11 @@ import { automationForkLaunchInput } from './automation-fork-launch-input'
 import { automationCanonicalLaunchSetup } from '../../../../../shared/automations/launch/automation-canonical-launch-setup'
 import { validateAutomationAgentFlags } from '../../../../../shared/automation-model'
 import type { AutomationLaunchSetupPatch } from '../../../../../shared/automations/launch/automation-launch-types'
-import { buildAgentLaunchRouteInput, resolveHostCapabilities } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  buildAgentLaunchRouteInput,
+  hostCapabilitiesFrom
+} from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { AUTOMATION_AGENT_FLAGS_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
 import type {
@@ -240,10 +244,7 @@ export async function saveOrcaAutomation(
       agent: draft.agentId,
       workspace: flagWorkspace
     }).executionHostId
-  const flagHostCapabilities = resolveHostCapabilities(
-    useAppStore.getState(),
-    flagExecutionHostId
-  )
+  const flagHostCapabilities = hostCapabilitiesFrom(readRuntimeStatuses(), flagExecutionHostId)
   const flagTargetSupported =
     effectiveFlagSurface === 'terminal' &&
     isTuiAgent(draft.agentId) &&
