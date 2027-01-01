@@ -1,35 +1,30 @@
-name: Publication-disabled exact-head Mac validation
+name: Stage Q evidence-first Windows parity diagnostic
 
 on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Full 40-character parent-reviewed source SHA; fresh signing approval required
+        description: Exact reviewed C_final source SHA
         type: string
         required: true
-      workflow_sha:
-        description: Full 40-character reviewed trusted workflow revision selected with --ref
+      diagnostic_sha:
+        description: Exact reviewed SHA of this diagnostic branch
         type: string
         required: true
-      source_pr:
-        description: Open same-repository PR targeting fork-main, or 0 for merged fork-main
+      fork_main_sha:
+        description: Exact current fork-main SHA required at admission
         type: string
         required: true
-      source_branch:
-        description: Exact reviewed PR branch, or fork-main with source_pr 0
+      origin_run_id:
+        description: Failed qualification run ID being diagnosed
         type: string
         required: true
-      build_label:
-        description: Isolated local build label only; creates no tag or release
-        type: string
-        required: true
-        default: v1.4.224-3
 
 permissions:
   contents: read
 
 concurrency:
-  group: fork-mac-validation-${{ github.run_id }}
+  group: stage-q-diagnostic-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -37,56 +32,267 @@ jobs:
     if: github.repository == 'karlorz/orca'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       source_sha: ${{ steps.admission.outputs.source_sha }}
+      diagnostic_sha: ${{ steps.admission.outputs.diagnostic_sha }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.workflow_sha }}
+          ref: ${{ inputs.diagnostic_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Verify reviewed source and trusted workflow
+      - name: Verify exact source, diagnostic ref, registered path and fork-main admission
         id: admission
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ inputs.source_sha }}
-          SOURCE_PR: ${{ inputs.source_pr }}
-          SOURCE_BRANCH: ${{ inputs.source_branch }}
-          REVIEWED_WORKFLOW_SHA: ${{ inputs.workflow_sha }}
-          BUILD_LABEL: ${{ inputs.build_label }}
+          DIAGNOSTIC_SHA: ${{ inputs.diagnostic_sha }}
+          FORK_MAIN_SHA: ${{ inputs.fork_main_sha }}
+          ORIGIN_RUN_ID: ${{ inputs.origin_run_id }}
           GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
           GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
-        run: node config/scripts/fork-mac-validation-admission.mjs
+        run: |
+          set -euo pipefail
+          test "$GITHUB_WORKFLOW_SHA" = "$DIAGNOSTIC_SHA"
+          case "$GITHUB_WORKFLOW_REF" in
+            *"@refs/heads/chief/stage-q-diag-20270101") ;;
+            *) echo "workflow ref drift: $GITHUB_WORKFLOW_REF"; exit 1 ;;
+          esac
+          test "$SOURCE_SHA" = "d6f59db54fa37457b6977dd739974eb89b57a0d5"
+          test "$FORK_MAIN_SHA" = "$SOURCE_SHA"
+          test "$ORIGIN_RUN_ID" = "53131805799"
+          test "$(git rev-parse HEAD)" = "$DIAGNOSTIC_SHA"
+          test -f .github/workflows/fork-mac-validation.yml
+          fm="$(gh api repos/karlorz/orca/git/ref/heads/fork-main --jq '.object.sha')"
+          test "$fm" = "$FORK_MAIN_SHA"
+          dr="$(gh api repos/karlorz/orca/git/ref/heads/chief/stage-q-diag-20270101 --jq '.object.sha')"
+          test "$dr" = "$DIAGNOSTIC_SHA"
+          cmp="$(gh api "repos/karlorz/orca/compare/$SOURCE_SHA...$DIAGNOSTIC_SHA" --jq '[.files[].filename] | sort | join(",")')"
+          test "$cmp" = ".github/workflows/fork-mac-validation.yml"
+          reg="$(gh api repos/karlorz/orca/actions/workflows/381711936 --jq '[.id,.path,.state] | @tsv')"
+          test "$reg" = "$(printf '381711936\t.github/workflows/fork-mac-validation.yml\tactive')"
+          echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "diagnostic_sha=$DIAGNOSTIC_SHA" >> "$GITHUB_OUTPUT"
 
-  orcad-template:
+  diagnose-windows:
     needs: admit
     if: github.repository == 'karlorz/orca'
+    runs-on: windows-2025
+    timeout-minutes: 40
     permissions:
       contents: read
-      actions: read
-    uses: ./.github/workflows/node-server-tests.yml
-    with:
-      ref: ${{ needs.admit.outputs.source_sha }}
-      build_template: true
-      fork_desktop_tag: ${{ inputs.build_label }}
-      validation_source_sha: ${{ needs.admit.outputs.source_sha }}
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Parallelize Windows checkout
+        shell: bash
+        run: git config --global checkout.workers 0
 
-  validate-mac:
-    needs: [admit, orcad-template]
-    if: github.repository == 'karlorz/orca'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/fork-mac-package.yml
-    with:
-      source_sha: ${{ needs.admit.outputs.source_sha }}
-      build_label: ${{ inputs.build_label }}
-      validation: true
-      workflow_sha: ${{ inputs.workflow_sha }}
-      source_pr: ${{ inputs.source_pr }}
-      source_branch: ${{ inputs.source_branch }}
-    secrets:
-      ORCA_FORK_CSC_LINK: ${{ secrets.ORCA_FORK_CSC_LINK }}
-      ORCA_FORK_CSC_KEY_PASSWORD: ${{ secrets.ORCA_FORK_CSC_KEY_PASSWORD }}
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.admit.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact source checkout
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "c718b536a5a8278714886875cb29713bc76e22cf"
+          echo "Checked out exact source $SOURCE_SHA tree c718b536a5a8278714886875cb29713bc76e22cf"
+
+      - uses: actions/checkout@v6
+        with:
+          path: .diag-control
+          ref: ${{ needs.admit.outputs.diagnostic_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact diagnostic workflow revision
+        shell: bash
+        env:
+          DIAGNOSTIC_SHA: ${{ needs.admit.outputs.diagnostic_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C .diag-control rev-parse HEAD)" = "$DIAGNOSTIC_SHA"
+          test -f .diag-control/.github/workflows/fork-mac-validation.yml
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+
+      - name: Run original parity command with hard-bounded diagnostic capture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Get-Location
+          $diagDir = Join-Path $root 'stage-q-diagnostics'
+          $safeDir = Join-Path $root 'stage-q-diagnostics-safe'
+          if (Test-Path -LiteralPath $safeDir) { Remove-Item -LiteralPath $safeDir -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $diagDir | Out-Null
+          $rawCap = 1572864
+          $statusCap = 131072
+          $summaryCap = 32768
+          $allow = @('compiler-parity.json', 'harness.stdout.txt', 'harness.stderr.txt')
+          $gaps = New-Object System.Collections.Generic.List[string]
+          $orig = @{}; $store = @{}; $nativeLines = @(); $nativeMeta = @{}
+          function Copy-Bounded([string]$Src, [string]$Dst) {
+            $fi = Get-Item -LiteralPath $Src
+            $h = (Get-FileHash -LiteralPath $Src -Algorithm SHA256).Hash.ToLowerInvariant()
+            $fs = [System.IO.File]::OpenRead($Src)
+            try {
+              $buf = New-Object byte[] $rawCap
+              $read = 0
+              while ($read -lt $rawCap) {
+                $n = $fs.Read($buf, $read, $rawCap - $read)
+                if ($n -le 0) { break }
+                $read += $n
+              }
+              if ($read -gt 0) { [System.IO.File]::WriteAllBytes($Dst, $buf[0..($read - 1)]) }
+              else { [System.IO.File]::WriteAllBytes($Dst, (New-Object byte[] 0)) }
+            } finally { $fs.Dispose() }
+            return @{ original_bytes = $fi.Length; original_sha256 = $h; stored_bytes = $read; stored_sha256 = (Get-FileHash -LiteralPath $Dst -Algorithm SHA256).Hash.ToLowerInvariant() }
+          }
+          $harnessExit = $null
+          $out = Join-Path $env:RUNNER_TEMP 'stage-q-harness.stdout.txt'
+          $err = Join-Path $env:RUNNER_TEMP 'stage-q-harness.stderr.txt'
+          try {
+            $node = (Get-Command node).Source
+            $p = Start-Process -FilePath $node `
+              -ArgumentList @('config/scripts/preflight/benchmarks/benchmark-preflight-compilers.mjs', '--parity-only=remaining') `
+              -NoNewWindow -PassThru -Wait -RedirectStandardOutput $out -RedirectStandardError $err
+            if ($null -eq $p -or -not $p.HasExited -or $null -eq $p.ExitCode) { $gaps.Add('NO_EXIT_CODE') }
+            else { $harnessExit = [int]$p.ExitCode }
+            if (-not (Test-Path -LiteralPath $out) -or -not (Test-Path -LiteralPath $err)) { $gaps.Add('MISSING_STREAMS') }
+          } catch { $gaps.Add('LAUNCH_FAILURE:' + ($_.Exception.Message.Substring(0, [Math]::Min(160, $_.Exception.Message.Length)))) }
+          try {
+            foreach ($pair in @(@{ n = 'harness.stdout.txt'; p = $out }, @{ n = 'harness.stderr.txt'; p = $err })) {
+              if (Test-Path -LiteralPath $pair.p) {
+                $r = Copy-Bounded $pair.p (Join-Path $diagDir $pair.n)
+                $orig[$pair.n] = $r; $store[$pair.n] = $r.stored_bytes
+                if ($r.original_bytes -gt $rawCap) { $gaps.Add('TRUNCATED_EVIDENCE_UNKNOWN:' + $pair.n) }
+              }
+            }
+            $report = Join-Path $root '.build/preflight-benchmark/compiler-parity.json'
+            if (Test-Path -LiteralPath $report) {
+              $r = Copy-Bounded $report (Join-Path $diagDir 'compiler-parity.json')
+              $orig['compiler-parity.json'] = $r; $store['compiler-parity.json'] = $r.stored_bytes
+              if ($r.original_bytes -gt $rawCap) { $gaps.Add('TRUNCATED_EVIDENCE_UNKNOWN:compiler-parity.json') }
+              else {
+                try {
+                  $json = Get-Content -LiteralPath (Join-Path $diagDir 'compiler-parity.json') -Raw | ConvertFrom-Json
+                  if ($null -eq $json.parity -or @($json.parity).Count -eq 0) { $gaps.Add('EMPTY_PARITY_ARRAY') }
+                  else {
+                    $native = @($json.parity | Where-Object { $_.config -eq 'config/tsconfig.tc.web.json' -and $_.arm -eq 'native' -and $null -ne $_.code })
+                    if ($native.Count -eq 0) { $gaps.Add('MISSING_NATIVE_WEB_PROBE_ENTRY') }
+                    else {
+                      $e = $native[0]
+                      $nativeMeta = @{ code = $e.code; timedOut = $e.timedOut; signal = $e.signal }
+                      if ($null -eq $e.stdout -or $null -eq $e.stderr) { $gaps.Add('MISSING_NATIVE_WEB_STREAMS') }
+                      if ($e.timedOut -isnot [bool]) { $gaps.Add('NATIVE_WEB_TIMED_OUT_UNKNOWN') }
+                      if (-not $e.PSObject.Properties['signal']) { $gaps.Add('NATIVE_WEB_SIGNAL_UNKNOWN') }
+                      elseif ($null -ne $e.signal -and $e.signal -isnot [string]) { $gaps.Add('NATIVE_WEB_SIGNAL_UNKNOWN') }
+                      if ($json.sourceSha -ne '${{ needs.admit.outputs.diagnostic_sha }}') { $gaps.Add('REPORT_SOURCE_SHA_DRIFT') }
+                      $combined = [string]$e.stdout + [Environment]::NewLine + [string]$e.stderr
+                      $lines = @($combined -split "`r?`n" | Where-Object { $_ -match ': error TS' })
+                      $sum = ''
+                      foreach ($ln in $lines) {
+                        $cand = $sum + $ln + "`n"
+                        if ([Text.Encoding]::UTF8.GetByteCount($cand) -gt $summaryCap) { $gaps.Add('SUMMARY_DIAGNOSTIC_LINES_TRUNCATED_32768'); break }
+                        $sum = $cand
+                      }
+                      $nativeLines = @($sum -split "`n" | Where-Object { $_ -ne '' })
+                    }
+                  }
+                } catch { $gaps.Add('MALFORMED_REPORT') }
+              }
+            } else { $gaps.Add('MISSING_COMPILER_PARITY_REPORT') }
+          } catch { $gaps.Add('CAPTURE_FAILURE:' + ($_.Exception.Message.Substring(0, [Math]::Min(160, $_.Exception.Message.Length)))) }
+          $status = [ordered]@{
+            origin_run_id = '53131805799'
+            source_sha = '${{ needs.admit.outputs.source_sha }}'
+            workflow_sha = '${{ needs.admit.outputs.diagnostic_sha }}'
+            registered_workflow_id = 381711936
+            provenance_note = 'report.sourceSha is GITHUB_SHA (diagnostic revision); checked-out source and parity input tree are exact C_final d6f59db54fa37457b6977dd739974eb89b57a0d5'
+            command = 'node config/scripts/preflight/benchmarks/benchmark-preflight-compilers.mjs --parity-only=remaining'
+            harness_exit_code = $harnessExit
+            original_files = $orig
+            stored_bytes_by_file = $store
+            native_web_probe = $nativeMeta
+            native_web_raw_diagnostic_lines = $nativeLines
+            allowlist = @($allow + 'diagnostic-status.json')
+            gap_codes = @($gaps)
+            classification = if ($gaps.Count -gt 0) { 'INCOMPLETE_EVIDENCE_UNKNOWN' } else { 'EVIDENCE_CAPTURED' }
+          }
+          $statusPath = Join-Path $diagDir 'diagnostic-status.json'
+          $jsonText = $status | ConvertTo-Json -Depth 8
+          if ([Text.Encoding]::UTF8.GetByteCount($jsonText) -gt $statusCap) {
+            $gaps.Add('STATUS_DETAIL_OMITTED_BOUNDED')
+            $status.native_web_raw_diagnostic_lines = @()
+            $status.native_web_probe = @{}
+            $status.provenance_note = 'detail omitted to respect 128KiB status cap; raw report preserved'
+            $status.gap_codes = @($gaps)
+            $status.classification = 'INCOMPLETE_EVIDENCE_UNKNOWN'
+            $jsonText = $status | ConvertTo-Json -Depth 6
+          }
+          [System.IO.File]::WriteAllText($statusPath, $jsonText, (New-Object System.Text.UTF8Encoding($false)))
+          $files = @(Get-ChildItem -LiteralPath $diagDir -File)
+          $fullAllow = @($allow + 'diagnostic-status.json')
+          $over = @($files | Where-Object { ($allow -contains $_.Name -and $_.Length -gt $rawCap) -or ($_.Name -eq 'diagnostic-status.json' -and $_.Length -gt $statusCap) -or ($fullAllow -notcontains $_.Name) })
+          $observedTotal = ($files | Measure-Object -Property Length -Sum).Sum
+          if ($over.Count -eq 0 -and $observedTotal -le ($rawCap * 3 + $statusCap)) {
+            $status.stored_uncompressed_total_bytes_including_status = $observedTotal
+            $withTotal = $status | ConvertTo-Json -Depth 8
+            if ([Text.Encoding]::UTF8.GetByteCount($withTotal) -le $statusCap) {
+              [System.IO.File]::WriteAllText($statusPath, $withTotal, (New-Object System.Text.UTF8Encoding($false)))
+            }
+          }
+          if ($over.Count -gt 0) {
+            $gaps.Add('HARD_STAGING_BOUND_EXCEEDED')
+            $safeStatus = [ordered]@{
+              origin_run_id = '53131805799'
+              source_sha = '${{ needs.admit.outputs.source_sha }}'
+              workflow_sha = '${{ needs.admit.outputs.diagnostic_sha }}'
+              harness_exit_code = $harnessExit
+              original_files = $orig
+              gap_codes = @($gaps)
+              classification = 'INCOMPLETE_EVIDENCE_UNKNOWN'
+            }
+            Remove-Item -LiteralPath $diagDir -Recurse -Force
+            New-Item -ItemType Directory -Force -Path $safeDir | Out-Null
+            $safeText = $safeStatus | ConvertTo-Json -Depth 5
+            if ([Text.Encoding]::UTF8.GetByteCount($safeText) -gt $statusCap) {
+              $safeStatus.original_files = @{}
+              $safeText = $safeStatus | ConvertTo-Json -Depth 3
+            }
+            [System.IO.File]::WriteAllText((Join-Path $safeDir 'diagnostic-status.json'), $safeText, (New-Object System.Text.UTF8Encoding($false)))
+          }
+          if ($null -eq $harnessExit) { exit 98 }
+          if ($harnessExit -eq 0 -and $gaps.Count -gt 0) { exit 99 }
+          exit $harnessExit
+
+      - name: Upload bounded sanitized diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stage-q-diagnostic-${{ github.run_id }}
+          path: |
+            stage-q-diagnostics/
+            stage-q-diagnostics-safe/
+          if-no-files-found: error
+          retention-days: 3
