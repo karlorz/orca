@@ -32,7 +32,7 @@ export type AgentSessionOperationOutcome =
       optionResult?: unknown
       /** Store the whole launch answer: changed settings cannot reconstruct its mode/downgrade reason. Keep unknown and do not validate at row admission: stricter isAgentLaunchResult checks could drop old rows and permit duplicate effects. Narrow at replay read, where an unreadable payload costs only that reply. */
       launch?: unknown
-      /** Decoded at replay; older readers must retain this operation row. */
+      /** Bound-control receipt; kept unknown at row admission and narrowed at replay read. */
       boundControl?: unknown
     }
   | {

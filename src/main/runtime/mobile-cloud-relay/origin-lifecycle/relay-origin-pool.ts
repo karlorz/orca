@@ -1,19 +1,26 @@
-import { MOBILE_RELAY_CLOSE_CODE } from '../../../../shared/remote-runtime/relay/mobile-relay-close-codes'
 import { RelayOriginRetirement } from './relay-origin-retirement'
 import type { RelayOriginPoolOptions } from './relay-origin-pool-options'
 import { RelayControlOrigin } from './relay-control-origin'
 import type { RelayControlClient } from '../control-channel/relay-control-client'
 import type { RelayDrainMessage } from '../control-channel/relay-control-protocol'
 import type { RelayHostCloseReason } from '../../../../shared/remote-runtime/relay/relay-host-close-reason'
-import type { RelayAssignment } from '../director/relay-http-client'
+import { errorMessage } from '../../../../shared/errors/error-message'
+import {
+  RelayHttpError,
+  requestRelayAssignment,
+  type RelayAssignment
+} from '../director/relay-http-client'
 import { RelayControlRotation } from './relay-control-rotation'
-import { resolveDirectorDrain, resolveRelayOriginDrainTarget } from './relay-origin-pool-activate'
 import { RelayRecoveryEpisode } from './relay-recovery-episode'
 import { RelayReconnectPacing, type RelayReconnectCause } from './relay-reconnect-pacing'
 import { RelayRecoveryAuthorization } from './relay-recovery-authorization'
 
 // Data-path recovery keeps the old origin for a minute so phones mid-session on it are not cut off.
 const DATA_PATH_DRAIN_GRACE_MS = 60_000
+
+function resolveDirector(graceMs: number): RelayDrainMessage {
+  return { type: 'drain', graceMs, recovery: 'resolve-director' }
+}
 
 export class RelayOriginPool {
   private activeOrigin: RelayControlOrigin | null = null
@@ -35,9 +42,6 @@ export class RelayOriginPool {
   private readonly recovery = new RelayRecoveryEpisode()
   private readonly authorization: RelayRecoveryAuthorization
   private closed = false
-  // Why: set on a 4401 close; an in-flight drain resolution holding the revoked token must
-  // fail at its next checkpoint instead of rebinding or opening a target with it.
-  private credentialRevoked = false
 
   constructor(private readonly options: RelayOriginPoolOptions) {
     this.pacing = new RelayReconnectPacing(options.random)
@@ -173,16 +177,7 @@ export class RelayOriginPool {
           this.recovery.controlClosed(code)
           this.authorization.noteClose(code)
           this.options.onStatus('offline')
-          if (code === MOBILE_RELAY_CLOSE_CODE.BAD_OUTER_CREDENTIAL) {
-            // Why: the relay token's parent session is dead; drain-retry would
-            // loop assignment requests against 401s with it. The owner remints
-            // through a fresh (force-refreshed) session instead.
-            this.credentialRevoked = true
-            this.pacing.cancel()
-            this.options.onBadOuterCredential?.()
-            return
-          }
-          this.handleDrain(origin, resolveDirectorDrain(0), { kind: 'close', code })
+          this.handleDrain(origin, resolveDirector(0), { kind: 'close', code })
         }
       }
     })
@@ -193,7 +188,7 @@ export class RelayOriginPool {
       return
     }
     console.warn(`[relay] data attaches failing; asking director again cell=${origin.cellUrl}`)
-    this.handleDrain(origin, resolveDirectorDrain(DATA_PATH_DRAIN_GRACE_MS), { kind: 'data-path' })
+    this.handleDrain(origin, resolveDirector(DATA_PATH_DRAIN_GRACE_MS), { kind: 'data-path' })
   }
 
   // cause is null for a scheduled retry, which continues the episode its cause started.
@@ -223,35 +218,87 @@ export class RelayOriginPool {
     message: RelayDrainMessage,
     cause: RelayReconnectCause | null
   ): Promise<void> {
-    await resolveRelayOriginDrainTarget({
-      origin,
-      message,
-      cause,
-      authorization: this.authorization,
-      pacing: this.pacing,
-      assertCurrent: () => this.assertCurrent(),
-      isCurrent: () => this.isCurrent(),
-      activeOrigin: () => this.activeOrigin,
-      drainingOrigins: this.drainingOrigins,
-      options: this.options,
-      recovery: this.recovery,
-      relayJwt: () => this.relayJwt,
-      assignment: () => this.assignment,
-      deferredAssignment: () => this.deferredAssignment,
-      setDeferredAssignment: (assignment) => {
-        this.deferredAssignment = assignment
-      },
-      setActiveOrigin: (next) => {
-        this.activeOrigin = next
-      },
-      setAssignment: (assignment) => {
-        this.assignment = assignment
-      },
-      activateTarget: (nextOrigin, assignment, relayJwt, graceMs) =>
-        this.activateTarget(nextOrigin, assignment, relayJwt, graceMs),
-      retryDrain: () => this.handleDrain(origin, message, null),
-      rotation: this.rotation
-    })
+    let answeredCellUrl: string | null = null
+    try {
+      if (cause) {
+        this.authorization.beginEpisode()
+        // Starts the episode synchronously, before handleDrain returns.
+        await this.pacing.waitFirstAttempt(this.pacing.begin(cause))
+        this.assertCurrent()
+      }
+      // A failover or rotation rebind (whose 4408 on the old socket started this) restored the
+      // control meanwhile; asking the director now would only displace a working control.
+      if (this.pacing.closeCaused && origin === this.activeOrigin && origin.hasLiveControl()) {
+        this.drainingOrigins.delete(origin)
+        this.options.onStatus('registered')
+        this.recovery.succeeded()
+        return
+      }
+      await this.authorization.renewIfStale(() => this.assertCurrent())
+      if (!this.relayJwt) {
+        throw new Error('relay_authorization_unavailable')
+      }
+      const preferredRegion = await this.options.resolvePreferredRegion?.().catch(() => undefined)
+      this.assertCurrent()
+      // Migration targets come from the configured director; the front-door fallback only ever
+      // confirms the origin it was asked at (requestRelayAssignment pins it).
+      let assignment = await requestRelayAssignment({
+        directorUrl: this.options.directorUrl,
+        relayToken: this.relayJwt,
+        relayHostId: this.options.relayHostId,
+        reconnect: true,
+        preferredRegion,
+        // Where the director's hostname is unreachable, the front door this host was last handed.
+        fallbackOrigin: this.assignment?.authOrigin ?? this.assignment?.cellUrl,
+        isCurrent: () => this.isCurrent(),
+        fetch: this.options.fetch
+      })
+      this.assertCurrent()
+      if (
+        this.deferredAssignment &&
+        this.deferredAssignment.assignmentEpoch > assignment.assignmentEpoch
+      ) {
+        assignment = this.deferredAssignment
+      }
+      this.deferredAssignment = null
+      answeredCellUrl = assignment.cellUrl
+      if (assignment.cellUrl === origin.cellUrl) {
+        let rebound = false
+        try {
+          await origin.rebind(this.relayJwt, assignment)
+          rebound = true
+        } catch {
+          // A restarted cell lost the resume secret; failed rebind must recover with a fresh generation.
+          this.pacing.degraded = true
+          await this.activateTarget(origin, assignment, this.relayJwt, message.graceMs)
+        }
+        if (rebound) {
+          this.assertCurrent()
+          this.activeOrigin = origin
+          this.assignment = assignment
+          this.drainingOrigins.delete(origin)
+        }
+      } else {
+        await this.activateTarget(origin, assignment, this.relayJwt, message.graceMs)
+      }
+      this.options.onStatus('registered')
+      this.recovery.succeeded()
+      // The backoff resets at the next episode, and only if this connection proves stable.
+      this.pacing.connected()
+      this.rotation.schedule()
+    } catch (error) {
+      if (this.isCurrent() && origin === this.activeOrigin) {
+        // Silent retries hid minutes of Director-503 recovery delays in the 2026-08 incident.
+        console.warn('[relay] control recovery attempt failed:', errorMessage(error))
+        this.recovery.failed(error, this.authorization.noteFailure(error))
+        const retryAfterMs = error instanceof RelayHttpError ? (error.retryAfterMs ?? 0) : 0
+        this.pacing.scheduleRetry(
+          retryAfterMs,
+          () => this.handleDrain(origin, message, null),
+          answeredCellUrl
+        )
+      }
+    }
   }
 
   private async activateTarget(
@@ -283,6 +330,6 @@ export class RelayOriginPool {
   }
 
   private isCurrent(): boolean {
-    return !this.closed && !this.credentialRevoked && this.options.isCurrent()
+    return !this.closed && this.options.isCurrent()
   }
 }

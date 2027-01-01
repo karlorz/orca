@@ -1,15 +1,16 @@
-import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
-import { agentSessionFailureWords } from '../../../../shared/agent-session/failures/agent-session-failure-words'
-import type { AgentJournalStatusItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentJournalTurnScope } from '../../../../shared/agent-session/journal/agent-session-journal-turn-scope'
-import type { AgentSessionCancelResult } from '../../../../shared/agent-session/agent-session-wire'
+import { agentSessionFailureFact } from '#shared/agent-session/failures/agent-session-failure'
+import { isAgentSessionRefusalError } from '#shared/agent-session/failures/agent-session-wire-refusals'
+import { agentSessionFailureWords } from '#shared/agent-session/failures/agent-session-failure-words'
+import type { AgentJournalStatusItem } from '#shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalTurnScope } from '#shared/agent-session/journal/agent-session-journal-turn-scope'
+import type { AgentSessionCancelResult } from '#shared/agent-session/agent-session-wire'
 import { latestJournalDispatchObservation } from '../../agent-session-journal/projection/journal-dispatch-observation'
 import type {
   AgentSessionStopOutcome,
   AgentSessionCancelOutcome
 } from '../providers/structured-agent-session-adapter-stop'
 
-import { isStructuredAgentSessionCommandTurnId } from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
+import { isStructuredAgentSessionCommandTurnId } from '#shared/agent-session/view/structured-agent-session-command-turn-identity'
 import {
   structuredAgentSessionCommandWasStopped,
   structuredAgentSessionStopNoteIdentity
@@ -110,6 +111,7 @@ export type AcceptedChatStop = {
 
 type PerformCancelInput = {
   clientOperationId: string
+  beforeCancel?: () => void
   /** Absent targets all in-flight work; present targets only this current turn. */
   turnId?: string
   acceptedStop?: AcceptedChatStop
@@ -165,8 +167,8 @@ async function cancelAndNote(
     runningCommand &&
     (input.acceptedStop?.previouslyStopped ??
       (await structuredAgentSessionCommandWasStopped(ctx.journal, liveTurnId)))
-  // One rule for every agent: a chat's Stop ends its session, background work included; the next
-  // send resumes the conversation. A task row's Stop has its own targeted path.
+  // A chat's Stop ends its session, background work included, unless it came from a task strip and
+  // the agent's interrupt spares the tasks listed there; the next send resumes the conversation.
   const endsSession = input.endSession !== undefined
   const stoppedAt = Date.now()
   const noteIdentity = structuredAgentSessionStopNoteIdentity(
@@ -174,6 +176,7 @@ async function cancelAndNote(
   )
   let stoppedTurn: string | undefined = stoppedTurnId ?? undefined
   let noteWritten = input.acceptedStop?.requestNoteWrite !== undefined
+  input.beforeCancel?.()
   const writeNote = (body: AgentJournalStatusItem): Promise<void> => {
     noteWritten = true
     // A child end this Stop caused moved the fence past `ctx.fence`.
@@ -205,6 +208,7 @@ async function cancelAndNote(
           // Validate against the journal the client used to name its turn.
           resolveLiveTurnId: async () =>
             (await readContextStructuredAgentSessionTurn(ctx)).activeTurnId,
+          ...(input.beforeCancel ? { beforeCancel: input.beforeCancel } : {}),
           ...(dispatchStatus ? { dispatchStatus } : {}),
           ...(input.prompt ? { prompt: { itemId: input.prompt.itemId } } : {})
         })
@@ -225,7 +229,7 @@ async function cancelAndNote(
       note = stopRefusedNote(ctx, refusal)
     }
   } catch (error) {
-    if (input.prompt) {
+    if (input.prompt || isAgentSessionRefusalError(error)) {
       throw error
     }
     interruptFailed = true

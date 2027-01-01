@@ -207,13 +207,11 @@ export function measureLocalImageCacheUsage(
   now?: number
 ): {
   pinnedBytes: number
-  pinnedEntries: number
   graceBytes: number
   unpinnedBytes: number
   unpinnedEntries: number
 } {
   let pinnedBytes = 0
-  let pinnedEntries = 0
   let graceBytes = 0
   let unpinnedBytes = 0
   let unpinnedEntries = 0
@@ -224,7 +222,6 @@ export function measureLocalImageCacheUsage(
     const bytes = bytesByKey.get(key) ?? 0
     if (isLocalImageCacheKeyPinned(key)) {
       pinnedBytes += bytes
-      pinnedEntries += 1
       continue
     }
     unpinnedEntries += 1
@@ -234,7 +231,7 @@ export function measureLocalImageCacheUsage(
       unpinnedBytes += bytes
     }
   }
-  return { pinnedBytes, pinnedEntries, graceBytes, unpinnedBytes, unpinnedEntries }
+  return { pinnedBytes, graceBytes, unpinnedBytes, unpinnedEntries }
 }
 
 export function evictLocalImageCacheKey(

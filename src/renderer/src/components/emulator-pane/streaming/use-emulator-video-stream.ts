@@ -1,4 +1,4 @@
-import { useLayoutEffect, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 
 type VideoFrameMessage = {
@@ -60,9 +60,7 @@ export function useEmulatorVideoStream(
   const streamIdentity = `${deviceId}:${streamKey}:${enabled}:${streamUrl ?? ''}`
   const [failure, setFailure] = useState<{ identity: string; message: string } | null>(null)
   const onSizeRef = useRef(onSize)
-  useLayoutEffect(() => {
-    onSizeRef.current = onSize
-  }, [onSize])
+  onSizeRef.current = onSize
 
   // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- cleanup() clears the first-frame timeout.
   useEffect(() => {

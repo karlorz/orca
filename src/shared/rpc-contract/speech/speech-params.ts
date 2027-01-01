@@ -89,7 +89,6 @@ export const SpeechModelAction = lazyZodSchema(() =>
 export const DictationSetup = lazyZodSchema(() =>
   z.object({
     enabled: z.boolean().optional(),
-    useMacSpeech: z.boolean().optional(),
     modelId: OptionalString,
     dictationMode: z.enum(['toggle', 'hold']).optional(),
     dictationHoldToRecord: z.boolean().optional(),

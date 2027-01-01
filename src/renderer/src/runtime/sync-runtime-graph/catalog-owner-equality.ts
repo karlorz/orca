@@ -21,7 +21,8 @@ export const DIRECT_OWNER_FIELDS = [
   'runtimeEnvironments',
   'runtimeEnvironmentCatalogHydrated',
   'removedRuntimeEnvironmentIds',
-  'runtimeStatusByEnvironmentId'
+  'runtimeStatusByEnvironmentId',
+  'wslMovedProjects'
 ] as const satisfies readonly (keyof AppState)[]
 
 export const OWNER_FIELDS = [
@@ -56,6 +57,7 @@ export function snapshotCatalogOwnerState(state: AppState): CatalogOwnerState {
     runtimeEnvironmentCatalogHydrated: state.runtimeEnvironmentCatalogHydrated,
     removedRuntimeEnvironmentIds: state.removedRuntimeEnvironmentIds,
     runtimeStatusByEnvironmentId: state.runtimeStatusByEnvironmentId,
+    wslMovedProjects: state.wslMovedProjects,
     repos: state.repos,
     worktreesByRepo: selectWorktreesByRepo(state),
     detectedWorktreesByRepo: selectDetectedWorktreesByRepo(state)

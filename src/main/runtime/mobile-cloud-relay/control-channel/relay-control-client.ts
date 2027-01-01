@@ -1,12 +1,14 @@
 import type { RelayControlClientOptions } from './relay-control-client-options'
 import { randomUUID } from 'node:crypto'
 import WebSocket, { type RawData } from 'ws'
-import { MOBILE_RELAY_CLOSE_CODE } from '../../../../shared/remote-runtime/relay/mobile-relay-close-codes'
-import type { RelayHostCloseReason } from '../../../../shared/remote-runtime/relay/relay-host-close-reason'
+import { MOBILE_RELAY_CLOSE_CODE } from '#shared/remote-runtime/relay/mobile-relay-close-codes'
+import type { RelayHostCloseReason } from '#shared/remote-runtime/relay/relay-host-close-reason'
 import {
   RelayConnectionOpenMessageSchema,
   RelayControlErrorMessageSchema,
   RelayDrainMessageSchema,
+  RelayHostChallengeMessageSchema,
+  RelayHostHelloAckMessageSchema,
   encodeRelayHostHello,
   parseRelayControlMessage,
   type RelayHostHelloAckMessage,
@@ -14,7 +16,8 @@ import {
 } from './relay-control-protocol'
 import { RelayControlRequests } from './relay-control-requests'
 import type { DeviceCredentialInstallAuthorization } from './relay-control-requests'
-import { handleRelayControlProofMessage } from './relay-control-client-proof'
+
+import { proveRelayHostChallenge } from './relay-control-challenge'
 import { RelayControlLiveness } from './relay-control-liveness'
 import { closeRelayControlSocket } from './relay-control-socket-close'
 import { createRelayControlSocket } from './relay-control-socket-factory'
@@ -23,6 +26,16 @@ import { controlWebSocketUrl } from './relay-control-url'
 type RelayControlState = 'idle' | 'opening' | 'proving' | 'active' | 'draining' | 'closed'
 
 const RELAY_CONTROL_CONNECT_DEADLINE_MS = 15_000
+
+/** The relay closed the control before it became active. */
+export class RelayControlClosedError extends Error {
+  constructor(
+    readonly closeCode: number,
+    message: string
+  ) {
+    super(message)
+  }
+}
 
 export class RelayControlClient {
   private readonly relayOrigin: string
@@ -76,7 +89,7 @@ export class RelayControlClient {
       }
       this.handleMessage(raw)
     })
-    socket.on('error', (error) => {
+    socket.once('error', (error) => {
       if (this.state === 'opening' || this.state === 'proving') {
         this.logConnectFailure('error')
         this.connectReject?.(error)
@@ -104,8 +117,7 @@ export class RelayControlClient {
     return (
       (this.state === 'active' || this.state === 'draining') &&
       this.socket !== null &&
-      this.socket.readyState === WebSocket.OPEN &&
-      !this.liveness.isInboundStale()
+      this.socket.readyState === WebSocket.OPEN
     )
   }
 
@@ -236,30 +248,41 @@ export class RelayControlClient {
   }
 
   private handleProofMessage(message: Record<string, unknown>): void {
-    handleRelayControlProofMessage(
-      {
-        options: this.options,
-        relayOrigin: this.relayOrigin,
-        socket: this.socket,
-        failProtocol: (reason) => this.failProtocol(reason),
-        closeNow: () => this.closeNow(),
-        setStateActive: () => {
-          this.state = 'active'
-        },
-        setHandshakePhase: (phase) => {
-          this.handshakePhase = phase
-        },
-        liveness: this.liveness,
-        connectResolve: this.connectResolve,
-        clearConnectPromise: () => this.clearConnectPromise(),
-        renewedWhileConnecting: this.renewedWhileConnecting,
-        sendActive: (payload) => this.sendActive(payload),
-        clearRenewedWhileConnecting: () => {
-          this.renewedWhileConnecting = null
-        }
-      },
-      message
-    )
+    const challenge = RelayHostChallengeMessageSchema.safeParse(message)
+    if (challenge.success) {
+      const proof = proveRelayHostChallenge(challenge.data, this.options, this.relayOrigin)
+      if ('failure' in proof) {
+        this.failProtocol(proof.failure)
+        return
+      }
+      // Connect race: only the first path to deliver a valid challenge answers; the rest close unanswered.
+      if (this.options.claimChallenge?.() === false) {
+        this.closeNow()
+        return
+      }
+      this.socket?.send(
+        JSON.stringify({
+          type: 'host-challenge-ack',
+          challengeId: challenge.data.challengeId,
+          proofB64: proof.proofB64
+        })
+      )
+      this.handshakePhase = 'awaiting-ack'
+      return
+    }
+    const ack = RelayHostHelloAckMessageSchema.safeParse(message)
+    if (!ack.success) {
+      this.failProtocol('invalid host proof message')
+      return
+    }
+    this.state = 'active'
+    this.liveness.start()
+    this.connectResolve?.(ack.data)
+    this.clearConnectPromise()
+    if (this.renewedWhileConnecting) {
+      this.sendActive({ type: 'auth-refresh', relayJwt: this.renewedWhileConnecting })
+      this.renewedWhileConnecting = null
+    }
   }
 
   private sendActive(payload: Record<string, unknown>): void {
@@ -282,7 +305,8 @@ export class RelayControlClient {
     if (wasConnecting) {
       this.logConnectFailure(`closed_${code}`)
       this.connectReject?.(
-        new Error(
+        new RelayControlClosedError(
+          code,
           this.controlErrorCode
             ? `relay_control_error_${this.controlErrorCode}`
             : `relay_control_closed_${code}`

@@ -1,4 +1,3 @@
-import { createDictationLiveInserter } from './dictation-live-insertion'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { describeClipboardWriteFailure } from '@/lib/clipboard/clipboard-write-failure'
@@ -10,8 +9,6 @@ export type DictationTranscriptDelivery = ((
   target: DictationInsertionTarget | null
 ) => void) & {
   /** Everything this session has typed into its target so far. */
-  partial: (text: string) => boolean
-  disableLive: () => void
   landedText: () => string
   /** Waits for every final so far to land; false if any went to the clipboard instead. */
   settled: () => Promise<boolean>
@@ -24,12 +21,7 @@ export type DictationTranscriptDelivery = ((
 }
 
 /** One session's finals, inserted in order; text that can't land goes to the clipboard so it isn't lost. With `hold`, finals wait for AI cleanup and land together. */
-export function createDictationTranscriptDelivery(
-  hold = false,
-  liveTarget?: DictationInsertionTarget | null
-): DictationTranscriptDelivery {
-  const candidate = !hold && liveTarget ? createDictationLiveInserter(liveTarget) : null
-  let live = candidate?.hasTarget ? candidate : null
+export function createDictationTranscriptDelivery(hold = false): DictationTranscriptDelivery {
   let lastLanded = ''
   let allLanded = ''
   let missed = ''
@@ -39,11 +31,7 @@ export function createDictationTranscriptDelivery(
   let heldTarget: DictationInsertionTarget | null = null
   const insert = (text: string, target: DictationInsertionTarget | null): void => {
     queue = queue.then(async () => {
-      const landed = live
-        ? await live.freezeSegment(text)
-        : target
-          ? await insertText(text, target, lastLanded).catch(() => false)
-          : false
+      const landed = target ? await insertText(text, target, lastLanded).catch(() => false) : false
       if (landed) {
         lastLanded = text
         allLanded = appendDictationText(allLanded, text)
@@ -63,10 +51,6 @@ export function createDictationTranscriptDelivery(
     heldTarget = target
   }
   return Object.assign(deliver, {
-    partial: (text: string) => live?.applyPartial(text) ?? false,
-    disableLive: (): void => {
-      live = null
-    },
     landedText: () => allLanded,
     settled: () => queue.then(() => missed === ''),
     held: () => (holding && held ? held : null),

@@ -1,4 +1,4 @@
-// Chat Stop ends the captured child for every provider; default prompt Cancel interrupts its turn.
+// Chat Stop ends the captured child unless it came from a task strip whose tasks the interrupt spares; default prompt Cancel interrupts its turn.
 
 import type {
   AgentChildWorkStopAcknowledgement,
@@ -66,6 +66,7 @@ export type StructuredAgentSessionAdapterStop = {
     dispatchStatus?: { state: AgentJournalDispatchState; recovered: boolean } | null
     /** Re-read journal turn immediately before interrupt; direct callers may omit this guard. */
     resolveLiveTurnId?: () => Promise<string | null>
+    /** Synchronous binding recheck after resolveLiveTurnId, before the first cancel side effect. */
     beforeCancel?: () => void
   }): Promise<AgentSessionCancelOutcome>
   /** Whether the adapter supports turn-only interruption without closing the provider process. */
@@ -95,6 +96,9 @@ export type StructuredAgentSessionAdapterStop = {
   }): Promise<void>
   /** The live child's prompt cache, for idle compaction; absent when the agent cannot say. */
   promptCacheClock?(sessionId: string): AgentSessionPromptCacheClock | null
+  /** The live child soon starts a turn on a schedule that ends with it; must lapse by itself.
+   *  `anyTime` also counts later and recurring ones, which may not lapse. */
+  awaitsSchedule?(sessionId: string, now: number, anyTime?: boolean): boolean
   /** Open work, keyed as the provider's relay work markers key it, for a detached idle stop. */
   relayOpenWork?(sessionId: string, rootTurnRunning: boolean): Record<string, string[][]> | null
   /** A kept agent the chat reattached: true when it lacks the tools its launch has and ending it

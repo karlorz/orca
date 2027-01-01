@@ -11,8 +11,17 @@ import {
 } from '../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import { refuse } from '../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentSessionMutationContext } from './operations/structured-agent-session-mutation-context'
+import type { StructuredAgentSessionHostDeps } from './host/structured-agent-session-host-types'
 import { holdsLiveProviderChild } from './host/structured-agent-session-provider-child'
 import { hostStructuredAgentSessionCurrentWork } from './observations/structured-agent-session-host-current-work'
+
+export function readBoundControlBinding(deps: StructuredAgentSessionHostDeps, sessionId: string) {
+  if (deps.adapter.controlBinding) {
+    return deps.adapter.controlBinding(sessionId)
+  }
+  // Production deps.adapter is the router; controlBinding lives on the registered provider adapter.
+  return deps.agents.registration('grok')?.adapter.controlBinding?.(sessionId) ?? null
+}
 
 export class StructuredAgentSessionControlTargets {
   private readonly runtimeId = randomUUID()
@@ -30,15 +39,34 @@ export class StructuredAgentSessionControlTargets {
     const context = this.context()
     const matches = this.matches(params.nativeSessionId)
     if (matches.length !== 1) {
+      this.invalidateSnapshotsForNative(params.nativeSessionId, matches)
       return { supported: false, reason: matches.length ? 'ambiguous' : 'unresolvable' }
     }
     return context.serialize(matches[0], async () => {
       const currentMatches = this.matches(params.nativeSessionId)
       if (currentMatches.length !== 1 || currentMatches[0] !== matches[0]) {
+        this.invalidateSnapshotsForNative(
+          params.nativeSessionId,
+          currentMatches.length ? currentMatches : matches
+        )
         return { supported: false, reason: 'ambiguous' }
       }
       return this.read(matches[0])
     })
+  }
+
+  private invalidateSnapshotsForNative(
+    nativeSessionId: string,
+    sessionIds: readonly string[]
+  ): void {
+    for (const sessionId of sessionIds) {
+      this.snapshots.delete(sessionId)
+    }
+    for (const [sessionId, snapshot] of this.snapshots) {
+      if (snapshot.target.nativeSessionId === nativeSessionId) {
+        this.snapshots.delete(sessionId)
+      }
+    }
   }
 
   private matches(nativeSessionId: string): string[] {
@@ -60,7 +88,7 @@ export class StructuredAgentSessionControlTargets {
     const session = sessions.get(sessionId)
     const record = deps.store.getRecord(sessionId)
     const child = session?.child
-    const binding = deps.adapter.controlBinding?.(sessionId)
+    const binding = readBoundControlBinding(deps, sessionId)
     if (
       !record ||
       record.provider !== 'grok' ||
@@ -102,22 +130,18 @@ export class StructuredAgentSessionControlTargets {
       return { supported: false, reason: 'nativeMismatch' }
     }
     const turnId = currentWork.activeTurnId()
-    if (
-      turnId !== binding.turnId ||
-      (turnId === null &&
-        (deps.adapter.holdsDispatch?.(sessionId) ||
-          (await session.journal.reads.pendingSubmissions()).some(
-            (s) => s.clientMessageId !== ownMessageId && s.dispatchState === 'pending'
-          )))
-    ) {
-      this.snapshots.delete(sessionId)
-      return { supported: false, reason: 'inFlightUnresolved' }
-    }
-    const pending = currentWork.actionablePrompts().map((item) => [item.itemId, item.revision])
+    const pendingSubmissions =
+      turnId === null ? await session.journal.reads.pendingSubmissions() : []
+    // Final synchronous recheck after the last await: re-read live child object, generation, writer
+    // lease/fence/location, provider handle head and ACP binding instead of trusting cursor alone.
+    const currentRecord = deps.store.getRecord(sessionId)
+    const currentSession = sessions.get(sessionId)
+    const currentChild = currentSession?.child
+    const currentBinding = readBoundControlBinding(deps, sessionId)
+    const currentHead = currentRecord
+      ? agentSessionProviderHandleChainHead(currentRecord.providerHandleChain)
+      : undefined
     const after = session.journal.cursor()
-    if (before.epoch !== after.epoch || before.sequence !== after.sequence) {
-      return { supported: false, reason: 'inFlightUnresolved' }
-    }
     const identity = {
       executionHostId: record.location.executionHostId,
       runtimeId: this.runtimeId,
@@ -128,12 +152,53 @@ export class StructuredAgentSessionControlTargets {
       runtimeFence: record.lease.runtimeFence,
       acquisitionGeneration: binding.acquisitionGeneration
     }
+    if (
+      currentSession !== session ||
+      !currentChild ||
+      currentChild !== child ||
+      currentChild.close ||
+      currentChild.phase !== 'ready' ||
+      !currentRecord ||
+      currentRecord.provider !== 'grok' ||
+      refuseUnlessWriterAdmitted(currentRecord.lease) ||
+      currentRecord.lease.runtimeFence !== record.lease.runtimeFence ||
+      currentRecord.lease.claimStatus !== record.lease.claimStatus ||
+      currentRecord.lease.handoffStage !== record.lease.handoffStage ||
+      currentRecord.lease.provenHandleLinkId !== record.lease.provenHandleLinkId ||
+      canonicalAgentSessionDigest(currentRecord.location) !== canonicalAgentSessionDigest(record.location) ||
+      !currentHead ||
+      currentHead.handle.transport !== 'acp' ||
+      currentHead.handle.agent !== 'grok' ||
+      currentHead.handle.nativeId !== nativeSessionId ||
+      !currentBinding ||
+      canonicalAgentSessionDigest(currentBinding) !== canonicalAgentSessionDigest(binding) ||
+      currentChild.generation !== currentBinding.acquisitionGeneration ||
+      !holdsLiveProviderChild(
+        session,
+        currentRecord.lease.runtimeFence,
+        (generation) => deps.adapter.holdsLiveProviderProcess?.(sessionId, generation) === true
+      ) ||
+      turnId !== currentBinding.turnId ||
+      before.epoch !== after.epoch ||
+      before.sequence !== after.sequence ||
+      (turnId === null &&
+        (deps.adapter.holdsDispatch?.(sessionId) ||
+          pendingSubmissions.some((s) => s.clientMessageId !== ownMessageId && s.dispatchState === 'pending')))
+    ) {
+      this.snapshots.delete(sessionId)
+      return { supported: false, reason: 'inFlightUnresolved' }
+    }
+    const pending = currentWork.actionablePrompts().map((item) => [item.itemId, item.revision])
+    // External snapshot stamp binds full identity plus cursor/stop/prompt/canFollowUp/canStop state; fail-closed
+    // branches in read and resolve above invalidate affected snapshots so restored state mints fresh revision/token.
     const stamp = canonicalAgentSessionDigest({
       ...identity,
-      cursor: session.journal.cursor(),
+      cursor: after,
       stopRevision: session.journal.stopMarks.revision(),
       prompts: pending,
-      promptPending: binding.promptPending
+      promptPending: binding.promptPending,
+      canFollowUp: binding.canFollowUp,
+      canStop: turnId !== null
     })
     let snapshot = this.snapshots.get(sessionId)
     if (!snapshot || snapshot.stamp !== stamp) {
@@ -151,17 +216,19 @@ export class StructuredAgentSessionControlTargets {
   }
 
   validateIdentity(target: AgentSessionControlTarget, current?: AgentSessionControlTargetResult) {
+    // Final synchronous identity/authority guard (not a second full ticket/cursor check).
     if (current === undefined) {
       const { deps, sessions } = this.context()
       const record = deps.store.getRecord(target.sessionId)
       const session = sessions.get(target.sessionId)
       const child = session?.child
-      const binding = deps.adapter.controlBinding?.(target.sessionId)
+      const binding = readBoundControlBinding(deps, target.sessionId)
       const head = record
         ? agentSessionProviderHandleChainHead(record.providerHandleChain)
         : undefined
       current =
         record &&
+        record.provider === 'grok' &&
         session &&
         child &&
         binding &&

@@ -1,6 +1,5 @@
-import { useVisibleUsageProviders } from '../../components/use-visible-usage-providers'
 import { Gauge, RefreshCw } from 'lucide-react-native'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Animated as ScrollAnimated, Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn } from 'react-native-reanimated'
 import { ProviderBalanceRows } from '../../accounts/usage/ProviderBalanceRows'
@@ -12,6 +11,7 @@ import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
+import { useShownAfter } from '../../components/motion/use-shown-after'
 import { MOTION_ROLES } from '../../components/motion/motion-roles'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { hostPickerOptions } from '../../host-catalog/selection/use-connected-host-picker'
@@ -39,6 +39,7 @@ import { useHomeTabHost } from './home-tab-host'
 import { MobileHomeTabHeader, useMobileHomeTabTitle } from './MobileHomeTabHeader'
 import { mobileHomeUsageStylesSheet } from './mobile-home-usage-styles'
 import { getManagedAccountPrimaryLabel } from '../../../../src/shared/agent-accounts/managed-account-display-names'
+import { usageAfterReset } from '../../../../src/shared/agent-usage/display/usage-after-reset'
 import { getProviderDisplayName } from '../../../../src/shared/agent-usage/display/usage-provider-windows'
 
 function formatUpdatedLabel(
@@ -182,20 +183,6 @@ function RefreshSpinner({ size, color }: { size?: number; color?: string }) {
   return <LoadingSpinner size={size ?? 18} color={color ?? colors.textPrimary} />
 }
 
-/** `active`, once it has stayed true for `delayMs`. */
-function useShownAfter(active: boolean, delayMs: number): boolean {
-  const [shown, setShown] = useState(false)
-  useEffect(() => {
-    if (!active) {
-      setShown(false)
-      return undefined
-    }
-    const timer = setTimeout(() => setShown(true), delayMs)
-    return () => clearTimeout(timer)
-  }, [active, delayMs])
-  return active && shown
-}
-
 function HostUsage(props: {
   active: boolean
   host: HostProfile
@@ -207,7 +194,6 @@ function HostUsage(props: {
   const t = useMobileTranslation()
   const homeListStyles = useThemedStyles(homeListStylesSheet)
   const reducedMotion = useReduceMotion()
-  const visibleProviders = useVisibleUsageProviders()
   const desktop = useHostDisplay(props.host).title
   // Why: the reset countdowns and "Updated" note only flip on minute boundaries; pause while hidden.
   const now = useNow(60_000, props.connected && props.active)
@@ -229,13 +215,6 @@ function HostUsage(props: {
     )
   }
   const sections = selectHomeUsageSections(props.snapshot)
-    .map((section) => ({
-      ...section,
-      cards: section.cards.filter((card) =>
-        [...visibleProviders].some((provider) => provider === card.provider)
-      )
-    }))
-    .filter((section) => section.cards.length > 0)
   if (sections.length === 0) {
     return (
       <UsageEmpty
@@ -303,12 +282,16 @@ function UsageCard(props: {
   const subtitle = !card.managedProvider
     ? (formatUpdatedLabel(card.updatedAt, props.now, t) ?? null)
     : card.email == null
-      ? t('accounts.screen.agentLogin', "Use the agent's own login")
+      ? [t('accounts.screen.agentLogin', "Use the agent's own login"), card.subtitle]
+          .filter(Boolean)
+          .join(' · ')
       : title === card.email
         ? card.subtitle
         : [card.email, card.subtitle].filter(Boolean).join(' · ')
   const windows = card.metered
-    ? resolveUsageWindowRows(card.limits, t, { showEmptyWindows: card.managedProvider })
+    ? resolveUsageWindowRows(card.limits && usageAfterReset(card.limits, props.now), t, {
+        showEmptyWindows: card.managedProvider
+      })
     : []
   return (
     <Pressable

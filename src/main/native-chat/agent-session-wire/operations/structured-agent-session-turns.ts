@@ -1,4 +1,5 @@
-import type { JournalForkInstall } from '../../agent-session-journal/journal-fork-stages'
+import type { JournalCommitCapture } from '../../agent-session-journal/writing/journal-writer-changes'
+import type { JournalForkInstall } from '../../agent-session-journal/forks/journal-fork-stages'
 // Admission already passed; journal before adapter effects so a crash leaves recoverable unknown work.
 // Calling the adapter first could lose a turn it accepted.
 
@@ -21,8 +22,8 @@ import {
 import type { AgentSessionRefusalReason } from '../../../../shared/agent-session/failures/agent-session-refusal-details'
 import type { AgentSessionSendResult } from '../../../../shared/agent-session/agent-session-wire'
 import type { StructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-current-work'
-import type { JournalWorkReader } from '../../agent-session-journal/journal-work-read'
-import type { AgentSessionJournal } from '../../agent-session-journal/journal-store'
+import type { JournalWorkReader } from '../../agent-session-journal/current-work/journal-work-read'
+import type { AgentSessionJournal } from '../../agent-session-journal/store/journal-store'
 import type { JournalOperationReceipt } from '../../agent-session-journal/writing/journal-row-writer'
 import type { StructuredAgentSessionAdapter } from '../providers/structured-agent-session-adapter'
 import {
@@ -37,11 +38,8 @@ import {
 } from '../../agent-session-attachments/agent-session-attachment-claims'
 import { CommandReceiptExistsError } from '../../agent-session-journal/writing/command-receipt-transaction'
 import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
-import './structured-agent-session-turns-prompt'
-import './structured-agent-session-turns-cancel'
 
 export type AgentSessionTurnContext = {
-  beforeCancel?: () => void
   forkInstall?: JournalForkInstall
   sessionId: string
   journal: AgentSessionJournal
@@ -63,6 +61,8 @@ export type AgentSessionTurnContext = {
   /** Commit success alongside its accepting write or standalone receipt. */
   operationReceipt?: AgentSessionOperationReceipt
   now: () => number
+  /** Optional operation-local write capture owned by this turn context's caller. */
+  writeCapture?: JournalCommitCapture
 }
 
 export type AgentSessionOperationReceipt = JournalOperationReceipt & {
@@ -134,12 +134,13 @@ export async function performSend(
     payloadFingerprint: string
     body: AgentJournalMessageItem
     /** Absent on older callers. */
-    directHandover?: true
     origin?: 'client' | 'host'
     /** Persist only source kind in the submission. */
     source?: AgentSessionMessageSource
     options?: Readonly<Record<string, string>>
     selection?: Readonly<Record<string, string>>
+    /** Internal bound-control handover: omit handoverRecorded and never persist the flag itself. */
+    directHandover?: true
   },
   userClient?: 'desktop' | 'mobile',
   telemetryOwnerKey?: string
@@ -171,11 +172,12 @@ export async function performSend(
         telemetryOwnerKey
       )
     }
+    const { directHandover, ...journalInput } = input
     const submission = {
-      ...input,
+      ...journalInput,
       options: captured.options,
       fence: ctx.fence,
-      ...(input.directHandover ? {} : { handoverRecorded: true as const })
+      ...(directHandover ? {} : { handoverRecorded: true as const })
     }
     const sending = ctx.journal.holdSending()
     try {
@@ -183,8 +185,14 @@ export async function performSend(
         ? ctx.journal.write({ kind: 'submission', input: submission }, () => ({
             receipt: ctx.operationReceipt,
             forkInstall: ctx.forkInstall
-          }))
-        : ctx.journal.appendSubmission(submission, undefined, ctx.operationReceipt))
+          }), ctx.writeCapture)
+        : ctx.journal.appendSubmission(
+            submission,
+            undefined,
+            ctx.operationReceipt,
+            undefined,
+            ctx.writeCapture
+          ))
     } finally {
       sending()
     }

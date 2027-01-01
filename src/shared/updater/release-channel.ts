@@ -15,24 +15,6 @@ export const RELEASE_CHANNEL_LABELS: Readonly<Record<ReleaseChannel, string>> = 
 export const HOURLY_RELEASE_REPO = 'stablyai/orca-hourly'
 export const ADHOC_RELEASE_REPO = 'stablyai/orca-adhoc'
 export const MAIN_RELEASE_REPO = 'stablyai/orca'
-export const KARLORZ_FORK_REPO = 'karlorz/orca'
-
-/** The canonical fork tag/version identifier pattern (e.g. 1.4.217-0). */
-const FORK_CANONICAL_VERSION = /^\d+\.\d+\.\d+-\d+$/
-/** Legacy fork desktop identifier retained for installed builds. */
-const FORK_LEGACY_VERSION = /^\d+\.\d+\.\d+-fork\.voice\./
-
-export function isCanonicalForkDesktopVersion(version: string): boolean {
-  return FORK_CANONICAL_VERSION.test(normalizeTagToVersion(version))
-}
-
-export function isLegacyForkDesktopVersion(version: string): boolean {
-  return FORK_LEGACY_VERSION.test(normalizeTagToVersion(version))
-}
-
-export function isForkDesktopVersion(version: string): boolean {
-  return isCanonicalForkDesktopVersion(version) || isLegacyForkDesktopVersion(version)
-}
 
 /** The dev channels, each published to its own repo rather than the main one. */
 const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const
@@ -179,21 +161,19 @@ export function getVersionChannel(version: string): ReleaseChannel | null {
   return normalized.includes('-') ? 'rc' : 'stable'
 }
 
+/** Hourly and adhoc releases publish no server build, so a server can only install stable or RC versions. */
+export function publishesServerBuild(version: string): boolean {
+  const channel = getVersionChannel(version)
+  return channel !== null && !hasDedicatedReleaseRepo(channel)
+}
+
 /** Dev tags need their publishing repo or links 404. Missing versions use the releases list; latest can fail during GitHub API degradation. */
 export function getReleaseNotesUrlForVersion(version: string | null): string {
-  if (!version) {
-    return `https://github.com/${MAIN_RELEASE_REPO}/releases`
-  }
-  const normalized = normalizeTagToVersion(version)
-  if (isCanonicalForkDesktopVersion(normalized)) {
-    return `https://github.com/${KARLORZ_FORK_REPO}/releases/tag/v${normalized}`
-  }
-  if (isLegacyForkDesktopVersion(normalized)) {
-    return `https://github.com/${KARLORZ_FORK_REPO}/releases`
-  }
-  const channel = getVersionChannel(normalized)
+  const channel = version ? getVersionChannel(version) : null
   const repo = channel ? getReleaseRepoForChannel(channel) : MAIN_RELEASE_REPO
-  return `https://github.com/${repo}/releases/tag/v${normalized}`
+  return version
+    ? `https://github.com/${repo}/releases/tag/v${normalizeTagToVersion(version)}`
+    : `https://github.com/${repo}/releases`
 }
 
 /** Require each platform’s updater manifest: missing/in-progress platform legs must not offer picker entries whose downloads 404. */

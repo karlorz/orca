@@ -178,10 +178,17 @@ for (const layout of layouts) {
     await expect(home).toHaveAccessibleName('Home 20')
     const firstSkill = root.getByRole('option', { name: /workbench-example-01/ })
     const rowActions = firstSkill.getByRole('button', { name: 'Actions for workbench-example-01' })
-    await expect(rowActions).toBeHidden()
+    await expect(rowActions.locator('..')).toHaveCSS('opacity', '0')
     await firstSkill.focus()
     await orcaPage.keyboard.press('Tab')
     await expect(rowActions).toBeFocused()
+    await orcaPage.keyboard.press('Enter')
+    await expect(orcaPage.getByRole('menu')).toBeVisible()
+    await orcaPage.keyboard.press('Escape')
+    await expect(rowActions).toBeFocused()
+    await expect(
+      root.getByRole('button', { name: 'Actions for workbench-example-02' })
+    ).toHaveAttribute('tabindex', '-1')
     const search = toolbar.getByRole('textbox', { name: 'Search skills' })
     const searchButton = toolbar.getByRole('button', { name: 'Search', exact: true })
     const closeSearch = toolbar.getByRole('button', { name: 'Close search' })
@@ -290,7 +297,9 @@ for (const layout of layouts) {
     }
     await expect(search).toHaveValue(/is:closed/)
     await root.getByRole('button', { name: 'Remove Status filter' }).click()
-    await orcaPage.keyboard.press('ControlOrMeta+f')
+    if (layout.width === 560) {
+      await toolbar.getByRole('button', { name: 'Search', exact: true }).click()
+    }
     await expect(search).toHaveValue(/is:open/)
     await rail(orcaPage, 'workspaces').click()
     await expect(root).toBeHidden()
@@ -450,7 +459,7 @@ test('Tasks keeps remote repo selection available in its header', async ({ orcaP
     theme: 'light'
   })
   await header.getByRole('combobox').click()
-  const remote = orcaPage.getByRole('button', { name: /Example hosted project/ })
+  const remote = orcaPage.getByRole('option', { name: /Example hosted project/ })
   await expect(remote).toBeVisible()
   await expect(remote.getByText(/Example remote host/)).toBeVisible()
   await remote.click()

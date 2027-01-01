@@ -22,13 +22,12 @@ import {
   insertIntoDictationComposer,
   registerDictationComposerTarget,
   type DictationComposerTarget
-} from './dictation-composer-registry'
+} from '@/store/slices/dictation/dictation-composer-registry'
 
 export { registerDictationComposerTarget }
 
 type TerminalInput = {
   insert: (text: string, paneId: number) => Promise<boolean>
-  replace?: (paneId: number) => ((previous: string, next: string) => Promise<boolean>) | null
   /** Enter as if typed, once the pane has taken the dictated text and if the send still stands. */
   pressEnter: (paneId: number, stillQueued: () => boolean, pasteBytes: number) => Promise<void>
 }
@@ -41,19 +40,6 @@ export type DictationInsertionTarget =
   | { kind: 'contentEditable'; element: HTMLElement }
 
 const terminalTargets = new Map<string, TerminalInput>()
-
-export function createDictationTerminalReplacer(
-  target: Extract<DictationInsertionTarget, { kind: 'terminal' }>
-): ((previous: string, next: string) => Promise<boolean>) | null {
-  const input = terminalTargets.get(target.tabId)
-  const replace = input?.replace?.(target.paneId)
-  return input && replace
-    ? (previous, next) =>
-        terminalTargets.get(target.tabId) === input && target.pane.isConnected
-          ? replace(previous, next)
-          : Promise.resolve(false)
-    : null
-}
 
 type DictationInputOwner = {
   focusInput: () => void

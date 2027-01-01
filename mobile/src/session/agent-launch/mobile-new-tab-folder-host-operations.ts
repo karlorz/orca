@@ -70,8 +70,7 @@ export const newTabFolderRepoListRead = bindDeferredRpcOperation(
         .object({
           repos: z.array(
             z.object({
-              // Older hosts omit id; folder host resolution only reads path and host fields.
-              id: z.string().optional(),
+              id: z.string(),
               path: z.string(),
               projectGroupId: z.string().nullish(),
               ...connectionFields

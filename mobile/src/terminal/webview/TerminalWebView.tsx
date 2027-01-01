@@ -80,7 +80,6 @@ export const TerminalWebView = forwardRef<TerminalWebViewHandle, Props>(
       clearEngineError,
       engineError,
       handle,
-      probeReadiness,
       receive,
       reportNativeEngineError,
       resetReadiness
@@ -150,7 +149,6 @@ export const TerminalWebView = forwardRef<TerminalWebViewHandle, Props>(
           // Fix Android textZoom at 100 so OS font scaling cannot exceed xterm’s canvas-measured grid.
           textZoom={100}
           onLoadStart={handleLoadStart}
-          onLoadEnd={probeReadiness}
           onMessage={handleMessage}
           onError={(event) =>
             reportNativeEngineError(

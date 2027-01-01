@@ -1,9 +1,3 @@
-import {
-  normalizeAutomationModel,
-  normalizeAutomationReasoningEffort,
-  validateAutomationAgentFlags,
-  type AutomationLaunchFields
-} from '../../automation-model'
 import type { Automation } from '../automation-definition'
 import type { AutomationLaunchSetup, AutomationLaunchSetupPatch } from './automation-launch-types'
 import { AutomationLaunchSetupPatch as PatchSchema } from '../../rpc-contract/automations/automation-params'
@@ -21,8 +15,14 @@ import {
   hasExtraAgentArgs,
   parseExtraAgentArgs
 } from '../../agent-launch/startup/automation-extra-agent-args'
-import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 import { retireAutomationChoiceSources } from './automation-launch-source-edits'
+import {
+  normalizeAutomationModel,
+  normalizeAutomationReasoningEffort,
+  validateAutomationAgentFlags,
+  type AutomationLaunchFields
+} from '../../automation-model'
 
 export function hasModernAutomationLaunchSetup(setup: AutomationLaunchSetup): boolean {
   return setup.launchPreferences !== undefined || setup.agentArgs !== undefined
@@ -30,7 +30,7 @@ export function hasModernAutomationLaunchSetup(setup: AutomationLaunchSetup): bo
 
 export function applyAutomationLaunchSetupPatch<
   T extends AutomationLaunchFields & {
-    agentId?: TuiAgent
+    agentId?: Automation['agentId']
     extraAgentArgs?: string
     launchSetupPatch?: AutomationLaunchSetupPatch
   }
@@ -51,12 +51,31 @@ export function applyAutomationLaunchSetupPatch<
     throw new Error('Choose an automation agent.')
   }
   const rebind = current !== undefined && agent !== current.agentId
-  let setup = current
-    ? automationCanonicalLaunchSetup(current)
-    : automationCanonicalLaunchSetup(input)
+  let setup = current ? automationCanonicalLaunchSetup(current) : {}
+  if (!isTuiAgent(agent)) {
+    const rawFlags = patch?.agentFlags !== undefined ? patch.agentFlags : input.agentFlags
+    return {
+      ...rest,
+      surface: patch?.surface ?? patch?.copy?.surface ?? setup.surface,
+      extraAgentArgs: undefined,
+      launchPreferences: undefined,
+      agentArgs: undefined,
+      agentProfile: null,
+      agentFlags:
+        rawFlags !== undefined
+          ? (validateAutomationAgentFlags(rawFlags) ?? null)
+          : setup.agentFlags
+    }
+  }
   if (rebind) {
-    const visible = input.extraAgentArgs ?? automationLegacyArguments(current.agentId, setup)
-    setup = { surface: setup.surface, agentFlags: setup.agentFlags }
+    const visible =
+      input.extraAgentArgs ??
+      (isTuiAgent(current.agentId) ? automationLegacyArguments(current.agentId, setup) : undefined)
+    setup = {
+      surface: setup.surface,
+      agentFlags: setup.agentFlags,
+      ...(setup.agentProfile !== undefined ? { agentProfile: setup.agentProfile } : {})
+    }
     if (
       patch?.arguments === undefined &&
       patch?.copy === undefined &&
@@ -72,33 +91,18 @@ export function applyAutomationLaunchSetupPatch<
       setup.extraAgentArgs = visible
     }
   }
-  if (input.model !== undefined || input.reasoningEffort !== undefined) {
-    setup = patchAutomationChoices(agent, setup, {
-      ...(input.model !== undefined
-        ? { model: normalizeAutomationModel(input.model) ?? null }
-        : {}),
-      ...(input.reasoningEffort !== undefined
-        ? { options: { effort: normalizeAutomationReasoningEffort(input.reasoningEffort) ?? null } }
-        : {})
-    })
-  }
   if (patch?.copy) {
     setup = { ...patch.copy }
   }
-  if (input.agentProfile !== undefined) {
-    setup.agentProfile = input.agentProfile
+  if (input.model !== undefined) {
+    setup = patchAutomationChoices(agent, setup, {
+      model: normalizeAutomationModel(input.model) ?? null
+    })
   }
-  if (input.agentFlags !== undefined) {
-    setup.agentFlags = validateAutomationAgentFlags(input.agentFlags) ?? null
-  }
-  if (patch?.agentProfile !== undefined) {
-    setup.agentProfile = patch.agentProfile
-  }
-  if (patch?.agentFlags !== undefined) {
-    setup.agentFlags = validateAutomationAgentFlags(patch.agentFlags) ?? null
-  }
-  if (agent !== 'grok') {
-    setup.agentProfile = null
+  if (input.reasoningEffort !== undefined) {
+    setup = patchAutomationChoices(agent, setup, {
+      options: { effort: normalizeAutomationReasoningEffort(input.reasoningEffort) ?? null }
+    })
   }
   if (patch?.surface !== undefined) {
     setup.surface = patch.surface
@@ -136,36 +140,48 @@ export function applyAutomationLaunchSetupPatch<
         : undefined
     }
   }
+  if (input.agentProfile !== undefined) {
+    setup.agentProfile = input.agentProfile
+  }
+  if (input.agentFlags !== undefined) {
+    setup.agentFlags = validateAutomationAgentFlags(input.agentFlags) ?? null
+  }
+  if (patch?.agentProfile !== undefined) {
+    setup.agentProfile = patch.agentProfile
+  }
+  if (patch?.agentFlags !== undefined) {
+    setup.agentFlags = validateAutomationAgentFlags(patch.agentFlags) ?? null
+  }
+  if (agent !== 'grok') {
+    setup.agentProfile = null
+  }
   return {
     ...rest,
-    agentProfile: setup.agentProfile,
-    agentFlags: setup.agentFlags,
     surface: setup.surface,
     extraAgentArgs: setup.extraAgentArgs,
     launchPreferences: setup.launchPreferences,
-    agentArgs: setup.agentArgs
+    agentArgs: setup.agentArgs,
+    agentProfile: setup.agentProfile,
+    agentFlags: setup.agentFlags
   }
 }
 
 export function automationWithLaunchSetup(automation: Automation): Automation {
   const launchSetup = automationCanonicalLaunchSetup(automation)
-  const extraAgentArgs = automationLegacyArguments(automation.agentId, launchSetup)
+  const extraAgentArgs = isTuiAgent(automation.agentId)
+    ? automationLegacyArguments(automation.agentId, launchSetup)
+    : undefined
   return {
     ...automationCanonicalDefinition(automation),
-    ...(launchSetup.launchPreferences?.model ? { model: launchSetup.launchPreferences.model } : {}),
-    ...(normalizeAutomationReasoningEffort(launchSetup.launchPreferences?.options?.effort)
-      ? {
-          reasoningEffort: normalizeAutomationReasoningEffort(
-            launchSetup.launchPreferences?.options?.effort
-          )
-        }
-      : {}),
     ...(extraAgentArgs !== undefined ? { extraAgentArgs } : {}),
     launchSetup
   }
 }
 
 export function automationTerminalLaunchInputs(automation: Automation) {
+  if (!isTuiAgent(automation.agentId)) {
+    return {}
+  }
   const setup = automationCanonicalLaunchSetup(automation)
   const { agentArgs, sessionOptions } = automationLaunchInputs(automation.agentId, setup)
   return {
@@ -177,8 +193,6 @@ export function automationTerminalLaunchInputs(automation: Automation) {
 
 export function automationCanonicalDefinition(automation: Automation): Automation {
   const {
-    model: _model,
-    reasoningEffort: _effort,
     launchSetup: _view,
     surface: _surface,
     extraAgentArgs: _extra,

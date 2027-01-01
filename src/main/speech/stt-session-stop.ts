@@ -37,32 +37,10 @@ export function stopSttDictation(
     return session.stopPromise ?? Promise.resolve()
   }
   session.phase = 'stopping'
-  session.stopPromise = session.apple
-    ? stopAppleSession(state, session, options.discard === true)
-    : session.cloud
-      ? stopCloudSession(state, session, options.discard === true)
-      : stopLocalSession(state, session, options.discard === true)
+  session.stopPromise = session.cloud
+    ? stopCloudSession(state, session, options.discard === true)
+    : stopLocalSession(state, session, options.discard === true)
   return session.stopPromise
-}
-
-async function stopAppleSession(
-  state: SttSessionState,
-  session: SttSession,
-  discard: boolean
-): Promise<void> {
-  // Drop the owner before stopping so a cancel cannot deliver its buffered final text.
-  if (discard) {
-    releaseSttSession(state, session)
-  }
-  try {
-    await session.apple?.stop()
-  } catch (error) {
-    if (!discard) {
-      session.sink({ type: 'error', error: errorMessage(error) })
-    }
-  } finally {
-    releaseSttSession(state, session)
-  }
 }
 
 async function stopCloudSession(
@@ -278,6 +256,19 @@ export async function teardownIdleSttEngine(
   ) {
     await teardownSttEngine(state, engine)
   }
+}
+
+/** Ends the speech process even mid-dictation; its sessions are dropped, so a late stop does not wait on it. */
+export async function shutDownSttEngine(state: SttSessionState): Promise<void> {
+  state.shutDown = true
+  const engine = state.engine
+  if (!engine) {
+    return
+  }
+  for (const session of sttEngineUsers(state, engine)) {
+    state.sessions.delete(session.owner)
+  }
+  await teardownSttEngine(state, engine)
 }
 
 /** Only for a process no session uses. */

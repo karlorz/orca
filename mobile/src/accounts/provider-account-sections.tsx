@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { useVisibleUsageProviders } from '../components/use-visible-usage-providers'
 import { View } from 'react-native'
 import type { AccountsSnapshot } from './accounts-snapshot'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
@@ -57,7 +56,6 @@ export function ProviderAccountSections({
   onToast: (message: string) => void
 }) {
   const t = useMobileTranslation()
-  const visibleProviders = useVisibleUsageProviders()
   const accountSwitch = useProviderAccountSwitch(client, live, reloadKey)
   const { pendingSwitch, clearPendingSwitch, reloadAntigravity } = accountSwitch
   const antigravityView = snapshot
@@ -86,7 +84,7 @@ export function ProviderAccountSections({
       lastMissingReloadId.current = null
       return
     }
-    if (lastMissingReloadId.current !== missingActiveAccountId) {
+    if (reloadAntigravity && lastMissingReloadId.current !== missingActiveAccountId) {
       lastMissingReloadId.current = missingActiveAccountId
       reloadAntigravity()
     }
@@ -132,14 +130,12 @@ export function ProviderAccountSections({
 
   // Keep Antigravity in Other agents whenever the saved-account section does not render the live reading.
   const others = getOtherUsageProviders(snapshot).filter(
-    (limits) =>
-      [...visibleProviders].some((id) => id === limits.provider) &&
-      !(antigravityView.showsLiveInSection && limits.provider === 'antigravity')
+    (limits) => !(antigravityView.showsLiveInSection && limits.provider === 'antigravity')
   )
   return (
     <>
       {accountSwitch.supported
-        ? (['opencode', 'devin'] as const).map((provider) => (
+        ? (['opencode', 'devin', 'muse'] as const).map((provider) => (
             <ManagedDataAccountSection
               key={provider}
               provider={provider}

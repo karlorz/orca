@@ -1,4 +1,3 @@
-import { voiceSettingsErrorMessage, type VoiceSettingsError } from './voice-settings-error-message'
 import { useCallback, useRef, useState } from 'react'
 import { HostUpdateNotice } from '../host-update-notice/HostUpdateNotice'
 import { View } from 'react-native'
@@ -8,6 +7,7 @@ import { SheetHeader } from '../components/nav-bar/SheetHeader'
 import { PickerModal } from '../components/sheets/PickerModal'
 import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
 import { ListRow } from '../components/list/ListGroup'
@@ -16,7 +16,9 @@ import { useDictationSetupPoller } from '../dictation/use-dictation-setup-poller
 import {
   DictationHostUpdateError,
   dictationModelLabel,
+  dictationSetupErrorMessage,
   isModelInFlight,
+  modelPolling,
   type MobileSpeechModel,
   type MobileSpeechSetup
 } from '../dictation/mobile-dictation-setup'
@@ -32,6 +34,35 @@ import { dictationModes, isDictationShortcutMode } from './voice-dictation-modes
 const POLL_INTERVAL_MS = 1500
 
 type ModelBusyAction = { modelId: string; type: 'download' | 'select' | 'delete' }
+type VoiceSettingsError =
+  | { message: string }
+  | 'loadFailed'
+  | 'updateFailed'
+  | 'selectModelFailed'
+  | 'downloadFailed'
+  | 'deleteFailed'
+
+function voiceSettingsErrorMessage(t: Translate, error: VoiceSettingsError | null): string | null {
+  if (error === null) {
+    return null
+  }
+  if (typeof error === 'object') {
+    return dictationSetupErrorMessage(error.message, t)
+  }
+  switch (error) {
+    case 'loadFailed':
+      return t('settings.voiceSettingsScreen.loadFailed', 'Failed to load voice settings')
+    case 'updateFailed':
+      return t('settings.voiceSettingsScreen.updateFailed', 'Could not update')
+    case 'selectModelFailed':
+      return t('settings.voiceSettingsScreen.selectModelFailed', 'Could not select model')
+    case 'downloadFailed':
+      return t('settings.voiceSettingsScreen.downloadFailed', 'Download failed')
+    case 'deleteFailed':
+      return t('settings.voiceSettingsScreen.deleteFailed', 'Delete failed')
+  }
+}
+
 export default function VoiceSettingsScreen({
   operations,
   hostId,
@@ -65,7 +96,7 @@ export default function VoiceSettingsScreen({
   const rereadWhenSettled = useRef(false)
   const [modelDrawerOpen, setModelDrawerOpen] = useState(false)
   const [modePickerOpen, setModePickerOpen] = useState(false)
-  const refresh = useCallback(async (): Promise<boolean | undefined> => {
+  const refresh = useCallback(async () => {
     if (!operations) {
       return false
     }
@@ -84,7 +115,7 @@ export default function VoiceSettingsScreen({
       setSetup(next)
       setLoadError(null)
       setHostTooOld(false)
-      return next.models.some(isModelInFlight)
+      return modelPolling(next.models)
     } catch (err) {
       if (epoch === requestEpoch.current) {
         setLoadError(err instanceof Error ? { message: err.message } : 'loadFailed')
@@ -138,13 +169,12 @@ export default function VoiceSettingsScreen({
         return
       }
       setError(null)
-      const { enabled, dictationMode, dictationHoldToRecord, useMacSpeech } = params
+      const { enabled, dictationMode, dictationHoldToRecord } = params
       setSetup((prev) =>
         prev
           ? {
               ...prev,
               ...(enabled === undefined ? {} : { enabled }),
-              ...(useMacSpeech === undefined ? {} : { useMacSpeech }),
               ...(dictationMode === undefined ? {} : { dictationMode }),
               ...(dictationHoldToRecord === undefined || prev.dictationHoldToRecord === undefined
                 ? {}
@@ -231,8 +261,6 @@ export default function VoiceSettingsScreen({
   )
 
   const enabled = setup?.enabled ?? false
-  const macSpeechAvailable = setup?.macSpeechAvailable === true
-  const useMacSpeech = setup?.useMacSpeech === true && macSpeechAvailable
   const offersAuto = setup?.dictationHoldToRecord !== undefined
   const selectedModel = setup?.models.find((m) => m.id === setup.selectedModelId)
   const selectedModelLabel = selectedModel
@@ -278,7 +306,7 @@ export default function VoiceSettingsScreen({
               <View style={styles.models}>
                 <VoiceModelList
                   setup={setup}
-                  disabled={useMacSpeech}
+                  disabled={false}
                   busyAction={busyAction}
                   onUseModel={(m) => void handleUseModel(m)}
                   onDownload={(m) => void handleDownload(m)}
@@ -371,30 +399,12 @@ export default function VoiceSettingsScreen({
                 testID="voice-mode"
                 onPress={() => setModePickerOpen(true)}
               />
-              {macSpeechAvailable ? (
-                <ListRow
-                  key="mac-speech"
-                  title={t('fork.voice.settings.screen.a29b435225', 'Use Mac speech')}
-                  accessory={
-                    <MobileSwitch
-                      testID="voice-mac-speech"
-                      accessibilityLabel={t(
-                        'fork.voice.settings.screen.a29b435225',
-                        'Use Mac speech'
-                      )}
-                      value={useMacSpeech}
-                      onValueChange={(value) => void configure({ useMacSpeech: value })}
-                    />
-                  }
-                />
-              ) : null}
               <ListRow
                 key="model"
                 title={t('settings.voiceSettingsScreen.model', 'Model')}
                 value={selectedModelLabel}
                 picker
                 testID="voice-model-picker"
-                disabled={useMacSpeech}
                 onPress={() => setModelDrawerOpen(true)}
               />
             </SettingsSection>

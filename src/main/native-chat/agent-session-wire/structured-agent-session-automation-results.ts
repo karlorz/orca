@@ -1,3 +1,4 @@
+import type { JournalCommitCapture } from '../agent-session-journal/writing/journal-writer-changes'
 // Automation results the person saw as notes ride ahead of their next words, once, inside the
 // serialized handover so two devices sending at once cannot both carry the same note.
 
@@ -19,8 +20,8 @@ import {
   automationResultsPreamble,
   automationResultNoteOf,
   type AutomationResultNote
-} from '../../../shared/bots/bot-automation-result-note'
-import type { AgentSessionJournal } from '../agent-session-journal/journal-store'
+} from '../../../shared/bots/automations/bot-automation-result-note'
+import type { AgentSessionJournal } from '../agent-session-journal/store/journal-store'
 
 type AutomationResultsJournal = Pick<AgentSessionJournal, 'appendItem'> & {
   reads: Pick<AgentSessionJournal['reads'], 'automationResultNotes'>
@@ -72,7 +73,8 @@ export async function markAutomationResultsRead(
   journal: AutomationResultsJournal,
   notes: readonly AutomationResultNote[],
   clientMessageId: string,
-  fence: number
+  fence: number,
+  capture?: JournalCommitCapture
 ): Promise<void> {
   for (const note of notes) {
     if (note.readWith === clientMessageId) {
@@ -82,7 +84,9 @@ export async function markAutomationResultsRead(
     await journal.appendItem(
       { provider: 'orca', clientMessageId: automationResultNoteClientMessageId(note.runId) },
       automationResultNoteBody(read),
-      { fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
+      { fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE },
+      undefined,
+      capture
     )
   }
 }

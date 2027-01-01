@@ -40,9 +40,6 @@ function modelMeta(model: MobileSpeechModel, t: Translate, intlLocale: string): 
   if (model.provider === 'openai') {
     return 'OpenAI API'
   }
-  if (model.provider === 'system') {
-    return ''
-  }
   const inFlight = isModelInFlight(model)
   if (inFlight && model.progress != null) {
     return t('components.voiceModelList.modelProgress', '{{size}} · {{progress}}%', {
@@ -98,8 +95,6 @@ export function VoiceModelList({
           const action = dictationModelRowAction(model, setup.selectedModelId)
           const rowBusy = busyAction?.modelId === model.id
           const ready = action === 'in-use' || action === 'use'
-          // Fork Mac speech: a system model that is not ready only exists on a Mac host, so it is not tappable.
-          const macOnly = model.provider === 'system' && model.status !== 'ready'
           const label = dictationModelLabel(model, t)
           const row = (guardPress: (onPress: () => void) => () => void) => (
             <ListRow
@@ -108,10 +103,9 @@ export function VoiceModelList({
                 modelSubtitle(model, action === 'needs-api-key', t, intlLocale) || undefined
               }
               selected={ready ? action === 'in-use' : undefined}
-              value={macOnly ? t('components.voiceModelList.macOnly', 'Mac only') : undefined}
               busy={anyBusy}
               accessory={
-                macOnly ? undefined : rowBusy || action === 'downloading' ? (
+                rowBusy || action === 'downloading' ? (
                   <ActivityIndicator size="small" color={colors.textSecondary} />
                 ) : action === 'download' ? (
                   <Download size={18} color={colors.textSecondary} strokeWidth={2.2} />
@@ -123,18 +117,16 @@ export function VoiceModelList({
                   : undefined
               }
               onPress={
-                macOnly
-                  ? undefined
-                  : action === 'use'
-                    ? guardPress(() => onUseModel(model))
-                    : action === 'download'
-                      ? guardPress(() => onDownload(model))
-                      : undefined
+                action === 'use'
+                  ? guardPress(() => onUseModel(model))
+                  : action === 'download'
+                    ? guardPress(() => onDownload(model))
+                    : undefined
               }
             />
           )
           // A cloud model has nothing on the computer to delete.
-          return ready && model.provider === 'local' ? (
+          return ready && model.provider !== 'openai' ? (
             <SwipeRowActions
               key={model.id}
               enabled={!anyBusy}

@@ -1,10 +1,10 @@
-import { AppleSpeechSession } from './apple-speech-session'
 import { SPEECH_MODEL_NEEDS_UPDATE_ERROR } from '../../shared/speech/models/speech-model-retirement'
 import { engineDictationLanguage } from '../../shared/speech/models/dictation-language'
 import type { SpeechModelManifest } from '../../shared/speech/speech-types'
 import { getCatalogModel } from './model-catalog'
 import { OpenAiTranscriptionSession } from './openai-transcription-client'
 import { resolveCloudTranscriptionTarget } from './cloud-transcription-target'
+import { assertTeamAllowsCloudVoice } from './voice-team-policy'
 import type { SttEventSink } from './stt-service'
 import {
   MAX_STT_SESSIONS,
@@ -37,20 +37,24 @@ export async function startSttDictation(
   sink: SttEventSink,
   vocabulary: string[] = [],
   owner = 'desktop',
-  language?: string
+  language?: string,
+  prepareSink?: () => Promise<SttEventSink>
 ): Promise<void> {
   const existing = state.sessions.get(owner)
   if (existing?.phase === 'starting') {
     return
   }
   if (existing?.phase === 'active') {
-    existing.sink = sink
-    sink({ type: 'ready' })
+    const next = prepareSink ? await prepareSink() : sink
+    if (state.sessions.get(owner) === existing && existing.phase === 'active') {
+      existing.sink = next
+      next({ type: 'ready' })
+    }
     return
   }
   if (existing?.phase === 'stopping') {
     await existing.stopPromise
-    return startSttDictation(state, modelId, sink, vocabulary, owner, language)
+    return startSttDictation(state, modelId, sink, vocabulary, owner, language, prepareSink)
   }
 
   const manifest = getCatalogModel(modelId)
@@ -77,12 +81,16 @@ export async function startSttDictation(
     vocabulary,
     engine: null,
     cloud: null,
-    apple: null,
     phase: 'starting',
     stopPromise: null
   }
   state.sessions.set(owner, session)
   try {
+    // Register before loading conversion tables so a stop can still cancel this start.
+    if (prepareSink) {
+      session.sink = await prepareSink()
+      throwIfCanceled(state, session)
+    }
     if (config) {
       // Audio fed while the model loads queues in the process behind init.
       const engine = await acquireSttEngine(state, session, config, manifest)
@@ -90,22 +98,8 @@ export async function startSttDictation(
       if (state.engine !== engine) {
         throw new Error(STT_WORKER_EXITED_ERROR)
       }
-    } else if (manifest.provider === 'system') {
-      if (process.platform !== 'darwin') {
-        throw new Error('Model not ready: unavailable')
-      }
-      await requireModelReady(state, modelId)
-      session.apple = new AppleSpeechSession(modelId, (event) => {
-        if (state.sessions.get(owner) !== session) {
-          return
-        }
-        session.sink(event)
-        if (event.type === 'stopped') {
-          releaseSttSession(state, session)
-        }
-      })
-      await session.apple.start()
     } else {
+      assertTeamAllowsCloudVoice()
       await requireModelReady(state, modelId)
       // A cloud dictation needs no recognizer; free one nobody else uses.
       await teardownIdleSttEngine(state)
@@ -118,12 +112,9 @@ export async function startSttDictation(
     throwIfCanceled(state, session)
     session.phase = 'active'
     state.prewarmFailedModelId = null
-    if (!session.apple) {
-      sink({ type: 'ready' })
-    }
+    session.sink({ type: 'ready' })
   } catch (error) {
     session.cloud?.cancel()
-    await session.apple?.stop()
     releaseSttSession(state, session)
     throw error
   }
@@ -208,6 +199,9 @@ export function spawnSttEngine(
   config: SttRecognizerConfig,
   manifest: SpeechModelManifest
 ): SttEngine {
+  if (state.shutDown) {
+    throw new Error(STT_WORKER_EXITED_ERROR)
+  }
   const speechModulesDir = getSpeechEngineModulesDir()
   if (!speechModulesDir) {
     throw new Error(LOCAL_SPEECH_UNAVAILABLE_ERROR)

@@ -1,4 +1,3 @@
-import { AutomationForkLaunchFields } from './AutomationForkLaunchFields'
 import { useCallback, useMemo, useState, type ComponentProps } from 'react'
 import { AgentLaunchDefaultsFields } from '@/components/agent/AgentLaunchDefaultsFields'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
@@ -14,7 +13,11 @@ import {
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import type { AgentCatalogEntry } from '@/lib/agent-catalog/agent-catalog'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { AUTOMATION_LAUNCH_SETUP_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
+import {
+  AUTOMATION_AGENT_FLAGS_RUNTIME_CAPABILITY,
+  AUTOMATION_LAUNCH_SETUP_RUNTIME_CAPABILITY
+} from '../../../../../shared/automations/automation-runtime-capabilities'
+import { AutomationForkLaunchFields } from './AutomationForkLaunchFields'
 import { automationLegacyArguments } from '../../../../../shared/automations/launch/automation-legacy-arguments'
 import type { AutomationAuthorityRef } from '../../../../../shared/automations/ownership/automation-owner-ref'
 import { Button } from '@/components/ui/button'
@@ -22,7 +25,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { draftExtraAgentArgsNeedFreshSession } from './automation-draft-model'
 import { agentDetectionTargetForHost } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
 import type { AgentPickerEntry } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
-import type { NewTabAgentMenuModel } from '@/components/agent/launch-menu/new-tab-agent-menu-model'
+import type { NewTabAgentMenuModel } from '@/lib/agent-session/launch/new-tab/new-tab-agent-menu-model'
 import { useAutomationAgentPickerEntries } from './use-automation-agent-picker-entries'
 import { AutomationExtraAgentArgsField } from './AutomationExtraAgentArgsField'
 import { AutomationSurfaceField } from './AutomationSurfaceField'
@@ -33,6 +36,7 @@ import {
   editsSupplementalArguments
 } from './automation-launch-draft'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 
 function legacyArgumentsDraft(draft: AutomationDraft): AutomationDraft {
   return {
@@ -40,7 +44,9 @@ function legacyArgumentsDraft(draft: AutomationDraft): AutomationDraft {
     extraAgentArgs:
       draft.launchArgumentsInput?.kind === 'legacy'
         ? draft.launchArgumentsInput.value
-        : (automationLegacyArguments(draft.agentId, draft) ?? '')
+        : isTuiAgent(draft.agentId)
+          ? (automationLegacyArguments(draft.agentId, draft) ?? '')
+          : ''
   }
 }
 
@@ -75,11 +81,19 @@ export function AutomationAgentLaunchPicker({
   )
   const capabilities =
     authority?.kind === 'desktop'
-      ? [AUTOMATION_LAUNCH_SETUP_RUNTIME_CAPABILITY]
+      ? [AUTOMATION_LAUNCH_SETUP_RUNTIME_CAPABILITY, AUTOMATION_AGENT_FLAGS_RUNTIME_CAPABILITY]
       : authority?.kind === 'runtime'
         ? resolveHostCapabilities(state, `runtime:${authority.environmentId}`)
         : null
   const modern = capabilities?.includes(AUTOMATION_LAUNCH_SETUP_RUNTIME_CAPABILITY) === true
+  const agentFlagsHostCapabilities =
+    capabilities !== null
+      ? capabilities
+      : resolveHostCapabilities(state, route.executionHostId)
+  const agentFlagsSupported =
+    agentFlagsHostCapabilities?.includes(AUTOMATION_AGENT_FLAGS_RUNTIME_CAPABILITY) === true &&
+    surface === 'terminal' &&
+    isTuiAgent(draft.agentId)
   // Launch setup's Permissions and Arguments fields read the agents while the menu is closed.
   const observation = useAgentMenuObservation({ workspace }, menuOpen || modern, detectionTarget)
   const supplemental = editsSupplementalArguments(draft, modern)
@@ -99,7 +113,7 @@ export function AutomationAgentLaunchPicker({
     if (observation.model.state === 'loading') {
       return observation.model
     }
-    const visibleIds = new Set(visibleAgents.map((agent) => agent.id))
+    const visibleIds = new Set<string>(visibleAgents.map((agent) => agent.id))
     const observedRows = observation.model.rows.filter((row) => visibleIds.has(row.agent))
     const observedAgents = new Set(observedRows.map((row) => row.agent))
     const unreadyReason =
@@ -124,7 +138,7 @@ export function AutomationAgentLaunchPicker({
     workspace.worktreeId,
     model,
     modern,
-    catalogAgent ?? draft.agentId
+    catalogAgent ?? (isTuiAgent(draft.agentId) ? draft.agentId : undefined)
   )
   const { entries, draftForEntry } = useAutomationAgentPickerEntries(
     observed,
@@ -159,7 +173,9 @@ export function AutomationAgentLaunchPicker({
         onCatalogOpen={setCatalogAgent}
         onPick={onPick}
       />
-      <AutomationForkLaunchFields draft={draft} onDraftChange={onDraftChange} />
+      {agentFlagsSupported ? (
+        <AutomationForkLaunchFields draft={draft} onDraftChange={onDraftChange} />
+      ) : null}
       {!modern ? (
         <AutomationSurfaceField
           draft={draft}

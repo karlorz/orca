@@ -14,17 +14,10 @@ function Collapsible({
 const collapsibleRowClass =
   'group flex w-full cursor-pointer items-center justify-between gap-4 bg-transparent py-2 text-left text-sm font-medium outline-none hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50'
 
-const dialogDisclosureClass =
-  'flex w-fit items-center gap-1 rounded-sm text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50'
-const dialogStatusClass = `${dialogDisclosureClass} h-5 max-w-full min-w-0 gap-1.5 leading-5`
-
 const collapsibleTriggerVariants = cva('', {
   variants: {
     variant: {
       default: '',
-      'dialog-disclosure': dialogDisclosureClass,
-      'dialog-status': dialogStatusClass,
-      'dialog-warning': `${dialogStatusClass} text-status-warning-text hover:text-status-warning-text`,
       chat: 'group flex max-w-full items-start gap-1 rounded-md py-0.5 text-left text-sm text-chat-foreground-faint hover:text-chat-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
       row: `${collapsibleRowClass} rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50`,
       'full-bleed-row': `${collapsibleRowClass} focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring`,
@@ -57,7 +50,8 @@ const collapsibleContentVariants = cva('', {
       none: '',
       fade: 'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-150 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150 motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none',
       // Grows and shrinks with its content, so what follows moves with it instead of jumping.
-      height: 'collapsible-height-content'
+      height: 'collapsible-height-content',
+      collapse: 'collapsible-height-content orca-collapse-content data-[state=open]:flow-root'
     }
   },
   defaultVariants: { animation: 'none' }

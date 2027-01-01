@@ -6,17 +6,20 @@ import {
   deleteHostPageCache,
   forgetHostUpdateFailures
 } from '../mobile-web-shell/generations/removed-host-shell-cache'
+import { forgetHostPageStorage } from '../mobile-web-shell/page-storage/removed-host-page-storage'
+import { unregisterPushForRemovedHost } from '../notifications/push-registration'
 import {
   clearWatermark,
   forgetHostNotificationSession
 } from '../notifications/notification-reconnect-catchup'
-import { unregisterPushForRemovedHost } from '../notifications/push-registration'
 import { clearPetSpeakWatermark } from '../pet-speak/pet-speak-watermark'
 import { forgetNativeHostQueries } from '../query/native-query-persistence'
+import { forgetHostAppVersion } from '../host-descriptors/host-app-version-store'
 import { forgetHostDescriptor } from '../host-descriptors/host-descriptor-store'
+import { forgetHostPath } from '../transport/connection/host-path-memory'
 import { removeHost } from './host-store'
-import { forgetKeptBots } from '../bots/kept-server-bot-listings'
-import { forgetBotAvatarClients } from '../bots/bot-avatar-uploads'
+import { forgetKeptBots } from '../bots/hosts/kept-server-bot-listings'
+import { forgetBotAvatarClients } from '../bots/avatars/bot-avatar-uploads'
 import { forgetHostAgentCliUpdates } from '../host-screen/identity/updates/host-agent-cli-updates'
 import { forgetHostOrcaUpdate } from '../host-screen/identity/updates/host-orca-update'
 import { forgetManagedServerUpdates } from '../host-screen/identity/updates/host-managed-server-update'
@@ -44,8 +47,6 @@ export async function removeHostAndCloseClient(
   forgetHostNotificationSession(hostId)
   void clearWatermark(hostId)
   void clearPetSpeakWatermark(hostId)
-  // Why after the commit and not awaited: state about a host that is gone, never a reason to hold
-  // the removal or fail it. A cache that fails to delete is reclaimed by the next eviction.
   forgetHostInstallation(hostId)
   // Before the wipe, so nothing this world still holds is written back after it.
   forgetNativeHostQueries(queryClient, hostId)
@@ -61,4 +62,7 @@ export async function removeHostAndCloseClient(
   void deleteHostPageCache(hostId).catch(() => undefined)
   void wipeHostStore(hostId).catch(() => undefined)
   void discardConnectionLogs(hostId).catch(() => undefined)
+  void forgetHostAppVersion(hostId).catch(() => undefined)
+  void forgetHostPath(hostId).catch(() => undefined)
+  void forgetHostPageStorage(hostId).catch(() => undefined)
 }

@@ -28,10 +28,11 @@ function resolveRepositoryIdentityLive(
   }) => Promise<GitHubRepositoryIdentity | null>
 ): Promise<GitHubRepositoryIdentity | null> {
   return runtimeTarget.kind === 'environment'
-    ? callRuntimeRpc<GitHubRepositoryIdentity | null>(
+    ? callRuntimeRpc(
         runtimeTarget,
         method,
-        { repo: repo.id },
+        // Only a user act (avatar pick, pasted link) resolves this, so the owning host may start its distro.
+        { repo: repo.id, wakeWslDistro: true },
         { timeoutMs: 30_000 }
       )
     : localCall({ repoPath: repo.path, repoId: repo.id })

@@ -1,4 +1,3 @@
-import type { AutomationReasoningEffort } from '../../../../../shared/automation-model'
 import { useSubmitAttempt } from '@/components/ui/field-error'
 import type { AutomationAuthorityRef } from '../../../../../shared/automations/ownership/automation-owner-ref'
 import React from 'react'
@@ -11,15 +10,18 @@ import {
   automationLaunchWorkspace
 } from './automation-launch-surface'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { currentFocusTarget, returnFocusFromBody } from '@/components/languages/focus-return'
 import { useManageProjectsSettingsAction } from '@/components/new-workspace/type-ahead/manage-settings-navigation'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { listedAgentIds } from '../../../../../shared/agent-launch/picker/agent-launch-picker-listing'
 import type {
   AutomationLaunchPreferences,
   AutomationLaunchSetupPatch
 } from '../../../../../shared/automations/launch/automation-launch-types'
 import type {
+  Automation,
   AutomationBotTarget,
   AutomationSchedulePreset,
   AutomationWorkspaceMode
@@ -27,11 +29,11 @@ import type {
 import type { Bot } from '../../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { AutomationEventTrigger } from '../../../../../shared/automation-event-triggers'
+import type { AutomationReasoningEffort } from '../../../../../shared/automation-model'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { OrcaHooks } from '../../../../../shared/workspace-setup/orca-yaml-hook-types'
 import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { SetupDecision } from '../../../../../shared/worktree/create-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { closeUnfocusedMonacoFindOrPreventDialogDismiss } from '@/components/editor/monaco/monaco-find-widget'
@@ -54,12 +56,12 @@ export const AUTOMATION_EDITOR_PICKER_TRIGGER_CLASS =
 export type AutomationDraft = {
   name: string
   prompt: string
-  agentId: TuiAgent
+  agentId: Automation['agentId']
+  surface?: 'chat' | 'terminal'
   model?: string
   agentFlags?: string
   reasoningEffort?: AutomationReasoningEffort | ''
   agentProfile?: 'minimal' | null
-  surface?: 'chat' | 'terminal'
   /** Saved as-is; empty means none. */
   extraAgentArgs: string
   /** Set when the automation runs as a bot; the project, workspace, session and agent are then the bot's. */
@@ -75,7 +77,7 @@ export type AutomationDraft = {
   workspaceId: string
   baseBranch: string
   setupDecision?: Extract<SetupDecision, 'run' | 'skip'>
-  reuseSession: boolean
+  reuseSession?: boolean
   precheckCommand: string
   precheckTimeoutSeconds: string
   preset: AutomationSchedulePreset
@@ -172,8 +174,10 @@ export function AutomationEditorDialog({
     trigger: HTMLElement | null
     afterDiscard?: () => void
   } | null>(null)
+  const openerRef = React.useRef<HTMLElement>(null)
   const lastEditorFocus = React.useRef<HTMLElement>(null)
   const templateButtonRef = React.useRef<HTMLButtonElement>(null)
+  const nameRef = React.useRef<HTMLTextAreaElement>(null)
   const promptRef = React.useRef<{ focus: () => void }>(null)
   const dialogContentRef = React.useRef<HTMLDivElement>(null)
   const isCreateMode = !isEditing
@@ -217,6 +221,28 @@ export function AutomationEditorDialog({
   const applyTemplate = (template: AutomationTemplate): void => {
     markUserEdit()
     onApplyTemplate(template)
+    // Keep draft flag fields and copy envelope aligned after template apply.
+    onDraftChange((current) => {
+      const agentFlags = current.agentFlags ?? ''
+      const agentProfile = current.agentId === 'grok' ? (current.agentProfile ?? null) : null
+      return {
+        ...current,
+        agentFlags,
+        agentProfile,
+        ...(current.launchSetupPatch?.copy
+          ? {
+              launchSetupPatch: {
+                ...current.launchSetupPatch,
+                copy: {
+                  ...current.launchSetupPatch.copy,
+                  agentFlags,
+                  agentProfile
+                }
+              }
+            }
+          : {})
+      }
+    })
   }
   const handleDraftChange = (updater: (current: AutomationDraft) => AutomationDraft): void => {
     markUserEdit()
@@ -244,7 +270,7 @@ export function AutomationEditorDialog({
       listedAgentIds({
         detected: catalog.map((agent) => agent.id),
         disabled: settings?.disabledTuiAgents,
-        kept: draft.agentId
+        kept: isTuiAgent(draft.agentId) ? draft.agentId : undefined
       })
     )
     return catalog.filter((agent) => enabledIds.has(agent.id))
@@ -267,7 +293,12 @@ export function AutomationEditorDialog({
         onInteractOutside={guardOutsideDismiss}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
+          openerRef.current = currentFocusTarget()
+          // A named automation keeps its name safe from stray keys, as New bot does with a template's.
+          const first = draft.name ? dialogContentRef : nameRef
+          first.current?.focus()
         }}
+        onCloseAutoFocus={() => returnFocusFromBody(openerRef.current)}
         onEscapeKeyDown={(event) => {
           // Radix listens on document; scope editor lookup through the dialog ref rather than currentTarget.
           const dialog =
@@ -308,6 +339,7 @@ export function AutomationEditorDialog({
           className="flex min-h-0 flex-1 flex-col scrollbar-sleek @max-[35rem]:overflow-y-auto @min-[35rem]:flex-row"
         >
           <AutomationEditorPromptSection
+            nameRef={nameRef}
             promptRef={promptRef}
             invalid={attempted && !draft.prompt.trim()}
             draft={draft}

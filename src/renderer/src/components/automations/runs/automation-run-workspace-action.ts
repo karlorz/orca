@@ -1,30 +1,24 @@
+import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
+import { openExistingStructuredSession } from '@/lib/agent-session/open/open-existing-structured-session'
 import { toast } from 'sonner'
 import { agentActionSender } from '@/lib/workspace/ownership/owner-agent-action'
+import { translate } from '@/i18n/i18n'
 import {
   activateAndRevealWorktreeWithOutcome,
   activateAndRevealFolderWorkspaceWithOutcome
 } from '@/lib/workspace/activation/worktree-activation'
+import { activateWslMovedWorkspace } from '@/lib/workspace/activation/wsl-moved-chat-activation'
 import { useAppStore } from '@/store/index'
 import { activateTerminalTabOnOwner } from '@/lib/workspace/tabs/terminal-tab-owner-activation'
+import { activateWebRuntimeSessionTab } from '@/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle'
 import { resolveWebSessionVisibleTabId } from '@/runtime/web-session-tabs-sync/navigation/web-session-focus-intent'
 import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
-import { isBotGroupMemberSession } from '../../../../../shared/bots/bot-group'
-import {
-  openRunChat,
-  openRunTerminalOnOwner,
-  workspaceUnavailableMessage
-} from './automation-run-chat-open'
+import { isBotGroupMemberSession } from '../../../../../shared/bots/groups/bot-group'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { buildAutomationRunOpenLayout } from './automation-run-pane-layout'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import { workspaceNavigationRequested } from '@/lib/workspace/activation/worktree-activation-outcome'
 import type { AutomationsPageActionContext } from '../automations-page-action-context'
-import { launchSleepingAgentSession } from '@/lib/agent-session/resume/sleeping-agent-session-launch'
-import { agentResumeOriginNamesAnotherExecutionHost } from '@/lib/agent-session/resume/sleeping-record-execution-host-scope'
-import {
-  findAutomationRunResumeTarget,
-  findAutomationRunSleepingRecord
-} from './automation-run-resume-target'
 
 let cancelPendingReveal: (() => void) | undefined
 
@@ -122,7 +116,9 @@ export function createAutomationRunWorkspaceAction({
       }
       return
     }
-    const reveal = (workspaceId = run.workspaceId!) => {
+    // Why: a migrated run keeps its old workspace ID; the resolver already matched the current one.
+    const resolvedWorkspaceId = runWorktree.id
+    const reveal = (workspaceId = resolvedWorkspaceId) => {
       const options = {
         executionHostId: runWorktree.hostId,
         runtimeEnvironmentId: ownerEnvironmentId,
@@ -162,7 +158,7 @@ export function createAutomationRunWorkspaceAction({
       // Why: the mirror may not hold the pane yet; the server focuses it when it arrives.
       if (!ownerOpened) {
         void openRunTerminalOnOwner(
-          run.workspaceId,
+          resolvedWorkspaceId,
           ownerEnvironmentId,
           paneRef,
           expectedPairingRevision
@@ -177,10 +173,10 @@ export function createAutomationRunWorkspaceAction({
       )
       if (reveal()) {
         appStore.setActiveTab(terminalTarget.tabId)
-        appStore.setActiveTabType('terminal', run.workspaceId)
+        appStore.setActiveTabType('terminal', resolvedWorkspaceId)
         if (!ownerOpened) {
           activateTerminalTabOnOwner(
-            run.workspaceId,
+            resolvedWorkspaceId,
             terminalTarget.tabId,
             terminalTarget.leafId,
             ownerEnvironmentId,
@@ -194,33 +190,6 @@ export function createAutomationRunWorkspaceAction({
       toast.error(workspaceUnavailableMessage())
       return
     }
-    // A missing paired mirror is unverifiable; only a qualified local run may launch here.
-    if (runWorktree.hostId === 'local' && !ownerEnvironmentId && paneRef && !run.terminalPtyId) {
-      const record = findAutomationRunSleepingRecord(run, appStore)
-      if (
-        record?.worktreeId === run.workspaceId &&
-        !agentResumeOriginNamesAnotherExecutionHost(record.connectionId, runWorktree.hostId)
-      ) {
-        const existing = findAutomationRunResumeTarget(record, appStore)
-        if (existing) {
-          const layout = appStore.terminalLayoutsByTabId[existing.tabId]
-          if (existing.leafId && layout) {
-            appStore.setTabLayout(existing.tabId, { ...layout, activeLeafId: existing.leafId })
-          }
-          appStore.setActiveTab(existing.tabId)
-          appStore.setActiveTabType('terminal', run.workspaceId)
-          return
-        }
-        if (
-          launchSleepingAgentSession(record, {
-            onSessionLaunched: (tabId) =>
-              appStore.setTabCustomTitle(tabId, run.title, { recordInteraction: false })
-          })
-        ) {
-          return
-        }
-      }
-    }
     toast.message(runViewState.statusLabel)
   }
   return (run: AutomationRun): void => {
@@ -229,5 +198,93 @@ export function createAutomationRunWorkspaceAction({
   }
 }
 
-export type AutomationRunWorkspaceAction = ReturnType<typeof createAutomationRunWorkspaceAction>
-export { openRunChat } from './automation-run-chat-open'
+export async function openRunChat(
+  worktreeId: string,
+  sessionId: string,
+  environmentId: string | null,
+  revealWorkspace: (workspaceId: string) => boolean
+): Promise<void> {
+  const target = environmentId
+    ? ({ kind: 'environment', environmentId } as const)
+    : ({ kind: 'local' } as const)
+  if (isBotGroupMemberSession(sessionId)) {
+    await activateAiVaultStructuredSession(
+      { structuredSession: { workspaceId: worktreeId, sessionId } },
+      undefined,
+      target
+    )
+    return
+  }
+  try {
+    await openExistingStructuredSession(
+      { workspaceId: worktreeId, sessionId },
+      {
+        target,
+        initialize: () => {
+          if (revealWorkspace(worktreeId)) {
+            return true
+          }
+          toast.error(workspaceUnavailableMessage())
+          return false
+        },
+        present: (outcome, result) => {
+          if (result.kind === 'opened') {
+            const workspace = result.target.worktreeId
+            if (
+              !result.tab.inOwnerWindow &&
+              useAppStore.getState().activeWorktreeId !== workspace &&
+              !activateWslMovedWorkspace(workspace)
+            ) {
+              revealWorkspace(workspace)
+            }
+          } else if (result.kind === 'failed' && result.failure.reason === 'workspace-missing') {
+            toast.error(workspaceUnavailableMessage())
+          } else if (outcome !== 'activated') {
+            runChatUnavailable()
+          }
+        },
+        onError: runChatUnavailable
+      }
+    )
+  } catch {
+    // The initiating interaction owns error feedback, including when this click joins it.
+  }
+}
+
+function runChatUnavailable(): void {
+  toast.message(
+    translate(
+      'components.automations.runChatUnavailable',
+      'Run chat is unavailable. Showing its workspace; any saved output remains in Run Details.'
+    )
+  )
+}
+
+function workspaceUnavailableMessage(): string {
+  return translate(
+    'auto.components.automations.AutomationsPage.e1bf9b1512',
+    'Workspace is not available.'
+  )
+}
+
+async function openRunTerminalOnOwner(
+  worktreeId: string,
+  environmentId: string,
+  paneRef: { tabId: string; leafId: string },
+  expectedPairingRevision?: number
+): Promise<boolean> {
+  const opened = await activateWebRuntimeSessionTab({
+    worktreeId,
+    tabId: paneRef.tabId,
+    environmentId,
+    leafId: paneRef.leafId,
+    expectedPairingRevision,
+    expectedCurrentLocalTabId: resolveWebSessionVisibleTabId(useAppStore.getState(), worktreeId)
+  })
+  if (!opened) {
+    toast.error(
+      translate('components.automations.runTerminalUnavailable', 'Run terminal is unavailable.')
+    )
+  }
+  return opened
+}

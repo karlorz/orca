@@ -6,7 +6,7 @@ import capture from '../../../../shared/__fixtures__/omp-native-commands.json'
 import { agentSessionRecordFixture } from '../../../native-chat/testing/agent-session-record-test-fixture'
 import type { ProviderProcessCloseResult } from '../../../provider-process/provider-process-close'
 import { AcpAtRestCommandCatalog, type AcpAtRestCommandDeps } from '../acp-at-rest-commands'
-import { acpLaunchSpecFor } from '../../launch/acp-launch-registry'
+import { acpLaunchSpecFor } from '../../../agent-acp/acp-launch-registry'
 import { FakeAcpChild } from '../../process/testing/acp-scripted-connection.test-fixture'
 
 export const OMP = acpLaunchSpecFor('omp')!
@@ -81,7 +81,7 @@ export async function commandDiscoveryRig(
     root,
     workspacePath,
     dispose: async () => {
-      await catalog.closeAll()
+      catalog.dispose()
       children.forEach((child) => child.agent.close())
       await rm(root, { recursive: true, force: true })
     }

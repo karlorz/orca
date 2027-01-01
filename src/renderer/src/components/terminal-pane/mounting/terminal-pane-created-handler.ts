@@ -18,8 +18,8 @@ import {
   discardDeferredSplitPaneHandoffForKey,
   type DeferredSplitPaneHandoffHandle
 } from '../layout/split/deferred-split-pane-handoff'
-import { guardParserHandler } from '../emulation/terminal-parser-handler-guard'
-import { isPaneReplaying } from '../snapshots/replay-guard'
+import { guardParserHandler } from '@/lib/pane-manager/terminal-protocol/terminal-parser-handler-guard'
+import { isPaneReplaying } from '@/lib/pane-manager/terminal-replay/replay-guard'
 import { connectPanePty } from '../pty-connection/connect-pane-pty'
 import { completePaneSpawnPlacement } from '../layout/split/terminal-pane-spawn-placement'
 import { createQueuedStartupConsumer } from './queued-pane-startup'
@@ -29,9 +29,6 @@ import type { TerminalPaneManagerOptionsContext } from './terminal-pane-mount-co
 import { installTerminalPaneInputHandling } from '../input/terminal-pane-pane-input'
 import { installTerminalPaneLinkHandling } from '../links/terminal-pane-pane-links'
 import { scheduleRuntimeGraphSync } from '@/runtime/sync-runtime-graph/graph-sync-scheduler'
-import { createQueuedAgentResumeFailureHandler } from '../queued-agent-resume-failure'
-
-export type PaneCreatedSetupContext = TerminalPaneManagerOptionsContext
 
 export function createTerminalPaneCreatedHandler(
   context: TerminalPaneManagerOptionsContext
@@ -158,13 +155,11 @@ export function createTerminalPaneCreatedHandler(
       settingsRef,
       refs,
       linkDeps: context.linkDeps,
-      fileOpenLinkHint: context.fileOpenLinkHint,
       requestOpenLinksInAppPreference: context.requestOpenLinksInAppPreference,
       getHttpLinkSourceOwnerForPane: context.getHttpLinkSourceOwnerForPane,
       getHttpLinkActionDestinations: context.getHttpLinkActionDestinations,
       getLinkActionContext: context.getLinkActionContext,
       getPaneLinkCwd: context.getPaneLinkCwd,
-      getUrlOpenLinkHint: context.getUrlOpenLinkHint,
       onShowSessionRestoredBanner: context.onShowSessionRestoredBanner,
       ptyStartup: ptyDeps.startup
     })
@@ -179,11 +174,6 @@ export function createTerminalPaneCreatedHandler(
     const panePtyBinding = connectPanePty(pane, manager, {
       ...ptyDeps,
       ...(onQueuedStartupSpawned ? { onQueuedStartupSpawned } : {}),
-      onQueuedResumeSpawnRejected: createQueuedAgentResumeFailureHandler(
-        deps.tabId,
-        ptyDeps.startup,
-        startup
-      ),
       ...(effectiveSpawnHints?.cwdPromise
         ? {
             onDeferredCwdSpawnFailed: () => {
@@ -204,6 +194,11 @@ export function createTerminalPaneCreatedHandler(
             handoffForInput,
             claimedDeferredSplitHandoff?.preconnectInput
           )
+        : {}),
+      // A local split inherits its source cwd. A replayed split only carries placement.
+      ...(effectiveSpawnHints?.placement?.kind === 'split' &&
+      (effectiveSpawnHints.cwd || effectiveSpawnHints.cwdPromise)
+        ? { freshSplit: true }
         : {}),
       ...(effectiveSpawnHints?.cwd ? { cwd: effectiveSpawnHints.cwd } : {}),
       ...(effectiveSpawnHints?.cwdPromise ? { cwdPromise: effectiveSpawnHints.cwdPromise } : {}),
@@ -237,6 +232,6 @@ export function createTerminalPaneCreatedHandler(
     syncPaneOutputCadences(deps.panePtyBindingsRef.current)
     context.syncPaneCount()
     scheduleRuntimeGraphSync()
-    context.queueResizeAll(true)
+    context.queueResizeAll()
   }
 }

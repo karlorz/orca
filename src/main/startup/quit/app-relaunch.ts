@@ -1,11 +1,8 @@
-import path from 'node:path'
-import { resolveEnsureManagedHomeAppImage } from '../../linux-home-update-policy'
-import { getLinuxPackageTypeAsync } from '../../updater/linux-package/linux-update-package-type'
 import { app } from 'electron'
 import type { CrashReportBreadcrumbData } from '../../../shared/crash-reporting/crash-reporting'
 import { recordDurableCrashBreadcrumb } from '../../crash-reporting/breadcrumbs/durable-crash-breadcrumb'
-import { runWithLaunchPath } from '../shell-environment/hydrate-shell-path'
-import { getWindowsAdministratorRelaunchOptions } from '../../windows/windows-administrator-restart'
+import { runWithLaunchPath } from '../../shell-environment/hydrate-shell-path'
+import { getWindowsAdministratorRelaunchOptions } from './windows-administrator-restart'
 import { relaunchWithoutNoNewPrivs } from './relaunch-without-no-new-privs'
 import { BACKGROUND_OPEN_ARG } from '../../../shared/app-lifecycle/launch/background-open-argv'
 import { WILL_QUIT_TEARDOWN_DEADLINE_MS } from '../../../shared/app-lifecycle/shutdown/quit-teardown-deadline'
@@ -14,6 +11,7 @@ import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-d
 import type { Store } from '../../persistence/loading-store/store'
 import { withinProfilePersistenceDeadline } from '../../orca-profiles/storage/profile-persistence-deadline'
 import { quitProcess } from './process-quit-request'
+import { stopSpeechBeforeExit } from './speech-quit-shutdown'
 
 let beforeRelaunchHook: (() => void | Promise<void>) | undefined
 
@@ -23,7 +21,7 @@ export function setBeforeRelaunchHook(hook: (() => void | Promise<void>) | undef
 
 /** Restart through normal quit so daemon terminals survive for reattachment; main-owned prompts share this with app:restart. */
 export async function restartApp(reason: AppRelaunchReason): Promise<void> {
-  await relaunchApp(reason)
+  relaunchApp(reason)
   await quitForRegisteredRelaunch()
 }
 
@@ -41,45 +39,17 @@ export type AppRelaunchReason =
   | 'installed-bundle-replaced'
   | 'profile-switch'
   | 'profile-transfer'
+  | 'renderer-launch-failed'
   | 'renderer-request'
   | 'windows-administrator'
   | 'wsl-drive-conversion'
+  | 'distro-worktree-move'
 
-async function getHomeAppImageRelaunchOptions(
-  options?: Electron.RelaunchOptions
-): Promise<Electron.RelaunchOptions | undefined> {
-  if (process.platform !== 'linux' || !app.isPackaged || options?.execPath !== undefined) {
-    return options
-  }
-  const homeDirectory = app.getPath('home')
-  const image = await resolveEnsureManagedHomeAppImage({
-    platform: process.platform,
-    architecture: process.arch,
-    packageType: await getLinuxPackageTypeAsync(),
-    managed: process.env.ORCA_HOME_INSTALL_MANAGED,
-    appImagePath: process.env.APPIMAGE,
-    homeDirectory,
-    execPath: process.execPath
-  })
-  if (
-    !image ||
-    image !== path.join(homeDirectory, '.local', 'opt', 'orca', 'orca-linux.AppImage')
-  ) {
-    return options
-  }
-  // Cached launches need the same extract-and-run settings as a home update restart.
-  if (!process.env.APPIMAGE) {
-    process.env.APPIMAGE_EXTRACT_AND_RUN = '1'
-    process.env.ORCA_HOME_INSTALL_MANAGED = '1'
-  }
-  return { ...options, execPath: image, args: options?.args ?? process.argv.slice(1) }
-}
-
-export async function relaunchApp(
+export function relaunchApp(
   reason: AppRelaunchReason,
   data?: CrashReportBreadcrumbData,
   options?: Electron.RelaunchOptions
-): Promise<void> {
+): void {
   // Persist the cause before relaunch can exit this process.
   recordDurableCrashBreadcrumb(
     'app_relaunch_requested',
@@ -89,10 +59,7 @@ export async function relaunchApp(
     'sync'
   )
   try {
-    const relaunchOptions = await getHomeAppImageRelaunchOptions(
-      options ?? defaultRelaunchOptions()
-    )
-    if (!runWithLaunchPath(() => relaunchWithoutNoNewPrivs(relaunchOptions))) {
+    if (!runWithLaunchPath(() => relaunchWithoutNoNewPrivs(options ?? defaultRelaunchOptions()))) {
       throw new Error('Orca could not register the relaunch')
     }
   } catch (error) {
@@ -102,14 +69,18 @@ export async function relaunchApp(
   }
 }
 
-/** For restarts that quit either way: a failure is already recorded, so the caller quits without relaunching. */
+/** For restarts that quit either way; false when no relaunch is registered, which is already recorded. */
 export function relaunchAppIfPossible(
   reason: AppRelaunchReason,
   data?: CrashReportBreadcrumbData
-): void {
-  void relaunchApp(reason, data).catch(() => {
+): boolean {
+  try {
+    relaunchApp(reason, data)
+    return true
+  } catch {
     // relaunchApp recorded app_relaunch_failed.
-  })
+    return false
+  }
 }
 
 /** Commits a relaunch that relaunchApp already registered. */
@@ -119,6 +90,8 @@ export function scheduleAppRelaunchExit(
 ): void {
   setTimeout(async () => {
     await runBeforeRelaunchCleanup(beforeExit)
+    // app.exit skips will-quit, which stops it on a normal quit; before the save, so the save stays last.
+    await stopSpeechBeforeExit()
     // The relay can accept settings writes between the preflight save and the committed fence.
     await runBeforeRelaunchCleanup(() =>
       withinProfilePersistenceDeadline(

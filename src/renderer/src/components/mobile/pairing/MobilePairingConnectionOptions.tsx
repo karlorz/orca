@@ -1,10 +1,7 @@
-import { Loader2 } from 'lucide-react'
-import { Button } from '../../ui/button'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Badge } from '../../ui/badge'
 import { translate } from '../../../i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useOrcaProfileAuthStatusRefresh } from '@/components/orca-profiles/use-orca-profile-auth-status-refresh'
 import { cn } from '@/lib/class-names'
@@ -58,19 +55,13 @@ export function MobilePairingConnectionOptions({
 }): React.JSX.Element {
   const t = useTranslate()
   const authStatus = useAppStoreKey('orcaProfileAuthStatus')
-  // openPasswordPage is an action; AppStoreKey excludes actions so useAppStoreKey cannot name it.
-  // oxlint-disable-next-line app-store-performance/prefer-key-scoped-selector -- action, not a keyed state field
-  const openPasswordPage = useAppStore((state) => state.openPasswordPage)
-  const [openingPassword, setOpeningPassword] = useState(false)
   const relayBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay)
   const relayStatus = useMobileRelayStatus()
   const signedIn = authStatus?.state === 'connected'
   const reconnectRequired = authStatus?.state === 'reconnect-required'
   // Unconfigured builds have no Relay sign-in endpoint; mark unavailable instead of offering a dead CTA.
   const configured = authStatus?.configured !== false
-  const relayReconnectSuggested =
-    value === 'automatic' && signedIn && relayMintFailed && !relayMintRetrying
-  const needsSignIn = value === 'automatic' && configured && (!signedIn || relayReconnectSuggested)
+  const needsSignIn = value === 'automatic' && !signedIn && configured
   // Availability is a property of the build, not of the current selection.
   const relayUnavailable = relayBlocked || (!signedIn && !configured)
   const relayDisabled = relayMintRetrying || relayUnavailable
@@ -164,46 +155,7 @@ export function MobilePairingConnectionOptions({
             ) : null
           }
         />
-        {needsSignIn ? (
-          <MobileRelaySignInPanel
-            reconnectRequired={reconnectRequired || relayReconnectSuggested}
-          />
-        ) : signedIn && value === 'automatic' ? (
-          <div
-            onKeyDown={(event) => {
-              if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
-                event.stopPropagation()
-              }
-            }}
-            className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-accent/40 py-2.5 pl-10 pr-3"
-            data-testid="relay-signed-in-panel"
-          >
-            <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-              {t(
-                'auto.components.settings.MobilePairingConnectionOptions.relaySignedIn',
-                'Signed in to Orca Relay.'
-              )}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              disabled={openingPassword}
-              onClick={async () => {
-                setOpeningPassword(true)
-                await finishOpeningPassword(openPasswordPage, () => setOpeningPassword(false))
-              }}
-            >
-              {openingPassword ? <Loader2 className="animate-spin" /> : null}
-              {t(
-                'auto.components.settings.MobilePairingConnectionOptions.changeRelayPassword',
-                'Change relay password'
-              )}
-            </Button>
-          </div>
-        ) : null}
-
+        {needsSignIn ? <MobileRelaySignInPanel reconnectRequired={reconnectRequired} /> : null}
         {signedIn &&
         value === 'automatic' &&
         !relayMintFailed &&
@@ -240,15 +192,4 @@ export function MobilePairingConnectionOptions({
       </div>
     </div>
   )
-}
-
-async function finishOpeningPassword(
-  open: (() => Promise<unknown>) | undefined,
-  finish: () => void
-): Promise<void> {
-  try {
-    await open?.()
-  } finally {
-    finish()
-  }
 }

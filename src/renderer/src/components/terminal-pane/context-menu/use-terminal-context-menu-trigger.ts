@@ -1,5 +1,3 @@
-import { isMacPlatform } from '../links/terminal-link-open-hints'
-import { resolveTerminalRightClickAction } from '../terminal-right-click-ownership'
 import { useEffect, useRef, useState } from 'react'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
@@ -56,8 +54,7 @@ export function useTerminalContextMenuTrigger({
   const openContextMenu = (
     event: React.MouseEvent<HTMLElement>,
     clickedPaneId: number | null,
-    boundsElement: HTMLElement,
-    fromTerminalContent: boolean = true
+    boundsElement: HTMLElement
   ): void => {
     event.preventDefault()
     window.dispatchEvent(new Event(CLOSE_ALL_CONTEXT_MENUS_EVENT))
@@ -72,20 +69,8 @@ export function useTerminalContextMenuTrigger({
         : null
     contextPaneIdRef.current = clickedPane?.id ?? null
 
-    const mouseTrackingMode = clickedPane?.terminal.modes.mouseTrackingMode
-    const rightClickAction = resolveTerminalRightClickAction({
-      fromTerminalContent,
-      mouseTrackingMode,
-      rightClickToPaste,
-      event,
-      isMac: isMacPlatform()
-    })
-
-    if (rightClickAction === 'terminal-app') {
-      return
-    }
-
-    if (rightClickAction === 'paste-or-copy') {
+    // Configured right-click copies selection or pastes; Ctrl+right-click preserves menu access.
+    if (rightClickToPaste && !event.ctrlKey) {
       event.stopPropagation()
       if (!clickedPane) {
         return
@@ -139,7 +124,7 @@ export function useTerminalContextMenuTrigger({
       event.preventDefault()
       return
     }
-    openContextMenu(event, paneId, boundsElement, false)
+    openContextMenu(event, paneId, boundsElement)
   }
 
   return {

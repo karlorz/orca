@@ -1,12 +1,11 @@
 // Restart only proven-stopped slots; unverifiable serving state never proves terminal exit.
 import { endOrcadLaunchBlockStreaksOn } from '../activation/orcad-launch-blocked'
-import {
-  getOrcadSshDeployment,
-  type KnownRuntimeEnvironment
-} from '../../../shared/remote-runtime/host-catalog/runtime-environments'
+import type { KnownRuntimeEnvironment } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
+import { errorMessage } from '../../../shared/errors/error-message'
 import { orcadBoundPort } from './orcad-managed-bound-port'
-import { listenExtrasFromDeployment, managedOrcadSlot } from './orcad-managed-runtime-context'
+import type { OrcadSlotOptions } from '../activation/orcad-recovery-slot'
+import { managedOrcadSlot } from './orcad-managed-runtime-context'
 import { resolveOrcadRemoteContext } from '../install/orcad-remote-context'
 import type { OrcadHostTransport } from '../install/orcad-host-transport'
 import {
@@ -14,8 +13,6 @@ import {
   wakeManagedOrcadUnlessCrashLooping
 } from './orcad-managed-crash-loop'
 import { getManagedOrcadStartListener } from './orcad-managed-start-listener'
-
-export type { ManagedOrcadStartListener } from './orcad-managed-start-listener'
 import { onForgetManagedOrcadAutomaticFailures } from './orcad-managed-loaded-state'
 
 export type OrcadManagedServing =
@@ -133,16 +130,10 @@ async function wakeIfStopped(
   const label = input.target.label
   try {
     const context = await resolveOrcadRemoteContext(input.target, input.connection)
-    const deployment = getOrcadSshDeployment(input.environment)
     const wake = await wakeManagedOrcadUnlessCrashLooping(
       input.environment.id,
       label,
-      managedOrcadSlot(
-        context,
-        input.remotePort,
-        undefined,
-        deployment ? listenExtrasFromDeployment(deployment) : undefined
-      ),
+      managedOrcadSlot(context, input.remotePort),
       onStarting
     )
     if (wake.outcome === 'crash-loop') {
@@ -164,6 +155,9 @@ async function wakeIfStopped(
         endOrcadLaunchBlockStreaksOn(input.connection)
         return { state: 'serving' }
       }
+      if (await leaveSilentBunServer(managedOrcadSlot(context, input.remotePort), label)) {
+        return await wakeIfStopped(input, onStarting)
+      }
       const detail = 'This host’s Orca server process is live but is not answering.'
       console.warn(`[ssh] The managed Orca server on ${label} is not answering: ${detail}`)
       return { state: 'unverifiable', detail }
@@ -173,7 +167,27 @@ async function wakeIfStopped(
     return { state: 'unverifiable', detail }
   } catch (error) {
     console.warn(`[ssh] Could not start the managed Orca server on ${label}:`, error)
-    return { state: 'unverifiable', detail: error instanceof Error ? error.message : String(error) }
+    return { state: 'unverifiable', detail: errorMessage(error) }
+  }
+}
+
+export async function leaveSilentBunServer(
+  slot: OrcadSlotOptions,
+  label: string
+): Promise<boolean> {
+  try {
+    const { leaveFailedBunServer } = await import('./orcad-bun-departure')
+    const left = await leaveFailedBunServer(slot, {
+      reason: 'It was running but stopped answering.',
+      silent: true
+    })
+    if (left) {
+      console.warn(`[orcad] The Bun server on ${label} stopped answering; running the Node server.`)
+    }
+    return left
+  } catch (error) {
+    console.warn(`[orcad] Could not move ${label} to its Node server:`, error)
+    return false
   }
 }
 

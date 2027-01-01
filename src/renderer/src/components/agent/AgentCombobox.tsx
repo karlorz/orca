@@ -1,9 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react'
-import { ArrowRight, ChevronsUpDown, Terminal } from 'lucide-react'
+import { ArrowRight, ChevronsUpDown, Terminal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { AgentComboboxClearButton } from './agent-combobox-clear-button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { AgentCatalogEntry } from '@/lib/agent-catalog/agent-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import {
@@ -392,12 +392,28 @@ export default function AgentCombobox({
         </PopoverContent>
       </Popover>
       {canClear && (
-        <AgentComboboxClearButton
-          disabled={disabled}
-          onClear={clearSelection.onClear}
-          onClosed={closePicker}
-          triggerRef={triggerRef}
-        />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={disabled}
+              className="absolute right-8 top-1/2 -translate-y-1/2"
+              aria-label={t('components.agentCombobox.clearSelection', 'Clear agent selection')}
+              onClick={() => {
+                clearSelection.onClear()
+                closePicker()
+                triggerRef.current?.focus()
+              }}
+            >
+              <X />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={4}>
+            {t('components.agentCombobox.clearSelection', 'Clear agent selection')}
+          </TooltipContent>
+        </Tooltip>
       )}
     </div>
   )
