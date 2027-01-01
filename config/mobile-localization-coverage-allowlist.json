@@ -112,13 +112,6 @@
     "count": 1
   },
   {
-    "filePath": "mobile/src/accounts/accounts-snapshot-rate-limit-target.ts",
-    "kind": "object-property:message",
-    "text": "Host rate-limit targets cannot name a WSL distro",
-    "dynamic": false,
-    "count": 1
-  },
-  {
     "filePath": "mobile/src/accounts/accounts-snapshot.ts",
     "kind": "object-property:message",
     "text": "Inactive Claude limits use the wrong provider identity",
@@ -141,13 +134,6 @@
   },
   {
     "filePath": "mobile/src/accounts/accounts-snapshot.ts",
-    "kind": "object-property:message",
-    "text": "WSL rate-limit targets require an exact distro",
-    "dynamic": false,
-    "count": 1
-  },
-  {
-    "filePath": "mobile/src/accounts/accounts-snapshot-rate-limit-target.ts",
     "kind": "object-property:message",
     "text": "WSL rate-limit targets require an exact distro",
     "dynamic": false,
@@ -779,35 +765,35 @@
     "count": 1
   },
   {
-    "filePath": "mobile/src/bots/BotSessionLinkResolver.tsx",
+    "filePath": "mobile/src/bots/links/BotSessionLinkResolver.tsx",
     "kind": "error-message",
     "text": "Opening superseded",
     "dynamic": false,
     "count": 1
   },
   {
-    "filePath": "mobile/src/bots/bot-link-connection-read.ts",
+    "filePath": "mobile/src/bots/links/bot-link-connection-read.ts",
     "kind": "error-message",
     "text": "Bot link host is unreachable",
     "dynamic": false,
     "count": 1
   },
   {
-    "filePath": "mobile/src/bots/bot-link-connection-read.ts",
+    "filePath": "mobile/src/bots/links/bot-link-connection-read.ts",
     "kind": "error-message",
     "text": "Bot link read cancelled",
     "dynamic": false,
     "count": 1
   },
   {
-    "filePath": "mobile/src/bots/bot-link-host-reads.ts",
+    "filePath": "mobile/src/bots/links/bot-link-host-reads.ts",
     "kind": "error-message",
     "text": "Bot link discovery superseded",
     "dynamic": false,
     "count": 1
   },
   {
-    "filePath": "mobile/src/bots/bot-session-link-locate.ts",
+    "filePath": "mobile/src/bots/links/bot-session-link-locate.ts",
     "kind": "error-message",
     "text": "Bot link lookup cancelled",
     "dynamic": false,
@@ -819,126 +805,6 @@
     "text": "files.readDir refused",
     "dynamic": false,
     "count": 1
-  },
-  {
-    "filePath": "mobile/src/accounts/accounts-snapshot.ts",
-    "kind": "object-property:message",
-    "text": "limits use the wrong provider identity",
-    "dynamic": true,
-    "count": 1,
-    "reason": "Validation diagnostic, not user interface copy."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "Claude",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "Codex",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "Gemini",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "Antigravity",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "OpenCode Go",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "Kimi",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "MiniMax",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "Grok",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "Cursor",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "5h",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "7d",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/components/account-usage-state.ts",
-    "kind": "object-property:label",
-    "text": "30d",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/pet-speak/pet-speak-adapters.ts",
-    "kind": "object-property:title",
-    "text": "Orca Pet",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
-  },
-  {
-    "filePath": "mobile/src/settings/about-screen.tsx",
-    "kind": "jsx-attribute:title",
-    "text": "karlorz/orca",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Provider/product identity or compact time unit; keep the canonical name across languages."
   },
   {
     "filePath": "mobile/src/project-admission/AddProjectFormViews.tsx",

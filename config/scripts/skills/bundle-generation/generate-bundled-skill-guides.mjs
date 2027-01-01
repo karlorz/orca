@@ -133,7 +133,8 @@ function referenceConstantName(guideName, referenceName) {
 }
 
 function serializeMarkdown(markdown) {
-  return JSON.stringify(markdown)
+  const lines = markdown.split('\n').map((line) => `  ${JSON.stringify(line)},`)
+  return `[\n${lines.join('\n')}\n].join('\\n')`
 }
 
 function serializeEmbeddedModule(guides) {

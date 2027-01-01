@@ -1,46 +1,37 @@
 import type { OrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/profile-cloud-auth-config'
-import { readActiveOrcaProfile } from '../../../orca-profiles/active-profile-reader'
+import { ensureActiveOrcaProfile } from '../../../orca-profiles/profile-index-store'
 import {
-  forceRefreshOrcaCloudSession,
-  readFreshOrcaCloudSession
+  readFreshOrcaCloudSession,
+  refreshAfterRejectedAccessToken
 } from '../../../orca-profiles/cloud-session/profile-cloud-session-refresh'
-import { readOrcaCloudSession } from '../../../orca-profiles/cloud-session/profile-cloud-session-store'
-import { relayAuthConfigAt } from '../session-lifecycle/relay-renewal-origin'
 import type { RelayAuthContext } from './relay-auth-identity'
-
-export type ReadRelayAuthContextOptions = {
-  forceRefresh?: boolean
-  authOrigin?: string
-}
 
 export async function readRelayAuthContext(
   authConfig: OrcaCloudAuthConfig,
   userDataPath: string,
-  options?: ReadRelayAuthContextOptions
+  rejectedAccessToken?: string
 ): Promise<RelayAuthContext | null> {
-  const active = await readActiveOrcaProfile(userDataPath)
-  if (!active?.profile.cloud) {
+  const active = ensureActiveOrcaProfile(userDataPath)
+  if (!active.profile.cloud) {
     return null
   }
-  const config = options?.authOrigin
-    ? relayAuthConfigAt(authConfig, options.authOrigin)
-    : authConfig
-  let session
-  if (options?.forceRefresh) {
-    const stored = readOrcaCloudSession(active.profile.id, userDataPath)
-    if (stored.status !== 'found') {
-      return null
-    }
-    session = await forceRefreshOrcaCloudSession(config, active, userDataPath, stored.session)
-  } else {
-    session = await readFreshOrcaCloudSession(config, active, userDataPath)
+  let session = await readFreshOrcaCloudSession(authConfig, active, userDataPath)
+  if (session.status === 'found' && session.session.accessToken === rejectedAccessToken) {
+    // The local clock may call an expired token fresh; the server's 401 outranks it.
+    const refreshed = await refreshAfterRejectedAccessToken(
+      authConfig,
+      active,
+      userDataPath,
+      session.session
+    )
+    session = refreshed.status === 'skipped' ? session : refreshed
   }
   if (session.status !== 'found') {
     return null
   }
   // Refresh/org selection can change linkage; derive identity from post-refresh profile state.
-  const refreshed = await readActiveOrcaProfile(userDataPath)
-  const cloud = refreshed?.profile.cloud
+  const refreshed = ensureActiveOrcaProfile(userDataPath)
+  const cloud = refreshed.profile.cloud
   if (!cloud || refreshed.profile.id !== active.profile.id) {
     return null
   }

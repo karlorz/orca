@@ -2,7 +2,6 @@ import {
   recordedAutomationRunContext,
   isSameAutomationWorkspace
 } from './automation-recorded-target'
-import { automationForkLaunchInput } from './automation-fork-launch-input'
 import { capturedAutomationOwner } from '../hosts/automation-captured-owner'
 import {
   automationChatSupport,
@@ -11,12 +10,19 @@ import {
   automationLaunchWorkspace
 } from './automation-launch-surface'
 import { showAutomationValidationError } from './automation-validation'
+import { automationForkLaunchInput } from './automation-fork-launch-input'
+import { automationCanonicalLaunchSetup } from '../../../../../shared/automations/launch/automation-canonical-launch-setup'
+import { validateAutomationAgentFlags } from '../../../../../shared/automation-model'
+import type { AutomationLaunchSetupPatch } from '../../../../../shared/automations/launch/automation-launch-types'
+import { buildAgentLaunchRouteInput, resolveHostCapabilities } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
+import { AUTOMATION_AGENT_FLAGS_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
 import type {
   Automation,
   AutomationCreateInput,
   AutomationUpdateInput
 } from '../../../../../shared/automations/automation-definition'
-import { automationSaveProjectHostSetups } from './automation-save-project-host-setups'
+import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
 import { listAutomationsForTarget } from '../hosts/automation-host-client'
@@ -37,12 +43,48 @@ import {
 import type { AutomationSaveContext } from './automation-save-context'
 import { completeAutomationSave } from './automation-save-completion'
 
+function withoutFlagFields<T extends object>(value: T): Omit<T, 'agentFlags' | 'agentProfile'> {
+  const { agentFlags: _af, agentProfile: _ap, ...rest } = value as T & {
+    agentFlags?: unknown
+    agentProfile?: unknown
+  }
+  return rest
+}
+
+function patchForUnsupportedTarget(
+  patch: AutomationLaunchSetupPatch
+): AutomationLaunchSetupPatch {
+  const base = withoutFlagFields(patch)
+  return patch.copy ? { ...base, copy: withoutFlagFields(patch.copy) } : base
+}
+
+function createInputForUnsupportedTarget(
+  input: AutomationCreateInput
+): AutomationCreateInput {
+  const base = withoutFlagFields(input)
+  return input.launchSetupPatch
+    ? { ...base, launchSetupPatch: patchForUnsupportedTarget(input.launchSetupPatch) }
+    : base
+}
+
+function copyWouldDropStoredFlags(
+  source: { launchSetupPatch?: AutomationLaunchSetupPatch },
+  current: Automation | null
+): boolean {
+  if (!source.launchSetupPatch?.copy || !current) {
+    return false
+  }
+  const stored = automationCanonicalLaunchSetup(current)
+  return Boolean(stored.agentFlags?.trim()) || Boolean(stored.agentProfile)
+}
+
 /** Saves an Orca automation, including destination validation and host moves. */
 export async function saveOrcaAutomation(
   context: AutomationSaveContext,
   time: { hour: number; minute: number; now: number; surface: 'chat' | 'terminal' }
 ): Promise<void> {
-  const { local, setup, destination, destinationForm } = context
+  const { store, local, setup, destination, destinationForm } = context
+  const { projectHostSetups } = store
   const {
     draft,
     editingAutomationId,
@@ -93,7 +135,7 @@ export async function saveOrcaAutomation(
   const targetEdited = !currentAutomation || local.targetEdited
   const timezone = currentAutomation?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   const { rrule, missedRunGraceMinutes } = buildDraftSchedule(draft, time)
-  const precheck = buildDraftPrecheck(draft)
+  const precheck = buildDraftPrecheck(draft, draftAtOpen, currentAutomation)
   const recordedContext =
     currentAutomation && editingDestination && isSameAutomationWorkspace(currentAutomation, draft)
       ? recordedAutomationRunContext(
@@ -108,12 +150,21 @@ export async function saveOrcaAutomation(
       : createCheck
         ? { status: 'ready' as const, ...createCheck.destination }
         : null
-  const { setupHostId, setupProjectHostSetups } = automationSaveProjectHostSetups(
-    context,
-    setupResolution?.status === 'ready'
-  )
+  const selectedRepos = dialogRepos.filter((repo) => repo.id === draft.projectId)
+  const setupHostId =
+    setupResolution?.status === 'ready' && selectedRepos.length === 1
+      ? getRepoExecutionHostId(selectedRepos[0])
+      : undefined
+  const setupProjectHostSetups = setupHostId
+    ? projectHostSetups.filter(
+        (candidate) => candidate.repoId !== draft.projectId || candidate.hostId === setupHostId
+      )
+    : projectHostSetups
   let setupDecision =
-    !currentAutomation || edited('setupDecision')
+    !currentAutomation ||
+    edited('setupDecision') ||
+    // The checkbox shows the setup default, which the unedited draft leaves undefined.
+    (edited('workspaceMode') && draft.workspaceMode === 'new_per_run')
       ? resolveAutomationSetupDecisionForSave({
           workspaceMode: draft.workspaceMode,
           repoId: draft.projectId,
@@ -181,21 +232,100 @@ export async function saveOrcaAutomation(
     currentAutomation
   )
   const forkLaunch = automationForkLaunchInput(draft, currentAutomation, edited)
+  const effectiveFlagSurface = edited('surface') ? surface : (currentAutomation?.surface ?? surface)
+  const flagWorkspace = automationLaunchWorkspace(draft, setupResolution ?? undefined)
+  const flagExecutionHostId =
+    flagWorkspace.executionHostId ??
+    buildAgentLaunchRouteInput(useAppStore.getState(), {
+      agent: draft.agentId,
+      workspace: flagWorkspace
+    }).executionHostId
+  const flagHostCapabilities = resolveHostCapabilities(
+    useAppStore.getState(),
+    flagExecutionHostId
+  )
+  const flagTargetSupported =
+    effectiveFlagSurface === 'terminal' &&
+    isTuiAgent(draft.agentId) &&
+    flagHostCapabilities?.includes(AUTOMATION_AGENT_FLAGS_RUNTIME_CAPABILITY) === true
+  const draftHasFlagValues = Boolean(draft.agentFlags?.trim()) || Boolean(draft.agentProfile)
+  const unsupportedFlagRefusal =
+    !flagTargetSupported &&
+    (currentAutomation === null
+      ? draftHasFlagValues
+      : edited('agentFlags') ||
+        edited('agentProfile') ||
+        ((edited('surface') || edited('agentId')) && draftHasFlagValues))
+  const unsupportedCopyLoss =
+    !flagTargetSupported &&
+    ('launchSetupPatch' in launchSetup) &&
+    copyWouldDropStoredFlags({ launchSetupPatch: launchSetup.launchSetupPatch }, currentAutomation)
+  if (unsupportedFlagRefusal || unsupportedCopyLoss) {
+    showAutomationValidationError(
+      local,
+      translate(
+        'auto.components.automations.AutomationEditorDialog.agentFlagsUnsupportedTarget',
+        'Agent flags and profiles apply only to terminal launches on a host that supports agent flags. Clear them or switch to a supported terminal target before saving.'
+      )
+    )
+    return
+  }
+  const storedSetup = currentAutomation ? automationCanonicalLaunchSetup(currentAutomation) : null
+  const storedHasFlags = Boolean(storedSetup?.agentFlags?.trim()) || Boolean(storedSetup?.agentProfile)
+  const incomingPatch = 'launchSetupPatch' in launchSetup ? launchSetup.launchSetupPatch : undefined
+  const safeLaunchSetup =
+    flagTargetSupported || !incomingPatch
+      ? launchSetup
+      : { ...launchSetup, launchSetupPatch: patchForUnsupportedTarget(incomingPatch) }
+  const flagFieldUpdates = flagTargetSupported
+    ? {
+        ...(edited('agentFlags') || edited('agentId') || !currentAutomation
+          ? { agentFlags: forkLaunch.agentFlags }
+          : {}),
+        ...(edited('agentProfile') || edited('agentId') || !currentAutomation
+          ? { agentProfile: forkLaunch.agentProfile }
+          : {})
+      }
+    : {}
+  if (Object.hasOwn(flagFieldUpdates, 'agentFlags')) {
+    try {
+      validateAutomationAgentFlags(forkLaunch.agentFlags ?? undefined)
+    } catch (error) {
+      showAutomationValidationError(
+        local,
+        error instanceof Error ? error.message : String(error)
+      )
+      return
+    }
+    const effectiveReuseSession =
+      edited('reuseSession') || edited('workspaceMode')
+        ? draft.workspaceMode === 'existing' && draft.reuseSession
+        : currentAutomation
+          ? currentAutomation.reuseSession === true
+          : draft.workspaceMode === 'existing' && draft.reuseSession
+    if (effectiveReuseSession && forkLaunch.agentFlags?.trim()) {
+      showAutomationValidationError(
+        local,
+        translate(
+          'auto.components.automations.AutomationEditorDialog.agentFlagsNeedFreshSession',
+          'Agent flags require a fresh session for every run. Turn off session reuse or clear the agent flags.'
+        )
+      )
+      return
+    }
+  }
   const updates: AutomationUpdateInput = {
     ...(edited('name') ? { name: draft.name } : {}),
     ...(edited('prompt') ? { prompt: draft.prompt } : {}),
     ...(edited('precheckCommand') || edited('precheckTimeoutSeconds') ? { precheck } : {}),
     ...(edited('agentId') ? { agentId: draft.agentId } : {}),
-    ...(edited('agentProfile') || edited('agentId')
-      ? { agentProfile: forkLaunch.agentProfile }
-      : {}),
-    ...(edited('agentFlags') ? { agentFlags: forkLaunch.agentFlags } : {}),
     ...(!currentAutomation ||
     draft.launchSetupPatch ||
     edited('surface') ||
     edited('extraAgentArgs')
-      ? launchSetup
+      ? safeLaunchSetup
       : {}),
+    ...flagFieldUpdates,
     ...(targetEdited
       ? {
           runContext,
@@ -218,13 +348,13 @@ export async function saveOrcaAutomation(
     updates.rrule = rrule
     updates.dtstart = time.now
   }
-  const createInput: AutomationCreateInput = automationCopyLaunchSetup(currentAutomation, updates, {
+  const rawCreateInput: AutomationCreateInput = automationCopyLaunchSetup(currentAutomation, updates, {
     name: currentAutomation ? currentAutomation.name : draft.name,
     prompt: currentAutomation ? currentAutomation.prompt : draft.prompt,
     precheck: currentAutomation ? currentAutomation.precheck : precheck,
     agentId: currentAutomation ? currentAutomation.agentId : draft.agentId,
-    ...launchSetup,
-    ...forkLaunch,
+    ...safeLaunchSetup,
+    ...(flagTargetSupported ? forkLaunch : {}),
     runContext: currentAutomation ? currentAutomation.runContext : runContext,
     projectId: currentAutomation ? currentAutomation.projectId : draft.projectId,
     workspaceMode: currentAutomation ? currentAutomation.workspaceMode : draft.workspaceMode,
@@ -260,6 +390,26 @@ export async function saveOrcaAutomation(
     return
   }
   const { editDestination, moveTarget } = destinationResult
+  const createInput: AutomationCreateInput = flagTargetSupported
+    ? rawCreateInput
+    : createInputForUnsupportedTarget(rawCreateInput)
+  if (!flagTargetSupported) {
+    const moveDropsFlags = Boolean(moveTarget) && storedHasFlags
+    const finalCopyLoss =
+      copyWouldDropStoredFlags(updates, currentAutomation) ||
+      copyWouldDropStoredFlags(rawCreateInput, currentAutomation) ||
+      copyWouldDropStoredFlags(createInput, currentAutomation)
+    if (moveDropsFlags || finalCopyLoss) {
+      showAutomationValidationError(
+        local,
+        translate(
+          'auto.components.automations.AutomationEditorDialog.agentFlagsMoveUnsupported',
+          'Moving or copying this automation to a chat or unsupported target would drop its saved agent flags. Choose a host that supports agent flags or clear the flags on a supported terminal target first.'
+        )
+      )
+      return
+    }
+  }
 
   let saved: AutomationDispatchResult<Automation>
   let originalRemoved = true

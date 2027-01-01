@@ -1,5 +1,4 @@
 import {
-  getOrcadSshDeployment,
   getPreferredPairingOffer,
   getRuntimeSshAccess,
   type KnownRuntimeEnvironment
@@ -16,13 +15,14 @@ import {
   verifyManagedOrcadTunnelIdentity,
   type OrcadTunnelIdentity
 } from './orcad-managed-tunnel-identity'
-import { listenExtrasFromDeployment, managedOrcadSlot } from './orcad-managed-runtime-context'
+import { managedOrcadSlot } from './orcad-managed-runtime-context'
 import { OrcadCrashLoopError, wakeManagedOrcadUnlessCrashLooping } from './orcad-managed-crash-loop'
 import { resolveOrcadRemoteContext } from '../install/orcad-remote-context'
+import { withTimeout } from '#shared/concurrency/promise-timeout-fallback'
 import type { SshConnection } from '../../ssh/connection/ssh-connection'
 import type { PortForwardEntry } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { SshPortForwardManager } from '../../ssh/port-forwarding/ssh-port-forward'
-import { isHostShuttingDown } from '../../startup/quit/host-shutdown-state'
+import { isHostShuttingDown } from '../../host/host-shutdown-state'
 
 export type OrcadManagedTunnelTargeting = {
   resolveRemotePort: (input: OrcadTunnelPortInput) => Promise<number>
@@ -56,16 +56,10 @@ async function wakeStoppedManagedOrcadForTunnel(input: OrcadTunnelPortInput): Pr
   let wake: Awaited<ReturnType<typeof wakeManagedOrcadUnlessCrashLooping>>
   try {
     const context = await resolveOrcadRemoteContext(input.target, input.connection)
-    const deployment = getOrcadSshDeployment(input.environment)
     wake = await wakeManagedOrcadUnlessCrashLooping(
       input.environment.id,
       input.target.label,
-      managedOrcadSlot(
-        context,
-        access.remotePort,
-        undefined,
-        deployment ? listenExtrasFromDeployment(deployment) : undefined
-      )
+      managedOrcadSlot(context, access.remotePort)
     )
   } catch (error) {
     // Failed wake does not settle identity; reread and validate the resulting forward.
@@ -76,6 +70,18 @@ async function wakeStoppedManagedOrcadForTunnel(input: OrcadTunnelPortInput): Pr
   if (wake.outcome === 'crash-loop') {
     throw new OrcadCrashLoopError(wake.detail)
   }
+}
+
+const REDIAL_PORT_READ_TIMEOUT_MS = 5_000
+
+/** Bounded, so a half-dead SSH link can't hold the redial; null dials the tunnel as it is. */
+export function readPublishedPortBeforeRedial(
+  targeting: OrcadManagedTunnelTargeting,
+  input: OrcadTunnelPortInput
+): Promise<number | null> {
+  const signal = AbortSignal.timeout(REDIAL_PORT_READ_TIMEOUT_MS)
+  const read = targeting.readPublishedPort?.({ ...input, signal }) ?? Promise.resolve(null)
+  return withTimeout(read, REDIAL_PORT_READ_TIMEOUT_MS, null)
 }
 
 /** Tests may trust persisted ports without an identity round trip. */

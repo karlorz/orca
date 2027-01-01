@@ -1,8 +1,11 @@
-import { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangelogData } from '../../../../../shared/updater/update-status-types'
 import type { RetainedUpdateTarget } from '../../../store/slices/ui/retained-update-target'
 import { usePrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStore } from '@/store/index'
+import { useAppStoreKey, useAppStoreKeyWhen } from '@/store/use-app-store-keys'
+import type { AppState } from '@/store/types'
+import { agentCliUpdateBusy } from '#shared/agent-launch/installation/agent-cli-update-runs'
 import { Card } from '../../ui/card'
 import { NoticeCloseButton } from '../../ui/notice-close-button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -14,6 +17,11 @@ import { getUpdateCardAriaLabel, isUpdateCardVisible } from './update-card-visib
 import { appStoreActions } from '@/store/actions'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 
+const isLocalAgentCliBusy = (agentCliUpdates: AppState['agentCliUpdates']): boolean => {
+  const runs = agentCliUpdates.get('')?.runs
+  return runs ? Object.values(runs).some((run) => agentCliUpdateBusy({ run: run ?? null })) : false
+}
+
 export function UpdateCard(): React.JSX.Element | null {
   const t = useTranslate()
   const status = useAppStoreKey('updateStatus')
@@ -22,6 +30,17 @@ export function UpdateCard(): React.JSX.Element | null {
   const dismissedVersion = useAppStoreKey('dismissedUpdateVersion')
   const dismissUpdate = appStoreActions.dismissUpdate
   const collapsed = useAppStoreKey('updateCardCollapsed')
+  const readyCardVisible =
+    status.state === 'downloaded' &&
+    !status.installing &&
+    !status.teamRestart &&
+    (Boolean(status.requiredByTeam) || !collapsed)
+  const localCliBusy = useAppStoreKeyWhen(
+    readyCardVisible,
+    'agentCliUpdates',
+    isLocalAgentCliBusy,
+    false
+  )
   const setCollapsed = appStoreActions.setUpdateCardCollapsed
   const reassuranceSeen = useAppStoreKey('updateReassuranceSeen')
   const markReassuranceSeen = appStoreActions.markUpdateReassuranceSeen
@@ -42,34 +61,32 @@ export function UpdateCard(): React.JSX.Element | null {
   const [exiting, setExiting] = useState(false)
   const isLocalBuild = status.source === 'local'
   const versionRef = useRef<string | null>(null)
-  const cachedVersion =
-    'version' in status && status.version
-      ? status.version
-      : status.state === 'checking' || status.state === 'idle' || status.state === 'not-available'
-        ? null
-        : versionRef.current
-  useLayoutEffect(() => {
-    versionRef.current = cachedVersion
-  }, [cachedVersion])
+  if ('version' in status && status.version) {
+    versionRef.current = status.version
+  } else if (
+    status.state === 'checking' ||
+    status.state === 'idle' ||
+    status.state === 'not-available'
+  ) {
+    versionRef.current = null
+  }
   const prevVersionRef = useRef<string | null>(null)
+  if (status.state === 'available' && status.version !== prevVersionRef.current) {
+    prevVersionRef.current = status.version
+    hasStartedDownload.current = false
+    setMediaFailed(false)
+    setMediaLoaded(false)
+  }
   const prevStateRef = useRef(status.state)
-  useLayoutEffect(() => {
-    if (status.state === 'available' && status.version !== prevVersionRef.current) {
-      prevVersionRef.current = status.version
-      hasStartedDownload.current = false
-      setMediaFailed(false)
-      setMediaLoaded(false)
+  if (status.state !== prevStateRef.current) {
+    prevStateRef.current = status.state
+    if (autoDismissed) {
+      setAutoDismissed(false)
     }
-    if (status.state !== prevStateRef.current) {
-      prevStateRef.current = status.state
-      if (autoDismissed) {
-        setAutoDismissed(false)
-      }
-      if (exiting) {
-        setExiting(false)
-      }
+    if (exiting) {
+      setExiting(false)
     }
-  }, [autoDismissed, exiting, status])
+  }
 
   const shouldAutoDismissLatest =
     status.state === 'not-available' && 'userInitiated' in status && Boolean(status.userInitiated)
@@ -102,11 +119,20 @@ export function UpdateCard(): React.JSX.Element | null {
       })
   }, [])
   useEffect(() => {
+    // macOS may still finish this download later; that must not restart Orca unasked.
+    if (status.state === 'error' && status.messageCode === 'macStagingTimeout') {
+      hasStartedDownload.current = false
+    }
     if (status.state !== 'downloaded' || !hasStartedDownload.current) {
       return
     }
     hasStartedDownload.current = false
-    if (!status.installing && !status.automaticDownload && !status.requiredByTeam) {
+    if (
+      !status.installing &&
+      !status.automaticDownload &&
+      !status.requiredByTeam &&
+      !isLocalAgentCliBusy(useAppStore.getState().agentCliUpdates)
+    ) {
       requestInstall(installTarget)
     }
   }, [status, installTarget, requestInstall])
@@ -130,6 +156,7 @@ export function UpdateCard(): React.JSX.Element | null {
     },
     [clearAnimationTimers]
   )
+  const cachedVersion = versionRef.current
   if (
     !isUpdateCardVisible({
       status,
@@ -176,6 +203,12 @@ export function UpdateCard(): React.JSX.Element | null {
       })
   }
   const handleInstallRetry = (): void => requestInstall(installTarget)
+  const handleReadyRestart = (): void => {
+    if (localCliBusy || isLocalAgentCliBusy(useAppStore.getState().agentCliUpdates)) {
+      return
+    }
+    requestInstall(installTarget)
+  }
   const errorCard = buildUpdateCardErrorModel(
     {
       status,
@@ -251,6 +284,7 @@ export function UpdateCard(): React.JSX.Element | null {
       linuxPackageRecovery={linuxPackageRecovery}
       isLocalBuild={isLocalBuild}
       hasStartedDownload={hasStartedDownload.current}
+      localCliBusy={localCliBusy}
       prefersReducedMotion={prefersReducedMotion}
       mediaFailed={mediaFailed}
       mediaLoaded={mediaLoaded}
@@ -258,6 +292,7 @@ export function UpdateCard(): React.JSX.Element | null {
       onMediaLoad={() => setMediaLoaded(true)}
       onUpdate={handleUpdate}
       onInstallRetry={handleInstallRetry}
+      onReadyRestart={handleReadyRestart}
       onDismiss={handleDismissWithAnimation}
       onCollapse={handleCollapseWithAnimation}
     />

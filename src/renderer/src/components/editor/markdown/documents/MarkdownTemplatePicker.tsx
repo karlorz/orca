@@ -1,12 +1,4 @@
-import {
-  Suspense,
-  useLayoutEffect,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type JSX
-} from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import type {
   MarkdownTemplatePickerRequest,
@@ -24,9 +16,7 @@ export function MarkdownTemplatePicker(): JSX.Element | null {
   const [activeRequest, setActiveRequest] = useState<MarkdownTemplatePickerRequest | null>(null)
   const [hasOpened, setHasOpened] = useState(false)
   const activeRequestRef = useRef<MarkdownTemplatePickerRequest | null>(null)
-  useLayoutEffect(() => {
-    activeRequestRef.current = activeRequest
-  }, [activeRequest])
+  activeRequestRef.current = activeRequest
 
   const resolveRequest = useCallback((selection: MarkdownTemplateSelection): void => {
     const request = activeRequestRef.current

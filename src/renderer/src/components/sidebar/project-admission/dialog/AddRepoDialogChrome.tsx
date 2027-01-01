@@ -7,24 +7,24 @@ import { AddRepoStepIndicator } from './AddRepoStepIndicator'
 export function AddRepoDialogChrome({
   children,
   hideBack = false,
+  hasUnsavedDraft = false,
   isAdding,
   isCloning,
   isOpen,
   onBack,
   onCloseAutoFocus,
   onOpenChange,
-  overlay,
   step
 }: {
   children: ReactNode
   hideBack?: boolean
+  hasUnsavedDraft?: boolean
   isAdding: boolean
   isCloning: boolean
   isOpen: boolean
   onBack: () => void
   onCloseAutoFocus?: (event: Event) => void
   onOpenChange: (open: boolean) => void
-  overlay?: ReactNode
   step: AddRepoDialogStep
 }) {
   return (
@@ -45,13 +45,13 @@ export function AddRepoDialogChrome({
         }}
         onCloseAutoFocus={onCloseAutoFocus}
         // Closing the dialog aborts the clone; require an explicit close while it runs.
-        onInteractOutside={preventOutsideDismissWhenDirty(() => isCloning)}
+        onInteractOutside={preventOutsideDismissWhenDirty(() => isCloning || hasUnsavedDraft)}
         className={`min-w-0 overflow-hidden sm:max-w-lg [&>*]:min-w-0 ${
           step === 'nested' ? 'max-h-[calc(100vh-2rem)] grid-rows-[auto_auto_minmax(0,1fr)]' : ''
         }`}
       >
         <AddRepoStepIndicator step={step} isAdding={isAdding} hideBack={hideBack} onBack={onBack} />
-        {overlay ?? children}
+        {children}
       </DialogContent>
     </Dialog>
   )

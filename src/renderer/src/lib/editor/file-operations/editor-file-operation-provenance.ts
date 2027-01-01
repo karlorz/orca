@@ -21,7 +21,7 @@ import type {
   WorktreeOperationRouteState
 } from '../../workspace/ownership/worktree-operation-route'
 import { resolveExplicitWorktreeOperationRouteResult } from '../../workspace/ownership/worktree-operation-catalog-route'
-import { resolveQualifiedIndexedFolderWorkspace } from '@/store/folder-workspaces/folder-workspace-record-index'
+import { resolveQualifiedIndexedFolderWorkspace } from '@/store/workspaces/catalog/folder-workspace-record-index'
 import {
   selectFolderWorkspaces,
   selectDetectedWorktreesByRepo,
@@ -62,8 +62,6 @@ export function getOwnerChangedMessage(): string {
     "Couldn't verify which host owns this file. Reopen the file after the connection settles."
   )
 }
-
-export const OWNER_CHANGED_MESSAGE = getOwnerChangedMessage()
 
 export function captureEditorFileOperationProvenance(
   state: EditorOwnerState,
@@ -158,7 +156,7 @@ export function resolveEditorOwnerRoute(
 ): WorktreeOperationRouteResolution & {
   ownershipProjection: EditorFileOperationProvenance['ownershipProjection']
 } {
-  const fixedRoute = getFixedWorkspaceOperationRoute(worktreeId)
+  const fixedRoute = getFixedWorkspaceOperationRoute(worktreeId, state)
   if (fixedRoute) {
     return { kind: 'resolved', route: fixedRoute, ownershipProjection: 'explicit' }
   }
@@ -208,7 +206,6 @@ export function focusFreeRouteStateOf(
     const routeState: AllRouteStateKeys = {
       settings: state.settings,
       runtimeEnvironments: state.runtimeEnvironments,
-      runtimeStatusByEnvironmentId: state.runtimeStatusByEnvironmentId,
       folderWorkspaces: selectFolderWorkspaces(state),
       projectGroups: state.projectGroups,
       restoredRuntimeHostIdByWorkspaceSessionKey: state.restoredRuntimeHostIdByWorkspaceSessionKey,
@@ -217,6 +214,7 @@ export function focusFreeRouteStateOf(
       detectedWorktreesByRepo: selectDetectedWorktreesByRepo(state),
       runtimeEnvironmentCatalogHydrated: state.runtimeEnvironmentCatalogHydrated,
       removedRuntimeEnvironmentIds: state.removedRuntimeEnvironmentIds,
+      wslMovedProjects: state.wslMovedProjects,
       activeWorktreeId: null,
       activeWorkspaceExecutionHostId: null
     }

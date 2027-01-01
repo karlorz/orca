@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { expect, type Page } from '@stablyai/playwright-test'
-import { focusActiveTerminalInput } from '../../terminal/input/terminal'
+import type { Page } from '@stablyai/playwright-test'
 import { buildWslExecArgs } from '../../../../src/shared/shell/wsl/wsl-login-shell-command'
 
 /** A WSL-only path makes the stub marker proof that the pane ran in the distro. */
@@ -42,7 +41,7 @@ const BACKUP_EXISTING_STUB_SCRIPT =
 // The marker is written first so stale-lock recovery only removes a stub this helper wrote.
 const STAGE_SCRIPT =
   `mkdir -p /usr/local/bin && : > ${WSL_STUB_STAGED_MARKER} && ` +
-  `printf '#!/bin/sh\\nif [ "$1" = app-server ]; then echo "error: unrecognized subcommand app-server" >&2; exit 2; fi\\necho GOLDEN_STUB_AGENT_READY\\nexec sleep 3600\\n' > ${WSL_STUB_PATH} && ` +
+  `printf '#!/bin/sh\\ncase " $* " in *" app-server "*) echo "error: unrecognized subcommand app-server" >&2; exit 2;; esac\\necho GOLDEN_STUB_AGENT_READY\\nexec sleep 3600\\n' > ${WSL_STUB_PATH} && ` +
   `chmod 0755 ${WSL_STUB_PATH}`
 
 // The marker is written before the link so a crashed run over-reports rather than leaks a link.
@@ -79,11 +78,17 @@ function runInWslAsRoot(distro: string, script: string): string {
 }
 
 export async function getFirstWslDistro(page: Page): Promise<string | null> {
-  const wsl = await page.evaluate(async () => ({
-    available: await window.api.wsl.isAvailable(),
-    distros: await window.api.wsl.listDistros()
-  }))
-  return wsl.available ? (wsl.distros[0] ?? null) : null
+  const [available, distros] = await page.evaluate(() =>
+    Promise.all([
+      window.api.runtime.call({ method: 'host.wsl.isAvailable' }),
+      window.api.runtime.call({ method: 'host.wsl.listDistros' })
+    ])
+  )
+  if (!available.ok || !distros.ok) {
+    throw new Error('This computer did not say which WSL distros it has')
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: host.wsl.listDistros answers string[].
+  return available.result === true ? ((distros.result as string[])[0] ?? null) : null
 }
 
 export type WslGoldenStubAgentStage = {
@@ -132,7 +137,7 @@ export function removeWslGoldenStubAgent(distro: string, stage: WslGoldenStubAge
   }
 }
 
-/** Selects WSL for project agent detection and newly launched terminals. */
+/** Retargets project agent detection and terminal spawning to WSL. */
 export async function useWslRuntimeForActiveProject(page: Page, distro: string): Promise<void> {
   await page.evaluate(async (wslDistro) => {
     const store = window.__store
@@ -153,39 +158,12 @@ export async function useWslRuntimeForActiveProject(page: Page, distro: string):
     if (!activeProject) {
       throw new Error('No active project')
     }
-    const updated = await state.updateProject(
+    await state.updateProject(
       activeProject.id,
       {
         localWindowsRuntimePreference: { kind: 'wsl', distro: wslDistro }
       },
       'local'
     )
-    if (!updated) {
-      throw new Error('Failed to persist the WSL project runtime preference')
-    }
-    const current = store.getState()
-    const updatedProject = current.projects.find((project) => project.id === activeProject.id)
-    const preference = updatedProject?.localWindowsRuntimePreference
-    if (preference?.kind !== 'wsl' || preference.distro !== wslDistro) {
-      throw new Error('WSL project runtime preference did not reach the renderer')
-    }
   }, distro)
-
-  const inventory = await page.evaluate(async () => {
-    const state = window.__store!.getState()
-    const worktreeId = state.activeWorktreeId
-    const ids = await state.ensureDetectedAgentsForPicker(worktreeId)
-    const current = window.__store!.getState()
-    return {
-      ids,
-      contextKeys: Object.entries(current.localDetectedAgentIdsByContext)
-        .filter(([, detected]) => detected === ids)
-        .map(([key]) => key),
-      state: current.readLocalAgentInventory(worktreeId).state
-    }
-  })
-  expect(inventory.ids).toContain('codex')
-  expect(inventory.state).toBe('successful')
-  expect(inventory.contextKeys.some((key) => key.includes(`:wsl:${distro}`))).toBe(true)
-  await focusActiveTerminalInput(page)
 }

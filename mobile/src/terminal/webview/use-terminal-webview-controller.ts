@@ -211,15 +211,6 @@ export function useTerminalWebViewController(
     armWebReadyWatchdog()
   }, [armWebReadyWatchdog, pendingMessages, resetSyncedPredictiveEcho, writeCoalescer])
 
-  const probeReadiness = useCallback(() => {
-    if (isWebReadyRef.current) {
-      return
-    }
-    // Android can inject the React Native bridge after the document's first ready notify.
-    armWebReadyWatchdog()
-    pendingPingIdRef.current = sendToDocument({ type: 'ping' })
-  }, [armWebReadyWatchdog, sendToDocument])
-
   const fitDimensions = useCallback(
     (frame: TerminalFrame) => {
       const cell = cellBoxRef.current
@@ -285,6 +276,9 @@ export function useTerminalWebViewController(
         writeCoalescer.flushNow()
         postMessage({ type: 'scroll-to-bottom' })
       },
+      stopScroll() {
+        postMessage({ type: 'stop-scroll' })
+      },
       resetZoom() {
         postMessage({ type: 'reset-zoom' })
       },
@@ -319,7 +313,6 @@ export function useTerminalWebViewController(
     confirmWebReady,
     engineError,
     handle,
-    probeReadiness,
     receive,
     reportNativeEngineError,
     resetReadiness

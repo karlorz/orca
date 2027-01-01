@@ -1,28 +1,18 @@
 import { randomUUID } from 'node:crypto'
-import { app, ipcMain, type BrowserWindow } from 'electron'
+import { ipcMain } from 'electron'
 import type { RuntimeNotifier } from '../../runtime/client/events/runtime-notifier-contract'
 import type { TerminalTabCreateReply } from '../../../shared/workspace-layout/terminal-surfaces/terminal-reveal-identity'
-import type { PtyRendererDelivery } from '../../ipc/pty/session'
-import { safelyRevealWindow } from '../activation/focus-existing-window'
-import { isBackgroundLaunch } from '../activation/foreground-activation-policy'
+import type { PtyRendererDelivery } from '../../runtime/terminal/pty/pty-host-bindings'
 import {
   resolveRevealTargetWindow,
   type ResolveRevealTargetWindowArgs
 } from '../workspace-window-owner'
-
-function revealableBrowserWindow(window: PtyRendererDelivery): BrowserWindow | null {
-  return typeof (window as BrowserWindow).restore === 'function'
-    ? (window as unknown as BrowserWindow)
-    : null
-}
 
 type RevealSessionOpts = Parameters<NonNullable<RuntimeNotifier['revealTerminalSession']>>[1]
 type RevealSessionResult = {
   tabId: string
   title?: string | null
   identity?: TerminalTabCreateReply['identity']
-  windowFocused?: boolean
-  paneFocused?: boolean
 }
 
 export function revealTerminalSessionInHoldingWindow(args: {
@@ -79,35 +69,13 @@ export function revealTerminalSessionInHoldingWindow(args: {
         reject(new Error('terminal_reveal_identity_mismatch'))
         return
       }
-      if (opts.existingSessionOnly && !opts.canFocusExistingSession?.()) {
-        reject(new Error('session_navigation_unverifiable'))
-        return
-      }
-      if (opts.activateHostWindow === true) {
-        if (process.platform === 'darwin' && !isBackgroundLaunch()) {
-          app.focus({ steal: true })
-        }
-        const revealable = revealableBrowserWindow(targetWindow)
-        if (revealable) {
-          safelyRevealWindow(revealable)
-        }
-      }
       resolve({
         tabId: reply.tabId!,
         title: reply.title,
-        ...(reply.identity ? { identity: reply.identity } : {}),
-        ...(opts.existingSessionOnly
-          ? { windowFocused: targetWindow.isFocused(), paneFocused: reply.paneFocused }
-          : {})
+        ...(reply.identity ? { identity: reply.identity } : {})
       })
     }
     ipcMain.on('terminal:tabCreateReply', handler)
-    if (opts.existingSessionOnly && !opts.canFocusExistingSession?.()) {
-      clearTimeout(timer)
-      ipcMain.removeListener('terminal:tabCreateReply', handler)
-      reject(new Error('session_navigation_unverifiable'))
-      return
-    }
     const sent = sendToWindow(targetWindow, 'ui:createTerminal', {
       requestId,
       worktreeId,
@@ -133,9 +101,7 @@ export function revealTerminalSessionInHoldingWindow(args: {
       ...(opts.splitTelemetrySource !== undefined
         ? { splitTelemetrySource: opts.splitTelemetrySource }
         : {}),
-      ...(opts.focus !== undefined ? { focus: opts.focus } : {}),
-      ...(opts.existingSessionOnly ? { existingSessionOnly: true } : {}),
-      ...(opts.flashFocusedPane === true ? { flashFocusedPane: true } : {})
+      ...(opts.focus !== undefined ? { focus: opts.focus } : {})
     })
     if (!sent) {
       clearTimeout(timer)

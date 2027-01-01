@@ -1,6 +1,7 @@
 import { resolveEnvironment } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
 import {
   isOrcadUncountedTerminalsDeferral,
+  ORCAD_UPDATE_LEGACY_CHATS_CODE,
   ORCAD_UPDATE_TERMINALS_RUNNING_CODE
 } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-managed-runtime'
 import {
@@ -18,7 +19,7 @@ import {
   admitConfirmedIncumbent,
   admitOrcadRecordForIntent,
   type OrcadUpdateIntent
-} from './orcad-managed-update-decision'
+} from './updates/orcad-managed-update-decision'
 import {
   type OrcadTerminalCensus,
   UNVERIFIABLE_ORCAD_TERMINAL_CENSUS
@@ -91,27 +92,10 @@ export async function resolveLinkedOrcadContext(
   return resolveOrcadRemoteContext(target, connection, signal)
 }
 
-/** Optional listen extras from the environment sidecar; omitted means loopback. */
-export type ManagedOrcadListenExtras = {
-  bindHost?: string
-  pairingAddress?: string
-}
-
-export function listenExtrasFromDeployment(
-  deployment: Pick<OrcadSshDeploymentLink, 'bindHost' | 'pairingAddress'>
-): ManagedOrcadListenExtras {
-  return {
-    ...(deployment.bindHost ? { bindHost: deployment.bindHost } : {}),
-    ...(deployment.pairingAddress ? { pairingAddress: deployment.pairingAddress } : {})
-  }
-}
-
-/** The slot options every remote lifecycle step takes for this managed server. */
 export function managedOrcadSlot(
   context: OrcadRemoteContext<OrcadHostTarget>,
   port: number,
-  signal?: AbortSignal,
-  listen?: ManagedOrcadListenExtras
+  signal?: AbortSignal
 ) {
   return {
     conn: context.connection,
@@ -119,9 +103,8 @@ export function managedOrcadSlot(
     remoteHome: context.remoteHome,
     nodePath: MANAGED_ORCAD_LEGACY_NODE_PATH,
     userDataDir: context.userDataDir,
-    bindHost: listen?.bindHost ?? ORCAD_BIND_HOST,
+    bindHost: ORCAD_BIND_HOST,
     port,
-    ...(listen?.pairingAddress ? { pairingAddress: listen.pairingAddress } : {}),
     signal
   }
 }
@@ -188,10 +171,11 @@ export function managedOrcadDeployPolicy(
   }
 }
 
-// Force can override live terminal counts, and an answered uncounted census once the planner proves no daemon is running.
+// The planner still requires the specific confirmation for each kind of hold.
 export function isForceableOrcadDeferral(deferral: { code: string; forceable?: true }): boolean {
   return (
     deferral.code === ORCAD_UPDATE_TERMINALS_RUNNING_CODE ||
+    deferral.code === ORCAD_UPDATE_LEGACY_CHATS_CODE ||
     (deferral.forceable === true && isOrcadUncountedTerminalsDeferral(deferral.code))
   )
 }

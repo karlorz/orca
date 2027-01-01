@@ -2,11 +2,11 @@
 // ones only its held messages name, each chat's latest held word, and a chat's held messages as sent
 // rows until its host's own rows replace them.
 import { agentJournalSubmissionKey } from '../../../../src/shared/agent-session/journal/agent-session-journal-item-key'
-import type { BotChatTreeChat } from '../../../../src/shared/bots/bot-chat-tree'
+import type { BotChatTreeChat } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
 import {
   isSharedBotNewChatId,
   type SharedBotHeldView
-} from '../../../../src/shared/bots/shared-bot-hosts'
+} from '../../../../src/shared/bots/shared-with-me/shared-bot-hosts'
 import type { MobileNativeChatInputLockReason } from '../../session/native-chat/MobileNativeChatView'
 import type { MobileNativeChatPendingItem } from '../../session/native-chat/transcript/projection/mobile-native-chat-render-data'
 
@@ -44,7 +44,7 @@ export function sharedAgentChats(
       failedTotal: 0
     })
   }
-  return [...started.values(), ...chats].sort((a, b) => b.lastActiveAt - a.lastActiveAt)
+  return [...started.values(), ...chats].toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
 }
 
 /** A chat's latest held message that hasn't landed, and its text, for the chat's row. */
@@ -52,13 +52,12 @@ export function sharedAgentChatHeld(
   held: readonly SharedBotHeldView[],
   chatId: string
 ): (SharedAgentHeldWord & { text: string }) | null {
-  for (let index = held.length - 1; index >= 0; index--) {
-    const message = held[index]
-    if (message.sessionId === chatId && message.state !== 'delivered') {
-      return { state: message.state, clientMessageId: message.clientMessageId, text: message.text }
-    }
-  }
-  return null
+  const last = held.findLast(
+    (message) => message.sessionId === chatId && message.state !== 'delivered'
+  )
+  return last && last.state !== 'delivered'
+    ? { state: last.state, clientMessageId: last.clientMessageId, text: last.text }
+    : null
 }
 
 /** One chat's held messages drawn as sent rows, each with its word; a delivered one draws nothing,

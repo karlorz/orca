@@ -75,6 +75,7 @@ export async function launchGoldenStubAgentFromNewTab(
   const launchOption = page.getByRole('menuitem', { name: menuItemName }).first()
   await expect(launchOption).toBeVisible({ timeout: 15_000 })
   await launchOption.click()
-  await focusActiveTerminalInput(page)
   await waitForGoldenStubReady(page, 45_000)
+  // Focus after the new agent tab is mounted and ready; focusing earlier can hit the prior tab and abort menu focus handoff.
+  await focusActiveTerminalInput(page)
 }

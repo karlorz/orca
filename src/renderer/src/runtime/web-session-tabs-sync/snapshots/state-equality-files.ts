@@ -1,4 +1,3 @@
-import { worktreeIdentityKey } from '../../../../../shared/worktree/id'
 import {
   toVisibleTabType as toContentVisibleTabType,
   type Tab,
@@ -18,9 +17,6 @@ export function openFileEqual(a: OpenFile, b: OpenFile): boolean {
     a.language === b.language &&
     a.isDirty === b.isDirty &&
     a.runtimeEnvironmentId === b.runtimeEnvironmentId &&
-    a.operationProvenance === b.operationProvenance &&
-    a.externalSshTargetId === b.externalSshTargetId &&
-    a.terminalArtifactGrantId === b.terminalArtifactGrantId &&
     a.markdownPreviewSourceFileId === b.markdownPreviewSourceFileId &&
     a.markdownPreviewAnchor === b.markdownPreviewAnchor &&
     a.isPreview === b.isPreview &&
@@ -28,7 +24,10 @@ export function openFileEqual(a: OpenFile, b: OpenFile): boolean {
     a.deleteUntouchedOnClose === b.deleteUntouchedOnClose &&
     a.externalMutation === b.externalMutation &&
     a.mirroredFromRuntimeSession === b.mirroredFromRuntimeSession &&
-    a.mode === b.mode
+    a.mode === b.mode &&
+    a.diffSource === b.diffSource &&
+    a.branchOldPath === b.branchOldPath &&
+    a.stagedInSubmodule === b.stagedInSubmodule
   )
 }
 
@@ -45,23 +44,21 @@ export function webSessionOpenFilesForWorktree(
   worktreeId: string,
   batchContext?: WebSessionTabsBatchContext
 ): readonly OpenFile[] {
-  const key = worktreeIdentityKey(worktreeId)
   if (!batchContext) {
-    return state.openFiles.filter((file) => worktreeIdentityKey(file.worktreeId) === key)
+    return state.openFiles.filter((file) => file.worktreeId === worktreeId)
   }
   let index = batchContext.openFilesIndex
   if (!index || index.source !== state.openFiles) {
     const byWorktree = new Map<string, OpenFile[]>()
     for (const file of state.openFiles) {
-      const bucketKey = worktreeIdentityKey(file.worktreeId)
-      const bucket = byWorktree.get(bucketKey) ?? []
+      const bucket = byWorktree.get(file.worktreeId) ?? []
       bucket.push(file)
-      byWorktree.set(bucketKey, bucket)
+      byWorktree.set(file.worktreeId, bucket)
     }
     index = { source: state.openFiles, byWorktree }
     batchContext.openFilesIndex = index
   }
-  return index.byWorktree.get(key) ?? []
+  return index.byWorktree.get(worktreeId) ?? []
 }
 
 /** Rebucket only the changed worktree when retargeting; full rebuild per snapshot defeats the index’s cost bound. */
@@ -74,16 +71,13 @@ export function advanceWebSessionOpenFilesIndex(
   if (!index || index.source === nextOpenFiles) {
     return
   }
-  const key = worktreeIdentityKey(worktreeId)
   const bucket: OpenFile[] = []
   for (const file of nextOpenFiles) {
-    if (worktreeIdentityKey(file.worktreeId) === key) {
+    if (file.worktreeId === worktreeId) {
       bucket.push(file)
     }
   }
-  // Why: bucket under the canonical key — reads look up by it, and a raw-spelling write would
-  // silently miss and re-filter on every snapshot.
-  index.byWorktree.set(key, bucket)
+  index.byWorktree.set(worktreeId, bucket)
   index.source = nextOpenFiles
 }
 

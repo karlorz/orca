@@ -2,15 +2,8 @@ import * as z from 'zod'
 import { compareAppVersions } from '../../../src/shared/app-lifecycle/identity/app-version'
 import type { AppUpdateCheckResult, AppUpdateSource } from './app-update-source'
 import { isNewerReleaseVersion } from './app-update-source'
-import {
-  DEFAULT_MOBILE_UPDATE_REPO,
-  mobileUpdateReleasesPage,
-  mobileUpdateRepoApi
-} from './update-repo'
 
-export const MOBILE_ANDROID_RELEASE_REPO_API = mobileUpdateRepoApi(DEFAULT_MOBILE_UPDATE_REPO)
-export const MOBILE_ANDROID_RELEASES_PAGE = mobileUpdateReleasesPage(DEFAULT_MOBILE_UPDATE_REPO)
-const MOBILE_ANDROID_TAG_VERSION = /^(\d+\.\d+\.\d+)(?:-\d+)?$/
+const REPO_API = 'https://api.github.com/repos/stablyai/orca'
 // Use tag refs: newest-first release/Atom windows can fill with desktop releases and hide mobile updates; Android releases all carry prerelease flag.
 /** dev.orca.app releases: Google's Play-signed universal APK. */
 export const ANDROID_RELEASE_TAG_PREFIX = 'android-v'
@@ -18,22 +11,6 @@ export const ANDROID_RELEASE_TAG_PREFIX = 'android-v'
 export const RETIRED_ANDROID_RELEASE_TAG_PREFIX = 'mobile-android-v'
 // Probe bounded older candidates: workflow tags before APK build, so failed build can leave unpublished tag.
 const MAX_RELEASE_PROBES = 3
-
-/** Train X.Y.Z from a fork suffix tag or a bare upstream-style tag; rejects -rc.N. */
-export function mobileAndroidTrainVersion(tagVersion: string): string | null {
-  return tagVersion.match(MOBILE_ANDROID_TAG_VERSION)?.[1] ?? null
-}
-
-/** True when the candidate tag's train is newer than the installed expo.version train. */
-export function isNewerMobileAndroidRelease(candidate: string, installed: string): boolean {
-  const candidateTrain = mobileAndroidTrainVersion(candidate)
-  const installedTrain = mobileAndroidTrainVersion(installed)
-  return (
-    candidateTrain !== null &&
-    installedTrain !== null &&
-    isNewerReleaseVersion(candidateTrain, installedTrain)
-  )
-}
 
 type Fetch = typeof fetch
 
@@ -59,10 +36,6 @@ export function parseTagVersions(refs: unknown, tagPrefix: string): string[] {
     .map(({ ref }) => ref.slice(prefix.length))
 }
 
-export function parseMobileAndroidTagVersions(refs: unknown): string[] {
-  return parseTagVersions(refs, RETIRED_ANDROID_RELEASE_TAG_PREFIX)
-}
-
 function installableRelease(version: string, release: unknown): InstallableRelease | null {
   const parsed = installableReleaseSchema.safeParse(release)
   const apk = parsed.success
@@ -78,13 +51,9 @@ export async function findNewestInstallableRelease(
   fetchImpl: Fetch,
   tagPrefix: string,
   signal: AbortSignal,
-  isCandidate: (version: string) => boolean = () => true,
-  repo = DEFAULT_MOBILE_UPDATE_REPO
+  isCandidate: (version: string) => boolean = () => true
 ): Promise<InstallableRelease | null> {
-  const refsReply = await fetchImpl(
-    `${mobileUpdateRepoApi(repo)}/git/matching-refs/tags/${tagPrefix}`,
-    { signal }
-  )
+  const refsReply = await fetchImpl(`${REPO_API}/git/matching-refs/tags/${tagPrefix}`, { signal })
   if (!refsReply.ok) {
     throw new Error(`tag refs HTTP ${refsReply.status}`)
   }
@@ -94,7 +63,7 @@ export async function findNewestInstallableRelease(
     .slice(0, MAX_RELEASE_PROBES)
   for (const version of candidates) {
     const releaseReply = await fetchImpl(
-      `${mobileUpdateRepoApi(repo)}/releases/tags/${encodeURIComponent(`${tagPrefix}${version}`)}`,
+      `${REPO_API}/releases/tags/${encodeURIComponent(`${tagPrefix}${version}`)}`,
       { signal }
     )
     if (releaseReply.status === 404) {
@@ -111,29 +80,17 @@ export async function findNewestInstallableRelease(
   return null
 }
 
-export function installableReleaseUrl(release: unknown): string | null {
-  return installableRelease('', release)?.pageUrl ?? null
-}
-
 export function createGithubReleaseUpdateSource(
   fetchImpl: Fetch,
-  resolveRepo: () => string | Promise<string> = () => DEFAULT_MOBILE_UPDATE_REPO
+  tagPrefix: string
 ): AppUpdateSource {
   return {
     async check(installedVersion, signal): Promise<AppUpdateCheckResult> {
-      const release = await findNewestInstallableRelease(
-        fetchImpl,
-        RETIRED_ANDROID_RELEASE_TAG_PREFIX,
-        signal,
-        (version) => isNewerMobileAndroidRelease(version, installedVersion),
-        await resolveRepo()
+      const release = await findNewestInstallableRelease(fetchImpl, tagPrefix, signal, (version) =>
+        isNewerReleaseVersion(version, installedVersion)
       )
       return release
-        ? {
-            kind: 'available',
-            version: mobileAndroidTrainVersion(release.version) ?? release.version,
-            url: release.pageUrl
-          }
+        ? { kind: 'available', version: release.version, url: release.pageUrl }
         : { kind: 'current' }
     }
   }

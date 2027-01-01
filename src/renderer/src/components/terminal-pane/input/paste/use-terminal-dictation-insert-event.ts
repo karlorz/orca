@@ -1,4 +1,3 @@
-import { createTerminalDictationReplacer } from '../../terminal-dictation-replace'
 import { useEffect } from 'react'
 import { registerDictationTerminalTarget } from '@/components/dictation/dictation-insertion-target'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
@@ -7,7 +6,7 @@ import {
   waitForAgentPasteEnterDelay
 } from '@/lib/agent-session/messaging/paste/agent-paste-enter-delay'
 import type { PtyTransport } from '../../pty-transport/pty-transport-types'
-import { remotePtyOwnerMachineForPtyId } from '../../pty-transport/host-ownership/pty-owner-machine-platform'
+import { remotePtyOwnerMachineForPtyId } from '@/runtime/hosted-terminals/identity/pty-owner-machine-platform'
 import { handleTerminalProgrammaticTextPaste } from './terminal-programmatic-text-paste'
 
 export function useTerminalDictationInsertEvent({
@@ -27,14 +26,6 @@ export function useTerminalDictationInsertEvent({
   useEffect(
     () =>
       registerDictationTerminalTarget(tabId, {
-        replace: (paneId) =>
-          createTerminalDictationReplacer({
-            tabId,
-            paneId,
-            getManager: () => managerRef.current,
-            getPaneTransports: () => paneTransportsRef.current,
-            focusAfterPaste: () => isActiveRef.current
-          }),
         insert: (text, paneId) =>
           handleTerminalProgrammaticTextPaste({
             detail: { tabId, text, paneId },

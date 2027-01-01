@@ -140,14 +140,13 @@ export function useWorktreeJumpPaletteRecentTabs({
           occurrenceId,
           worktreeId: worktree.id,
           worktreeHostId: getPaletteWorktreeExecutionHostId(worktree),
-          lastActiveAt:
-            tabFocusTimes.get(
-              encodePaletteIdentity([
-                item.type === 'browser-page' ? 'page' : 'tab',
-                getPaletteWorktreeIdentity(worktree),
-                item.type === 'browser-page' ? item.result.pageId : item.result.tabId
-              ])
-            ) ?? item.result.lastActiveAt,
+          lastFocusedAt: tabFocusTimes.get(
+            encodePaletteIdentity([
+              item.type === 'browser-page' ? 'page' : 'tab',
+              getPaletteWorktreeIdentity(worktree),
+              item.type === 'browser-page' ? item.result.pageId : item.result.tabId
+            ])
+          ),
           unifiedTabId: item.type === 'browser-page' ? null : item.result.tabId,
           terminalTab:
             item.type === 'workspace-tab' && item.result.contentType === 'terminal'

@@ -2,47 +2,51 @@ import Constants from 'expo-constants'
 import * as Linking from 'expo-linking'
 import { useSyncExternalStore } from 'react'
 import { AppState, Platform } from 'react-native'
+import { OrcaPlayStorePresence } from '../../modules/orca-play-store-presence/src'
 import {
   loadAppUpdatePreferences,
-  loadAppUpdateRepoOverride,
   saveAppUpdateCheck,
   saveDismissedAppUpdateVersion
 } from '../storage/app-update-preferences'
 import { appStoreUpdateSource } from './app-store-update-source'
 import { createAppUpdateChecker, type AppUpdateState } from './app-update-checker'
 import type { AppUpdateSource } from './app-update-source'
-import { createGithubReleaseUpdateSource } from './github-release-update-source'
-import { buildTimeMobileUpdateRepo, resolveMobileUpdateRepo } from './update-repo'
+import {
+  ANDROID_RELEASE_TAG_PREFIX,
+  createGithubReleaseUpdateSource,
+  RETIRED_ANDROID_RELEASE_TAG_PREFIX
+} from './github-release-update-source'
 
 // expoConfig is embedded binary manifest because app does not use expo-updates; SDK 55 removed nativeAppVersion. Revisit version source if adopting OTA updates.
 export const installedAppVersion: string | null = Constants.expoConfig?.version ?? null
 
-// Same guard as app/troubleshoot.tsx: `__DEV__` is undefined outside the React Native runtime.
-const isDevelopmentBuild = typeof __DEV__ !== 'undefined' && __DEV__
+/** With the native build id, which app.json holds as iOS buildNumber or Android versionCode. */
+export const installedAppVersionLabel = ((): string => {
+  const { expoConfig } = Constants
+  const build =
+    Platform.OS === 'ios' ? expoConfig?.ios?.buildNumber : expoConfig?.android?.versionCode
+  const version = `v${installedAppVersion ?? '?.?.?'}`
+  return build ? `${version} (${String(build)})` : version
+})()
 
-/**
- * Android sideload channel. The repo is the build-time one (`EXPO_PUBLIC_MOBILE_UPDATE_REPO`, else
- * the fork default); only a development build also honours the Troubleshooting override, so a
- * release APK cannot be pointed at another repo from stored state.
- */
-const githubReleaseUpdateSource = createGithubReleaseUpdateSource(
-  (input, init) => fetch(input, init),
-  () =>
-    resolveMobileUpdateRepo({
-      allowOverride: isDevelopmentBuild,
-      loadOverride: loadAppUpdateRepoOverride,
-      buildTimeRepo: buildTimeMobileUpdateRepo
-    })
-)
+/** The GitHub APK's package. Orca moved to Google Play as dev.orca.app, so this app gets no more updates. */
+export const isRetiredGithubAndroidApp =
+  Platform.OS === 'android' && Constants.expoConfig?.android?.package === 'com.stably.orca.mobile'
 
-// The fork keeps supporting its existing APK identity and signing key.
-export const isRetiredGithubAndroidApp = false
-export const isGooglePlayInstall = false
+/** Play delivers this install's updates and forbids other update channels. */
+export const isGooglePlayInstall =
+  Platform.OS === 'android' && (OrcaPlayStorePresence?.isInstalledByPlayStore() ?? false)
 
 /** The channel that installed this binary. */
 function resolveAppUpdateSource(): AppUpdateSource | null {
   if (Platform.OS === 'android') {
-    return githubReleaseUpdateSource
+    if (isGooglePlayInstall) {
+      return null
+    }
+    return createGithubReleaseUpdateSource(
+      (input, init) => fetch(input, init),
+      isRetiredGithubAndroidApp ? RETIRED_ANDROID_RELEASE_TAG_PREFIX : ANDROID_RELEASE_TAG_PREFIX
+    )
   }
   if (Platform.OS === 'ios') {
     return appStoreUpdateSource

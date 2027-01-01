@@ -57,7 +57,6 @@ export const AGENT_KIND_VALUES = [
   'dsh',
   'reasonix',
   'zcode',
-  'herdr',
   'other'
 ] as const
 export const agentKindSchema = lazyZodSchema(() => z.enum(AGENT_KIND_VALUES))
@@ -211,12 +210,15 @@ export const SETTINGS_CHANGED_WHITELIST = [
   'experimentalMobile',
   'experimentalPet',
   'browserExtensionsEnabled',
-  'experimentalActivity',
   'experimentalActivityCenter',
   'experimentalAppRail',
   'experimentalAgentDashboardPopout',
   'experimentalAgentHibernation',
   'experimentalEphemeralVms',
+  'experimentalMacTerminalHostIdentity',
+  'experimentalShallowCloneRepack',
+  'experimentalUnifiedSidebar',
+  'experimentalNewAgentLoader',
   'botsEnabled',
   'geminiCliOAuthEnabled'
 ] as const satisfies readonly BooleanGlobalSettingsKey[]

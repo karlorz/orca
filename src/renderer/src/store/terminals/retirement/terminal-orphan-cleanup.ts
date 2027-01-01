@@ -1,5 +1,3 @@
-import type { SleepingAgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
-import { isPassiveCompletedHibernationEvidence } from '@/lib/agent-session/resume/sleeping-agent-pane-ownership'
 import {
   replaceTabBuckets,
   replaceRecordEntries
@@ -16,29 +14,7 @@ type TerminalTabReconnectState = Pick<
 >
 
 type OrphanTerminalDetectionState = Pick<AppState, 'tabsByWorktree' | 'unifiedTabsByWorktree'> &
-  TerminalTabReconnectState & {
-    sleepingAgentSessionsByPaneKey?: Record<string, SleepingAgentSessionRecord>
-  }
-
-function terminalTabOwnsPassiveCompletedHibernation(
-  records: Record<string, SleepingAgentSessionRecord> | undefined,
-  tabId: string
-): boolean {
-  if (!records) {
-    return false
-  }
-  for (const paneKey in records) {
-    const record = records[paneKey]
-    if (
-      record &&
-      (record.tabId === tabId || paneKey.startsWith(`${tabId}:`)) &&
-      isPassiveCompletedHibernationEvidence(record)
-    ) {
-      return true
-    }
-  }
-  return false
-}
+  TerminalTabReconnectState
 
 /** Live/reconnect maps prove PTY ownership, matching retirement (#9911); persisted leaf bindings may outlive removed SSH sessions and must not pin dead tabs. */
 export function terminalTabHasReconnectablePty(
@@ -93,16 +69,7 @@ export function getOrphanTerminalIds(
         if (unifiedTerminalEntityIds.has(tab.id)) {
           return false
         }
-        // Why: hibernation kills the live PTY on purpose; sweeping the row
-        // would drop the pane that in-place `--resume` still needs to mount.
-        if (
-          terminalTabOwnsPassiveCompletedHibernation(state.sleepingAgentSessionsByPaneKey, tab.id)
-        ) {
-          return false
-        }
-        // A missing PTY is not proof that the user closed the tab: the host
-        // may have gone away and emitted a synthetic exit. Keep the row until
-        // a replacement binds or the user explicitly closes it.
+        // Host loss can emit synthetic exit; missing PTY alone cannot prove user closure. Keep until replacement or explicit close.
         if (state.unverifiedPtyLossTabIds[tab.id]) {
           return false
         }

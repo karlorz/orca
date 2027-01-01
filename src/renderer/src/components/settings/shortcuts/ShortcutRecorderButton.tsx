@@ -138,6 +138,8 @@ export function ShortcutRecorderButton({
     onCapture(actionId, {
       key: event.key,
       code: event.code,
+      isComposing: event.nativeEvent.isComposing,
+      keyCode: event.keyCode,
       alt: event.altKey,
       meta: event.metaKey,
       control: event.ctrlKey,
@@ -240,8 +242,9 @@ export function ShortcutRecorderButton({
             <ShortcutKeyCombo
               keys={keys}
               doubleTap={isDoubleTapBinding(binding)}
-              variant="inline"
-              className="whitespace-nowrap"
+              className="gap-0 whitespace-nowrap"
+              keyCapClassName="min-w-0 border-0 bg-transparent p-0 text-2xs font-medium text-current shadow-none"
+              separatorClassName="text-2xs"
             />
           ) : (
             <span className="flex flex-wrap items-center justify-end gap-1.5 overflow-hidden">

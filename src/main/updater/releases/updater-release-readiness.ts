@@ -9,20 +9,21 @@ import type { RemoteServerUpdateInstallMode } from '../../../shared/remote-runti
 import { readManifestDaemonProtocolVersion } from '../../../shared/updater/daemon-protocol-downgrade'
 import { answerProxyLoginOnce } from '../../network/electron-proxy-credentials'
 import { getMainHttpClient } from '../../network/http-client'
+import { GITHUB_RELEASE_STORAGE_HOSTS } from './github-release-storage-hosts'
 import { isWindowsArm64 } from '../../windows-arm64'
-import { STABLYAI_RELEASE_FEED, type ReleaseFeedConfig } from '../../updater-release-feeds'
+import {
+  readLinuxPackageType,
+  type LinuxPackageType
+} from '../linux-package/linux-update-package-type'
 import { raceWithAbort } from './updater-release-delay'
 
 const inFlightAssetHeads = new Map<string, Promise<ReleaseReadiness>>()
 
+const RELEASES_DOWNLOAD_BASE = 'https://github.com/stablyai/orca/releases/download'
 export const FETCH_TIMEOUT_MS = 5000
 
 export function getReleaseDownloadUrl(tag: string): string {
-  return getReleaseDownloadUrlForFeed(STABLYAI_RELEASE_FEED, tag)
-}
-
-export function getReleaseDownloadUrlForFeed(feed: ReleaseFeedConfig, tag: string): string {
-  return `${feed.releaseDownloadBase}/${encodeURIComponent(tag)}`
+  return `${RELEASES_DOWNLOAD_BASE}/${encodeURIComponent(tag)}`
 }
 
 export function getPlatformManifestName(): string {
@@ -39,46 +40,39 @@ export function getPlatformManifestName(): string {
   return `${WINDOWS_X64_UPDATE_CHANNEL}.yml`
 }
 
-function getReleaseManifestUrl(tag: string, feed: ReleaseFeedConfig): string {
-  return `${getReleaseDownloadUrlForFeed(feed, tag)}/${getPlatformManifestName()}`
+function getReleaseManifestUrl(tag: string): string {
+  return `${getReleaseDownloadUrl(tag)}/${getPlatformManifestName()}`
 }
 
-function getReleaseAssetUrl(tag: string, assetName: string, feed: ReleaseFeedConfig): string {
-  return `${getReleaseDownloadUrlForFeed(feed, tag)}/${encodeURIComponent(assetName)}`
+function getReleaseAssetUrl(tag: string, assetName: string): string {
+  return `${getReleaseDownloadUrl(tag)}/${encodeURIComponent(assetName)}`
 }
 
-function isManifestObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+type ManifestAssetEntry = {
+  url?: unknown
+  path?: unknown
 }
 
-function readManifest(manifestText: string): {
-  names: string[]
-  manifestVersion: string | null
-  daemonProtocolVersion: number | null
-} {
-  const parsed: unknown = parse(manifestText, { maxAliasCount: 0, logLevel: 'silent' })
-  const manifest = isManifestObject(parsed) ? parsed : {}
+function getManifestAssetNames(
+  parsed: {
+    files?: ManifestAssetEntry[]
+    path?: unknown
+  } | null
+): string[] {
   const names = new Set<string>()
-  for (const file of Array.isArray(manifest.files) ? manifest.files : []) {
-    if (!isManifestObject(file)) {
-      continue
-    }
+  for (const file of Array.isArray(parsed?.files) ? parsed.files : []) {
     const value = typeof file.url === 'string' ? file.url : file.path
     if (typeof value === 'string' && value.trim()) {
       names.add(value.trim())
     }
   }
-  if (typeof manifest.path === 'string' && manifest.path.trim()) {
-    names.add(manifest.path.trim())
+  if (typeof parsed?.path === 'string' && parsed.path.trim()) {
+    names.add(parsed.path.trim())
   }
-  return {
-    names: [...names],
-    manifestVersion: typeof manifest.version === 'string' ? manifest.version.trim() || null : null,
-    daemonProtocolVersion: readManifestDaemonProtocolVersion(manifest)
-  }
+  return [...names]
 }
 
-export type ReleaseReadiness = 'ready' | 'not-ready' | 'unavailable'
+type ReleaseReadiness = 'ready' | 'not-ready' | 'unavailable'
 
 export type PlatformManifestStatus = {
   readiness: ReleaseReadiness
@@ -142,17 +136,39 @@ export function requestReleaseHead(
   })
 }
 
+const manifestAssetPathname = (s: string): string =>
+  (URL.parse(s)?.pathname ?? s).split(/[?#]/, 1)[0]
+
+function filterLinuxManifestAssets(assetNames: string[], pkg: LinuxPackageType): string[] {
+  const ext =
+    pkg === 'deb' ? '.deb' : pkg === 'rpm' ? '.rpm' : pkg === 'non-root' ? '.appimage' : ''
+  const matching = ext
+    ? assetNames.filter((n) => manifestAssetPathname(n).toLowerCase().endsWith(ext))
+    : []
+  return matching.length > 0 ? matching : assetNames
+}
+
+function isExpectedGitHubAssetRedirect(redirectUrl: string, assetUrl: string): boolean {
+  const t = URL.parse(redirectUrl, assetUrl)
+  return Boolean(
+    t?.protocol === 'https:' &&
+    !t.port &&
+    !t.username &&
+    !t.password &&
+    GITHUB_RELEASE_STORAGE_HOSTS.has(t.hostname)
+  )
+}
+
 async function getReleaseAssetReadiness(
   tag: string,
   assetName: string,
   forceManualRedirect = false,
-  signal?: AbortSignal,
-  feed: ReleaseFeedConfig = STABLYAI_RELEASE_FEED
+  signal?: AbortSignal
 ): Promise<ReleaseReadiness> {
   if (signal?.aborted) {
     return 'unavailable'
   }
-  const key = `${feed.releaseDownloadBase}\0${tag}\0${assetName}\0${forceManualRedirect ? 1 : 0}`
+  const key = `${tag}\0${assetName}\0${forceManualRedirect ? 1 : 0}`
   const existing = inFlightAssetHeads.get(key)
   if (existing) {
     return (await raceWithAbort(existing, signal)) ?? 'unavailable'
@@ -160,13 +176,11 @@ async function getReleaseAssetReadiness(
   const isRelativeAsset = !/^https?:\/\//i.test(assetName)
   const isGitHubReleaseAsset =
     forceManualRedirect ||
-    (process.platform === 'win32' &&
-      (isRelativeAsset ||
-        /^https:\/\/github\.com\/(?:stablyai|karlorz)\/orca\/releases\/download\//i.test(
-          assetName
-        )))
+    isRelativeAsset ||
+    /^https:\/\/github\.com\/stablyai\/orca\/releases\/download\//i.test(assetName)
+  const pathname = isRelativeAsset ? manifestAssetPathname(assetName) : assetName
   const assetUrl = isRelativeAsset
-    ? getReleaseAssetUrl(tag, assetName.split('/').findLast(Boolean) ?? assetName, feed)
+    ? getReleaseAssetUrl(tag, pathname.split('/').findLast(Boolean) ?? pathname)
     : assetName
   const load = (async (): Promise<ReleaseReadiness> => {
     // Why: net.fetch HEAD leaves its response without an error listener, so a proxy 407 would crash main.
@@ -176,7 +190,9 @@ async function getReleaseAssetReadiness(
     }
     const ready =
       response.redirectUrl !== undefined
-        ? response.statusCode >= 300 && response.statusCode < 400
+        ? response.statusCode >= 300 &&
+          response.statusCode < 400 &&
+          isExpectedGitHubAssetRedirect(response.redirectUrl, assetUrl)
         : response.statusCode >= 200 && response.statusCode < 300
     return response.statusCode === 404 ? 'not-ready' : ready ? 'ready' : 'unavailable'
   })()
@@ -222,73 +238,59 @@ export async function probeRemoteServerTagReadiness(
   return { readiness, daemonProtocolVersion: null }
 }
 
-export type ManifestReadinessResult = {
-  readiness: ReleaseReadiness
-  manifestVersion?: string | null
-  daemonProtocolVersion?: number | null
-}
-
 export async function getPlatformManifestStatus(
   tag: string,
   signal?: AbortSignal
 ): Promise<PlatformManifestStatus> {
-  const result = await readPlatformManifestReadiness(tag, STABLYAI_RELEASE_FEED, signal)
-  return {
-    readiness: result.readiness,
-    daemonProtocolVersion: result.daemonProtocolVersion ?? null
-  }
-}
-
-export async function getPlatformManifestReadiness(
-  tag: string,
-  feed: ReleaseFeedConfig = STABLYAI_RELEASE_FEED,
-  signal?: AbortSignal
-): Promise<ReleaseReadiness> {
-  return (await readPlatformManifestReadiness(tag, feed, signal)).readiness
-}
-
-export async function readPlatformManifestReadiness(
-  tag: string,
-  feed: ReleaseFeedConfig = STABLYAI_RELEASE_FEED,
-  signal?: AbortSignal
-): Promise<ManifestReadinessResult> {
+  const status = (readiness: ReleaseReadiness, daemonProtocolVersion: number | null = null) => ({
+    readiness,
+    daemonProtocolVersion
+  })
   if (signal?.aborted) {
-    return { readiness: 'unavailable' }
+    return status('unavailable')
   }
   try {
-    // A release is usable only when its platform manifest and every referenced installer exist.
-    const manifestUrl = getReleaseManifestUrl(tag, feed)
+    // Feed entries may precede manifests or installer assets; do not offer downloads that would 404.
+    const manifestUrl = getReleaseManifestUrl(tag)
     const fetchSignal = signal
       ? AbortSignal.any([AbortSignal.timeout(FETCH_TIMEOUT_MS), signal])
       : AbortSignal.timeout(FETCH_TIMEOUT_MS)
     const res = await getMainHttpClient().fetch(manifestUrl, { signal: fetchSignal })
     if (res.status === 404) {
-      return { readiness: 'not-ready' }
+      return status('not-ready')
     }
     if (!res.ok) {
-      return { readiness: 'unavailable' }
+      return status('unavailable')
     }
     const manifestText = await res.text()
-    let manifest: ReturnType<typeof readManifest>
+    let manifest: Parameters<typeof getManifestAssetNames>[0]
+    let assetNames: string[]
     try {
-      manifest = readManifest(manifestText)
+      manifest = parse(manifestText, { maxAliasCount: 0, logLevel: 'silent' })
+      assetNames = getManifestAssetNames(manifest)
     } catch {
-      return { readiness: 'not-ready' }
+      return status('not-ready')
     }
-    const { names, manifestVersion, daemonProtocolVersion } = manifest
-    if (names.length === 0) {
-      return { readiness: 'not-ready', manifestVersion, daemonProtocolVersion }
+    if (assetNames.length === 0) {
+      return status('not-ready')
+    }
+    if (process.platform === 'linux') {
+      const pkg = await raceWithAbort(readLinuxPackageType(), signal)
+      if (pkg === null || signal?.aborted) {
+        return status('unavailable')
+      }
+      assetNames = filterLinuxManifestAssets(assetNames, pkg)
     }
     const assetResults = await Promise.all(
-      names.map((assetName) => getReleaseAssetReadiness(tag, assetName, false, signal, feed))
+      assetNames.map((assetName) => getReleaseAssetReadiness(tag, assetName, false, signal))
     )
-    const readiness = assetResults.includes('not-ready')
-      ? 'not-ready'
+    const daemonProtocolVersion = readManifestDaemonProtocolVersion(manifest)
+    return assetResults.includes('not-ready')
+      ? status('not-ready', daemonProtocolVersion)
       : assetResults.includes('unavailable')
-        ? 'unavailable'
-        : 'ready'
-    return { readiness, manifestVersion, daemonProtocolVersion }
+        ? status('unavailable', daemonProtocolVersion)
+        : status('ready', daemonProtocolVersion)
   } catch {
-    return { readiness: 'unavailable' }
+    return status('unavailable')
   }
 }

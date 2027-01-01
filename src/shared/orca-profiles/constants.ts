@@ -10,7 +10,7 @@ import type { GlobalSettings } from '../settings/global-settings-types'
 import type { PersistedState } from './persisted-state-types'
 import type { PersistedUIState } from './persisted-ui-state-types'
 
-import { getDefaultWorkspaceSession } from '../default-workspace-session'
+import type { WorkspaceSessionState } from '../workspace-session/workspace-session-state-types'
 import { EMPTY_CODEX_RESET_CREDIT_ATTEMPT_LEDGER } from '../agent-accounts/codex/codex-reset-credit-attempt-ledger'
 import { DEFAULT_STATUS_BAR_ITEMS } from '../status-bar/status-bar-defaults'
 import type { VoiceSettings } from '../speech/speech-types'
@@ -18,7 +18,7 @@ import { DICTATION_LANGUAGE_AUTO } from '../speech/models/dictation-language'
 import { DEFAULT_UNLOAD_MODEL_AFTER_MINUTES } from '../speech/models/voice-model-unload'
 import { cloneDefaultWorkspaceStatuses } from '../workspace/status/workspace-statuses'
 import { DEFAULT_WORKTREE_CARD_PROPERTIES } from '../worktree/row-display/card-properties'
-import { DEFAULT_BOT_SIDEBAR_VIEW } from '../bots/bot-sidebar-view'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../bots/sidebar/bot-sidebar-view'
 import {
   DEFAULT_ACTIVITY_INBOX_STATUS_FILTER,
   DEFAULT_AGENTS_GROUP_BY,
@@ -72,7 +72,6 @@ export function getDefaultVoiceSettings(): VoiceSettings {
   return {
     enabled: false,
     sttModel: '',
-    useMacSpeech: false,
     modelsDir: '',
     dictationLanguage: DICTATION_LANGUAGE_AUTO,
     dictationMode: 'toggle' as const,
@@ -170,6 +169,7 @@ export function getDefaultUIState(): PersistedUIState {
     agentsShowSearch: true,
     agentsReadFilter: DEFAULT_AGENTS_READ_FILTER,
     agentsGroupBy: DEFAULT_AGENTS_GROUP_BY,
+    agentsCollapsedGroups: [],
     activityInboxStatusFilter: DEFAULT_ACTIVITY_INBOX_STATUS_FILTER,
     collapsedGroups: [],
     uiZoomLevel: 0,
@@ -208,11 +208,6 @@ export function getDefaultUIState(): PersistedUIState {
     osc52ClipboardDefaultOnNoticePending: false,
     mobileEmulatorTabIntroDismissed: false,
     mobileEmulatorAgentSetupDismissed: false,
-    // Why: only upgraded profiles saw the old ordering, so only they get the one-time notice.
-    projectOrderManualDefaultNoticeDismissed: true,
-    // Why: only upgraded profiles saw the old default, so only they get the one-time change notice.
-    usagePercentageDisplayChangeNoticeDismissed: true,
-    statusBarCompactChangeNoticeDismissed: true,
     workspaceCleanup: { dismissals: {} },
     featureTipsSeenIds: [],
     featureInteractions: {},
@@ -221,4 +216,21 @@ export function getDefaultUIState(): PersistedUIState {
   }
 }
 
-export { getDefaultWorkspaceSession } from '../default-workspace-session'
+export function getDefaultWorkspaceSession(): WorkspaceSessionState {
+  return {
+    activeRepoId: null,
+    activeWorktreeId: null,
+    activeTabId: null,
+    tabsByWorktree: {},
+    terminalLayoutsByTabId: {},
+    openFilesByWorktree: {},
+    markdownFrontmatterVisible: {},
+    browserTabsByWorktree: {},
+    browserPagesByWorkspace: {},
+    activeBrowserTabIdByWorktree: {},
+    activeFileIdByWorktree: {},
+    activeTabTypeByWorktree: {},
+    browserUrlHistory: [],
+    defaultTerminalTabsAppliedByWorktreeId: {}
+  }
+}

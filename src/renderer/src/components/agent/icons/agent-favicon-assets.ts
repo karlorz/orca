@@ -1,4 +1,3 @@
-import herdrUrl from '../../../../../shared/agent-icons/herdr.png?url'
 import qoderUrl from '../../../../../shared/agent-icons/qoder.png?url'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import mimoCodeUrl from '../../../../../shared/agent-icons/mimo-code.png?url'
@@ -69,6 +68,5 @@ export const AGENT_FAVICON_ASSETS: Partial<Record<TuiAgent, string>> = {
   zcode: zcodeUrl,
   openclaw: openclawUrl,
   jcode: jcodeUrl,
-  codebuddy: codebuddyUrl,
-  herdr: herdrUrl
+  codebuddy: codebuddyUrl
 }

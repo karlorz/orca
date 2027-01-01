@@ -3,10 +3,7 @@ import type { AgentType } from '../../agent-status/contracts/agent-status-types'
 import type { CatalogOptionApply } from '../../agent-session/options/catalog-providers/agent-session-option-catalog-types'
 import type { AgentDedicatedChoices } from './agent-launch-choices'
 import { normalizeAgentModelOptionChoices } from './agent-launch-choices'
-import {
-  findCatalogModel,
-  getAgentSessionOptionLaunchCatalog
-} from '../../agent-session/options/agent-session-option-catalog'
+import { getAgentSessionOptionLaunchCatalog } from '../../agent-session/options/agent-session-option-catalog'
 import { isAntigravityDashLeveledModel } from '../../agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
 import { tokenizeStartupCommand, type AgentStartupShell } from '../startup/tui-agent-startup-shell'
 import type { TuiAgent } from '../catalog/tui-agent'
@@ -66,9 +63,7 @@ export function yieldAgentChoicesToArgs<T extends string | boolean>(
   }
   const model = typeof values.model === 'string' ? values.model : undefined
   const options =
-    (model ? findCatalogModel(catalog, model)?.options : undefined) ??
-    catalog.unknownModelOptions ??
-    []
+    catalog.models.find((entry) => entry.id === model)?.options ?? catalog.unknownModelOptions ?? []
   const rawModel = owns(catalog.modelApply)
   return Object.fromEntries(
     Object.entries(values).filter(([key]) => {

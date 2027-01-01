@@ -9,15 +9,13 @@ import { normalizeDictationTerms } from '../../../src/shared/speech/dictation/di
 
 export const SPEECH_MODEL_PROVIDERS = hostUnionArms<RuntimeSpeechModelSummary['provider']>({
   local: true,
-  openai: true,
-  system: true
+  openai: true
 })
 export const SPEECH_MODEL_STATUSES = hostUnionArms<RuntimeSpeechModelSummary['status']>({
   ready: true,
   'not-downloaded': true,
   downloading: true,
   extracting: true,
-  unavailable: true,
   error: true
 })
 
@@ -30,6 +28,7 @@ const speechModelSchema = z.looseObject({
   status: salvagedOptional('status', z.enum(SPEECH_MODEL_STATUSES)),
   sizeBytes: salvagedOptional('sizeBytes', z.number().nullable()),
   progress: salvagedOptional('progress', z.number().nullable()),
+  restoring: salvagedOptional('restoring', z.boolean()),
   recommended: z.unknown().optional()
 })
 
@@ -37,8 +36,6 @@ const speechModelSchema = z.looseObject({
 // Preserve unknown dictationMode strings and absent mode: consumers compare toggle/hold. enabled and selectedModelId have guarded fallbacks.
 export const dictationSetupSchema = z.looseObject({
   enabled: salvagedOptional('enabled', z.boolean()),
-  useMacSpeech: salvagedOptional('useMacSpeech', z.boolean()),
-  macSpeechAvailable: salvagedOptional('macSpeechAvailable', z.boolean()),
   selectedModelId: salvagedOptional('selectedModelId', z.string()),
   dictationMode: salvagedOptional('dictationMode', z.string()),
   // Absent from older hosts, which have no Auto mode; the phone then offers only Toggle and Hold.

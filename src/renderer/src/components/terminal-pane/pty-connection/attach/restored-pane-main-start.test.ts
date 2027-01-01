@@ -201,7 +201,8 @@ vi.mock('@/hooks/ipc-events/agent-status/agent-status-startup-snapshot', () => (
 import { runDeferredSessionAttach } from '../deferred-session-attach'
 import { startDeferredSessionReattach } from '../reattach/deferred-session-reattach-connect'
 import { PANE_NOT_LIVE_ERROR } from '../../../../../../shared/terminal/pty/lifecycle/pane-attach-only-view'
-import { restartMainStartedPane, ROUTED_RESTART_BIND_TIMEOUT_MS } from './main-pane-attach'
+import { restartMainStartedPane } from './main-pane-attach'
+import { ROUTED_RESTART_BIND_TIMEOUT_MS } from './routed-pane-restart-reattach'
 import {
   defersToMainPaneStart,
   ROUTED_START_WAIT_TIMEOUT_MS,

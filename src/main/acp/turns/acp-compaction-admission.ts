@@ -1,8 +1,6 @@
 import type { AcpStructuredTurnsDeps, AcpTurnSend as Send } from './acp-turn-dispatch-contract'
-import type {
-  StructuredAgentSessionCommandRun,
-  AgentSessionCommandAdmission
-} from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { StructuredAgentSessionCommandRun } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { AgentSessionCommandAdmission } from '../../native-chat/agent-session-wire/providers/structured-agent-session-dispatch-outcome'
 import { acpCompactPrompt } from './acp-compaction-turn'
 
 export async function admitAcpCompaction(

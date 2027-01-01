@@ -1,7 +1,5 @@
 import {
   Bell,
-  Gauge,
-  Sparkles,
   Globe,
   Info,
   LifeBuoy,
@@ -83,18 +81,6 @@ export function mobileSettingsMenuGroups({
         label: t('settings.menuItems.browser', 'Browser'),
         icon: Globe,
         onPress: () => push('/browser-settings')
-      },
-      {
-        id: 'plugins',
-        label: t('fork.mobile.settings.menu.items.9514b7ff48', 'Plugins'),
-        icon: Sparkles,
-        onPress: () => push('/plugins-settings')
-      },
-      {
-        id: 'accountUsage',
-        label: t('fork.mobile.settings.menu.items.013f9b429e', 'Account usage'),
-        icon: Gauge,
-        onPress: () => push('/account-usage-settings')
       }
     ],
     [
@@ -123,7 +109,7 @@ export function mobileSettingsMenuGroups({
         label: t('settings.menuScreen.support', 'Support'),
         icon: LifeBuoy,
         external: true,
-        onPress: () => openExternal('https://github.com/karlorz/orca/issues')
+        onPress: () => openExternal('https://github.com/stablyai/orca/issues')
       }
     ]
   ]

@@ -2,7 +2,8 @@ import { uniqueSourceArgValue } from '../choices/agent-choice-args'
 import { getAgentResumeLaunchModelArgs } from './agent-resume-argv'
 import {
   removeOverriddenAgentSessionArgs,
-  resolveAgentSessionOptionLaunch
+  resolveAgentSessionOptionLaunch,
+  type AgentLaunchOptionInputs
 } from '../../agent-session/options/launch/agent-session-option-launch'
 import {
   isAntigravityDashLeveledModel,
@@ -18,6 +19,7 @@ import {
 import type { AgentLaunchProfileSettings } from '../choices/tui-agent-launch-defaults'
 import { readLaunchPermissionChoice } from '../permissions/tui-agent-permission-choice'
 import type { SessionOptionValue } from '../../native-chat/input/native-chat-session-options'
+import { insertBeforeAgentArgTerminator } from '../../agent-session/options/launch/agent-session-option-agent-args'
 import { getTuiAgentLaunchCommand, TUI_AGENT_CONFIG } from '../catalog/tui-agent-config'
 import {
   quoteStartupArg,
@@ -29,12 +31,57 @@ import {
   STARTUP_UPDATE_PROMPT_SUPPRESSION_ARGS,
   STARTUP_UPDATE_PROMPT_SUPPRESSION_ENV
 } from './agent-startup-update-prompt'
-import {
-  insertBeforeTerminator,
-  withAgentTerminalInputArgs
-} from './tui-agent-launch-command-terminator'
+import { applyAntigravityAgentViewSuppression } from './antigravity-agent-view-args'
 
-export { withAgentTerminalInputArgs }
+// Why not win32: Codex there reads console input records and needs its burst for pastes (windowsInputRecordPasteNewline).
+// Elsewhere Orca's terminals bracket every paste, so the burst can only misread relayed typing (#34496).
+function agentTerminalInputArgs(
+  agent: TuiAgent,
+  platform: NodeJS.Platform | null
+): readonly string[] {
+  return agent === 'codex' && platform !== null && platform !== 'win32'
+    ? ['-c', 'disable_paste_burst=true']
+    : []
+}
+
+function hasExplicitAgentOptionBeforeTerminator(tokens: readonly string[]): boolean {
+  for (const token of tokens) {
+    if (token === '--') {
+      return false
+    }
+    if (token === '--agent' || token.startsWith('--agent=')) {
+      return true
+    }
+  }
+  return false
+}
+
+function isCodexExecutable(token: string | undefined): boolean {
+  const basename = token?.split(/[\\/]/).pop()?.toLowerCase()
+  return basename !== undefined && /^codex(?:\.(?:exe|cmd|bat|ps1))?$/.test(basename)
+}
+
+/** Appends the per-launch terminal input flags to a recorded agent command. */
+export function withAgentTerminalInputArgs(
+  command: string,
+  agent: TuiAgent,
+  /** OS that runs the agent; null when the host has not reported it. */
+  platform: NodeJS.Platform | null,
+  shell: AgentStartupShell
+): string {
+  const inputArgs = agentTerminalInputArgs(agent, platform)
+  const tokens = tokenizeStartupCommand(command, shell)
+  // Why: only a lone Codex invocation is safe; a wrapper may not forward -c, a compound line would
+  // hand it to another command, and the command may already set it or end its options with `--`.
+  return inputArgs.length &&
+    !/[;&|<>`$()\n]/.test(command) &&
+    tokens.ok &&
+    isCodexExecutable(tokens.tokens[0]) &&
+    !command.includes('disable_paste_burst') &&
+    !tokens.tokens.includes('--')
+    ? `${command} ${inputArgs.map((arg) => quoteStartupArg(arg, shell)).join(' ')}`
+    : command
+}
 
 export type ResolvedAgentLaunchCommand =
   | {
@@ -46,21 +93,23 @@ export type ResolvedAgentLaunchCommand =
     }
   | { ok: false; error: string }
 
-export function resolveAgentLaunchCommand(args: {
-  agent: TuiAgent
-  cmdOverrides: Partial<Record<TuiAgent, string>>
-  platform: NodeJS.Platform
-  shell: AgentStartupShell
-  agentArgs?: string | null
-  extraArgs?: string | null
-  sessionOptions?: Record<string, SessionOptionValue>
-  sessionOptionsOverrideAgentArgs?: boolean
-  isRemote?: boolean
-  /** Launch-only, like session options: a resumed session must not inherit it. */
-  suppressStartupUpdatePrompt?: boolean
-  /** OS that runs the agent when `platform` only picks quoting; null when unreported. */
-  agentHostPlatform?: NodeJS.Platform | null
-}): ResolvedAgentLaunchCommand {
+export function resolveAgentLaunchCommand(
+  args: AgentLaunchOptionInputs & {
+    agent: TuiAgent
+    cmdOverrides: Partial<Record<TuiAgent, string>>
+    platform: NodeJS.Platform
+    shell: AgentStartupShell
+    agentArgs?: string | null
+    extraArgs?: string | null
+    isRemote?: boolean
+    /** Launch-only, like session options: a resumed session must not inherit it. */
+    suppressStartupUpdatePrompt?: boolean
+    /** Launch-only: disable agy's Agent View on Start so post-start prompts land in the composer. */
+    suppressAntigravityAgentView?: boolean
+    /** OS that runs the agent when `platform` only picks quoting; null when unreported. */
+    agentHostPlatform?: NodeJS.Platform | null
+  }
+): ResolvedAgentLaunchCommand {
   const override = args.cmdOverrides[args.agent]
   const command =
     override ||
@@ -85,13 +134,16 @@ export function resolveAgentLaunchCommand(args: {
   if (!trailingTokens.ok) {
     return { ok: false, error: `CLI arguments are invalid: ${trailingTokens.error}` }
   }
-  const extraTokens = args.extraArgs?.trim()
-    ? tokenizeStartupCommand(args.extraArgs.trim(), args.shell)
+  const extraArgsRaw =
+    args.extraArgs ??
+    (typeof args.sessionOptions?.extraArgs === 'string' ? args.sessionOptions.extraArgs : null)
+  const extraTokens = extraArgsRaw?.trim()
+    ? tokenizeStartupCommand(extraArgsRaw.trim(), args.shell)
     : { ok: true as const, tokens: [], spans: [] }
   if (!extraTokens.ok) {
     return { ok: false, error: `CLI arguments are invalid: ${extraTokens.error}` }
   }
-  const trailingWithExtra = insertBeforeTerminator(
+  const trailingWithExtra = insertBeforeAgentArgTerminator(
     args.agent,
     trailingTokens.tokens,
     extraTokens.tokens
@@ -111,7 +163,8 @@ export function resolveAgentLaunchCommand(args: {
     !args.sessionOptionsOverrideAgentArgs,
     trailingWithExtra,
     modelContext,
-    effortContext
+    effortContext,
+    args.listedEfforts
   )
   if (override && args.sessionOptionsOverrideAgentArgs) {
     const overrideTokens = tokenizeStartupCommand(override, args.shell)
@@ -125,7 +178,8 @@ export function resolveAgentLaunchCommand(args: {
       false,
       overrideTokens.tokens,
       modelContext,
-      effortContext
+      effortContext,
+      args.listedEfforts
     )
     if (
       Object.entries(resolvedOptions.appliedValues).some(
@@ -147,19 +201,34 @@ export function resolveAgentLaunchCommand(args: {
     tokens.map((token) => quoteStartupArg(token, args.shell)).join(' ')
   const withArgs = (suffix: string, head = command): string => (suffix ? `${head} ${suffix}` : head)
   const initialTokens = args.sessionOptionsOverrideAgentArgs
-    ? insertBeforeTerminator(args.agent, keptTokens, resolvedOptions.args)
+    ? insertBeforeAgentArgTerminator(args.agent, keptTokens, resolvedOptions.args)
     : [...resolvedOptions.args, ...keptTokens]
   // Aider's last boolean flag wins, even over configured --check-update.
-  const launchTokens =
+  const baseLaunchTokens =
     args.agent === 'aider'
-      ? insertBeforeTerminator(args.agent, initialTokens, suppressionArgs)
+      ? insertBeforeAgentArgTerminator(args.agent, initialTokens, suppressionArgs)
       : initialTokens
-  // Claude resumes keep the launch model; agy also needs it, but must not replay --effort (#39556).
+  const launchTokens = applyAntigravityAgentViewSuppression(
+    args.agent,
+    baseLaunchTokens,
+    override,
+    args.shell,
+    args.suppressAntigravityAgentView
+  )
+  // Claude resumes keep the launch model; agy also keeps its composed --effort so restart preserves effort.
+  const resumedModelArgs = getAgentResumeLaunchModelArgs(args.agent, resolvedOptions.args)
+  // Explicit --agent/--agent= before -- in kept tokens wins; after -- text is never an agent option.
+  const resumeProfileArgs =
+    args.agent === 'grok' && hasExplicitAgentOptionBeforeTerminator(keptTokens)
+      ? []
+      : resumedModelArgs
   const resumeOptionArgs = [
-    ...getAgentResumeLaunchModelArgs(args.agent, resolvedOptions.args),
+    ...resumeProfileArgs,
     ...(resolvedOptions.permissionArgs ?? [])
   ]
-  const resumeArgs = render(insertBeforeTerminator(args.agent, keptTokens, resumeOptionArgs))
+  const resumeArgs = render(
+    insertBeforeAgentArgTerminator(args.agent, keptTokens, resumeOptionArgs)
+  )
   return {
     ok: true,
     command: withArgs(render(launchTokens), launchHead),

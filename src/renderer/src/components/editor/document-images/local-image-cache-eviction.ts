@@ -18,7 +18,6 @@ export function evictForLocalImageAdmission(args: {
   maxUnpinnedEntries: number
   maxUnpinnedBytes: number
   maxPinnedBytes: number
-  maxPinnedEntries?: number
   evictedKeys: string[]
 }): boolean {
   const {
@@ -32,17 +31,16 @@ export function evictForLocalImageAdmission(args: {
     maxUnpinnedEntries,
     maxUnpinnedBytes,
     maxPinnedBytes,
-    maxPinnedEntries,
     evictedKeys
   } = args
   pruneLocalImageGraceEntries(cache, bytesByKey, args, now, evictedKeys, key)
-  const { pinnedBytes, pinnedEntries, graceBytes, unpinnedBytes, unpinnedEntries } =
-    measureLocalImageCacheUsage(cache, bytesByKey, key, now)
+  const { pinnedBytes, graceBytes, unpinnedBytes, unpinnedEntries } = measureLocalImageCacheUsage(
+    cache,
+    bytesByKey,
+    key,
+    now
+  )
   if (pinnedBytes + byteLength > maxPinnedBytes) {
-    return false
-  }
-  // Pinned and unpinned share one hard entry cap; overflow keys are often unpinned.
-  if (maxPinnedEntries !== undefined && pinnedEntries + unpinnedEntries >= maxPinnedEntries) {
     return false
   }
   let projectedTotalBytes = pinnedBytes + graceBytes + unpinnedBytes + byteLength

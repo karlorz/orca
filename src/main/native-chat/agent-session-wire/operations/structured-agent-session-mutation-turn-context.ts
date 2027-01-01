@@ -1,6 +1,6 @@
 import type { AgentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { AgentSessionJournal } from '../../agent-session-journal/journal-store'
+import type { AgentSessionJournal } from '../../agent-session-journal/store/journal-store'
 import type { AgentSessionMutationRequest } from './structured-agent-session-mutation-admission'
 import type {
   AgentSessionReplayContext,
@@ -8,9 +8,7 @@ import type {
 } from './structured-agent-session-turns'
 
 export function mutationTurnContext<TValue>(
-  request: Omit<AgentSessionMutationRequest<TValue>, 'plan'> & {
-    plan?: AgentSessionMutationRequest<TValue>['plan']
-  },
+  request: Omit<AgentSessionMutationRequest<TValue>, 'plan'>,
   journal: AgentSessionJournal,
   record: AgentSessionRecord
 ): AgentSessionTurnContext {
@@ -24,7 +22,6 @@ export function mutationTurnContext<TValue>(
     ...(request.currentWork ? { currentWork: request.currentWork } : {}),
     ...(request.readWork ? { readWork: request.readWork } : {}),
     adapter: request.adapter,
-    ...(request.plan?.beforeCancel ? { beforeCancel: request.plan.beforeCancel } : {}),
     agents: request.agents,
     agent: record.provider,
     logger: request.logger,

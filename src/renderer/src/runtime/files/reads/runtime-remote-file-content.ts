@@ -1,7 +1,4 @@
-import { hasRuntimeRpcErrorCode } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
-import { pathWorktreeSelectorForContainedFile } from '../runtime-file-routing'
-import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import type { RuntimeFileReadResult } from '../../../../../shared/file-content/runtime-file-read'
 import { BINARY_PROBE_BYTES } from '../../../../../shared/file-preview/binary-buffer'
 import { remoteFileRequest } from '../../../../../shared/file-access/remote-file-locator'
@@ -13,7 +10,8 @@ import {
   pagedTextFileResult,
   pinRemoteFileAddress,
   readRemoteBinaryFile,
-  readRemoteFileInChunks
+  readRemoteFileInChunks,
+  remoteFileTooLargeError
 } from './runtime-paged-file-read'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
 import { RuntimeRpcCallError } from '../../rpc/calls/runtime-rpc-result'
@@ -36,7 +34,7 @@ export async function readRemoteFileContent(
   const { method, params } = remoteFileRequest(remote.worktree, remote, 'read')
   let result: RuntimeFileReadResult | null
   try {
-    result = await callRuntimeRpc<RuntimeFileReadResult>(remote.target, method, params, {
+    result = await callRuntimeRpc<RpcResultByMethod[typeof method]>(remote.target, method, params, {
       timeoutMs: 15_000,
       expectedEnvironmentPairingRevision: remote.expectedEnvironmentPairingRevision
     })
@@ -62,44 +60,9 @@ export async function readRemoteFileContent(
     if (paged.kind === 'ok') {
       return pagedTextFileResult(paged.bytes)
     }
-    throw new Error(
-      paged.kind === 'unsupported'
-        ? REMOTE_FILE_PAGED_READ_UNSUPPORTED_MESSAGE
-        : `Remote file is too large to open in the editor (${paged.size} bytes)`
-    )
+    throw paged.kind === 'unsupported'
+      ? new Error(REMOTE_FILE_PAGED_READ_UNSUPPORTED_MESSAGE)
+      : remoteFileTooLargeError(paged.size)
   }
   return { content: result.content, isBinary: false }
-}
-
-export async function readRemoteWorkspaceFileContent(args: {
-  target: RuntimeClientTarget & { kind: 'environment' }
-  filePath: string
-  relativePath: string
-  worktreeId: string
-  worktreeSelector?: string
-  expectedEnvironmentPairingRevision?: number
-  pageOversizedBinary?: boolean
-}): Promise<RuntimeReadableFileContent> {
-  const idSelector = args.worktreeSelector ?? toRuntimeWorktreeSelector(args.worktreeId)
-  const remote = pinRemoteFileAddress({
-    target: args.target,
-    worktree: idSelector,
-    relativePath: args.relativePath,
-    expectedEnvironmentPairingRevision: args.expectedEnvironmentPairingRevision
-  })
-  const options = { pageOversizedBinary: args.pageOversizedBinary === true }
-  try {
-    return await readRemoteFileContent(remote, options)
-  } catch (error) {
-    const pathSelector = pathWorktreeSelectorForContainedFile(args.filePath, args.relativePath)
-    if (
-      args.worktreeSelector ||
-      !pathSelector ||
-      pathSelector === idSelector ||
-      !hasRuntimeRpcErrorCode(error, 'selector_not_found')
-    ) {
-      throw error
-    }
-    return await readRemoteFileContent({ ...remote, worktree: pathSelector }, options)
-  }
 }

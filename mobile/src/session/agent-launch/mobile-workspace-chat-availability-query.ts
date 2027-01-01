@@ -143,9 +143,7 @@ function resolveFolderRuntime(catalog: FolderCatalog, folderId: string): boolean
     folderId
   )
   // Repo-less Windows-drive folders run on the Windows host, matching resolveFolderWorkspace.
-  // Older catalog rows may omit id; those cannot look up project prefs and match repo-less.
-  const ids = localRepos.flatMap((repo) => (typeof repo.id === 'string' ? [repo.id] : []))
-  return localRepos.length === 0 || ids.length === 0 ? true : ids
+  return localRepos.length === 0 || localRepos.map((repo) => repo.id)
 }
 
 function runsOnHost(

@@ -1,4 +1,3 @@
-import { findQueuedAgentResumeTab } from '../../queued-agent-resume-tab'
 import { sleepingAgentRecordIndex } from '@/store/terminals/sleep/sleeping-agent-record-index'
 import { useAppStore } from '@/store/index'
 import {
@@ -7,20 +6,23 @@ import {
 } from '../../../../../shared/workspace/lifecycle/workspace-sleep'
 import { agentProviderSessionsEqual } from '../../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
 import type { SleepingAgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
-import { AGENT_STATUS_STALE_AFTER_MS } from '../../../../../shared/agent-status/contracts/agent-status-freshness'
 import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { getProviderSessionClaimKey } from '../../../../../shared/agent-session/lifecycle/resume/sleeping-record-legacy-pane-key'
 import {
   isStrandedWorkspaceSleepRecord,
   recordPaneIsOwnedByPreservedPane,
+  sleepingRecordTabIsGone,
   stablePaneHasLivePty
 } from './sleeping-agent-pane-ownership'
-import { isPaneSpawnDeferred } from '../../../components/terminal-pane/session-restore/spawn-deferral/pane-spawn-deferral-registry'
-import { settleSweptRecord, sweepTreatsAsFinished } from './swept-sleep-record-settlement'
+import { isPaneSpawnDeferred } from './pane-spawn-deferral-registry'
+import {
+  isInvalidWorktreeActivationRecord,
+  settleSweptRecord,
+  sweepTreatsAsFinished
+} from './swept-sleep-record-settlement'
 import { recordTabWasClosed } from './sleeping-agent-wake-requests'
 import { launchSleepingAgentSession } from './sleeping-agent-session-launch'
 import type { ResumeSleepingAgentSessionsOptions } from './sleeping-agent-session-launch'
-import { isStructuredAgentSyntheticSleepingRecord } from './structured-agent-synthetic-sleeping-record'
 import {
   findUnhydratedHostMirrorForPane,
   isHostMirroredSleepingRecord
@@ -123,7 +125,31 @@ function activeOrQueuedResumeClaimsProviderSession(
     }
   }
 
-  return findQueuedAgentResumeTab(record, state) !== null
+  for (const [tabId, startup] of Object.entries(state.pendingStartupByTabId)) {
+    if (
+      worktreeTabIds.has(tabId) &&
+      startup.launchAgent === record.agent &&
+      agentProviderSessionsEqual(
+        record.agent,
+        startup.resumeProviderSession,
+        record.providerSession
+      )
+    ) {
+      return true
+    }
+  }
+
+  for (const [tabId, claim] of Object.entries(state.automaticAgentResumeClaimsByTabId)) {
+    if (
+      worktreeTabIds.has(tabId) &&
+      claim.worktreeId === record.worktreeId &&
+      claim.launchAgent === record.agent &&
+      agentProviderSessionsEqual(record.agent, claim.providerSession, record.providerSession)
+    ) {
+      return true
+    }
+  }
+  return false
 }
 
 function providerSessionOwnedElsewhere(
@@ -142,19 +168,6 @@ function providerSessionOwnedElsewhere(
       sleepingRecordHostAllowsSessionClaim(other, record, state) &&
       agentProviderSessionsEqual(record.agent, other.providerSession, record.providerSession) &&
       recordPaneIsOwnedByPreservedPane(other, state)
-  )
-}
-
-// Interrupted turns remain resumable at the prompt; discarding their records strands wake/restart recovery.
-function isInvalidWorktreeActivationRecord(record: SleepingAgentSessionRecord): boolean {
-  if (isStructuredAgentSyntheticSleepingRecord(record)) {
-    return true
-  }
-  if (!record.origin && record.state === 'done') {
-    return true
-  }
-  return (
-    record.state !== 'done' && record.capturedAt - record.updatedAt > AGENT_STATUS_STALE_AFTER_MS
   )
 }
 
@@ -235,7 +248,11 @@ export function resumeSleepingAgentSessionsForWorktree(
     }
     const claimKey = getProviderSessionClaimKey(record)
     // An in-place hibernation wake owns its record until spawn succeeds; launching or clearing here would duplicate resume.
-    if (options?.skipClaimKeys?.has(claimKey)) {
+    // Why the tab check: a claim is per conversation, so a live sibling also kept a lost tab's stale record (#23391).
+    if (
+      options?.skipClaimKeys?.has(claimKey) &&
+      !(isInvalidWorktreeActivationRecord(record) && sleepingRecordTabIsGone(record, currentState))
+    ) {
       continue
     }
     // Host-deferred panes own queued startup without PTYs; retain their records for opening instead of clearing as duplicates.
@@ -258,10 +275,8 @@ export function resumeSleepingAgentSessionsForWorktree(
     }
     const isPaneOwned = recordPaneIsOwnedByPreservedPane(record, currentState)
     if (sweepTreatsAsFinished(record)) {
-      // Completed history never auto-resumes. Keep a clean finished record as
-      // the explicit Resume workspace handle after its pane disappears.
-      const keepForExplicitResume = record.interrupted !== true
-      if (activeClaimKeys.has(claimKey) || (!isPaneOwned && !keepForExplicitResume)) {
+      // Completed hibernated agents are passive history; activation preserves display evidence without starting work.
+      if (!isPaneOwned || activeClaimKeys.has(claimKey)) {
         settleSweptRecord(record)
       }
       continue
@@ -298,8 +313,8 @@ export function resumeSleepingAgentSessionsForWorktree(
       settleSweptRecord(record)
       continue
     }
+    // Main keeps the record until the fresh tab's start is answered.
     if (launchSleepingAgentSession(record, options)) {
-      settleSweptRecord(record)
       launched += 1
       freshlyLaunchedClaimKeys.add(claimKey)
       clearPassiveCompletedRecordsForClaimKey(worktreeRecords, claimKey, record.paneKey)

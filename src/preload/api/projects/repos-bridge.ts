@@ -37,9 +37,6 @@ export const reposApi = {
 
   pickDirectory: () => ipcRenderer.invoke('repos:pickDirectory'),
 
-  browseLocalDirectory: (args: { dirPath: string }) =>
-    ipcRenderer.invoke('repos:browseLocalDirectory', args),
-
   clone: (args) => ipcRenderer.invoke('repos:clone', args),
 
   checkCloneTarget: (args) => ipcRenderer.invoke('repos:checkCloneTarget', args),
@@ -57,6 +54,7 @@ export const reposApi = {
   getBaseRefDefault: (args: {
     repoId: string
     hostId?: ExecutionHostId
+    wakeWslDistro?: boolean
   }): Promise<BaseRefDefaultResult> => ipcRenderer.invoke('repos:getBaseRefDefault', args),
 
   searchBaseRefs: (args: {
@@ -64,9 +62,11 @@ export const reposApi = {
     query: string
     limit?: number
     hostId?: ExecutionHostId
+    wakeWslDistro?: boolean
   }): Promise<string[]> => ipcRenderer.invoke('repos:searchBaseRefs', args),
 
   searchBaseRefDetails: (args: {
+    wakeWslDistro?: boolean
     repoId: string
     query: string
     limit?: number

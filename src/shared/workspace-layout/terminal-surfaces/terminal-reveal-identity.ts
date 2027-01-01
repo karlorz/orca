@@ -7,15 +7,9 @@ export type TerminalRevealIdentity = {
 
 export type TerminalTabCreateReply = {
   requestId: string
+  worktreeId?: string
   tabId?: string
   title?: string
   identity?: TerminalRevealIdentity
-  paneFocused?: boolean
   error?: string
-}
-
-export type TerminalFocusEvidence = {
-  identity?: TerminalRevealIdentity
-  windowFocused?: boolean
-  paneFocused?: boolean
 }

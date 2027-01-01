@@ -14,7 +14,6 @@ import {
 import { readLastAssistantFromTranscriptInline } from '../../transcript-lines'
 import { readLastAssistantFromGrokChatHistory } from '../../grok-result-discovery'
 import { isGrokEvent } from '../../provider-event-names'
-import { cachedGrokCompletedUpdateResult } from '../../grok-completed-update-result'
 
 export function extractGrokToolFields(
   eventName: unknown,
@@ -75,10 +74,6 @@ export function extractGrokToolFields(
       readString(hookPayload, 'last_assistant_message')
     if (direct) {
       return { lastAssistantMessage: direct }
-    }
-    const fromUpdates = cachedGrokCompletedUpdateResult(hookPayload, grokHome)
-    if (fromUpdates) {
-      return { lastAssistantMessage: fromUpdates }
     }
     // Grok's chat-history fallback below must keep losing to its transcript.
     const fromTranscript = readLastAssistantFromTranscriptInline(

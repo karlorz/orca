@@ -32,18 +32,11 @@ export function useAutomationsPageStoreState() {
   const projectHostSetups = useAppStoreKey('projectHostSetups')
   const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
   const folderWorkspaces = useAppStore((s) => selectFolderWorkspaces(s))
-  const activeView = useAppStoreKey('activeView')
-  const unifiedTabsByWorktree = useAppStoreKey('unifiedTabsByWorktree')
-  const terminalLayoutsByTabId = useAppStoreKey('terminalLayoutsByTabId')
-  const ptyIdsByTabId = useAppStoreKey('ptyIdsByTabId')
   const activeWorktreeId = useAppStoreKey('activeWorktreeId')
   const fetchWorktrees = appStoreActions.fetchWorktrees
   const fetchRuntimeEnvironmentRepos = appStoreActions.fetchRuntimeEnvironmentRepos
   const fetchAllWorktrees = appStoreActions.fetchAllWorktrees
   const startupWorktreeRefreshCompleted = useAppStoreKey('startupWorktreeRefreshCompleted')
-  const updateSettings = appStoreActions.updateSettings
-  const openSettingsPage = appStoreActions.openSettingsPage
-  const openSettingsTarget = appStoreActions.openSettingsTarget
   const closeAutomationsPage = appStoreActions.closeAutomationsPage
   const activeModal = useAppStoreKey('activeModal')
   const sshConnectionStates = useAppStoreKey('sshConnectionStates')
@@ -87,19 +80,11 @@ export function useAutomationsPageStoreState() {
     projectGroups,
     projectHostSetups,
     worktreesByRepo,
-    folderWorkspaces,
-    activeView,
-    unifiedTabsByWorktree,
-    terminalLayoutsByTabId,
-    ptyIdsByTabId,
     activeWorktreeId,
     fetchWorktrees,
     fetchRuntimeEnvironmentRepos,
     fetchAllWorktrees,
     startupWorktreeRefreshCompleted,
-    updateSettings,
-    openSettingsPage,
-    openSettingsTarget,
     closeAutomationsPage,
     activeModal,
     sshConnectionStates,

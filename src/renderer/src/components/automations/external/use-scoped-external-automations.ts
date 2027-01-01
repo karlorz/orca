@@ -1,4 +1,4 @@
-import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExternalAutomationAction } from '../../../../../shared/automations/external/external-automation'
 import type { AutomationHostCatalogEntry } from '../hosts/automation-host-catalog-types'
 import {
@@ -21,7 +21,7 @@ export type ScopedExternalAutomationsInput = {
 
 export type ScopedExternalAutomationsView = {
   managers: readonly ScopedExternalAutomationManager[]
-  /** Scopes that answered with neither a manager nor a denial. */
+  /** Scopes that could not be checked. */
   failures: readonly ScopedExternalAutomationFailure[]
   loading: boolean
   /** Reloads every in-view scope; safe to call from the page's refresh path. */
@@ -56,11 +56,9 @@ export function useScopedExternalAutomations({
     [scopes]
   )
   const scopesRef = useRef(scopes)
+  scopesRef.current = scopes
   const signatureRef = useRef(signature)
-  useLayoutEffect(() => {
-    scopesRef.current = scopes
-    signatureRef.current = signature
-  }, [scopes, signature])
+  signatureRef.current = signature
   // Let the page’s mount refresh issue the first load rather than duplicating it here.
   const loadedSignatureRef = useRef(signature)
   // A selection change can overtake the probe it replaced; only the newest wins.

@@ -1,3 +1,4 @@
+import { recordRelayHistory } from '../../../observability/relay-history'
 import type { RelayControlRequestTimeout } from './relay-control-requests'
 import { RELAY_RENEWAL_JITTER_RATIO } from '../session-lifecycle/relay-renewal-jitter'
 import {
@@ -99,10 +100,6 @@ export class RelayControlLiveness {
   }
 
   // Pong proves transport only; do not extend application liveness for a server-unindexed socket.
-  isInboundStale(): boolean {
-    return this.lastInboundAt > 0 && Date.now() - this.lastInboundAt > SILENCE_LIMIT_MS
-  }
-
   notePong(): void {
     this.lastPathEvidenceAt = Date.now()
     this.clearProbe()
@@ -298,6 +295,7 @@ export class RelayControlLiveness {
   // Name teardown causes locally: origin sees only 1006, hiding fleet-wide false-positive probes.
   private tearDown(reason: TeardownReason): void {
     this.stop()
+    recordRelayHistory('control-torn-down', reason)
     console.warn(`[relay] control torn down cell=${this.options.cellUrl} reason=${reason}`)
     this.options.terminate()
   }

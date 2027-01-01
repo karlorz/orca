@@ -13,6 +13,7 @@ export type RpcDispatchStreamingOptions = Pick<
   | 'signal'
   | 'clientId'
   | 'pairedDeviceId'
+  | 'pairedDeviceHeldByOneClient'
   | 'pairedDeviceParentId'
   | 'caller'
   | 'plugin'
@@ -21,10 +22,10 @@ export type RpcDispatchStreamingOptions = Pick<
   | 'capabilitySource'
   | 'updateClientCapabilities'
   | 'pairing'
-  | 'mobilePairingOffers'
   | 'pairingDirectEndpoints'
   | 'pairingAdmin'
   | 'deviceSelf'
+  | 'renewPhonePass'
   | 'mobileRelayHosts'
   | 'peerDesktops'
   | 'delegatedMobileDevices'
@@ -61,18 +62,19 @@ export function rpcContextFromTransport(
     // Session tabs always need this fence. COMPAT(terminal request-addressed unsubscribe): terminal only for phones without `requestId`.
     // Capture before middleware yields to a replacement subscribe on the same connection.
     subscriptionRegistrationVersion: isRegistrationFencedUnsubscribe(request.method)
-      ? runtime.getSubscriptionRegistrationVersion()
+      ? runtime.parts.events.subscriptions.getRegistrationVersion()
       : undefined,
     structuredAgentCliSourceEvidence:
       request.method === 'agentSession.create'
         ? captureStructuredAgentCliSource(
-            () => runtime.getAgentProviderSessionRows(),
+            () => runtime.parts.agents.getAgentProviderSessionRows(),
             cliSourceCoordinates(params),
-            (source) => runtime.getStructuredAgentCliSourceRoute(source)
+            (source) => runtime.parts.chatHost.getStructuredAgentCliSourceRoute(source)
           )
         : undefined,
     clientId: options?.clientId,
     pairedDeviceId: options?.pairedDeviceId,
+    pairedDeviceHeldByOneClient: options?.pairedDeviceHeldByOneClient,
     pairedDeviceParentId: options?.pairedDeviceParentId,
     caller: resolveRpcCallerIdentity(options),
     plugin: options?.plugin,
@@ -83,10 +85,10 @@ export function rpcContextFromTransport(
     updateClientCapabilities: options?.updateClientCapabilities,
     authenticatedCallerFingerprint: options?.authenticatedCallerFingerprint,
     pairing: options?.pairing,
-    mobilePairingOffers: options?.mobilePairingOffers,
     pairingDirectEndpoints: options?.pairingDirectEndpoints,
     pairingAdmin: options?.pairingAdmin,
     deviceSelf: options?.deviceSelf,
+    renewPhonePass: options?.renewPhonePass,
     mobileRelayHosts: options?.mobileRelayHosts,
     peerDesktops: options?.peerDesktops,
     delegatedMobileDevices: options?.delegatedMobileDevices,

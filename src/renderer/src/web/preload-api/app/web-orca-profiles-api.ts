@@ -1,4 +1,3 @@
-import { translate } from '@/i18n/i18n'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import {
   DEFAULT_LOCAL_ORCA_PROFILE_ID,
@@ -49,13 +48,6 @@ export function createWebOrcaProfilesApi(): Partial<PreloadApi> {
       connectCurrent: async () => ({
         status: 'unconfigured',
         auth: await webOrcaProfileAuthStatus()
-      }),
-      openPasswordPage: async () => ({
-        ok: false as const,
-        error: translate(
-          'auto.web.web.preload.api.passwordPageUnavailable',
-          'Password management is unavailable in the web client.'
-        )
       }),
       signInProgress: async () => null,
       cancelSignIn: async () => {},
