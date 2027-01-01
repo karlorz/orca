@@ -1,0 +1,194 @@
+name: H2 hosted metadata generation (no push, read-only token)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact 40-hex reviewed source commit to generate from (C_pre)
+        type: string
+        required: true
+      workflow_sha:
+        description: Full 40-hex reviewed workflow branch head commit passed as --ref
+        type: string
+        required: true
+      sync_english_catalog:
+        description: Run English localization catalog sync for the 3 admitted B keys (requires Chief approval)
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: h2-metadata-generation-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: github.repository == 'karlorz/orca'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source and workflow binding
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "${{ github.workflow_sha }}" = "$WORKFLOW_SHA"
+          case "$GITHUB_WORKFLOW_REF" in
+            "$GITHUB_REPOSITORY/.github/workflows/h2-generate-metadata.yml@refs/heads/"*) ;;
+            *) echo "Unexpected workflow ref: $GITHUB_WORKFLOW_REF" >&2; exit 1 ;;
+          esac
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+          cache-pnpm-store: 'false'
+          restore-xterm-build: 'false'
+      - name: Find installed Bun
+        id: installed-bun
+        shell: bash
+        run: |
+          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
+          if [ -x "$bun" ] && [ "$("$bun" --version)" = "$(cat config/.bun-version)" ]; then
+            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.installed-bun.outputs.found != 'true'
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Generate RPC params catalog metadata
+        env:
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+        run: |
+          set -euo pipefail
+          node config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs
+      - name: Sync English localization catalog (only when admitted by Chief)
+        if: inputs.sync_english_catalog == true
+        run: |
+          set -euo pipefail
+          node config/scripts/localization/catalog-validation/verify-localization-catalog.mjs --fix
+      - name: Assert changed paths are a strict subset of admitted outputs
+        shell: bash
+        env:
+          SYNC_EN: ${{ inputs.sync_english_catalog }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only --no-renames "$SOURCE_SHA")"
+          untracked="$(git ls-files --others --exclude-standard)"
+          if [ -n "$untracked" ]; then
+            echo "Unexpected untracked files produced:" >&2
+            echo "$untracked" >&2
+            exit 1
+          fi
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              src/shared/rpc-contract/rpc-params-catalog.generated.ts) ;;
+              src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts) ;;
+              src/renderer/src/i18n/locales/en.json)
+                if [ "$SYNC_EN" != "true" ]; then
+                  echo "en.json changed while sync_english_catalog is false" >&2
+                  exit 1
+                fi
+                ;;
+              *)
+                echo "Unadmitted generated output path changed: $f" >&2
+                exit 1
+                ;;
+            esac
+          done <<< "$changed"
+          echo "$changed" > "$RUNNER_TEMP/changed-generated-paths.txt"
+          echo "Changed generated paths:" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "$changed" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify generated outputs with read-only checks
+        shell: bash
+        env:
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+          SYNC_EN: ${{ inputs.sync_english_catalog }}
+        run: |
+          set -euo pipefail
+          node config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs --check
+          if [ "$SYNC_EN" = "true" ]; then
+            bun config/scripts/localization/source-extraction/verify-localization-extraction.mjs
+            bun config/scripts/localization/catalog-validation/verify-localization-catalogs.mjs
+          fi
+      - name: Freeze generator output diff before packaging artifact
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gen-export/src/shared/rpc-contract"
+          mkdir -p "$RUNNER_TEMP/gen-export/src/main/runtime/rpc/callers"
+          mkdir -p "$RUNNER_TEMP/gen-export/src/renderer/src/i18n/locales"
+          for f in src/shared/rpc-contract/rpc-params-catalog.generated.ts src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts; do
+            cp "$f" "$RUNNER_TEMP/gen-export/$f"
+          done
+          if [ "${{ inputs.sync_english_catalog }}" = "true" ]; then
+            cp src/renderer/src/i18n/locales/en.json "$RUNNER_TEMP/gen-export/src/renderer/src/i18n/locales/en.json"
+          fi
+          cp "$RUNNER_TEMP/changed-generated-paths.txt" "$RUNNER_TEMP/gen-export/changed-generated-paths.txt"
+          git diff --no-color -- src/shared/rpc-contract/rpc-params-catalog.generated.ts src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts src/renderer/src/i18n/locales/en.json > "$RUNNER_TEMP/gen-export/generated.patch"
+          (cd "$RUNNER_TEMP/gen-export" && find src -type f -print | sort | xargs shasum -a 256 > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
+      - name: Write generation manifest with git blob OIDs
+        if: success()
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          SYNC_EN: ${{ inputs.sync_english_catalog }}
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const cp = require("node:child_process");
+          const out = process.env.RUNNER_TEMP + "/gen-export";
+          const candidates = [
+            "src/shared/rpc-contract/rpc-params-catalog.generated.ts",
+            "src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts",
+            "src/renderer/src/i18n/locales/en.json"
+          ];
+          const entries = {};
+          for (const rel of candidates) {
+            const srcTreeBlob = cp.execFileSync("git", ["rev-parse", process.env.SOURCE_SHA + ":" + rel], { encoding: "utf8" }).trim();
+            const afterBlob = cp.execFileSync("git", ["hash-object", rel], { encoding: "utf8" }).trim();
+            entries[rel] = { presentInExport: fs.existsSync(out + "/" + rel), sourceTreeBlobOid: srcTreeBlob, generatedBlobOid: afterBlob, byteChangedVsSource: srcTreeBlob !== afterBlob };
+          }
+          const manifest = {
+            repository: process.env.GITHUB_REPOSITORY,
+            sourceCommit: process.env.SOURCE_SHA,
+            sourceTree: cp.execFileSync("git", ["rev-parse", process.env.SOURCE_SHA + "^{tree}"], { encoding: "utf8" }).trim(),
+            trustedWorkflowCommit: process.env.WORKFLOW_SHA,
+            runId: process.env.GITHUB_RUN_ID,
+            runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            eventName: process.env.GITHUB_EVENT_NAME,
+            syncEnglishCatalog: process.env.SYNC_EN === "true",
+            checksPassed: true,
+            entries
+          };
+          fs.writeFileSync(out + "/generation-manifest.json", JSON.stringify(manifest, null, 2) + "\n");
+          JSON.parse(fs.readFileSync(out + "/generation-manifest.json", "utf8"));
+          '
+      - name: Upload generated metadata bundle (success only)
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: h2-generated-metadata-run-${{ github.run_id }}
+          path: ${{ runner.temp }}/gen-export/
+          if-no-files-found: error
+          retention-days: 14
