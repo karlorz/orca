@@ -1,5 +1,4 @@
-name: Publication-disabled PR60 Linux validation
-run-name: 'PR60 Linux | source ${{ inputs.source_sha }} | workflow ${{ github.workflow_sha }}'
+name: H2 hosted metadata generation (no push, read-only token)
 
 on:
   workflow_dispatch:
@@ -24,300 +23,187 @@ on:
         description: Reviewed PR branch
         required: true
         type: string
+      sync_english_catalog:
+        description: Run English localization catalog sync for the 3 admitted B keys (default true; approved by Chief msg_a6882eaa3f6b)
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
-  group: fork-linux-validation-${{ github.run_id }}
+  group: h2-metadata-generation-${{ github.run_id }}
   cancel-in-progress: false
 
-env:
-  SOURCE_SHA: ${{ inputs.source_sha }}
-  SOURCE_TREE: ${{ inputs.source_tree }}
-  SOURCE_PR: ${{ inputs.source_pr }}
-  SOURCE_BRANCH: ${{ inputs.source_branch }}
-  REVIEWED_WORKFLOW_SHA: ${{ inputs.workflow_sha }}
-  GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
-  GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
-
 jobs:
-  package:
+  generate:
     if: github.repository == 'karlorz/orca'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 95
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - name: Checkout reviewed workflow
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.workflow_sha }}
-          persist-credentials: false
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          package-manager-cache: false
-
-      - name: Admit reviewed workflow and PR60 source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          node config/scripts/fork-linux-validation-admission.mjs admit
-          mkdir -p "$RUNNER_TEMP/linux-validation-trusted"
-          cp config/scripts/fork-{mac,linux}-validation-admission.mjs "$RUNNER_TEMP/linux-validation-trusted/"
-          cp config/scripts/fork-linux-validation-provenance.mjs "$RUNNER_TEMP/linux-validation-trusted/"
-          echo "VALIDATION_WORKFLOW_BLOB=$(git rev-parse HEAD:.github/workflows/fork-linux-validation.yml)" >> "$GITHUB_ENV"
-
-      - name: Checkout immutable source
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
           persist-credentials: false
-
-      - name: Verify immutable source before candidate execution
-        run: node "$RUNNER_TEMP/linux-validation-trusted/fork-linux-validation-admission.mjs" checkout
-
-      # Electron and builder releases fix what this downloads; the lockfile churns far more often.
-      - name: Resolve electron-builder download versions
-        id: eb-versions
+      - name: Verify exact source and workflow binding
         shell: bash
-        run: node -p "const d = require('./package.json').devDependencies; 'versions=electron' + d.electron + '-builder' + d['electron-builder']" >> "$GITHUB_OUTPUT"
-
-      # The platform warmup seeds this on main.
-      - name: Cache electron-builder downloads
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/.cache/electron-builder
-          key: electron-builder-linux-${{ steps.eb-versions.outputs.versions }}
-          restore-keys: |
-            electron-builder-linux-
-
-      # Restore in the foreground: background steps may only be single run steps.
-      - uses: ./.github/actions/prepare-linux-package-fixture
-        id: daemon-fixture-cache-restore
-        with:
-          fixture: daemon-shutdown-descendants
-          load: 'false'
-
-      - name: Load daemon shutdown fixture image
-        id: daemon-fixture-cache
-        background: true
         env:
-          FIXTURE: daemon-shutdown-descendants
-          CACHE_HIT: ${{ steps.daemon-fixture-cache-restore.outputs.cache-hit }}
-        run: bash .github/actions/prepare-linux-package-fixture/load-fixture.sh
-
-      - uses: ./.github/actions/install-node-dependencies
-        with:
-          native-runtime: electron
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            mobile/pnpm-lock.yaml
-
-      - name: Restore native components
-        id: linux-native-restore
-        uses: ./.github/actions/prepare-wayland-clipboard
-        with:
-          build: 'false'
-
-      # A helper-cache miss rebuilds in this Ubuntu 20.04 image (~70s); running toolchain build +
-      # helper compilation in one background step overlaps the fixture checks and JS package builds.
-      - name: Build native components
-        id: linux-native
-        background: true
-        env:
-          CACHE_HIT: ${{ steps.linux-native-restore.outputs.cache-hit }}
-        run: |
-          if [ "$CACHE_HIT" != true ]; then
-            node --input-type=module -e "import { spawnSync } from 'node:child_process';
-            import { linuxNativeToolchainImage } from './config/scripts/native-build/linux/build-wayland-clipboard.mjs';
-            linuxNativeToolchainImage(process.cwd(), (args) => { if (spawnSync('docker', args, { stdio: 'inherit' }).status !== 0) process.exit(1) })"
-          fi
-          bash .github/actions/prepare-wayland-clipboard/build-or-validate.sh
-
-      # Why here: electron-builder's beforePack requires out/mobile-web, and the bundle
-      # build resolves React Native and Expo from mobile/node_modules.
-      - uses: ./.github/actions/install-mobile-dependencies
-
-      # The checkout must pass without depending on a historical baseline that leaks.
-      - wait: daemon-fixture-cache
-
-      - name: Verify Linux daemon shutdown descendant cleanup
-        id: daemon-descendants
-        env:
-          ORCA_BACKGROUND_LAUNCH: '1'
-          ORCA_DAEMON_SHUTDOWN_FIXTURE_CACHE_IMAGE: ${{ steps.daemon-fixture-cache.outputs.image }}
-        run: node config/scripts/runtime-verification/daemon-lifecycle/run-daemon-shutdown-descendants-docker.mjs
-
-      # Load independent fixtures during builds; keep native lifecycle probes serial.
-      - uses: ./.github/actions/prepare-linux-package-fixture
-        id: shutdown-fixture-cache-restore
-        with:
-          fixture: headless-serve-shutdown
-          load: 'false'
-
-      - name: Load headless serve shutdown fixture image
-        id: shutdown-fixture-cache
-        background: true
-        env:
-          FIXTURE: headless-serve-shutdown
-          CACHE_HIT: ${{ steps.shutdown-fixture-cache-restore.outputs.cache-hit }}
-        run: bash .github/actions/prepare-linux-package-fixture/load-fixture.sh
-
-      - uses: ./.github/actions/prepare-linux-package-fixture
-        id: cli-fixture-cache-restore
-        with:
-          fixture: cli-launch-contract
-          load: 'false'
-
-      - name: Load CLI launch contract fixture image
-        id: cli-fixture-cache
-        background: true
-        env:
-          FIXTURE: cli-launch-contract
-          CACHE_HIT: ${{ steps.cli-fixture-cache-restore.outputs.cache-hit }}
-        run: bash .github/actions/prepare-linux-package-fixture/load-fixture.sh
-
-      - name: Install Linux package tooling
-        id: linux-package-tools
-        background: true
-        run: |
-          # Use the shell lane's bounded refresh; required tooling installation stays fatal.
-          sudo tee /etc/apt/apt.conf.d/99-orca-package-tools >/dev/null <<'APTCONF'
-          Acquire::http::Timeout "15";
-          Acquire::https::Timeout "15";
-          Acquire::Retries "1";
-          APTCONF
-          timeout 120 sudo apt-get update || true
-          timeout 300 sudo apt-get install -y cpio rpm
-
-      - name: Build package inputs
-        env:
-          ORCA_CI_MAIN_SOURCEMAPS: '0'
-        run: |
-          status=0
-          pnpm run build:packages || exit 1
-
-          # CLI emission writes out/main entries that electron-vite replaces, so keep CLI before
-          # electron-vite while overlapping WSL guest and mobile-web builds. beforePack validates
-          # out/mobile-web (and mobile_web_app checks determinism), so skip the duplicate rebuild.
-          pids=()
-          (node config/scripts/cli-build/build-cli.mjs && pnpm run prepare:cli-output && node config/scripts/development/launch/run-electron-vite-targets-in-parallel.mjs) &
-          pids+=("$!")
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/remote-host-build/wsl-guest/build-wsl-guest.mjs &
-          pids+=("$!")
-          node config/scripts/build/mobile-web-app/build-mobile-web-app-bundle.mjs &
-          pids+=("$!")
-
-          for pid in "${pids[@]}"; do
-            wait "$pid" || status=1
-          done
-          exit "$status"
-
-      - name: Project web client from renderer build
-        id: web-client
-        background: true
-        run: pnpm run build:web-from-renderer
-
-      - wait: [linux-native, linux-package-tools, web-client]
-
-      - name: Package unpacked app
-        id: package-formats
-        env:
-          ORCA_BACKGROUND_LAUNCH: '1'
-          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
-        # Prepare once with every hook, then isolate the format-specific mutations.
-        run: |
-          pnpm exec electron-builder --config config/electron-builder.config.cjs --linux dir --x64 --publish never
-          node config/scripts/desktop-distribution/linux/package-linux-formats.mjs
-
-      - wait: shutdown-fixture-cache
-
-      # The ~60s container gate overlaps the remaining package checks.
-      - name: Verify headless serve signal shutdown
-        if: '!cancelled()'
-        id: headless-serve-shutdown
-        background: true
-        env:
-          ORCA_SHUTDOWN_FIXTURE_CACHE_IMAGE: ${{ steps.shutdown-fixture-cache.outputs.image }}
-          PACKAGE_PRIOR_SUCCESS: ${{ job.status == 'success' }}
-        run: |
-          if [ "$PACKAGE_PRIOR_SUCCESS" != true ]; then exit 1; fi
-          node config/scripts/runtime-verification/daemon-lifecycle/run-headless-serve-shutdown-docker.mjs \
-            --appimage dist/orca-linux.AppImage --all-entrypoints
-
-      - name: Verify root-package marker payloads
-        id: package-markers
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          SOURCE_TREE: ${{ inputs.source_tree }}
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
         run: |
           set -euo pipefail
-          version="$(node -p "require('./package.json').version")"
-          deb="dist/orca-ide_${version}_amd64.deb"
-          rpm="dist/orca-ide-${version}.x86_64.rpm"
-          test -s "$deb"
-          test -s "$rpm"
-          deb_marker="$(dpkg-deb --fsys-tarfile "$deb" | tar -xOf - ./opt/Orca/resources/package-type)"
-          rpm_marker="$(rpm2cpio "$rpm" | cpio --quiet --extract --to-stdout ./opt/Orca/resources/package-type)"
-          [[ "$deb_marker" == deb ]] || { echo "Expected deb marker, got: $deb_marker"; exit 1; }
-          [[ "$rpm_marker" == rpm ]] || { echo "Expected rpm marker, got: $rpm_marker"; exit 1; }
-          # Only the AppImage carries the pinned Node (config/scripts/desktop-distribution/linux/appimage-node-runtime.cjs).
-          if dpkg-deb --fsys-tarfile "$deb" | tar -t | grep '/resources/node-runtime' >/dev/null; then
-            echo "The deb must not carry the AppImage's Node"; exit 1
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$SOURCE_TREE" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          test "${{ github.workflow_sha }}" = "$WORKFLOW_SHA"
+          case "$GITHUB_WORKFLOW_REF" in
+            "$GITHUB_REPOSITORY/.github/workflows/fork-linux-validation.yml@refs/heads/"*) ;;
+            *) echo "Unexpected workflow ref: $GITHUB_WORKFLOW_REF" >&2; exit 1 ;;
+          esac
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+          cache-pnpm-store: 'false'
+          restore-xterm-build: 'false'
+      - name: Find installed Bun
+        id: installed-bun
+        shell: bash
+        run: |
+          bun="$GITHUB_WORKSPACE/node_modules/.bin/bun"
+          if [ -x "$bun" ] && [ "$("$bun" --version)" = "$(cat config/.bun-version)" ]; then
+            echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
           fi
-          if rpm2cpio "$rpm" | cpio --quiet -t | grep '/resources/node-runtime' >/dev/null; then
-            echo "The rpm must not carry the AppImage's Node"; exit 1
-          fi
-          if rpm2cpio "$rpm" | cpio --quiet -t | grep -F 'usr/lib/.build-id' >/dev/null; then
-            echo "The rpm must not carry /usr/lib/.build-id links; they clash with other Electron RPMs (#53086)"; exit 1
-          fi
-          appimage_root="$(mktemp -d)"
-          (cd "$appimage_root" && "$GITHUB_WORKSPACE/dist/orca-linux.AppImage" --appimage-extract 'resources/node-runtime/bin/node' >/dev/null)
-          test -x "$appimage_root/squashfs-root/resources/node-runtime/bin/node"
-          "$appimage_root/squashfs-root/resources/node-runtime/bin/node" --version
-          rm -rf "$appimage_root"
-          ls -l dist/orca-linux.AppImage "$deb" "$rpm"
-
-      # A default container reproduces the hostile AppImage launch environment.
-      - wait: cli-fixture-cache
-
-      - name: Verify Linux CLI launch contract
-        id: cli-contract
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.installed-bun.outputs.found != 'true'
+        with:
+          bun-version-file: config/.bun-version
+          no-cache: true
+      - name: Generate RPC params catalog metadata
         env:
-          ORCA_CLI_FIXTURE_CACHE_IMAGE: ${{ steps.cli-fixture-cache.outputs.image }}
-        run: node config/scripts/runtime-verification/desktop-transport/run-linux-cli-launch-contract-docker.mjs --appimage dist/orca-linux.AppImage
-
-      - name: Smoke packaged CLI
-        id: cli-smoke
-        run: node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs --app-dir=dist/linux-unpacked
-
-      - name: Smoke packaged hang watchdog worker
-        id: watchdog-smoke
-        run: xvfb-run --auto-servernum node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-hang-watchdog-worker.mjs --app-dir=dist/linux-unpacked
-
-      - wait: headless-serve-shutdown
-
-      - name: Record accepted AppImage provenance
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+        run: |
+          set -euo pipefail
+          node config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs
+      - name: Sync English localization catalog (only when admitted by Chief)
+        if: inputs.sync_english_catalog == true
+        run: |
+          set -euo pipefail
+          node config/scripts/localization/catalog-validation/verify-localization-catalog.mjs --fix
+      - name: Assert changed paths are a strict subset of admitted outputs
+        shell: bash
         env:
-          VALIDATION_GATE_OUTCOMES: >-
-            {"daemonShutdownDescendants":"${{ steps.daemon-descendants.outcome }}",
-            "nativeHelperValidation":"${{ steps.linux-native.outcome }}",
-            "packageFormats":"${{ steps.package-formats.outcome }}",
-            "packageMarkerPayloads":"${{ steps.package-markers.outcome }}",
-            "headlessServeSignalShutdown":"${{ steps.headless-serve-shutdown.outcome }}",
-            "appImageCliLaunchContract":"${{ steps.cli-contract.outcome }}",
-            "unpackedCliSmoke":"${{ steps.cli-smoke.outcome }}",
-            "unpackedHangWatchdogSmoke":"${{ steps.watchdog-smoke.outcome }}"}
-        run: node "$RUNNER_TEMP/linux-validation-trusted/fork-linux-validation-provenance.mjs"
-
-      - name: Upload accepted AppImage and provenance
+          SYNC_EN: ${{ inputs.sync_english_catalog }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only --no-renames "$SOURCE_SHA")"
+          untracked="$(git ls-files --others --exclude-standard)"
+          if [ -n "$untracked" ]; then
+            echo "Unexpected untracked files produced:" >&2
+            echo "$untracked" >&2
+            exit 1
+          fi
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              src/shared/rpc-contract/rpc-params-catalog.generated.ts) ;;
+              src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts) ;;
+              src/renderer/src/i18n/locales/en.json)
+                if [ "$SYNC_EN" != "true" ]; then
+                  echo "en.json changed while sync_english_catalog is false" >&2
+                  exit 1
+                fi
+                ;;
+              *)
+                echo "Unadmitted generated output path changed: $f" >&2
+                exit 1
+                ;;
+            esac
+          done <<< "$changed"
+          echo "$changed" > "$RUNNER_TEMP/changed-generated-paths.txt"
+          echo "Changed generated paths:" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "$changed" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify generated outputs with read-only checks
+        shell: bash
+        env:
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+          SYNC_EN: ${{ inputs.sync_english_catalog }}
+        run: |
+          set -euo pipefail
+          node config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs --check
+          if [ "$SYNC_EN" = "true" ]; then
+            bun config/scripts/localization/source-extraction/verify-localization-extraction.mjs
+            bun config/scripts/localization/catalog-validation/verify-localization-catalogs.mjs
+          fi
+      - name: Freeze generator output diff before packaging artifact
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gen-export/src/shared/rpc-contract"
+          mkdir -p "$RUNNER_TEMP/gen-export/src/main/runtime/rpc/callers"
+          mkdir -p "$RUNNER_TEMP/gen-export/src/renderer/src/i18n/locales"
+          for f in src/shared/rpc-contract/rpc-params-catalog.generated.ts src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts; do
+            cp "$f" "$RUNNER_TEMP/gen-export/$f"
+          done
+          if [ "${{ inputs.sync_english_catalog }}" = "true" ]; then
+            cp src/renderer/src/i18n/locales/en.json "$RUNNER_TEMP/gen-export/src/renderer/src/i18n/locales/en.json"
+          fi
+          cp "$RUNNER_TEMP/changed-generated-paths.txt" "$RUNNER_TEMP/gen-export/changed-generated-paths.txt"
+          git diff --no-color -- src/shared/rpc-contract/rpc-params-catalog.generated.ts src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts src/renderer/src/i18n/locales/en.json > "$RUNNER_TEMP/gen-export/generated.patch"
+          (cd "$RUNNER_TEMP/gen-export" && find src -type f -print | sort | xargs shasum -a 256 > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
+      - name: Write generation manifest with git blob OIDs
+        if: success()
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          SYNC_EN: ${{ inputs.sync_english_catalog }}
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const cp = require("node:child_process");
+          const out = process.env.RUNNER_TEMP + "/gen-export";
+          const candidates = [
+            "src/shared/rpc-contract/rpc-params-catalog.generated.ts",
+            "src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts",
+            "src/renderer/src/i18n/locales/en.json"
+          ];
+          const entries = {};
+          for (const rel of candidates) {
+            const srcTreeBlob = cp.execFileSync("git", ["rev-parse", process.env.SOURCE_SHA + ":" + rel], { encoding: "utf8" }).trim();
+            const afterBlob = cp.execFileSync("git", ["hash-object", rel], { encoding: "utf8" }).trim();
+            entries[rel] = { presentInExport: fs.existsSync(out + "/" + rel), sourceTreeBlobOid: srcTreeBlob, generatedBlobOid: afterBlob, byteChangedVsSource: srcTreeBlob !== afterBlob };
+          }
+          const manifest = {
+            repository: process.env.GITHUB_REPOSITORY,
+            sourceCommit: process.env.SOURCE_SHA,
+            sourceTree: cp.execFileSync("git", ["rev-parse", process.env.SOURCE_SHA + "^{tree}"], { encoding: "utf8" }).trim(),
+            trustedWorkflowCommit: process.env.WORKFLOW_SHA,
+            runId: process.env.GITHUB_RUN_ID,
+            runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            eventName: process.env.GITHUB_EVENT_NAME,
+            syncEnglishCatalog: process.env.SYNC_EN === "true",
+            checksPassed: true,
+            entries
+          };
+          fs.writeFileSync(out + "/generation-manifest.json", JSON.stringify(manifest, null, 2) + "\n");
+          JSON.parse(fs.readFileSync(out + "/generation-manifest.json", "utf8"));
+          '
+      - name: Upload generated metadata bundle (success only)
+        if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: orca-linux-appimage-${{ inputs.source_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            dist/orca-linux.AppImage
-            dist/linux-validation-provenance.json
-            dist/AppImage-SHA256SUMS.txt
+          name: h2-generated-metadata-run-${{ github.run_id }}
+          path: ${{ runner.temp }}/gen-export/
           if-no-files-found: error
-          retention-days: 3
-          compression-level: 0
+          retention-days: 14
