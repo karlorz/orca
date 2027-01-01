@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isHostPlatform } from '../../execution-host/host-platform-label'
 import { classifyRemotePairingHostname } from '../pairing/remote-pairing-address'
 import { RuntimeEnvironmentReconciliationRecordSchema } from './runtime-environment-reconciliation-record'
 import {
@@ -43,19 +44,9 @@ export const RuntimeSshTunnelLinkSchema = lazyZodSchema(() =>
 
 export type RuntimeSshTunnelLink = z.infer<typeof RuntimeSshTunnelLinkSchema>
 
-/** Optional listen settings belong to managed SSH deployments only. */
-export const OrcadSshListenExtrasSchema = lazyZodSchema(() =>
-  z.object({
-    bindHost: z.string().min(1).optional(),
-    pairingAddress: z.string().min(1).optional(),
-    mobilePairing: z.boolean().optional()
-  })
-)
-export type OrcadSshListenExtras = z.infer<typeof OrcadSshListenExtrasSchema>
-
 /** A server Orca deployed and owns over SSH; unlike sshAccess, it grants lifecycle ownership. */
 export const OrcadSshDeploymentLinkSchema = lazyZodSchema(() =>
-  RuntimeSshTunnelLinkSchema.merge(OrcadSshListenExtrasSchema).extend({
+  RuntimeSshTunnelLinkSchema.extend({
     // Absent on disk: the sidecar persists SSH links without it, so older builds read them unchanged.
     kind: z.literal('ssh').optional()
   })
@@ -101,6 +92,8 @@ export const PersistedRuntimeEnvironmentSchema = lazyZodSchema(() =>
     pairingRevision: z.number().finite().optional(),
     pairedDeviceId: z.string().min(1).optional(),
     installationId: z.string().min(1).optional(),
+    // A missing or unfamiliar display hint must never hide a pairing.
+    hostPlatform: z.custom<NodeJS.Platform>(isHostPlatform).optional().catch(undefined),
     lastUsedAt: z.number().finite().nullable(),
     runtimeId: z.string().min(1).nullable(),
     source: RuntimeEnvironmentSourceSchema.optional(),

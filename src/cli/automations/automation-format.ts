@@ -13,34 +13,19 @@ import {
   formatAutomationEventTrigger
 } from './automation-event-trigger-spec'
 import { quoteCliCommandArgument } from '../arguments/shell-command-quote'
+import { BOT_CHAT_ID_PREFIX } from '../../shared/bots/chats/bot-chat-row'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import type { RuntimeRpcSuccess } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { printResult } from '../output/command-result-output'
-import { terminalSafeLine } from '../../shared/terminal/output/terminal-safe-text'
+import { formatLocalTime } from '../output/local-time'
 import { ruleWarnings, type RuleWarnings } from './automation-rule-omissions'
 import { formatAutomationResultsTo } from './automation-results-to'
-import {
-  formatAutomationRunWaiting,
-  formatAutomationRunWaitingDetail
-} from './automation-run-waiting-format'
-import { formatBotAgent, formatOnce, formatRunsInChat, formatWhen } from './automation-format-when'
+import { formatAutomationRunWaitingDetail } from './automation-run-waiting-format'
+import { columnField, formatAutomationRunPrecheck } from './automation-runs-format'
 
-/** A column field on one line: a line break leaves the indent after it, which would shift the next column. */
-const columnField = (value: string): string =>
-  terminalSafeLine(value).replaceAll(/\s+/g, ' ').trim()
+export type AutomationListPayload = RuleWarnings & RpcResultByMethod['automation.list']
 
-export type AutomationListPayload = RuleWarnings & {
-  automations: Automation[]
-  /** Present only when the authority qualifies its rows; an older host sends none. */
-  items?: AutomationListItem[]
-  /** Waits whose one run has started; an older host sends none. */
-  firedWaits?: string[]
-}
-
-export type AutomationShowPayload = RuleWarnings & {
-  automation: Automation
-  /** Present only when the authority can project an owner; an older host sends none. */
-  owner?: AutomationOwnerPrecondition
-}
+export type AutomationShowPayload = RuleWarnings & RpcResultByMethod['automation.show']
 
 /** An event-only automation stores a placeholder schedule so older Orcas never run it; JSON shows none. */
 export function automationJson(automation: Automation) {
@@ -69,6 +54,57 @@ export function printAutomationResult<
         ? { ...result, automation: automationJson(result.automation) }
         : result
   printResult({ ...response, result: shown }, true, () => '')
+}
+
+/** "agent: codex · gpt-6.1-terra · effort high (own)", or the bot's when it has none. */
+function formatBotAgent(target: NonNullable<Automation['bot']>): string {
+  if (target.runsIn !== 'new') {
+    return "agent: the chat's (a run continues the chat on its agent)"
+  }
+  const setup = target.agentSetup
+  if (!setup) {
+    return "agent: the bot's"
+  }
+  const choices = [
+    setup.launch?.model,
+    ...Object.entries(setup.launch?.options ?? {}).map(([key, value]) => `${key} ${value}`)
+  ].filter(Boolean)
+  return `agent: ${[setup.agent, ...choices].join(' · ')} (own)`
+}
+
+// An event-only automation keeps a schedule no Orca reaches; show what starts it instead.
+function formatWhen(automation: Automation): string {
+  const events = (automation.on ?? []).map(describeAutomationEventTrigger)
+  if (automation.once) {
+    return `${formatOnce(automation)}${events.length > 0 ? `: ${events.join('; ')}` : ''}`
+  }
+  if (!hasAutomationSchedule(automation)) {
+    return events.length > 0 ? `runs on events: ${events.join('; ')}` : 'never runs'
+  }
+  const schedule = `${formatAutomationSchedule(automation.rrule)}  next: ${new Date(automation.nextRunAt).toISOString()}`
+  return events.length > 0 ? `${schedule}  also on ${events.length} event(s)` : schedule
+}
+
+// A wait: one run, then Orca deletes it.
+function formatOnce(automation: Automation): string {
+  const by = automation.once?.by
+  if (by === undefined) {
+    return automation.bot
+      ? `runs once, on an event or after 7 days if nothing came`
+      : `runs once, only on an event (ends unrun 7 days after it was made)`
+  }
+  // A reminder: no event, so only its time starts it.
+  return (automation.on ?? []).length === 0
+    ? `runs once at ${formatLocalTime(by, true)}`
+    : `runs once, on an event or at ${formatLocalTime(by, true)}, whichever comes first`
+}
+
+/** A bot automation that runs in a chosen chat, as --runs-in takes it, with that chat's saved title. */
+function formatRunsInChat(automation: Automation): string | null {
+  const chat = automation.bot?.chat
+  return chat
+    ? `runs in: ${BOT_CHAT_ID_PREFIX}${chat.sessionId}${chat.title ? `  ${JSON.stringify(chat.title)}` : ''}`
+    : null
 }
 
 const ORPHAN_HOST_LABEL = 'orphan (no host can run this automation)'
@@ -127,10 +163,6 @@ export function formatAutomationShow(result: AutomationShowPayload): string {
     `id: ${automation.id}`,
     `name: ${automation.name}`,
     `provider: ${automation.agentId}`,
-    `model: ${automation.model ?? 'agent default'}`,
-    `reasoningEffort: ${automation.reasoningEffort ?? 'agent default'}`,
-    `agentProfile: ${automation.agentProfile ?? 'agent default'}`,
-    `agentFlags: ${automation.agentFlags ?? 'none'}`,
     ...(automation.bot ? [formatBotAgent(automation.bot)] : []),
     ...(automation.extraAgentArgs ? [`extraAgentArgs: ${automation.extraAgentArgs}`] : []),
     `enabled: ${automation.enabled}`,
@@ -251,38 +283,4 @@ export function formatAutomationRun(
     ...(result.run.error ? [`error: ${result.run.error}`] : []),
     formatAutomationRunFollowUp(result.run.automationId, target)
   ].join('\n')
-}
-
-function formatAutomationRunPrecheck(run: AutomationRun): string {
-  const result = run.precheckResult
-  if (!result) {
-    return 'none'
-  }
-  const outcome = result.timedOut
-    ? 'timed out'
-    : result.error
-      ? 'error'
-      : `exit ${result.exitCode ?? 'unknown'}`
-  const output = result.stderr.trim() || result.stdout.trim()
-  return output ? `${outcome}; ${output}` : outcome
-}
-
-export function formatAutomationRunsPage(result: {
-  runs: AutomationRun[]
-  nextCursor: string | null
-}): string {
-  const runs = formatAutomationRuns(result)
-  return result.nextCursor ? `${runs}\n\nNext page: --cursor ${result.nextCursor}` : runs
-}
-
-export function formatAutomationRuns(result: { runs: AutomationRun[] }): string {
-  if (result.runs.length === 0) {
-    return 'No automation runs found.'
-  }
-  return result.runs
-    .map(
-      (run) =>
-        `${run.id}  ${run.automationId}  ${run.status}  ${run.trigger}  ${new Date(run.scheduledFor).toISOString()}\n${columnField(run.title)}${run.waiting ? `\n${formatAutomationRunWaiting(run.status, run.waiting)}` : ''}${run.precheckResult ? `\nprecheck: ${formatAutomationRunPrecheck(run)}` : ''}${run.error ? `\nerror: ${run.error}` : ''}`
-    )
-    .join('\n\n')
 }

@@ -27,7 +27,7 @@ export type RecentWorkspaceTabRow = {
   /** Terminal tab whose panes carry agent state. Null for editor, browser and simulator rows. */
   terminalTab: Pick<TerminalTab, 'id' | 'title'> | null
   worktreeLastActivityAt: number
-  lastActiveAt?: number | null
+  lastFocusedAt?: number | null
 }
 
 export type RecentWorkspaceTabOrderInputs = {
@@ -90,15 +90,15 @@ export function resolveRecentWorkspaceTabStatus(
   return tabHasLivePty(paneSources.ptyIdsByTabId, row.terminalTab.id) ? 'active' : 'inactive'
 }
 
-/** Unknown activity times stay at the bottom in their existing order. */
+/** Unknown visit times stay at the bottom in their existing order. */
 export function orderRecentWorkspaceTabs({ rows }: RecentWorkspaceTabOrderInputs): string[] {
-  const activeAt = (row: RecentWorkspaceTabRow): number =>
-    typeof row.lastActiveAt === 'number' &&
-    Number.isFinite(row.lastActiveAt) &&
-    row.lastActiveAt > 0
-      ? row.lastActiveAt
+  const visitedAt = (row: RecentWorkspaceTabRow): number =>
+    typeof row.lastFocusedAt === 'number' &&
+    Number.isFinite(row.lastFocusedAt) &&
+    row.lastFocusedAt > 0
+      ? row.lastFocusedAt
       : 0
   return [...rows]
-    .sort((a, b) => activeAt(b) - activeAt(a))
+    .sort((a, b) => visitedAt(b) - visitedAt(a))
     .map((row) => row.occurrenceId ?? row.id)
 }

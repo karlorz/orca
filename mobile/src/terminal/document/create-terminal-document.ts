@@ -18,11 +18,8 @@ import { startTextScaling } from './viewport/text-scaling'
 import { stopViewportTransform } from './viewport/viewport-transform'
 import { startWebglRecovery, stopWebglRecovery } from './engine/webgl-recovery'
 import type { TerminalDocumentScope } from './document-scope'
-import {
-  stopPostToReactNativeWebView,
-  type TerminalDocument,
-  type TerminalDocumentHost
-} from './document-host-seams'
+import type { TerminalDocument, TerminalDocumentHost } from './document-host-seams'
+import { errorMessage } from '../../../../src/shared/errors/error-message'
 
 // Own scope per document so overlapping mounts and stale callbacks cannot share state.
 // Start in dependency order, stop in reverse, and cancel frames after every stop that could still hold one.
@@ -60,16 +57,10 @@ export function startTerminalDocument(scope: TerminalDocumentScope) {
 
 function failDeferredStartup(scope: TerminalDocumentScope, error: unknown) {
   stopTerminalDocument(scope)
-  reportEngineError(
-    scope,
-    'terminal startup failed',
-    error instanceof Error ? error.message : String(error),
-    true
-  )
+  reportEngineError(scope, 'terminal startup failed', errorMessage(error), true)
 }
 
 export function stopTerminalDocument(scope: TerminalDocumentScope) {
-  stopPostToReactNativeWebView(scope)
   stopMessageBridge(scope)
   stopSurfaceTouchGestures(scope)
   stopTapDispatch(scope)

@@ -1,4 +1,3 @@
-import { FORK_OWN_MOBILE_RELAY, type ForkOwnRelayDefaults } from '../fork-own-relay-defaults'
 import {
   cleanCloudServiceUrl as cleanUrl,
   cleanCloudServiceOrigin as cleanOrigin
@@ -41,12 +40,8 @@ function endpoint(baseUrl: string, path: string): string {
 export function getOrcaCloudAuthConfig(
   env: NodeJS.ProcessEnv = process.env,
   packaged: boolean = isPackagedOrcaBuild(),
-  forkRelay: ForkOwnRelayDefaults | boolean = FORK_OWN_MOBILE_RELAY,
   managed: boolean = isDeviceManaged()
 ): { configured: true; config: OrcaCloudAuthConfig } | { configured: false; setupMessage: string } {
-  const overlay: ForkOwnRelayDefaults =
-    typeof forkRelay === 'boolean' ? { ...FORK_OWN_MOBILE_RELAY, enabled: forkRelay } : forkRelay
-  const useForkRelay = overlay.enabled && packaged && !managed
   // Packaged managed builds pin first-party endpoints so local env vars cannot spoof orca-cloud.
   const effectiveEnv: NodeJS.ProcessEnv = packaged && managed ? {} : env
   // Plain HTTP token endpoints are development-only.
@@ -54,19 +49,14 @@ export function getOrcaCloudAuthConfig(
   const cleanEndpointUrl = (value: string | undefined): string | null =>
     cleanUrl(value, allowLoopbackHttp)
   const configuredApiBaseUrl = effectiveEnv.ORCA_CLOUD_API_URL?.trim()
-  const forkApiBaseUrl = useForkRelay ? cleanUrl(overlay.apiBaseUrl, false) : null
-  const forkDirectorUrl = useForkRelay ? cleanOrigin(overlay.relayDirectorUrl, false) : null
-  const forkClientId = useForkRelay ? overlay.clientId.trim() || undefined : undefined
-  // Why: packaged releases cannot depend on launch-time environment injection;
-  // these first-party endpoints and the public OAuth client ID are not secrets.
+  // Packaged builds need defaults; first-party endpoints and public client IDs are not secrets.
   const apiBaseUrl = configuredApiBaseUrl
     ? cleanEndpointUrl(configuredApiBaseUrl)
     : packaged
-      ? (forkApiBaseUrl ?? PRODUCTION_API_BASE_URL)
+      ? PRODUCTION_API_BASE_URL
       : null
   const clientId =
-    effectiveEnv.ORCA_CLOUD_CLIENT_ID?.trim() ||
-    (packaged ? (forkClientId ?? PRODUCTION_CLIENT_ID) : undefined)
+    effectiveEnv.ORCA_CLOUD_CLIENT_ID?.trim() || (packaged ? PRODUCTION_CLIENT_ID : undefined)
   if (!apiBaseUrl || !clientId) {
     return {
       configured: false,
@@ -108,7 +98,6 @@ export function getOrcaCloudAuthConfig(
         endpoint(apiBaseUrl, '/v1/desktop/auth/connector-token'),
       relayDirectorUrl:
         cleanOrigin(effectiveEnv.ORCA_RELAY_URL, allowLoopbackHttp) ??
-        forkDirectorUrl ??
         PRODUCTION_RELAY_DIRECTOR_URL,
       clientId,
       scope: effectiveEnv.ORCA_CLOUD_AUTH_SCOPE?.trim() || DEFAULT_SCOPE

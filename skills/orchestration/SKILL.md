@@ -41,11 +41,11 @@ running anything; do not create a shell variable or run `ORCA` literally. This w
 same way in POSIX shells, PowerShell, and cmd.exe.
 
 If the selected executable cannot run, report its exact error and stop. Do not fall through
-to another executable, which could silently target a different Orca build. Exception: on
-Windows, when `ORCA_CLI_COMMAND` or `ORCA_TERMINAL_HANDLE` is set (Orca supplied the
-executable), a sandboxed shell that reports it as not recognized or access denied before
-Orca itself runs cannot read Orca's install. Re-run that command, and later Orca commands,
-with escalated permissions before giving up.
+to another executable, which could silently target a different Orca build. Exception: when
+`ORCA_CLI_COMMAND` or `ORCA_TERMINAL_HANDLE` is set (Orca supplied the executable), a
+sandboxed shell that reports it as not found (`No such file or directory`, exit 127), not
+recognized or access denied before Orca itself runs cannot read Orca's install. Re-run that
+command, and later Orca commands, with escalated permissions before giving up.
 
 ## Load the version-matched guide before running Orca commands
 
@@ -73,25 +73,3 @@ sandbox blocked the connection: re-run it with escalated permissions, and do not
 `ORCA open` or restart Orca. If `skills get` is unknown,
 explain that updating Orca restores the guide; use `--help` for read-only discovery and do not
 guess unsupported commands.
-
-## Verify the target before dispatch
-
-For a named repository/workspace, discover its full ID with `ORCA worktree list
---json`, inspect it with `ORCA worktree show --worktree id:<full-id> --json`, and
-pass that exact selector to `worker-start`. Check host, path, and branch (when
-Git). `--worktree current` and an omitted selector mean the coordinator's recorded
-workspace, not shell cwd; `worktree current` can report a different workspace.
-Absolute paths in a Task spec do not select placement. Do not change caller
-identity to force it. Verify the returned workspace and handle before follow-up
-work, and require the worker to verify cwd/workspace before editing. On mismatch,
-use lifecycle recovery and confirm the original editor has stopped before any
-replacement; do not continue via absolute paths. This guard also applies when
-an older bundled guide uses `current` examples.
-
-Also verify the coordinator's own identity before `run-create` or `run-use`.
-Inspect the injected session or `ORCA_TERMINAL_HANDLE` and its workspace; inherited
-environment is not proof this agent owns that terminal. Run notifications follow
-the coordinator binding, independently of worker placement. If it names another
-live session, do not consume its inbox or impersonate it with flags/environment.
-Launch a dedicated coordinator in the verified target and have it bind the Run
-from its own identity; verify `run-show` before claiming routing is repaired.

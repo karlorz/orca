@@ -6,7 +6,7 @@ import { activateWslMovedWorkspace } from '@/lib/workspace/activation/wsl-moved-
 import { useAppStore } from '@/store/index'
 import { activateWebRuntimeSessionTab } from '@/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle'
 import { resolveWebSessionVisibleTabId } from '@/runtime/web-session-tabs-sync/navigation/web-session-focus-intent'
-import { isBotGroupMemberSession } from '../../../../../shared/bots/bot-group'
+import { isBotGroupMemberSession } from '../../../../../shared/bots/groups/bot-group'
 
 export async function openRunChat(
   worktreeId: string,

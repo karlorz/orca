@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router'
 import { MobileWebBundleProbeRow } from '../src/diagnostics/mobile-web-bundle-probe-row'
 import { MobileWebShellUpdateFailureRow } from '../src/diagnostics/mobile-web-shell-update-failure-row'
 import { TroubleshootView } from '../src/diagnostics/troubleshoot-view'
-import { UpdateRepoOverrideRow } from '../src/diagnostics/update-repo-override-row'
 import { useTroubleshootDiagnostics } from '../src/diagnostics/use-troubleshoot-diagnostics'
 
 // Guard __DEV__ outside RN. Static import keeps graph/schemas in release, but mounts no row and makes no host lookup/request.
@@ -27,7 +26,6 @@ export default function NativeTroubleshootRoute() {
         // The bundle probe stays development-only: it fetches.
         <>
           {isDevelopmentBuild ? <MobileWebBundleProbeRow /> : null}
-          {isDevelopmentBuild ? <UpdateRepoOverrideRow /> : null}
           <MobileWebShellUpdateFailureRow />
         </>
       }

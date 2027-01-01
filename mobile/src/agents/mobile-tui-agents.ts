@@ -17,8 +17,7 @@ export const MOBILE_TUI_AGENT_FAVICON_DOMAINS: Partial<Record<TuiAgent, string>>
   dsh: 'deepseek.com',
   omp: 'omp.sh',
   kilo: 'kilo.ai',
-  droid: 'factory.ai',
-  herdr: 'herdr.dev'
+  droid: 'factory.ai'
 }
 
 /** A newer host's agent reads by its id until this build knows its name. */

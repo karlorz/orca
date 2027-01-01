@@ -1,12 +1,12 @@
-import {
-  refuse,
-  AgentSessionRefusalError,
-  isAgentSessionRefusalError
-} from '../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { refuse } from '../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type {
   AgentSessionControlReceipt,
   AgentSessionControlTarget
 } from '../../../shared/agent-session-bound-control'
+import {
+  agentSessionFingerprintConflict,
+  computeAgentSessionPayloadFingerprint
+} from '../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import {
   agentSessionSendBodyFingerprint,
   agentSessionMessagePayload
@@ -23,19 +23,25 @@ import {
   mutateStructuredAgentSession,
   type StructuredAgentSessionMutationContext
 } from './operations/structured-agent-session-mutation-context'
+import { refuseAgentSessionMutation } from './operations/structured-agent-session-mutation-refusals'
+import { agentSessionOperationOutcomeUnknown } from './operations/structured-agent-session-replay-outcome'
 import { StructuredAgentSessionControlTargets } from './structured-agent-session-control-target'
 import type { StructuredAgentSessionCaller } from './host/structured-agent-session-host-types'
 import { openForWrite } from './operations/structured-agent-session-send-preparation'
 import { performSend } from './operations/structured-agent-session-turns'
 import { beginSubmissionHandover } from './delivery/structured-agent-session-handover'
-import { mutateWithChatStop } from './operations/structured-agent-session-chat-stop'
+import { StructuredAgentSessionInputNotAdmitted } from './delivery/structured-agent-session-input-admission'
+import { liveInputNotDelivered } from './providers/structured-agent-session-dispatch-input'
+import {
+  mutateWithChatStop,
+  type ChatStopSurface
+} from './operations/structured-agent-session-chat-stop'
 import { STOP_COMMAND_RECEIPT } from './operations/structured-agent-session-stop-acceptance'
 import type { StructuredAgentSessionSendSettlement } from './delivery/structured-agent-session-send-settlement'
 import {
-  recordedBoundControlReceipt,
-  recordedBoundControlFromStore,
   observeBoundControlReceipt,
-  boundControlReceipt
+  boundControlReceipt,
+  recordedBoundControlFromStore
 } from './structured-agent-session-bound-control-receipts'
 
 type BoundParams = {
@@ -69,13 +75,47 @@ export class StructuredAgentSessionBoundControls {
       body: AgentJournalMessageItem
       delivery?: 'queue-if-active'
       retryUnknown?: true
+      options?: unknown
+      selection?: unknown
+      optionsAgent?: string
+      targetSelection?: unknown
+      usageLimitContinuationOfTurnItemId?: string
+      usageLimitContinuation?: unknown
     }
   ): Promise<AgentSessionMutationResult<AgentSessionSendResult>> => {
-    const context = this.context()
     const { envelope, expectedControlTarget: target, body } = params
+    // Refuse every unsupported optional send behavior field before ledger, journal, receipt or provider
+    // admission so a rejected new request leaves zero durable or provider effects and never aliases replay.
+    if (
+      params.options !== undefined ||
+      params.selection !== undefined ||
+      params.optionsAgent !== undefined ||
+      params.targetSelection !== undefined ||
+      params.usageLimitContinuationOfTurnItemId !== undefined ||
+      params.usageLimitContinuation !== undefined ||
+      params.delivery !== undefined ||
+      params.retryUnknown !== undefined ||
+      body.command !== undefined ||
+      body.role !== 'user'
+    ) {
+      return refuseAgentSessionMutation(
+        refuse(
+          'agent_session_operation_invalid',
+          { reason: 'requestMalformed' },
+          'A strict bound follow-up accepts only a plain user body, envelope and expectedControlTarget.'
+        )
+      )
+    }
+    const context = this.context()
     const receipt = (state: AgentSessionControlReceipt['state']) =>
       boundControlReceipt(target, envelope.clientOperationId, state)
     const accepted = receipt('accepted')
+    const fields = { body: agentSessionMessagePayload(body), expectedControlTarget: target }
+    const hostFingerprint = computeAgentSessionPayloadFingerprint({
+      method: 'agentSession.send',
+      sessionId: envelope.sessionId,
+      fields
+    })
     const outcome = await mutateStructuredAgentSession<AgentSessionSendResult>(
       context,
       caller,
@@ -83,7 +123,7 @@ export class StructuredAgentSessionBoundControls {
       {
         method: 'agentSession.send',
         operationIdScope: 'global',
-        fields: { body: agentSessionMessagePayload(body), expectedControlTarget: target },
+        fields,
         settlesWithWrite: true,
         successReceipt: () =>
           context.deps.store.operationOutcomeReceipt({
@@ -96,21 +136,10 @@ export class StructuredAgentSessionBoundControls {
             }
           }),
         run: async (ctx) => {
-          if (params.delivery || params.retryUnknown || body.command || body.role !== 'user') {
-            return {
-              ok: false,
-              refusal: refuse(
-                'agent_session_operation_invalid',
-                { reason: 'requestMalformed' },
-                'A strict follow-up requires a direct user message.'
-              )
-            }
-          }
           const refusal = await this.validate(params, true)
           if (refusal) {
             return { ok: false, refusal }
           }
-          const beforeAcceptance = ctx.journal.cursor()
           const sent = await performSend(ctx, {
             clientMessageId: envelope.clientOperationId,
             payloadFingerprint: agentSessionSendBodyFingerprint(envelope.sessionId, body),
@@ -122,61 +151,69 @@ export class StructuredAgentSessionBoundControls {
           if (!sent.ok || !('submission' in sent.value)) {
             return sent
           }
+          // Held safe partial (Chief msg_a764d4eca087): admitted seams cannot prove every journal
+          // progress step inside handover.run and adapter event ingestion is attributable to this
+          // operation from returned coordinates. Refuse inside adapter commit before prompt write with
+          // typed unwritten rejection (never unknown, never redelivered, zero provider prompt frames).
           const beforePromptWrite = () => {
-            const stale = this.targets.validateIdentity(target)
-            const binding = context.deps.adapter.controlBinding?.(target.sessionId)
-            const cursor = ctx.journal.cursor()
-            if (
-              stale ||
-              !binding?.canFollowUp ||
-              binding.promptPending ||
-              cursor.epoch !== beforeAcceptance.epoch ||
-              cursor.sequence !== beforeAcceptance.sequence + 2
-            ) {
-              throw new Error(
-                stale?.message ?? 'Control target revision changed during preparation.'
-              )
-            }
+            throw new StructuredAgentSessionInputNotAdmitted(liveInputNotDelivered())
           }
           const pending = await beginSubmissionHandover(
             {
               ...ctx,
               acquireAborts: context.acquireAborts,
+              deliveryOrder: context.deliveryOrder,
               record: () => context.deps.store.getRecord(ctx.sessionId),
               childWork: () => context.readChildWork(ctx.sessionId),
               childWorkOpen: () => context.childWorkOpen(ctx.sessionId),
-              beforeDispatch: async () => {
-                const current = await this.targets.read(
-                  target.sessionId,
-                  envelope.clientOperationId
-                )
-                if (
-                  !current.supported ||
-                  !current.canFollowUp ||
-                  this.targets.validateIdentity(target, current)
-                ) {
-                  throw new Error('Control target changed during preparation.')
-                }
-                beforePromptWrite()
-              },
               beforePromptWrite
             },
             sent.value.submission,
-            () => !this.targets.validateIdentity(target),
-            () => !this.targets.validateIdentity(target)
+            () =>
+              context.sessions.get(target.sessionId)?.child?.generation ===
+              target.acquisitionGeneration,
+            () => true
           )
           if (pending) {
             await pending.run(async (resolve) => resolve())
           }
-          return { ok: true, value: { ...sent.value, controlReceipt: accepted } }
+          // Receipt schema has no 'rejected' state; pair conservative 'unconfirmed' receipt with the
+          // actual settled journal submission (dispatchState 'rejected', neverReachedAgent) and persist it.
+          const settledSubmission =
+            (await ctx.journal.reads.submission(envelope.clientOperationId)) ?? sent.value.submission
+          const handoverReceiptState: AgentSessionControlReceipt['state'] =
+            settledSubmission.dispatchState === 'rejected' ||
+            settledSubmission.dispatchState === 'unknown'
+              ? 'unconfirmed'
+              : settledSubmission.dispatchState === 'accepted'
+                ? 'delivered'
+                : 'accepted'
+          const value = {
+            ...sent.value,
+            submission: settledSubmission,
+            controlReceipt: receipt(handoverReceiptState)
+          }
+          return { ok: true as const, value }
         },
-        replay: async (ctx, prior) => {
-          const saved = recordedBoundControlReceipt(prior)
-          const controlReceipt = saved?.receipt
+        replay: async (ctx, _prior) => {
+          const saved = recordedBoundControlFromStore(
+            context,
+            caller,
+            envelope,
+            hostFingerprint,
+            target,
+            'global'
+          )
           const submission = await ctx.journal.reads.submission(envelope.clientOperationId)
-          return controlReceipt && submission
-            ? { clientMessageId: envelope.clientOperationId, submission, controlReceipt }
-            : null
+          if (!saved || !submission) {
+            return null
+          }
+          const value = {
+            clientMessageId: envelope.clientOperationId,
+            submission,
+            controlReceipt: saved.receipt
+          }
+          return value
         }
       },
       async (mode) =>
@@ -188,7 +225,8 @@ export class StructuredAgentSessionBoundControls {
       caller,
       params,
       outcome,
-      false
+      false,
+      hostFingerprint
     )
   }
 
@@ -197,96 +235,144 @@ export class StructuredAgentSessionBoundControls {
     params: BoundParams & {
       turnId?: string
       scope?: 'background-tasks'
+      commandsOnly?: true
       taskId?: string
       prompt?: { itemId: string; expectedRevision: number }
+      surface?: ChatStopSurface
     }
   ): Promise<AgentSessionMutationResult<AgentSessionCancelResult>> => {
     const context = this.context()
     const { envelope, expectedControlTarget: target } = params
+    if (
+      envelope.sessionId !== target.sessionId ||
+      envelope.expectedRuntimeFence !== target.runtimeFence ||
+      params.scope !== undefined ||
+      params.commandsOnly !== undefined ||
+      params.taskId !== undefined ||
+      params.prompt !== undefined ||
+      (params.turnId ?? null) !== target.turnId
+    ) {
+      return refuseAgentSessionMutation(
+        refuse(
+          'agent_session_operation_invalid',
+          { reason: 'requestMalformed' },
+          'A strict bound Stop names only its exact turn, session and fence without scope, task or prompt.'
+        )
+      )
+    }
+    const fields = {
+      ...(params.turnId === undefined ? {} : { turnId: params.turnId }),
+      expectedControlTarget: target
+    }
+    const hostFingerprint = computeAgentSessionPayloadFingerprint({
+      method: 'agentSession.cancel',
+      sessionId: envelope.sessionId,
+      fields
+    })
+    const fingerprintConflict = agentSessionFingerprintConflict(envelope, hostFingerprint)
+    if (fingerprintConflict) {
+      return refuseAgentSessionMutation(fingerprintConflict)
+    }
     const receipt = (state: AgentSessionControlReceipt['state']) =>
       boundControlReceipt(target, envelope.clientOperationId, state)
-    let cancelTarget = target
+
+    if (target.turnId !== null) {
+      // Held safe partial (Chief msg_a764d4eca087): first-run active bound Stop never enters
+      // mutateWithChatStop or any mutation/receipt acceptance. Only read-only correlated replay of an
+      // already-recorded exact outcome is answered; missing/unreadable results never rerun or write rows.
+      const saved = recordedBoundControlFromStore(
+        context,
+        caller,
+        envelope,
+        hostFingerprint,
+        target,
+        'global'
+      )
+      if (saved && saved.cancelled !== undefined) {
+        const record = context.deps.store.getRecord(envelope.sessionId)
+        const sessionJournal = context.sessions.get(envelope.sessionId)?.journal
+        if (record && sessionJournal) {
+          const cursor = await sessionJournal.reads.cursor()
+          const value = {
+            ...(params.turnId !== undefined ? { turnId: params.turnId } : {}),
+            cancelled: saved.cancelled,
+            controlReceipt: saved.receipt
+          }
+          return {
+            ok: true as const,
+            replayed: true,
+            fence: record.lease.runtimeFence,
+            cursor,
+            value
+          }
+        }
+      }
+      const evaluated = context.deps.store.evaluateMutationOperation({
+        callerKey: caller.callerKey,
+        envelope: { ...envelope, payloadFingerprint: hostFingerprint },
+        hostFingerprint,
+        now: context.now(),
+        operationIdScope: 'global'
+      })
+      if (evaluated && evaluated.decision.decision !== 'admit') {
+        return refuseAgentSessionMutation(
+          agentSessionOperationOutcomeUnknown(envelope.clientOperationId)
+        )
+      }
+      return refuseAgentSessionMutation(
+        refuse(
+          'agent_session_operation_invalid',
+          { reason: 'requestMalformed' },
+          'Active-turn bound Stop is not admitted without atomic expected-cut Stop acceptance.'
+        )
+      )
+    }
+
+    // Idle target (turnId === null): verified notRunning answer only; stop() is never invoked.
     const result = await mutateWithChatStop<AgentSessionCancelResult>(
       context,
       caller,
-      params,
+      { envelope, surface: params.surface ?? {} },
       {
         method: 'agentSession.cancel',
+        operationIdScope: 'global',
         conversationWrite: true,
         commandReceipt: STOP_COMMAND_RECEIPT,
-        prepareCancel: () => {
-          const stale = this.targets.validateIdentity(target)
-          if (stale) {
-            throw new AgentSessionRefusalError(stale)
+        fields,
+        run: async () => ({
+          ok: false as const,
+          refusal: refuse(
+            'agent_session_operation_invalid',
+            { reason: 'requestMalformed' },
+            'Bound Stop requires the conversation-stop runner.'
+          )
+        }),
+        replay: (_ctx, _prior) => {
+          const saved = recordedBoundControlFromStore(
+            context,
+            caller,
+            envelope,
+            hostFingerprint,
+            target,
+            'global'
+          )
+          if (!saved || saved.cancelled === undefined) {
+            return null
           }
-        },
-        beforeCancel: () => {
-          const stale = this.targets.validateIdentity(cancelTarget)
-          if (stale) {
-            throw new AgentSessionRefusalError(stale)
+          const value = {
+            cancelled: saved.cancelled,
+            controlReceipt: saved.receipt
           }
-        },
-        fields: {
-          ...(params.turnId === undefined ? {} : { turnId: params.turnId }),
-          expectedControlTarget: target
-        },
-        run: async () => {
-          throw new Error('Bound Stop requires the conversation-stop runner')
-        },
-        replay: (_ctx, prior) => {
-          const saved =
-            recordedBoundControlReceipt(prior) ??
-            recordedBoundControlFromStore(this.context(), caller, envelope)
-          const controlReceipt = saved?.receipt
-          return controlReceipt && saved?.cancelled !== undefined
-            ? {
-                ...(params.turnId ? { turnId: params.turnId } : {}),
-                cancelled: saved.cancelled,
-                controlReceipt
-              }
-            : null
+          return value
         }
       },
-      async (_ctx, stop) => {
-        if (
-          params.scope ||
-          params.taskId ||
-          params.prompt ||
-          (params.turnId ?? null) !== target.turnId
-        ) {
-          return {
-            ok: false,
-            refusal: refuse(
-              'agent_session_operation_invalid',
-              { reason: 'requestMalformed' },
-              'A strict Stop names only its exact turn.'
-            )
-          }
-        }
+      async (_ctx, _stop) => {
         const refusal = await this.validate(params, false)
         if (refusal) {
           return { ok: false, refusal }
         }
-        if (target.turnId === null) {
-          return { ok: true, value: { cancelled: false, controlReceipt: receipt('notRunning') } }
-        }
-        const stopped = await stop().catch((error: unknown) => {
-          if (isAgentSessionRefusalError(error)) {
-            return { outcome: { ok: false as const, refusal: error.refusal }, endsSession: false }
-          }
-          throw error
-        })
-        return stopped.outcome.ok
-          ? {
-              ok: true,
-              value: {
-                ...stopped.outcome.value,
-                controlReceipt: receipt(
-                  stopped.outcome.value.cancelled ? 'stopAccepted' : 'unconfirmed'
-                )
-              }
-            }
-          : stopped.outcome
+        const value = { cancelled: false, controlReceipt: receipt('notRunning') }
+        return { ok: true as const, value }
       }
     )
     return observeBoundControlReceipt(
@@ -295,7 +381,8 @@ export class StructuredAgentSessionBoundControls {
       caller,
       params,
       result,
-      true
+      true,
+      hostFingerprint
     )
   }
 

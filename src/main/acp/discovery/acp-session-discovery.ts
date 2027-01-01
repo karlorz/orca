@@ -3,11 +3,12 @@ import type { ProviderProcessCloseResult } from '../../provider-process/provider
 import type { AtRestCommandScan } from '../../native-chat/agent-session-wire/options/at-rest-command-catalog'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { AcpDialect } from '../acp-dialects/acp-dialect'
-import type { AvailableCommand } from '../generated/acp-protocol.generated'
+import type * as acpProtocol from '../generated/acp-protocol.generated'
 import type { AcpLaunchSpec } from '../launch/acp-launch-contract'
 import { acpSessionAuthOptions } from '../protocol/acp-session-setup'
-import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
+import type { AntigravityChatAuthConfig } from '#shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import { AcpStructuredOptions } from '../options/acp-structured-options'
+import { AcpRpcError } from '../transport/acp-errors'
 
 export type AcpDiscoveryConnection = Pick<
   AcpAgentConnection,
@@ -80,7 +81,8 @@ export function runAcpSessionDiscovery<T>(
 
 /** Reads the commands a throwaway session reports, deleting it when the agent can; an agent that
  *  cannot is asked only when its caller disposes of the session (`disposableStorage`). An agent
- *  with a session-free catalog (`sessionFree`) is asked that instead and starts no session. */
+ *  with a session-free catalog (`sessionFree`) is asked that first and starts no session; an
+ *  unsupported extension (-32601) falls back to the session path when disposal is permitted. */
 export async function readAcpSessionCommands(input: {
   connection: AcpDiscoveryConnection
   dialect: AcpDialect
@@ -92,7 +94,7 @@ export async function readAcpSessionCommands(input: {
   sessionFree?: (
     connection: Pick<AcpDiscoveryConnection, 'requestSessionFreeExtension'>,
     cwd: string
-  ) => Promise<readonly AvailableCommand[]>
+  ) => Promise<readonly acpProtocol.AvailableCommand[]>
   /** The session this scan started, for a caller that disposes of it. */
   onSession?: (sessionId: string) => void
   auth?: {
@@ -136,12 +138,20 @@ export async function readAcpSessionCommands(input: {
     options.adoptInitialize(initialized)
     check()
     if (input.sessionFree) {
-      options.adoptCommands(
-        await awaitAcpDiscovery(input.sessionFree(connection, input.cwd), signal)
-      )
-      check()
-      return { commands: options.readCommands(), fromAgent: true }
+      try {
+        options.adoptCommands(
+          await awaitAcpDiscovery(input.sessionFree(connection, input.cwd), signal)
+        )
+        check()
+        return { commands: options.readCommands(), fromAgent: true }
+      } catch (error) {
+        if (!(error instanceof AcpRpcError) || error.code !== -32601) {
+          throw error
+        }
+      }
     }
+    // The awaited extension can retire this context or abort the signal before session admission.
+    check()
     const deletes = Boolean(initialized.agentCapabilities?.sessionCapabilities?.delete)
     if (!deletes && !input.disposableStorage) {
       return { commands: undefined, fromAgent: false }

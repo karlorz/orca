@@ -27,7 +27,6 @@ export type MockAdapter = {
   listProcesses: Mock
   listSessions: Mock
   establishLifecycleLease: Mock
-  watchStaleBundleDaemon: Mock
   shutdown: Mock
   dispose: Mock
   disconnectOnly: Mock

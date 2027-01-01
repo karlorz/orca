@@ -12,7 +12,7 @@ import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/ag
 import { createTrackedJournalOpener } from '../native-chat/agent-session-journal/store-lifecycle/journal-host-database-test-support'
 import { createDeferredStructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import { testEventSinkLogging } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-logger.test-fixture'
-import { acpLaunchSpecFor } from './launch/acp-launch-registry'
+import { acpLaunchSpecFor } from '../agent-acp/acp-launch-registry'
 import type { AcpLaunchSpec } from './launch/acp-launch-contract'
 import {
   type AcpScriptedAgent,
@@ -238,12 +238,22 @@ export async function openAcpAdapterRig(
       openFailure = undefined
       opened = null
       const acquisition = await adapter.acquire({
+        attemptId: 'attempt-1',
         identity: {
           sessionId: SESSION,
           workspaceId: 'workspace-1',
           hostId: 'local',
           agent: spec.agent,
           providerHandle: null
+        },
+        launch: {
+          location: {
+            executionHostId: 'local',
+            wslDistro: null,
+            workspaceId: 'workspace-1',
+            workspaceKind: 'folder'
+          },
+          accountHome: { variable: 'HOME', path: tmpdir() }
         },
         fence: acquireOptions.fence ?? 1,
         spawnToken: 'spawn-1',

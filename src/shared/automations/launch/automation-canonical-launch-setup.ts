@@ -5,11 +5,13 @@ import {
   isAutomationReasoningEffortSupported,
   type AutomationLaunchFields
 } from '../../automation-model'
+import type { BotAgent } from '../../bot-types'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 
 export function automationCanonicalLaunchSetup(
   automation: AutomationLaunchSetup &
-    AutomationLaunchFields & { agentId?: TuiAgent; launchSetup?: AutomationLaunchSetup }
+    AutomationLaunchFields & { agentId?: TuiAgent | BotAgent; launchSetup?: AutomationLaunchSetup }
 ): AutomationLaunchSetup {
   if (automation.launchSetup) {
     return { ...automation.launchSetup }
@@ -17,6 +19,7 @@ export function automationCanonicalLaunchSetup(
   const model = normalizeAutomationModel(automation.model)
   const effort =
     automation.agentId &&
+    isTuiAgent(automation.agentId) &&
     isAutomationReasoningEffortSupported(automation.agentId, model, automation.reasoningEffort)
       ? normalizeAutomationReasoningEffort(automation.reasoningEffort)
       : undefined

@@ -3,6 +3,7 @@ import type { StructuredConversationCommandController } from './operations/struc
 import type { StructuredAgentSessionMutationContext } from './operations/structured-agent-session-mutation-context'
 import type { StructuredAgentSessionSendSettlement } from './delivery/structured-agent-session-send-settlement'
 import type { StructuredAgentSessionCaller } from './host/structured-agent-session-host-types'
+import type { ChatStopSurface } from './operations/structured-agent-session-chat-stop'
 import type { structuredAgentSessionMutationDelegates } from './host/structured-agent-session-host-mutation-wiring'
 import { StructuredAgentSessionBoundControls } from './structured-agent-session-bound-controls'
 
@@ -17,7 +18,7 @@ export function wireStructuredAgentSessionBoundControls(
     controlTarget: controls.targets.resolve,
     send: (
       caller: StructuredAgentSessionCaller,
-      params: Parameters<typeof legacySend>[1] & {
+      params: Parameters<StructuredConversationCommandController['send']>[1] & {
         expectedControlTarget?: AgentSessionControlTarget
       }
     ) =>
@@ -26,15 +27,19 @@ export function wireStructuredAgentSessionBoundControls(
         : legacySend(caller, params),
     cancel: (
       caller: StructuredAgentSessionCaller,
-      params: Parameters<typeof legacyCancel>[1] & {
+      params: Parameters<ReturnType<typeof structuredAgentSessionMutationDelegates>['cancel']>[1] & {
         expectedControlTarget?: AgentSessionControlTarget
-      }
+      },
+      surface?: ChatStopSurface
     ) =>
       params.expectedControlTarget
         ? controls.cancel(caller, {
             ...params,
-            expectedControlTarget: params.expectedControlTarget
+            expectedControlTarget: params.expectedControlTarget,
+            surface: surface ?? {}
           })
-        : legacyCancel(caller, params)
+        : surface !== undefined
+          ? legacyCancel(caller, params, surface)
+          : legacyCancel(caller, params)
   }
 }

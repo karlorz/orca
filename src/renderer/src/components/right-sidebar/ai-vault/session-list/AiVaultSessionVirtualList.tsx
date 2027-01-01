@@ -24,16 +24,18 @@ import type { AiVaultOriginalPaneTarget } from '../session-actions/ai-vault-orig
 import type {
   AiVaultSessionResumeActions,
   AiVaultSessionResumeState
-} from '../session-actions/ai-vault-session-resume'
+} from '@/lib/agent-session/resume/history/ai-vault-session-resume'
 import type { AiVaultSessionWorktreeInfo } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
 import {
   extractVaultVirtualRowIndexes,
   getVaultStickyHeaderIndexes,
   VAULT_GROUP_HEADER_ROW_HEIGHT,
+  VAULT_LIST_EDGE_PADDING,
   VAULT_SESSION_ROW_HEIGHT
 } from './ai-vault-virtual-rows'
 import type { AiVaultResumeInChatEligibility } from '../session-actions/ai-vault-session-resume-in-chat'
 import { AiVaultVirtualRow, type AiVaultListRow } from './AiVaultVirtualRow'
+import { AiVaultSessionListViewport } from './AiVaultSessionListViewport'
 import type { AiVaultSearchHit } from '../../../../../../shared/ai-vault/search/ai-vault-search-types'
 import {
   resolveAiVaultSessionRowChatActions,
@@ -56,6 +58,7 @@ const VAULT_EXPANDED_SESSION_ROW_ESTIMATED_HEIGHT = 420
 export function AiVaultSessionVirtualList({
   groups,
   collapsedGroups,
+  insetGroupScrollbar = false,
   loading,
   stale = false,
   resultsKey,
@@ -97,6 +100,7 @@ export function AiVaultSessionVirtualList({
 }: {
   groups: readonly AiVaultSessionListGroup[]
   collapsedGroups: ReadonlySet<string>
+  insetGroupScrollbar?: boolean
   loading: boolean
   /** Rows answer an older search while a newer one runs. */
   stale?: boolean
@@ -146,6 +150,7 @@ export function AiVaultSessionVirtualList({
   const t = useTranslate()
   const listScrollRef = useRef<HTMLDivElement>(null)
   const stickyRangeStartIndexRef = useRef(0)
+  const activeStickyHeaderIndexRef = useRef<number | null>(null)
   const [expandedSessionIds, setExpandedSessionIds] = useState<Set<string>>(() => new Set())
   useLayoutEffect(() => {
     listScrollRef.current?.scrollTo({ top: 0 })
@@ -173,7 +178,7 @@ export function AiVaultSessionVirtualList({
     keyboardRef !== undefined,
     JSON.stringify([query, resultsKey ?? null])
   )
-  const { selectedIndex } = selection
+  const insetScrollbar = insetGroupScrollbar && stickyHeaderIndexes.length > 0
 
   const virtualizer = useVirtualizer({
     count: vaultRows.length,
@@ -188,6 +193,8 @@ export function AiVaultSessionVirtualList({
           : VAULT_SESSION_ROW_HEIGHT
     },
     overscan: VAULT_ROW_OVERSCAN,
+    paddingStart: stickyHeaderIndexes.length > 0 ? 0 : VAULT_LIST_EDGE_PADDING,
+    paddingEnd: VAULT_LIST_EDGE_PADDING,
     // Why: the pinned group header covers the list's top, so a row scrolled into view stops below it.
     scrollPaddingStart: stickyHeaderIndexes.length > 0 ? VAULT_GROUP_HEADER_ROW_HEIGHT : 0,
     // Keep the active group header mounted so CSS sticky survives row virtualization.
@@ -316,7 +323,7 @@ export function AiVaultSessionVirtualList({
   })
 
   const virtualItems = virtualizer.getVirtualItems()
-  const activeStickyHeaderIndex = getActiveStickyHeaderIndexForScroll({
+  activeStickyHeaderIndexRef.current = getActiveStickyHeaderIndexForScroll({
     rangeStartIndex: stickyRangeStartIndexRef.current,
     scrollOffset: virtualizer.scrollOffset ?? 0,
     stickyHeaderIndexes,
@@ -325,10 +332,7 @@ export function AiVaultSessionVirtualList({
 
   return (
     <SubagentExpansionProvider>
-      <div
-        ref={listScrollRef}
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-sleek"
-      >
+      <AiVaultSessionListViewport scrollRef={listScrollRef} insetScrollbar={insetScrollbar}>
         {(loading && sessionsCount === 0) ||
         (scopePending && filteredSessionsCount === 0 && !noAgentsSelected) ? (
           <SessionLoadingState showLabel={!scanProgressShown} />
@@ -374,7 +378,7 @@ export function AiVaultSessionVirtualList({
                   index={virtualRow.index}
                   start={virtualRow.start}
                   activeStickyHeader={
-                    row?.type === 'group' && virtualRow.index === activeStickyHeaderIndex
+                    row?.type === 'group' && virtualRow.index === activeStickyHeaderIndexRef.current
                   }
                   measureElement={virtualizer.measureElement}
                   groupCollapsed={row?.type === 'group' && collapsedGroups.has(row.group.key)}
@@ -412,7 +416,7 @@ export function AiVaultSessionVirtualList({
                   onOpenCwd={onOpenCwd}
                   onRevealArtifacts={onRevealArtifacts}
                   onRequestDelete={onRequestDelete}
-                  selected={keyboardRef ? virtualRow.index === selectedIndex : undefined}
+                  selected={keyboardRef ? virtualRow.index === selection.selectedIndex : undefined}
                   onSelect={keyboardRef ? selectRow : undefined}
                   onPickSession={resumeHere ? pickSession : undefined}
                 />
@@ -420,7 +424,7 @@ export function AiVaultSessionVirtualList({
             })}
           </div>
         ) : null}
-      </div>
+      </AiVaultSessionListViewport>
     </SubagentExpansionProvider>
   )
 }

@@ -1,4 +1,3 @@
-import { AUTOMATION_REASONING_EFFORTS, validateAutomationAgentFlags } from '../../automation-model'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { ChoicePatch, OptionKey } from '../agent-launch/agent-launch-settings-params'
@@ -16,6 +15,9 @@ import {
   requiredNumber,
   requiredString
 } from '../rpc-param-primitives'
+import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
+import { isValidCustomAcpAgentId } from '../../acp/custom-acp-agents'
+import { AUTOMATION_REASONING_EFFORTS, validateAutomationAgentFlags } from '../../automation-model'
 import { refuseUnknownNamedZone } from './automation-timezone-param'
 import {
   AutomationPrecheck,
@@ -26,7 +28,6 @@ import {
   OptionalNullablePlainString,
   SetupDecision,
   TaskSourceContext,
-  TuiAgent,
   WorkspaceRunContext
 } from './automation-selector-params'
 
@@ -43,6 +44,9 @@ const ForkAgentFlags = lazyZodSchema(() =>
     .nullable()
     .optional()
     .superRefine((value, ctx) => {
+      if (value === undefined || value === null) {
+        return
+      }
       try {
         validateAutomationAgentFlags(value)
       } catch (error) {
@@ -54,11 +58,11 @@ const ForkAgentFlags = lazyZodSchema(() =>
     })
 )
 
+const ForkAgentProfile = z.enum(['minimal']).nullable().optional()
+
 export const AutomationCanonicalLaunchSetup = lazyZodSchema(() =>
   z.strictObject({
     surface: z.enum(['chat', 'terminal']).optional(),
-    agentProfile: z.enum(['minimal']).nullable().optional(),
-    agentFlags: ForkAgentFlags,
     extraAgentArgs: z.string().optional(),
     launchPreferences: ChoicePatch.extend({
       permissionMode: z.enum(AGENT_PERMISSION_CHOICES).optional()
@@ -67,7 +71,9 @@ export const AutomationCanonicalLaunchSetup = lazyZodSchema(() =>
       .string()
       .refine((value) => !value.includes('\0'))
       .nullable()
-      .optional()
+      .optional(),
+    agentProfile: ForkAgentProfile,
+    agentFlags: ForkAgentFlags
   })
 )
 
@@ -75,7 +81,7 @@ export const AutomationLaunchSetupPatch = lazyZodSchema(() =>
   z
     .strictObject({
       surface: z.enum(['chat', 'terminal']).optional(),
-      agentProfile: z.enum(['minimal']).nullable().optional(),
+      agentProfile: ForkAgentProfile,
       agentFlags: ForkAgentFlags,
       choices: ChoicePatch.optional(),
       arguments: z
@@ -124,6 +130,12 @@ export const AutomationLaunchSetupPatch = lazyZodSchema(() =>
     })
 )
 
+const AutomationAgentId = lazyZodSchema(() =>
+  z
+    .string()
+    .refine((id) => isTuiAgent(id) || isValidCustomAcpAgentId(id), 'Invalid automation agent')
+)
+
 export const AutomationCreate = lazyZodSchema(() =>
   z
     .object({
@@ -131,10 +143,10 @@ export const AutomationCreate = lazyZodSchema(() =>
       name: requiredString('Missing automation name'),
       prompt: requiredString('Missing automation prompt'),
       precheck: AutomationPrecheck,
-      agentId: TuiAgent,
+      agentId: AutomationAgentId,
       model: z.string().max(512).nullable().optional(),
       reasoningEffort: z.enum(AUTOMATION_REASONING_EFFORTS).nullable().optional(),
-      agentProfile: z.enum(['minimal']).nullable().optional(),
+      agentProfile: ForkAgentProfile,
       agentFlags: ForkAgentFlags,
       extraAgentArgs: ExtraAgentArgs,
       launchSetupPatch: AutomationLaunchSetupPatch.optional(),
@@ -164,7 +176,16 @@ export const AutomationCreate = lazyZodSchema(() =>
       // What a CLI from before runsInDefault sends for a wait given no --runs-in.
       waitInCallerChat: z.literal(true).optional()
     })
-    .superRefine(refuseUnknownNamedZone)
+    .superRefine((value, ctx) => {
+      refuseUnknownNamedZone(value, ctx)
+      if (!value.bot && !isTuiAgent(value.agentId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['agentId'],
+          message: `Custom ACP agent "${value.agentId}" is only supported on bot automations.`
+        })
+      }
+    })
 )
 
 export const AutomationUpdateFields = lazyZodSchema(() =>
@@ -173,10 +194,10 @@ export const AutomationUpdateFields = lazyZodSchema(() =>
       name: OptionalString,
       prompt: OptionalString,
       precheck: AutomationPrecheck,
-      agentId: TuiAgent.optional(),
+      agentId: AutomationAgentId.optional(),
       model: z.string().max(512).nullable().optional(),
       reasoningEffort: z.enum(AUTOMATION_REASONING_EFFORTS).nullable().optional(),
-      agentProfile: z.enum(['minimal']).nullable().optional(),
+      agentProfile: ForkAgentProfile,
       agentFlags: ForkAgentFlags,
       extraAgentArgs: ExtraAgentArgs,
       launchSetupPatch: AutomationLaunchSetupPatch.optional(),
@@ -198,6 +219,7 @@ export const AutomationUpdateFields = lazyZodSchema(() =>
       rrule: AutomationSchedule.optional(),
       dtstart: requiredNumber('Missing trigger start time').optional(),
       enabled: OptionalBoolean,
+      keepDueRun: OptionalBoolean,
       missedRunGraceMinutes: OptionalPositiveInt
     })
     .superRefine(refuseUnknownNamedZone)

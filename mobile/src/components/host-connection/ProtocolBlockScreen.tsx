@@ -1,4 +1,3 @@
-import { buildTimeMobileUpdateRepo, mobileUpdateReleasesPage } from '../../app-update/update-repo'
 import { isGooglePlayInstall, useWallAppUpdate } from '../../app-update/use-wall-app-update'
 import { openExternalLink } from '../../platform/external-links/external-link'
 import { leaveHostRoute } from '../../host-route-exit'
@@ -13,8 +12,7 @@ import type { MobileWebBundleCompatVerdict } from '../../transport/web-bundle/mo
 import type { PageRouteRefusalVerdict } from '../../mobile-web-shell/routing/page-route-policy'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 
-// The repo this binary was built to update from (fork default unless the build set one).
-const RELEASES_URL = mobileUpdateReleasesPage(buildTimeMobileUpdateRepo())
+const RELEASES_URL = 'https://github.com/stablyai/orca/releases'
 const IOS_APP_STORE_URL = 'itms-apps://apps.apple.com/app/orca-ide/id6766130217'
 const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=dev.orca.app'
 

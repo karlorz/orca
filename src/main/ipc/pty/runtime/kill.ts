@@ -1,28 +1,62 @@
 import type { IPtyProvider } from '../../../providers/pty/provider-contract'
 import { SSH_PROVIDER_UNREGISTERED_REASON } from '../../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
-import { isCurrentPtyExit, ptyOwnership, ptyIncarnationById } from '../provider/ownership-state'
+import {
+  isCurrentPtyExit,
+  ptyOwnership,
+  ptyIncarnationById
+} from '../../../providers/pty/ownership-state'
 import {
   getProviderForPty,
   getPtySshConnectionId,
   resolvePtyExecutionHost
-} from '../provider/registry'
+} from '../../../providers/pty/registry'
 import { isPtyAlreadyGoneError, delay, verifyPtyStopped } from '../provider/liveness'
 import type { PtyRuntimeControllerDeps } from './controller-deps'
+import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
+import type { PtyExits } from '../../../runtime/terminal/lifecycle/pty-exits-contract'
 import { errorMessage } from '../../../../shared/errors/error-message'
 import {
   PtyExitProof,
-  PtyRetirementWithoutProof
+  PtyRetirementWithoutProof,
+  type PtyRetirementEvidence
 } from '../../../pty/process-retirement/pty-exit-proof'
-import { expectedIncarnationStillLive, publishSyntheticExit } from './kill-synthetic-exit'
 import {
   isLegacyRelayBridgedPty,
   loadLegacyRelayBridge
 } from '../../../ssh/legacy-relay/bridge/legacy-relay-bridge-loaded'
 
-export { publishSyntheticExit }
-
 // Bounds the wait for an observed exit to reach the runtime record when the caller set no deadline.
 export const OBSERVED_EXIT_RECORD_WAIT_MS = 10_000
+
+/** Unproved synthetic exit stays unverifiable; rejected incarnation proof publishes nothing for a same-ID respawn. */
+export function publishSyntheticExit(
+  deps: Pick<PtyRuntimeControllerDeps, 'rememberSyntheticKillExit' | 'sendPtyExitToRenderer'> & {
+    runtime?: Pick<OrcaRuntimeService, 'markPtyLivenessUnverifiable'> & {
+      parts: { exits: PtyExits }
+    }
+  },
+  ptyId: string,
+  code: number,
+  incarnationId: string | undefined | null,
+  evidence: PtyRetirementEvidence
+): void {
+  if (incarnationId === null) {
+    return
+  }
+  if (evidence instanceof PtyRetirementWithoutProof) {
+    deps.runtime?.markPtyLivenessUnverifiable?.(ptyId, evidence.unverifiableReason)
+  }
+  if (
+    evidence instanceof PtyExitProof &&
+    (evidence.source === 'exit-observed' || evidence.source === 'absent')
+  ) {
+    deps.runtime?.parts.exits.onPtyExit(ptyId, code, incarnationId, { hostExitConfirmed: true })
+  } else {
+    deps.runtime?.parts.exits.onPtyExit(ptyId, code, incarnationId)
+  }
+  deps.rememberSyntheticKillExit(ptyId, incarnationId)
+  deps.sendPtyExitToRenderer({ id: ptyId, code, ...(incarnationId ? { incarnationId } : {}) })
+}
 
 /**
  * COMPAT(legacy-relay-bridge, revisit 2027-01-15): an older relay's shell stops through the
@@ -45,8 +79,7 @@ export function stopLegacyRelayBridgedPty(
 
 export function killPtyFromRuntimeController(
   deps: PtyRuntimeControllerDeps,
-  ptyId: string,
-  opts?: { expectedIncarnationId?: string }
+  ptyId: string
 ): boolean {
   const {
     runtime,
@@ -56,9 +89,6 @@ export function killPtyFromRuntimeController(
     finishPtyShutdown,
     retiredRejectedPtyIds
   } = deps
-  if (!expectedIncarnationStillLive(ptyId, opts?.expectedIncarnationId)) {
-    return false
-  }
   runtime?.markPtyStopRequested?.(ptyId)
   const connectionId = getPtySshConnectionId(ptyId)
   if (stopLegacyRelayBridgedPty(ptyId, connectionId)) {
@@ -71,12 +101,9 @@ export function killPtyFromRuntimeController(
     if (retiredRejectedPtyIds.has(ptyId)) {
       return
     }
-    runtime?.onPtyExit(ptyId, -1, incarnationId)
+    runtime?.parts.exits.onPtyExit(ptyId, -1, incarnationId)
   }
   const killWithCurrentProvider = (): boolean => {
-    if (!expectedIncarnationStillLive(ptyId, opts?.expectedIncarnationId)) {
-      return false
-    }
     let provider: IPtyProvider
     try {
       provider = getProviderForPty(ptyId)
@@ -155,7 +182,7 @@ export function retireRejectedPtyFromRuntimeController(
   }
   // Avoid duplicate renderer exits, but finalize runtime exit so a permanently closed SSH pane is not preserved.
   if (!ptyOwnership.has(ptyId)) {
-    runtime?.onPtyExit(ptyId, 0, incarnationId)
+    runtime?.parts.exits.onPtyExit(ptyId, 0, incarnationId)
     return
   }
   const proof = PtyExitProof.from('stop-confirmed', incarnationId)
@@ -167,7 +194,7 @@ export function retireRejectedPtyFromRuntimeController(
 export async function stopAndWaitPtyFromRuntimeController(
   deps: PtyRuntimeControllerDeps,
   ptyId: string,
-  opts?: { keepHistory?: boolean; deadlineMs?: number; expectedIncarnationId?: string }
+  opts?: { keepHistory?: boolean; deadlineMs?: number }
 ): Promise<boolean> {
   // A final relay stop is owed until the relay proves it, so an unproven one still reads as closing.
   const relayOwesStop =
@@ -187,7 +214,7 @@ export async function stopAndWaitPtyFromRuntimeController(
 async function stopAndWaitPty(
   deps: PtyRuntimeControllerDeps,
   ptyId: string,
-  opts?: { keepHistory?: boolean; deadlineMs?: number; expectedIncarnationId?: string }
+  opts?: { keepHistory?: boolean; deadlineMs?: number }
 ): Promise<boolean> {
   const {
     runtime,
@@ -196,9 +223,6 @@ async function stopAndWaitPty(
     shutdownProviderAndDetectExit,
     finishPtyShutdown
   } = deps
-  if (!expectedIncarnationStillLive(ptyId, opts?.expectedIncarnationId)) {
-    return false
-  }
   runtime?.markPtyStopRequested?.(ptyId)
   const connectionId = getPtySshConnectionId(ptyId)
   if (connectionId && isLegacyRelayBridgedPty(ptyId)) {
@@ -242,9 +266,6 @@ async function stopAndWaitPty(
     } else {
       await startupPromise
     }
-  }
-  if (!expectedIncarnationStillLive(ptyId, opts?.expectedIncarnationId)) {
-    return false
   }
   let provider: IPtyProvider
   try {

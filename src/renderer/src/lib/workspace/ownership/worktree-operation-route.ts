@@ -1,14 +1,18 @@
-import { runtimeOwnerRouteState, runtimeOwnerRouteHost } from '../../runtime-owner-route-state'
 import type { AppState } from '@/store/types'
 import {
   LOCAL_EXECUTION_HOST_ID,
+  isRepoOnCatalogHost,
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 import { resolveExactWorktreeRoute } from './worktree-owner-route'
-import { teammateViewOperationRoute } from './fixed-workspace-operation-route'
+import {
+  teammateViewOperationRoute,
+  wslMovedOperationRoute,
+  type WslMovedOwnerState
+} from './fixed-workspace-operation-route'
 import {
   findIndexedDetectedWorktrees,
   findIndexedWorktrees,
@@ -18,6 +22,8 @@ import {
 } from './worktree-runtime-owner-index'
 import { findIndexedRepoOwnerForHost, resolveIndexedRepoOwner } from './repo-owner-index'
 import { resolveExplicitWorktreeOperationRouteResult } from './worktree-operation-catalog-route'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import type { WorktreeRemovalTarget } from '#shared/worktree/removal/removal'
 import { onPairedWebClientHost } from '../../../app-shell/platform/paired-web-client-host'
 import {
   findFolderWorkspaceOwner,
@@ -51,7 +57,7 @@ export type WorktreeOperationRouteState = Omit<FolderWorkspaceRuntimeOwnerState,
   detectedWorktreesByRepo?: Record<string, { worktrees: readonly WorktreeOperationOwnerRecord[] }>
   runtimeEnvironmentCatalogHydrated?: boolean
   removedRuntimeEnvironmentIds?: ReadonlySet<string>
-}
+} & WslMovedOwnerState
 
 /** Active host selection proves identity, not transport. An SSH target can be proxied by a paired HUB; recover its runtime from matching owner rows (#11346). */
 function resolveActiveWorkspaceRouteResult(
@@ -75,8 +81,7 @@ export function resolveWorktreeOperationRouteResultForHost(
   if (view) {
     return { kind: 'resolved', route: view }
   }
-  state = runtimeOwnerRouteState(state)
-  const host = parseExecutionHostId(runtimeOwnerRouteHost(state, executionHostId))
+  const host = parseExecutionHostId(executionHostId)
   // Why: an unparseable qualifier is not evidence of an owner — fail closed.
   return host ? resolveSelectedHostRoute(state, worktreeId, host) : { kind: 'missing' }
 }
@@ -213,21 +218,39 @@ function resolveSelectedHostRoute(
   }
 }
 
+// A desktop listing leaves local rows unstamped. A bare id can follow focus to a paired copy.
+export function catalogRemovalHostId(
+  state: Pick<WorktreeOperationRouteState, 'repos'>,
+  row: WorktreeOperationOwnerRecord
+): ExecutionHostId | undefined {
+  if (row.hostId || row.runtimeOwnerEnvironmentId || isPairedWebClientWindow()) {
+    return row.hostId
+  }
+  const local = findIndexedRepoOwnerForHost(state.repos, row.repoId, LOCAL_EXECUTION_HOST_ID)
+  return local && isRepoOnCatalogHost(local) ? LOCAL_EXECUTION_HOST_ID : undefined
+}
+
+export function toWorktreeRemovalTarget(
+  state: Pick<WorktreeOperationRouteState, 'repos'>,
+  row: WorktreeOperationOwnerRecord
+): WorktreeRemovalTarget {
+  return { id: row.id, executionHostId: catalogRemovalHostId(state, row) ?? null }
+}
+
 /** Known owner hosts: multiple makes unqualified destructive routing ambiguous; none means legacy hydration lacks provenance. */
 export function getWorktreeOperationOwnerHostIds(
   state: WorktreeOperationRouteState,
   worktreeId: string
 ): ExecutionHostId[] {
-  state = runtimeOwnerRouteState(state)
   const hostIds = new Set<ExecutionHostId>()
   for (const worktree of findIndexedWorktreeOwners(state.worktreesByRepo, worktreeId)) {
-    const hostId = parseExecutionHostId(worktree.hostId)?.id
+    const hostId = parseExecutionHostId(catalogRemovalHostId(state, worktree))?.id
     if (hostId) {
       hostIds.add(hostId)
     }
   }
   for (const worktree of findIndexedDetectedWorktrees(state.detectedWorktreesByRepo, worktreeId)) {
-    const hostId = parseExecutionHostId(worktree.hostId)?.id
+    const hostId = parseExecutionHostId(catalogRemovalHostId(state, worktree))?.id
     if (hostId) {
       hostIds.add(hostId)
     }
@@ -249,7 +272,6 @@ export function resolveWorktreeOperationRouteResult(
   state: WorktreeOperationRouteState,
   worktreeId: string
 ): WorktreeOperationRouteResolution {
-  state = runtimeOwnerRouteState(state)
   const resolution = resolveOwnerRouteResult(state, worktreeId)
   return resolution.kind === 'resolved'
     ? { kind: 'resolved', route: onPairedWebClientHost(state, resolution.route) }
@@ -260,9 +282,9 @@ function resolveOwnerRouteResult(
   state: WorktreeOperationRouteState,
   worktreeId: string
 ): WorktreeOperationRouteResolution {
-  const view = teammateViewOperationRoute(worktreeId)
-  if (view) {
-    return { kind: 'resolved', route: view }
+  const fixed = teammateViewOperationRoute(worktreeId) ?? wslMovedOperationRoute(worktreeId, state)
+  if (fixed) {
+    return { kind: 'resolved', route: fixed }
   }
   const activeResolution = resolveActiveWorkspaceRouteResult(state, worktreeId)
   if (activeResolution) {

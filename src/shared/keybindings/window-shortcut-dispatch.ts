@@ -1,6 +1,5 @@
 import { dictationShortcutMode } from '../speech/dictation/dictation-shortcut-mode'
 import type { VoiceSettings } from '../speech/speech-types'
-import { canStartVoiceDictation } from '../voice-dictation-selection'
 import { textInputOwnsComposition, type TextShortcutInput } from './text-input-shortcut-policy'
 import type { WindowShortcutAction } from './window-shortcut-policy'
 
@@ -12,12 +11,7 @@ export type WindowShortcutDispatchContext = {
   isAutoRepeat: boolean
   floatingTerminalInputFocused: boolean
   floatingPanelFocused: boolean
-  voice:
-    | Pick<
-        VoiceSettings,
-        'enabled' | 'dictationMode' | 'dictationHoldToRecord' | 'useMacSpeech' | 'sttModel'
-      >
-    | undefined
+  voice: Pick<VoiceSettings, 'enabled' | 'dictationMode' | 'dictationHoldToRecord'> | undefined
 }
 
 /** Shared by every window router so a resolved chord behaves the same wherever it was caught. */
@@ -45,7 +39,8 @@ export function resolveWindowShortcutDispatch(
 
   // Hold and Auto need renderer keyup; consume only single-keydown toggles.
   if (action.type === 'dictationKeyDown') {
-    if (!canStartVoiceDictation(context.voice) || textInputOwnsComposition(input)) {
+    // Off leaves the chord to the page: Ctrl+E is end-of-line in a terminal.
+    if (!context.voice?.enabled || textInputOwnsComposition(input)) {
       return 'pass'
     }
     const dictationMode = dictationShortcutMode(context.voice)
@@ -60,7 +55,9 @@ export function resolveWindowShortcutDispatch(
   }
 
   if (
-    (action.type === 'toggleQuickCommandsMenu' || action.type === 'toggleQuickOpen') &&
+    (action.type === 'toggleQuickCommandsMenu' ||
+      action.type === 'toggleQuickOpen' ||
+      action.type === 'openNewWorkspace') &&
     isAutoRepeat
   ) {
     return 'consume'

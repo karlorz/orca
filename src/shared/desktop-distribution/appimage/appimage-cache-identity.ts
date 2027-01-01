@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 /** Find copies without APPIMAGE via cache/namespace/generation: namespace identifies the source path, generation its file identity. Share this layout with the CLI. */
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, type Stats } from 'node:fs'
@@ -80,24 +79,6 @@ export function readAppImageSourceOfNamespace(
 ): string | null {
   try {
     const appImagePath = readFileSync(
-      join(resolve(cacheRootPath), namespaceKey, APPIMAGE_SOURCE_RECORD_NAME),
-      'utf8'
-    )
-    return isAbsolute(appImagePath) && appImageNamespaceKey(appImagePath) === namespaceKey
-      ? appImagePath
-      : null
-  } catch {
-    return null
-  }
-}
-
-/** The AppImage file `namespaceKey` was extracted from, when its record still matches the key. */
-export async function readAppImageSourceOfNamespaceAsync(
-  cacheRootPath: string,
-  namespaceKey: string
-): Promise<string | null> {
-  try {
-    const appImagePath = await readFile(
       join(resolve(cacheRootPath), namespaceKey, APPIMAGE_SOURCE_RECORD_NAME),
       'utf8'
     )

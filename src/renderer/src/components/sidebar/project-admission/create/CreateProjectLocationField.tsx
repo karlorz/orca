@@ -11,7 +11,6 @@ import { useTranslate } from '@/i18n/use-translate'
 type CreateProjectParentBrowserProps = {
   runtimeEnvironmentId?: string | null
   sshTargetId?: string | null
-  local?: boolean
   createParent: string
   onParentChange: (value: string) => void
   onClose: () => void
@@ -20,15 +19,10 @@ type CreateProjectParentBrowserProps = {
 export function CreateProjectParentBrowser({
   runtimeEnvironmentId,
   sshTargetId,
-  local = false,
   createParent,
   onParentChange,
   onClose
 }: CreateProjectParentBrowserProps): React.JSX.Element {
-  const selectPath = (path: string): void => {
-    onParentChange(path)
-    onClose()
-  }
   const t = useTranslate()
   return (
     <>
@@ -46,14 +40,27 @@ export function CreateProjectParentBrowser({
           )}
         </DialogDescription>
       </DialogHeader>
-      <RemoteFileBrowser
-        local={local}
-        targetId={sshTargetId ?? undefined}
-        runtimeEnvironmentId={runtimeEnvironmentId ?? undefined}
-        initialPath={createParent || '~'}
-        onSelect={selectPath}
-        onCancel={onClose}
-      />
+      {sshTargetId ? (
+        <RemoteFileBrowser
+          targetId={sshTargetId}
+          initialPath={createParent || '~'}
+          onSelect={(path) => {
+            onParentChange(path)
+            onClose()
+          }}
+          onCancel={onClose}
+        />
+      ) : (
+        <RemoteFileBrowser
+          runtimeEnvironmentId={runtimeEnvironmentId as string}
+          initialPath={createParent || '~'}
+          onSelect={(path) => {
+            onParentChange(path)
+            onClose()
+          }}
+          onCancel={onClose}
+        />
+      )}
     </>
   )
 }
@@ -64,7 +71,6 @@ type CreateProjectLocationFieldProps = {
   attempted: boolean
   manualParentEntry: boolean
   runtimeEnvironmentId?: string | null
-  useLocalFilesystemBrowser?: boolean
   onParentChange: (value: string) => void
   onPickParent: () => void
   onBrowseServer: () => void
@@ -76,19 +82,10 @@ export function CreateProjectLocationField({
   attempted,
   manualParentEntry,
   runtimeEnvironmentId,
-  useLocalFilesystemBrowser = false,
   onParentChange,
   onPickParent,
   onBrowseServer
 }: CreateProjectLocationFieldProps): React.JSX.Element {
-  const canBrowseHostFilesystem = Boolean(runtimeEnvironmentId) || useLocalFilesystemBrowser
-  const handleBrowse = (): void => {
-    if (canBrowseHostFilesystem) {
-      onBrowseServer()
-      return
-    }
-    onPickParent()
-  }
   const t = useTranslate()
   const error = useFieldError(attempted && !createParent.trim())
   const locationLabelId = useId()
@@ -120,8 +117,8 @@ export function CreateProjectLocationField({
                 variant="outline"
                 size="icon"
                 className="h-11 w-11 shrink-0"
-                onClick={handleBrowse}
-                disabled={isCreating}
+                onClick={onBrowseServer}
+                disabled={isCreating || !runtimeEnvironmentId}
                 aria-label={t(
                   'auto.components.sidebar.CreateProjectLocationField.f520f83a97',
                   'Browse host filesystem'
@@ -145,7 +142,7 @@ export function CreateProjectLocationField({
           </span>
           <button
             type="button"
-            onClick={handleBrowse}
+            onClick={onPickParent}
             disabled={isCreating}
             className="shrink-0 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:cursor-not-allowed"
             aria-label={t(
@@ -162,7 +159,7 @@ export function CreateProjectLocationField({
           {...error.props}
           type="button"
           variant="outline"
-          onClick={handleBrowse}
+          onClick={onPickParent}
           disabled={isCreating}
           className="w-full h-11 justify-start text-sm text-muted-foreground font-normal gap-2.5"
         >

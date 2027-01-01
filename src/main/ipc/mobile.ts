@@ -3,7 +3,7 @@ import { usesLegacyE2EE } from '../runtime/rpc/server/pairing/device-sighting'
 import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import type { RuntimeAccessGrant } from '../../shared/remote-runtime/host-catalog/runtime-access-grants'
-import type { MobilePairingConnectionMode } from '../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
+import { coordinateMobileQrRequests } from './mobile-qr-request'
 import type { RuntimePairingReach } from '../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import {
   isPairedMobileDevice,
@@ -86,35 +86,37 @@ export function registerMobileHandlers(
 
   ipc.handle(
     'mobile:getPairingQR',
-    async (
-      _event,
-      args?: {
-        address?: string
-        connectionMode?: MobilePairingConnectionMode
-        /** Relay only: false advertises no direct address, so the listener stays on loopback. */
-        localPath?: boolean
-        rotate?: boolean
-      }
-    ) => {
+    coordinateMobileQrRequests(async (args, isCurrent) => {
       const offer = await requestMobilePairingOffer(
         rpcServer,
         {
-          address: args?.address,
-          connectionMode: args?.connectionMode,
-          localPath: args?.localPath,
-          rotate: args?.rotate,
+          address: args.address,
+          connectionMode: args.connectionMode,
+          localPath: args.localPath,
+          rotate: args.rotate,
+          rotateFromDeviceId: args.rotateFromDeviceId,
+          isCurrent,
           offerTtlMs: MOBILE_PAIRING_OFFER_TTL_MS
         },
         getDefaultRouteInterfaceNames
       )
+      if (!isCurrent()) {
+        return { available: false as const }
+      }
       if (!offer.available) {
-        return offer
+        // Preserve relay mint failures instead of silently presenting a LAN offer under the Relay label.
+        return {
+          available: false as const,
+          reason: offer.reason,
+          guidance: offer.guidance,
+          ...(offer.relayFailure ? { relayFailure: offer.relayFailure } : {})
+        }
       }
 
       const qr = await (dependencies.encodePairingQr ?? encodeMobilePairingQr)(offer.pairingUrl)
 
       return {
-        ...offer,
+        available: true as const,
         qrDataUrl: qr.ok ? qr.qrDataUrl : null,
         qrSize: qr.ok ? qr.qrSize : null,
         ...(!qr.ok ? { qrError: qr.reason } : {}),
@@ -124,7 +126,7 @@ export function registerMobileHandlers(
         connectionMode: offer.connectionMode,
         expiresAt: offer.offerExpiresAt
       }
-    }
+    })
   )
 
   ipc.handle(
@@ -176,6 +178,7 @@ export function registerMobileHandlers(
             pairedAt: d.pairedAt,
             lastSeenAt: d.lastSeenAt,
             usesLegacyEncryption: usesLegacyE2EE(d),
+            ...(d.accountPhone ? { signedIn: true as const } : {}),
             ...(usesOlderPairingMethod(d, all) ? { olderPairingMethod: true as const } : {}),
             ...(keyFingerprint ? { keyFingerprint } : {})
           }
@@ -204,7 +207,7 @@ export function registerMobileHandlers(
     if (!registry) {
       return { revoked: false }
     }
-    const revoked = await rpcServer.revokeMobileDevice(args.deviceId)
+    const { revoked, ...rest } = await rpcServer.revokeMobileDevice(args.deviceId)
     if (
       !revoked &&
       registry.isReadable() &&
@@ -212,7 +215,7 @@ export function registerMobileHandlers(
     ) {
       return { revoked: false, alreadyRevoked: true }
     }
-    return { revoked }
+    return { revoked, ...rest }
   })
 
   ipc.handle('mobile:revokeRuntimeAccess', (_event, args: { deviceId: string }) => {

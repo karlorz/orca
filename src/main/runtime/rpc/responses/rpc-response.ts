@@ -1,8 +1,9 @@
-import { BotFailureError } from '../../../../shared/bots/bot-failure-copy'
+import { BotToolAddressError } from '#shared/bot-tool-sign-in'
+import { BotFailureError } from '../../../../shared/bots/core/bot-failure-copy'
 import { HostCopyError } from '../../../../shared/host-copy/host-copy-error'
 import { BranchSwitchCollisionError } from '../../../git/worktrees/checkout/branch-switch-target'
-import { BotItemError } from '../../../bots/bot-item-error'
-import { BotSessionRefusedError } from '../../../bots/bot-session-refused-error'
+import { BotItemError } from '../../../bots/items/bot-item-error'
+import { BotSessionRefusedError } from '../../../bots/chats/bot-session-refused-error'
 import { AgentConversationRefusal } from '../../agent-conversations/agent-conversation-refusal'
 import { McpServersError } from '../../../mcp-servers/mcp-servers-error'
 import { SparsePresetValidationError } from '../../../../shared/worktree/creation/sparse-preset-failure'
@@ -20,7 +21,7 @@ import {
   type AgentSessionRefusalError
 } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { RpcEnvelopeMeta, RpcFailure, RpcSuccess } from '../core'
-import { orchestrationErrorData } from './orchestration-error-data'
+import { OrchestrationError } from '../../orchestration/orchestration-error'
 import { RUNTIME_PASSTHROUGH_CODES } from '../runtime-passthrough-codes'
 import { CONNECTOR_ACT_ERROR_CODES } from '../../../../shared/connector-action-contract'
 import { BOTS_DISABLED_CODE } from '../../../../shared/bots-switch'
@@ -31,6 +32,7 @@ import { computerUseErrorRecoveryData } from '../../../../shared/computer/comput
 import { COMPUTER_ERROR_CODES } from '../../../../shared/computer/computer-use-runtime-types'
 import { TerminalSplitOutcomeError } from '../../../../shared/workspace-layout/terminal-topology/terminal-split-outcome'
 import { WslHostWindowsDriveRefusalError } from '../../../../shared/remote-runtime/wsl-hosts/wsl-host-windows-drive-refusal'
+import { WslProjectNeedsHostError } from '#shared/remote-runtime/wsl-hosts/wsl-project-needs-host-refusal'
 import { StructuredSessionTeardownRefusedError } from '../../../../shared/worktree/removal/structured-session-teardown-refusal'
 import { wslDistroHoldRpcFailure } from '../../../../shared/remote-runtime/wsl-hosts/wsl-distro-stopped-hold'
 import { LINEAR_ERROR_CODES } from '../../../../shared/linear/agent-access'
@@ -42,6 +44,7 @@ import {
   AGENT_SKILL_NOT_SHAREABLE_CODE,
   AGENT_SKILL_SELECTOR_AMBIGUOUS_CODE,
   AGENT_SKILL_SELECTOR_NOT_FOUND_CODE,
+  AGENT_SKILL_SHARING_BLOCKED_BY_TEAM_CODE,
   AGENT_SKILL_SHARING_BUSY_CODE,
   AGENT_SKILL_BUNDLE_NAME_TAKEN_CODE,
   AGENT_SKILL_SHARING_UNSUPPORTED_ENVIRONMENT_CODE
@@ -56,8 +59,6 @@ import { AUTOMATION_OWNER_CONFLICT_CODES } from '../../../../shared/automations/
 import { ARCHIVE_HOOK_FAILED_REMOVAL_CODE } from '../../../../shared/worktree/removal/archive-hook-removal-gate'
 import { NESTED_WORKER_DEPTH_EXCEEDED_CODE } from '../../../../shared/orchestration/workers/nested-worker-depth'
 import { PROJECT_RUNTIME_REPAIR_REQUIRED_CODE } from '../../../../shared/execution-host/project-runtime-repair-message'
-import { MOBILE_PAIRING_OFFER_UNAVAILABLE_CODE } from '../../../../shared/mobile-pairing-offer-contract'
-import { RUNTIME_PAIRING_OFFER_UNAVAILABLE_CODE } from '../../../../shared/runtime-pairing-offer-contract'
 import {
   WORKTREE_CREATE_COLLISION_CODE,
   WORKTREE_CREATE_EXACT_NAME_TAKEN_CODE
@@ -68,10 +69,15 @@ import {
 } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
 import { ACCOUNTS_MANAGED_BY_DESKTOP_ERROR_CODE } from '../../../../shared/agent-launch/startup/host-account-launch-env'
 import { withReleasedPaneOwnerCode } from '../../../../shared/terminal/pty/lifecycle/pane-owner-unasked-daemon'
+import { errorMessage } from '../../../../shared/errors/error-message'
+import { stripRequestSentData } from '../../../../shared/remote-runtime/remote-runtime-client-error'
 
 export function successResponse(id: string, meta: RpcEnvelopeMeta, result: unknown): RpcSuccess {
   return { id, ok: true, result, _meta: meta }
 }
+
+/** An error answer already stamped with this runtime's id. */
+export type BuildRpcError = (id: string, code: string, message: string) => RpcFailure
 
 export function errorResponse(
   id: string,
@@ -80,10 +86,12 @@ export function errorResponse(
   message: string,
   data?: unknown
 ): RpcFailure {
+  // Answering over RPC proves this runtime received the call; downstream hop custody never proves the caller unsent.
+  const sanitized = stripRequestSentData(data)
   return {
     id,
     ok: false,
-    error: data === undefined ? { code, message } : { code, message, data },
+    error: sanitized === undefined ? { code, message } : { code, message, data: sanitized },
     _meta: meta
   }
 }
@@ -102,6 +110,7 @@ const STRUCTURED_RUNTIME_PASSTHROUGH_CODES: ReadonlySet<string> = new Set([
   'selector_ambiguous',
   // A refused worker-start names its flag in data; a plain Error('selector_not_found') keeps the bare code.
   'selector_not_found',
+  'wsl_distro_stopped',
   'run_not_found',
   'run_home_unreachable',
   'run_required',
@@ -134,14 +143,13 @@ const STRUCTURED_RUNTIME_PASSTHROUGH_CODES: ReadonlySet<string> = new Set([
   'archive_unavailable',
   ...ORCHESTRATION_FEDERATION_ERROR_CODES,
   'dispatch_capability_invalid',
-  MOBILE_PAIRING_OFFER_UNAVAILABLE_CODE,
-  RUNTIME_PAIRING_OFFER_UNAVAILABLE_CODE,
   'agent_unconfigured',
   'worker_prompt_too_large',
   'terminal_worktree_mismatch',
   'terminal_is_coordinator',
   // Another open Dispatch holds the terminal; data names it and says no effects were applied.
   'terminal_busy',
+  'agent_prompt_composer_not_empty',
   // The user chose Keep open; only they can undo it, so a coordinator must not retry blindly.
   'terminal_kept_open',
   'worker_cannot_coordinate_own_run',
@@ -182,6 +190,7 @@ const STRUCTURED_RUNTIME_PASSTHROUGH_CODES: ReadonlySet<string> = new Set([
   AGENT_SKILL_NOT_SHAREABLE_CODE,
   AGENT_SKILL_SELECTOR_AMBIGUOUS_CODE,
   AGENT_SKILL_SELECTOR_NOT_FOUND_CODE,
+  AGENT_SKILL_SHARING_BLOCKED_BY_TEAM_CODE,
   AGENT_SKILL_SHARING_BUSY_CODE,
   AGENT_SKILL_BUNDLE_NAME_TAKEN_CODE,
   AGENT_SKILL_SHARING_UNSUPPORTED_ENVIRONMENT_CODE,
@@ -193,7 +202,7 @@ const STRUCTURED_RUNTIME_PASSTHROUGH_CODES: ReadonlySet<string> = new Set([
 ])
 
 export function mapRuntimeError(id: string, meta: RpcEnvelopeMeta, error: unknown): RpcFailure {
-  const message = withReleasedPaneOwnerCode(error instanceof Error ? error.message : String(error))
+  const message = withReleasedPaneOwnerCode(errorMessage(error))
   if (isAgentSessionRefusalError(error)) {
     return agentSessionRefusalErrorResponse(id, meta, error)
   }
@@ -205,7 +214,7 @@ export function mapRuntimeError(id: string, meta: RpcEnvelopeMeta, error: unknow
     return errorResponse(id, meta, error.code, message, { effectsApplied: false })
   }
   if (error instanceof McpServersError) {
-    return errorResponse(id, meta, error.code, message)
+    return errorResponse(id, meta, error.code, message, error.data)
   }
   // A recipe workspace removal keeps its environment's own code (archive hook, PTY stop, selector).
   if (
@@ -219,9 +228,11 @@ export function mapRuntimeError(id: string, meta: RpcEnvelopeMeta, error: unknow
     error instanceof TerminalSplitOutcomeError ||
     error instanceof SparsePresetValidationError ||
     error instanceof WslHostWindowsDriveRefusalError ||
+    error instanceof WslProjectNeedsHostError ||
     error instanceof StructuredSessionTeardownRefusedError ||
     error instanceof BotSessionRefusedError ||
     error instanceof BotFailureError ||
+    error instanceof BotToolAddressError ||
     error instanceof HostCopyError
   ) {
     // Keep the existing RPC code while preserving structured details.
@@ -287,6 +298,12 @@ export function mapRuntimeError(id: string, meta: RpcEnvelopeMeta, error: unknow
     formatTerminalStartFailure(error) ?? message,
     orchestrationErrorData(error)
   )
+}
+
+/** An orchestration refusal keeps its own data, effectsApplied above all, whatever code it maps to. */
+function orchestrationErrorData(error: unknown): object | undefined {
+  const data = error instanceof OrchestrationError ? error.data : undefined
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : undefined
 }
 
 /** Map agent-session refusals before generic code passthrough; preserve released clients' exact code/message and add ignored details only in data. */

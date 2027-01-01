@@ -72,10 +72,10 @@ export default function AboutScreen({
         />
         <ListRow
           key="source"
-          title="karlorz/orca"
+          title="stablyai/orca"
           leading={<GithubIcon size={18} />}
           accessibilityLabel={t('settings.aboutScreen.sourceCode', 'Orca source code')}
-          onPress={() => openLink('https://github.com/karlorz/orca')}
+          onPress={() => openLink('https://github.com/stablyai/orca')}
         />
         <ListRow
           key="social"

@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import type { AutomationTemplate } from './automation-templates'
-import { getDefaultWorktree, normalizeAutomationDraftLaunchOptions } from './automation-draft-model'
+import { getDefaultWorktree } from './automation-draft-model'
 import { hasModernAutomationLaunchSetup } from '../../../../../shared/automations/launch/automation-launch-setup'
 import type { AutomationsPageDestinationState } from './use-automations-page-destination-state'
 import type { AutomationsPageDestinationFormState } from './use-automations-page-destination-form'
@@ -81,7 +81,7 @@ export function useAutomationDraftEffects({
     if (!createOpen || draft.workspaceMode !== 'new_per_run' || !draft.projectId) {
       return
     }
-    // Opening the create dialog is no act on the repo's WSL distro (E9); save re-checks in the foreground.
+    // Opening the create dialog is no act on the repo's WSL distro; save re-checks in the foreground.
     void loadAutomationYamlHooksForRepo(draft.projectId, createDestinationHostId, {
       background: true
     })
@@ -130,37 +130,33 @@ export function useAutomationDraftEffects({
 
   const applyTemplateToDraft = useCallback(
     (template: AutomationTemplate): void => {
-      setDraft((current) =>
-        normalizeAutomationDraftLaunchOptions({
-          ...current,
-          name: template.name,
-          prompt: template.prompt,
-          preset: template.preset,
-          time: template.time ?? current.time,
-          dayOfWeek: template.dayOfWeek ?? current.dayOfWeek,
-          customSchedule: '',
-          // A bot runs with its own agent.
-          agentId: current.bot ? current.agentId : (template.agentId ?? current.agentId),
-          ...(!current.bot && template.agentId && template.agentId !== current.agentId
-            ? {
-                launchPreferences: undefined,
-                agentArgs: undefined,
-                launchSetupPatch:
-                  hasModernAutomationLaunchSetup(current) || current.launchSetupPatch?.copy
-                    ? { copy: { surface: current.surface } }
-                    : { arguments: { kind: 'legacy-extras' as const, value: '' } },
-                launchArgumentsInput: undefined,
-                extraAgentArgs: ''
-              }
-            : {}),
-          missedRunGraceMinutes: template.missedRunGraceMinutes ?? current.missedRunGraceMinutes,
-          scheduleWarning: null
-        })
-      )
+      setDraft((current) => ({
+        ...current,
+        name: template.name,
+        prompt: template.prompt,
+        preset: template.preset,
+        time: template.time ?? current.time,
+        dayOfWeek: template.dayOfWeek ?? current.dayOfWeek,
+        customSchedule: '',
+        // A bot runs with its own agent.
+        agentId: current.bot ? current.agentId : (template.agentId ?? current.agentId),
+        ...(!current.bot && template.agentId && template.agentId !== current.agentId
+          ? {
+              launchPreferences: undefined,
+              agentArgs: undefined,
+              launchSetupPatch:
+                hasModernAutomationLaunchSetup(current) || current.launchSetupPatch?.copy
+                  ? { copy: { surface: current.surface } }
+                  : { arguments: { kind: 'legacy-extras' as const, value: '' } },
+              launchArgumentsInput: undefined,
+              extraAgentArgs: ''
+            }
+          : {}),
+        missedRunGraceMinutes: template.missedRunGraceMinutes ?? current.missedRunGraceMinutes,
+        scheduleWarning: null
+      }))
     },
     [setDraft]
   )
   return { applyTemplateToDraft }
 }
-
-export type AutomationDraftEffects = ReturnType<typeof useAutomationDraftEffects>

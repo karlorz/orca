@@ -1,5 +1,8 @@
 import { DSH_LAUNCH_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-dsh'
-import { OPENCODE_LAUNCH_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-opencode'
+import {
+  OPENCODE_LAUNCH_OPTION_CATALOG,
+  OPENCODE2_LAUNCH_OPTION_CATALOG
+} from './catalog-providers/agent-session-option-catalog-opencode'
 import { CODEBUDDY_SESSION_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-codebuddy'
 import { COPILOT_LAUNCH_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-copilot'
 import type { AgentType } from '../../agent-status/contracts/agent-status-types'
@@ -22,7 +25,6 @@ import type {
   CatalogModel,
   CatalogOption
 } from './catalog-providers/agent-session-option-catalog-types'
-import { matchGrokSeedFamily } from './catalog-providers/grok-seed-family'
 import type { SessionOptionValue } from '../../native-chat/input/native-chat-session-options'
 import { optionCatalogAgent } from './option-catalog-agent'
 
@@ -46,26 +48,7 @@ export function findCatalogModel(
   catalog: AgentSessionOptionCatalog,
   modelId: string
 ): CatalogModel | undefined {
-  const exact = catalog.models.find((model) => model.id === modelId)
-  if (exact) {
-    return exact
-  }
-  if (!catalog.matchDiscoveredSeedFamily) {
-    return undefined
-  }
-  const familyId = matchGrokSeedFamily(
-    catalog.models.map((model) => model.id),
-    modelId
-  )
-  if (!familyId || familyId === modelId) {
-    return undefined
-  }
-  const seed = catalog.models.find((model) => model.id === familyId)
-  if (!seed) {
-    return undefined
-  }
-  const { isDefault: _seeded, ...family } = seed
-  return { ...family, id: modelId }
+  return catalog.models.find((model) => model.id === modelId)
 }
 
 export function findCatalogOption(
@@ -95,18 +78,11 @@ export function mergeCatalogModels(
 /** Discovery controls membership; retain seed option menus. Unseeded models inherit default-seed global CLI flags so their picker stays available. */
 export function mergeDiscoveredAuthoritativeModels(
   seed: readonly CatalogModel[],
-  discovered: readonly CatalogModel[],
-  matchDiscoveredSeedFamily = false
+  discovered: readonly CatalogModel[]
 ): CatalogModel[] {
   const inheritedOptions = (seed.find((model) => model.isDefault) ?? seed[0])?.options ?? []
   return discovered.map((disc) => {
-    const familyId = matchDiscoveredSeedFamily
-      ? matchGrokSeedFamily(
-          seed.map((model) => model.id),
-          disc.id
-        )
-      : seed.find((model) => model.id === disc.id)?.id
-    const seedMatch = familyId ? seed.find((model) => model.id === familyId) : undefined
+    const seedMatch = seed.find((model) => model.id === disc.id)
     const { isDefault: _seeded, ...merged } = seedMatch
       ? { ...seedMatch, ...disc, options: seedMatch.options }
       : { ...disc, options: inheritedOptions }
@@ -122,13 +98,18 @@ export function sessionOptionValueIsValid(value: unknown): value is SessionOptio
 export function getAgentSessionOptionLaunchCatalog(
   agent: AgentType
 ): AgentSessionOptionCatalog | null {
+  if (agent === 'minimax-code' || agent === 'zcode') {
+    return { supportsWorkerLaunchPreferences: true, models: [], modelApply: {} }
+  }
   return agent === 'copilot'
     ? COPILOT_LAUNCH_OPTION_CATALOG
     : agent === 'opencode'
       ? OPENCODE_LAUNCH_OPTION_CATALOG
-      : agent === 'pi'
-        ? PI_LAUNCH_OPTION_CATALOG
-        : agent === 'dsh'
-          ? DSH_LAUNCH_OPTION_CATALOG
-          : getAgentSessionOptionCatalog(agent)
+      : agent === 'opencode2'
+        ? OPENCODE2_LAUNCH_OPTION_CATALOG
+        : agent === 'pi'
+          ? PI_LAUNCH_OPTION_CATALOG
+          : agent === 'dsh'
+            ? DSH_LAUNCH_OPTION_CATALOG
+            : getAgentSessionOptionCatalog(agent)
 }

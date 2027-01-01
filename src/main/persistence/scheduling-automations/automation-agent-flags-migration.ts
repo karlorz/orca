@@ -1,4 +1,4 @@
-import type { Automation } from '../../../shared/automations-types'
+import type { Automation } from '../../../shared/automations/automation-definition'
 
 type AutomationWithLegacyExtraArgs = Automation & {
   extraArgs?: unknown

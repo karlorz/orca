@@ -48,7 +48,6 @@ export const TUI_AGENT_DISPLAY_NAMES: Record<TuiAgent, string> = {
   openclaw: 'OpenClaw',
   copilot: 'GitHub Copilot',
   grok: 'Grok',
-  herdr: 'Herdr',
   jcode: 'Jcode'
 }
 

@@ -28,15 +28,10 @@ export function MobileRelaySignInPanel({
         <OrcaSignInWaitNotice className="min-w-0 flex-1" />
       ) : (
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {reconnectRequired
-            ? t(
-                'auto.components.settings.MobilePairingConnectionOptions.signInAgainRequired',
-                'Sign in again to refresh Orca Mobile Relay access.'
-              )
-            : t(
-                'auto.components.settings.MobilePairingConnectionOptions.relaySignInDetail',
-                'Signs this desktop in to Orca and routes the phone through Orca’s servers. LAN does not need an account.'
-              )}
+          {t(
+            'auto.components.settings.MobilePairingConnectionOptions.relaySignInDetail',
+            'Signs this desktop in to Orca and routes the phone through Orca’s servers. LAN does not need an account.'
+          )}
         </p>
       )}
       <OrcaSignInButton size="sm" className="shrink-0">

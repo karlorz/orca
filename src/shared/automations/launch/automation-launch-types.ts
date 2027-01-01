@@ -4,12 +4,12 @@ export type AutomationLaunchPreferences = Omit<AgentChoicePatch, 'permissionMode
   permissionMode?: Exclude<AgentChoicePatch['permissionMode'], 'default'>
 }
 export type AutomationLaunchSetup = {
-  agentProfile?: 'minimal' | null
-  agentFlags?: string | null
   surface?: 'chat' | 'terminal'
   extraAgentArgs?: string
   launchPreferences?: AutomationLaunchPreferences
   agentArgs?: string | null
+  agentProfile?: 'minimal' | null
+  agentFlags?: string | null
 }
 
 export type AutomationArgumentEdit =
@@ -25,9 +25,9 @@ export type AutomationLaunchSourceEdits = {
 }
 
 export type AutomationLaunchSetupPatch = {
+  surface?: 'chat' | 'terminal'
   agentProfile?: 'minimal' | null
   agentFlags?: string | null
-  surface?: 'chat' | 'terminal'
   choices?: AgentChoicePatch
   arguments?:
     | { kind: 'legacy-extras'; value: string }

@@ -1,5 +1,4 @@
 import { voiceModelUnloadDelayMs } from '../../shared/speech/models/voice-model-unload'
-import type { AppleSpeechSession } from './apple-speech-session'
 import type { ModelManager } from './model-manager'
 import type { OpenAiTranscriptionSession } from './openai-transcription-client'
 import type { SttEventSink } from './stt-service'
@@ -39,7 +38,6 @@ export type SttSession = {
   vocabulary: string[]
   engine: SttEngine | null
   cloud: OpenAiTranscriptionSession | null
-  apple: AppleSpeechSession | null
   phase: 'starting' | 'active' | 'stopping'
   stopPromise: Promise<void> | null
 }
@@ -57,6 +55,8 @@ export type SttSessionState = {
   prewarmFailedModelId: string | null
   /** Bumped by each pre-warm and unload; an older pre-warm that sees a newer one stops. */
   prewarmGeneration: number
+  /** Set at quit; no speech process may start after it. */
+  shutDown: boolean
 }
 
 export function createSttSessionState(
@@ -72,7 +72,8 @@ export function createSttSessionState(
     idleTeardownTimer: null,
     idleUnloadMs: voiceModelUnloadDelayMs(undefined),
     prewarmFailedModelId: null,
-    prewarmGeneration: 0
+    prewarmGeneration: 0,
+    shutDown: false
   }
 }
 

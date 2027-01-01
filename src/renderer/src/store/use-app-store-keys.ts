@@ -1,14 +1,11 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { AppStoreActions } from './actions'
 import { useAppStore } from './index'
 import { subscribeRecordEntry } from './keyed-subscriptions/record-entry-subscriptions'
-import {
-  readAppStateFromView,
-  useAppStateView,
-  type AppStateView
-} from './retained-views/app-state-view'
+import { useAppStateView, type AppStateView } from './retained-views/app-state-view'
 import type { AppState } from './types'
+import { subscribeToNothing } from '#shared/collections/subscribe-to-nothing'
 
 export type AppStoreKey = Exclude<keyof AppState, keyof AppStoreActions>
 type FieldList = readonly [AppStoreKey, ...AppStoreKey[]]
@@ -29,23 +26,17 @@ type RecordField = {
 }[AppStoreKey]
 
 const noopUnsubscribe = (): void => {}
-const subscribeToNothing = (): (() => void) => noopUnsubscribe
 const initialState = (view: AppStateView): AppState =>
-  typeof view.getInitialState === 'function' ? view.getInitialState() : readAppStateFromView(view)
+  typeof view.getInitialState === 'function' ? view.getInitialState() : view.getState()
 const isLive = (view: AppStateView): boolean => view === useAppStore
 
 export const subscribeAppStoreKeys = (
   keys: readonly AppStoreKey[],
   listener: () => void
-): (() => void) => {
-  if (typeof useAppStore.subscribeKeys === 'function') {
-    return useAppStore.subscribeKeys(keys, listener)
-  }
-  if (typeof useAppStore.subscribe === 'function') {
-    return useAppStore.subscribe(listener)
-  }
-  return noopUnsubscribe
-}
+): (() => void) =>
+  typeof useAppStore.subscribeKeys === 'function'
+    ? useAppStore.subscribeKeys(keys, listener)
+    : useAppStore.subscribe(listener)
 
 export function useAppStoreKey<K extends AppStoreKey>(key: K): AppState[K]
 export function useAppStoreKey<K extends AppStoreKey, R>(
@@ -83,7 +74,7 @@ function useKey<K extends AppStoreKey, R>(
     (listener: () => void) => subscribeAppStoreKeys([key], listener),
     [key]
   )
-  const read = useCallback(() => selector(readAppStateFromView(view)[key]), [view, key, selector])
+  const read = useCallback(() => selector(view.getState()[key]), [view, key, selector])
   const initial = useCallback(() => selector(initialState(view)[key]), [view, key, selector])
   return useSyncExternalStore(
     !paused && isLive(view) ? subscribe : subscribeToNothing,
@@ -95,25 +86,56 @@ function useKey<K extends AppStoreKey, R>(
 // Keep the selected record stable without retaining a historical root or skipping forced updates.
 function createPicker<K extends AppStoreKey>(keys: readonly K[]) {
   let picked: Pick<AppState, K> | undefined
-  return (state: AppState): Pick<AppState, K> => {
-    if (picked && keys.every((key) => Object.is(picked?.[key], state[key]))) {
-      return picked
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: all listed fields are assigned before publishing.
+  const empty = (): Pick<AppState, K> => ({}) as Pick<AppState, K>
+  const pick = (state: AppState): Pick<AppState, K> => {
+    const current = picked
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]!
+      const value = state[key]
+      if (current && Object.is(current[key], value)) {
+        continue
+      }
+      // The prefix already matched. Avoid reading those fields through the store proxy again.
+      const next = empty()
+      if (current) {
+        for (let j = 0; j < i; j++) {
+          const earlier = keys[j]!
+          next[earlier] = current[earlier]
+        }
+      }
+      next[key] = value
+      for (let j = i + 1; j < keys.length; j++) {
+        const later = keys[j]!
+        next[later] = state[later]
+      }
+      picked = next
+      return next
     }
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: all listed properties are assigned before returning.
-    const next = {} as Pick<AppState, K>
-    for (const key of keys) {
-      next[key] = state[key]
-    }
-    picked = next
-    return next
+    picked ??= empty()
+    return picked
   }
+  const release = (): void => {
+    picked = undefined
+  }
+  const subscribe = (listener: () => void): (() => void) => subscribeAppStoreKeys(keys, listener)
+  return { pick, subscribe, release }
+}
+
+function useFieldPicker<K extends AppStoreKey>(fields: readonly K[] | null) {
+  const signature = fields?.join('\0')
+  return useMemo(
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: store field names cannot contain NUL.
+    () => createPicker((signature?.split('\0') ?? []) as K[]),
+    [signature]
+  )
 }
 
 export function useAppStoreFields<const K extends FieldList, R>(
   keys: K & FixedFields<K>,
   selector: (state: Fields<NoInfer<K>>) => R
 ): R {
-  return useFields<K[number], R>(keys, selector)
+  return useFields<K[number], R>(useFieldPicker<K[number]>(keys), selector)
 }
 
 export function useAppStoreFieldsWhen<const K extends FieldList, R, F>(
@@ -122,25 +144,26 @@ export function useAppStoreFieldsWhen<const K extends FieldList, R, F>(
   selector: (state: Fields<NoInfer<K>>) => R,
   fallback: F
 ): R | F {
+  // Release the previous cache only after React commits a pause or a new field list.
+  const picker = useFieldPicker<K[number]>(enabled ? keys : null)
+  const committed = useRef(picker)
+  useEffect(() => {
+    if (committed.current !== picker) {
+      committed.current.release()
+      committed.current = picker
+    }
+  }, [picker])
   const paused = useCallback(() => fallback, [fallback])
-  return useFields<K[number], R | F>(keys, selector, enabled ? undefined : paused)
+  return useFields<K[number], R | F>(picker, selector, enabled ? undefined : paused)
 }
 
 function useFields<K extends AppStoreKey, R>(
-  fields: readonly K[],
+  { pick, subscribe }: ReturnType<typeof createPicker<K>>,
   selector: (state: Pick<AppState, K>) => R,
   paused?: () => R
 ): R {
   const view = useAppStateView()
-  const signature = fields.join('\0')
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: store field names cannot contain NUL.
-  const keys = useMemo(() => signature.split('\0') as K[], [signature])
-  const pick = useMemo(() => createPicker(keys), [keys])
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeAppStoreKeys(keys, listener),
-    [keys]
-  )
-  const read = useCallback(() => selector(pick(readAppStateFromView(view))), [view, pick, selector])
+  const read = useCallback(() => selector(pick(view.getState())), [view, pick, selector])
   const initial = useCallback(() => selector(pick(initialState(view))), [view, pick, selector])
   return useSyncExternalStore(
     !paused && isLive(view) ? subscribe : subscribeToNothing,
@@ -161,15 +184,14 @@ function readEntry<K extends RecordField>(
   return record && id !== null && Object.hasOwn(record, id) ? record[id] : undefined
 }
 
-const subscribeEntry = (field: RecordField, id: string, listener: () => void): (() => void) => {
-  if (typeof useAppStore.subscribeKeys === 'function') {
-    return subscribeRecordEntry(useAppStore, field, id, listener)
-  }
-  if (typeof useAppStore.subscribe === 'function') {
-    return useAppStore.subscribe(listener)
-  }
-  return noopUnsubscribe
-}
+export const subscribeAppStoreEntry = <K extends RecordField>(
+  field: K,
+  id: EntryId<K>,
+  listener: () => void
+): (() => void) =>
+  typeof useAppStore.subscribeKeys === 'function'
+    ? subscribeRecordEntry(useAppStore, field, id, listener)
+    : useAppStore.subscribe(listener)
 
 /** A null id pauses the subscription. Missing entries, including deletions, read as undefined. */
 export function useAppStoreEntry<K extends RecordField>(field: K, id: EntryId<K> | null): Entry<K>
@@ -185,12 +207,13 @@ export function useAppStoreEntry<K extends RecordField, R>(
 ): Entry<K> | R {
   const view = useAppStateView()
   const subscribe = useCallback(
-    (listener: () => void) => (id === null ? noopUnsubscribe : subscribeEntry(field, id, listener)),
+    (listener: () => void) =>
+      id === null ? noopUnsubscribe : subscribeAppStoreEntry(field, id, listener),
     [field, id]
   )
   const select = selector ?? identity
   const read = useCallback(
-    () => select(readEntry(readAppStateFromView(view), field, id)),
+    () => select(readEntry(view.getState(), field, id)),
     [view, field, id, select]
   )
   const initial = useCallback(

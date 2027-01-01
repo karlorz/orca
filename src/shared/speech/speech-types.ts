@@ -3,11 +3,11 @@ export type SpeechModelType =
   | 'transducer'
   | 'paraformer'
   | 'whisper'
+  | 'qwen3-asr'
   | 'senseVoice'
   | 'nemo-ctc'
   | 'openai'
-  | 'system'
-export type SpeechModelProvider = 'local' | 'openai' | 'openai-compatible' | 'system'
+export type SpeechModelProvider = 'local' | 'openai' | 'openai-compatible'
 
 export type SpeechModelDownloadFile = {
   name: string
@@ -30,7 +30,6 @@ export type SpeechModelErrorRate = {
 export type SpeechModelManifest = {
   id: string
   label: string
-  description?: string
   type: SpeechModelType
   provider: SpeechModelProvider
   /** The text pipeline's hint: one language, a bilingual pair such as 'zh-en', or 'multilingual'. */
@@ -49,6 +48,7 @@ export type SpeechModelManifest = {
   sampleRate: number
   streaming: boolean
   recommended?: boolean
+  hiddenByDefault?: boolean
   /** Languages one-click setup offers this model for, ahead of the recommended default. */
   suggestedFor?: readonly string[]
   /** Retired: never offered for selection, and a saved selection moves to this model on load. */
@@ -71,13 +71,7 @@ export type OpenAiCompatibleSpeechProviderSummary = Omit<
   hasApiKey: boolean
 }
 
-export type SpeechModelStatus =
-  | 'not-downloaded'
-  | 'downloading'
-  | 'extracting'
-  | 'ready'
-  | 'error'
-  | 'unavailable'
+export type SpeechModelStatus = 'not-downloaded' | 'downloading' | 'extracting' | 'ready' | 'error'
 
 export type SpeechModelState = {
   id: string
@@ -86,6 +80,7 @@ export type SpeechModelState = {
   error?: string
   /** Only the legacy sherpa-onnx files are on disk: downloading replaces them with the current ones. */
   needsUpdate?: true
+  restoring?: true
 }
 
 export type SpeechTranscriptEvent = {
@@ -123,7 +118,6 @@ export type SpeechGpuMode = 'auto' | 'off'
 export type VoiceSettings = {
   enabled: boolean
   sttModel: string
-  useMacSpeech?: boolean
   modelsDir: string
   /** 'auto' or an ISO-639-1 code. Not `language`: its stored 'en' default never came from the user. */
   dictationLanguage: string

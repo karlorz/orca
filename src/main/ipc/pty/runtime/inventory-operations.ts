@@ -1,16 +1,5 @@
-import {
-  getPtyIdsForHost,
-  ptyIncarnationById,
-  restorePtyIncarnation,
-  setAdoptedPtyOwnership
-} from '../provider/ownership-state'
-import {
-  resolvePtyExecutionHost,
-  getProvider,
-  localProvider,
-  registeredPtyProviders
-} from '../provider/registry'
-import { isPtyIncarnationId } from '../../../../shared/terminal/pty/lifecycle/pty-incarnation'
+import { getPtyIdsForHost } from '../../../providers/pty/ownership-state'
+import { getProvider, localProvider, registeredPtyProviders } from '../../../providers/pty/registry'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -20,50 +9,34 @@ import type { IPtyProvider } from '../../../providers/pty/provider-contract'
 import type { PtyRuntimeControllerDeps } from './controller-deps'
 import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
 import { PTY_CONTROLLER_LIST_TIMEOUT_MS } from '../../../runtime/terminal/lifecycle/pty-controller-inventory-budget'
-import { getDaemonProvider } from '../../../daemon/providers/lifecycle/daemon-provider-state'
-import { getAllDaemonAdapters } from '../../../daemon/providers/lifecycle/daemon-provider-routing'
+import {
+  chatOnlyDaemonProtocols,
+  getDaemonProvider,
+  isDeferredDaemonProvenEmpty
+} from '../../../daemon/providers/lifecycle/daemon-provider-state'
+import {
+  getAllDaemonAdapters,
+  inventoriesCurrentDaemon
+} from '../../../daemon/providers/lifecycle/daemon-provider-routing'
 import { daemonRuntimeDirFor } from '../../../daemon/endpoint/publication/daemon-runtime-dir'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import { isHoldingForNewerProtocolDaemon } from '../../../daemon/providers/routing/daemon-newer-protocol-hold'
 import { mayUnaskedDaemonRunSessions } from '../../../daemon/providers/routing/daemon-unlisted-session'
-
-type InventoryDeps = Pick<PtyRuntimeControllerDeps, 'runtime'>
-
-async function listLocalProcesses(
-  opts?: Parameters<IPtyProvider['listProcesses']>[0]
-): Promise<PtyProcessInfo[]> {
-  const provider = localProvider
-  const processes = await provider.listProcesses(opts)
-  if (provider === localProvider) {
-    for (const process of processes) {
-      if (
-        !process.exiting &&
-        isPtyIncarnationId(process.incarnationId) &&
-        !ptyIncarnationById.has(process.id) &&
-        resolvePtyExecutionHost(process.id) === LOCAL_EXECUTION_HOST_ID
-      ) {
-        // Recovered daemon terminals need the same stop fence a fresh spawn records.
-        setAdoptedPtyOwnership(process.id)
-        restorePtyIncarnation(process.id, process.incarnationId)
-      }
-    }
-  }
-  return processes
-}
 
 function markSshInventoryUnverifiable(
   runtime: PtyRuntimeControllerDeps['runtime'],
   hostId: ExecutionHostId,
   error: unknown
 ): void {
-  const reason = error instanceof Error ? error.message : String(error)
+  const reason = errorMessage(error)
   for (const ptyId of getPtyIdsForHost(hostId)) {
-    runtime?.markPtyLivenessUnverifiable?.(ptyId, reason)
+    runtime?.parts.ptyHost.markPtyLivenessUnverifiable(ptyId, reason)
   }
 }
 
 export async function listProcessesWithHostScopeFromRuntimeController(
-  deps: InventoryDeps,
+  deps: Pick<PtyRuntimeControllerDeps, 'runtime'>,
   opts?: { deadlineMs?: number; includeForegroundProcessEvidence?: boolean }
 ): Promise<{ processes: PtyProcessInfo[]; hostIds: ExecutionHostId[] }> {
   const providerSessions = await Promise.all(
@@ -71,7 +44,7 @@ export async function listProcessesWithHostScopeFromRuntimeController(
       const isLocal = hostId === LOCAL_EXECUTION_HOST_ID
       try {
         return {
-          processes: await (isLocal ? listLocalProcesses() : provider.listProcesses(opts)),
+          processes: await (isLocal ? provider.listProcesses() : provider.listProcesses(opts)),
           hostId
         }
       } catch (error) {
@@ -91,7 +64,7 @@ export async function listProcessesWithHostScopeFromRuntimeController(
 }
 
 export async function listProcessesFromRuntimeController(
-  deps: InventoryDeps,
+  deps: PtyRuntimeControllerDeps,
   hostId?: ExecutionHostId,
   opts?: {
     deadlineMs?: number
@@ -102,7 +75,7 @@ export async function listProcessesFromRuntimeController(
 ) {
   if (hostId === LOCAL_EXECUTION_HOST_ID) {
     // Local inventory keeps its own deadline (#18078); only a target scope is forwarded.
-    return listLocalProcesses(
+    return localProvider.listProcesses(
       opts?.ptyIds ? { ptyIds: opts.ptyIds, targetOwnerOnly: opts.targetOwnerOnly } : undefined
     )
   }
@@ -179,11 +152,15 @@ async function mayUnlistedLocalDaemonOwnPtys(): Promise<boolean> {
     return false
   }
   try {
-    const asked = new Set(getAllDaemonAdapters(daemon).map((adapter) => adapter.protocolVersion))
+    const asked = new Set([
+      ...getAllDaemonAdapters(daemon).map((adapter) => adapter.protocolVersion),
+      ...chatOnlyDaemonProtocols()
+    ])
     // The path only: the daemon created the directory, and an exit proof must not touch it.
     return await mayUnaskedDaemonRunSessions(
       daemonRuntimeDirFor(getAppEnvironment().getPath('userData')),
-      asked
+      asked,
+      inventoriesCurrentDaemon(daemon) ? {} : { everyProtocol: true }
     )
   } catch {
     return true
@@ -202,7 +179,8 @@ export async function listLocalProcessesForExitProofFromRuntimeController(
     throw new Error('Local terminals are still starting; a missing process proves nothing yet.')
   }
   const provider = readProvider()
-  if (!(provider instanceof LocalPtyProvider) && (await mayUnlistedDaemonOwnPtys())) {
+  const inProcess = provider instanceof LocalPtyProvider
+  if (!inProcess && (await mayUnlistedDaemonOwnPtys())) {
     throw new Error(
       'A daemon outside the inventory may still run local terminals; absence proves nothing.'
     )
@@ -210,8 +188,10 @@ export async function listLocalProcessesForExitProofFromRuntimeController(
   // Every generation listed under a PTY id, routed or not: a live unrouted generation is still alive,
   // and the routed view alone would read it as gone. An incomplete inventory still refuses.
   const processes = await provider.listProcesses({ includeUnrouted: true })
+  // Before a deferred daemon starts, proof that no daemon runs makes this listing complete.
+  const provenEmpty = inProcess && (await isDeferredDaemonProvenEmpty())
   if (provider !== readProvider()) {
     throw new Error('The local PTY provider changed while listing; its answer proves nothing.')
   }
-  return { processes, inProcessOwner: provider instanceof LocalPtyProvider }
+  return { processes, inProcessOwner: inProcess && !provenEmpty }
 }

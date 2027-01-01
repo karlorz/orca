@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { buildAgentDraftLaunchPlan, buildAgentStartupPlan } from './tui-agent-startup'
+import { resolveAgentLaunchCommand, terminalSessionOptionInputs } from './tui-agent-launch-command'
+import { getAgentResumeLaunchModelArgs } from './agent-resume-argv'
 import { buildAgentResumeStartupPlan } from './tui-agent-resume-startup'
-import { withCodexStartupImageCommand } from './codex-startup-image-command'
 import { tokenizeStartupCommand, type AgentStartupShell } from './tui-agent-startup-shell'
-import {
-  buildStartupCommandSubmission,
-  hasControlByte
-} from '../../shell/launch/startup-command-submission'
+import { hasControlByte } from '../../shell/launch/startup-command-submission'
 import type { TuiAgent } from '../catalog/tui-agent'
 import { TUI_AGENT_CONFIG } from '../catalog/tui-agent-config'
+import { resolveAgentSessionOptionLaunch } from '../../agent-session/options/launch/agent-session-option-launch'
+import { automationTerminalLaunchInputs } from '../../automations/launch/automation-launch-setup'
+import type { Automation } from '../../automations/automation-definition'
 
 function promptLaunch(
   agentArgs: string,
@@ -41,98 +42,16 @@ describe('argv prompt separator (#48072)', () => {
       'claude "--disallowedTools" "Agent" "--" "Reply OK"'
     )
   })
+})
 
-  it('adds no second separator when the args already end option parsing', () => {
-    expect(promptLaunch('--disallowedTools Agent --', 'posix')).toBe(
-      "claude '--disallowedTools' 'Agent' '--' 'Reply OK'"
-    )
-    expect(
-      promptLaunch('', 'posix', 'claude', 'mise exec -- claude --disallowedTools Agent --')
-    ).toBe("mise exec -- claude --disallowedTools Agent -- 'Reply OK'")
-  })
-
-  it('still separates when the `--` is an option value', () => {
-    expect(promptLaunch('--append-system-prompt -- --disallowedTools Agent', 'posix')).toBe(
-      "claude '--append-system-prompt' '--' '--disallowedTools' 'Agent' '--' 'Reply OK'"
-    )
-  })
-
-  it('ignores a `--` inside a wrapper command override', () => {
-    expect(promptLaunch('', 'posix', 'grok', 'mise exec -- grok')).toBe(
-      "mise exec -- grok '--' 'Reply OK'"
-    )
-    expect(promptLaunch('--disallowedTools Agent', 'posix', 'claude', 'mise exec -- claude')).toBe(
-      "mise exec -- claude '--disallowedTools' 'Agent' '--' 'Reply OK'"
-    )
-  })
-
-  describe.each<[AgentStartupShell, (arg: string) => string]>([
-    ['posix', (arg) => `'${arg}'`],
-    ['powershell', (arg) => `'${arg}'`],
-    ['cmd', (arg) => `"${arg}"`]
-  ])('Codex separator on %s', (shell, quote) => {
-    const codexLaunch = (prompt: string, cmdOverride?: string, agentArgs = '') =>
-      buildAgentStartupPlan({
-        agent: 'codex',
-        prompt,
-        cmdOverrides: cmdOverride ? { codex: cmdOverride } : {},
-        platform: shell === 'posix' ? 'darwin' : 'win32',
-        shell,
-        agentArgs
-      })?.launchCommand
-    const inputArgs =
-      shell === 'posix' ? ` ${quote('-c')} ${quote('disable_paste_burst=true')}` : ''
-
-    it('separates dash and subcommand prompts', () => {
-      expect(codexLaunch('- [ ] add tests')).toBe(
-        `codex${inputArgs} ${quote('--')} ${quote('- [ ] add tests')}`
-      )
-      expect(codexLaunch('exec')).toBe(`codex${inputArgs} ${quote('--')} ${quote('exec')}`)
-      // `--image` takes 1.. values, so without `--` it also swallows the prompt.
-      expect(codexLaunch('exec', undefined, '-i a.png')).toBe(
-        `codex${inputArgs} ${quote('-i')} ${quote('a.png')} ${quote('--')} ${quote('exec')}`
-      )
-    })
-
-    it('adds no second `--` when the override already ends Codex options', () => {
-      expect(codexLaunch('fix it', 'codex --')).toBe(`codex -- ${quote('fix it')}`)
-    })
-
-    it('ignores a wrapper `--` before codex', () => {
-      expect(codexLaunch('- [ ] add tests', 'mise exec -- codex')).toBe(
-        `mise exec -- codex ${quote('--')} ${quote('- [ ] add tests')}`
-      )
-    })
-  })
-
-  it('adds no second `--` when the override already ends Cursor Agent options', () => {
-    expect(promptLaunch('', 'posix', 'cursor', 'cursor-agent --')).toBe(
-      "cursor-agent -- 'Reply OK'"
-    )
-  })
-
-  it.each<[TuiAgent, string]>([
-    ['codebuddy', "codebuddy '--' '- [ ] fix the failing tests'"],
-    ['openclaude', "openclaude '--' '- [ ] fix the failing tests'"],
-    ['command-code', "command-code --trust '--' '- [ ] fix the failing tests'"],
-    ['cursor', "cursor-agent '--' '- [ ] fix the failing tests'"],
-    ['omp', "omp --config \"$ORCA_OMP_FRESH_CONFIG\" '--' '- [ ] fix the failing tests'"]
-  ])('separates a dash-leading %s prompt', (agent, launchTail) => {
-    const launch = buildAgentStartupPlan({
-      agent,
-      prompt: '- [ ] fix the failing tests',
-      cmdOverrides: {},
-      platform: 'darwin',
-      shell: 'posix'
-    })?.launchCommand
-    expect(launch?.slice(-launchTail.length)).toBe(launchTail)
-  })
-
-  it('adds no separator when a Claude override wrapper is not claude itself', () => {
-    // Happy appends `--settings <hooks.json>` after the forwarded args.
-    expect(promptLaunch('--disallowedTools Agent', 'posix', 'claude', 'happy')).toBe(
-      "happy '--disallowedTools' 'Agent' 'Reply OK'"
-    )
+describe('home folder in typed arguments', () => {
+  it.each([
+    ['--add-dir ~/notes', 'posix', "claude '--add-dir' ~/'notes' '--' 'Reply OK'"],
+    ["--add-dir ~/'My Notes'", 'posix', "claude '--add-dir' ~/'My Notes' '--' 'Reply OK'"],
+    ["--name '~/Work Log'", 'posix', "claude '--name' '~/Work Log' '--' 'Reply OK'"],
+    ['--add-dir ~/notes', 'powershell', "claude '--add-dir' '~/notes' '--' 'Reply OK'"]
+  ] as const)('%s in %s', (agentArgs, shell, launchCommand) => {
+    expect(promptLaunch(agentArgs, shell)).toBe(launchCommand)
   })
 })
 
@@ -143,6 +62,21 @@ describe('PowerShell typographic single quotes (#57253)', () => {
       'powershell'
     )
     expect(parsed.ok && parsed.tokens).toEqual(['Bob\u2019s \u2018x\u201A\u201B'])
+  })
+})
+
+describe('backslashes in POSIX double quotes', () => {
+  it.each([
+    [String.raw`"In German.\nShort."`, String.raw`In German.\nShort.`],
+    [String.raw`"\.env$"`, String.raw`\.env$`],
+    [String.raw`"\$5 \"x\" \\"`, '$5 "x" \\']
+  ])('%s', (typed, word) => {
+    const parsed = tokenizeStartupCommand(typed, 'posix')
+    expect(parsed).toMatchObject({
+      ok: true,
+      tokens: [word],
+      spans: [{ divergesFromShell: false }]
+    })
   })
 })
 
@@ -227,16 +161,6 @@ describe('Windows PTY startup-command control-byte handling', () => {
     expect(parsed.ok && parsed.tokens).toEqual(['claude', '--', prompt])
     expect(parsed.ok && parsed.spans.every((span) => !span.divergesFromShell)).toBe(true)
   })
-
-  it('strips embedded bracketed-paste end markers inside bracketed paste submissions', () => {
-    const submitted = buildStartupCommandSubmission("claude '--' 'a\x1b[201~\nb'", {
-      bracketedPasteSafe: true
-    })
-    expect(submitted.startsWith('\x1b[200~')).toBe(true)
-    expect(submitted.endsWith('\x1b[201~\r')).toBe(true)
-    const inner = submitted.slice('\x1b[200~'.length, -'\x1b[201~\r'.length)
-    expect(inner).not.toContain('\x1b[201~')
-  })
 })
 
 describe('quoted executable override head (#62791)', () => {
@@ -292,29 +216,6 @@ describe('quoted executable override head (#62791)', () => {
     expect(draft('powershell')).toMatch(/^& "C:\\Program Files/)
   })
 
-  it('adds the call operator after the Codex terminal input args, which skip a line with `&`', () => {
-    const head = "'/opt/Codex App/codex'"
-    const plan = buildAgentStartupPlan({
-      agent: 'codex',
-      prompt: '',
-      allowEmptyPromptLaunch: true,
-      cmdOverrides: { codex: head },
-      platform: 'darwin',
-      shell: 'powershell'
-    })
-    expect(plan?.launchCommand).toBe(`& ${head} '-c' 'disable_paste_burst=true'`)
-    const resumed = buildAgentResumeStartupPlan({
-      agent: 'codex',
-      providerSession: { key: 'session_id', id: 'thread-1' },
-      cmdOverrides: {},
-      platform: 'win32',
-      agentHostPlatform: 'linux',
-      shell: 'powershell',
-      agentCommand: head
-    })!.launchCommand
-    expect(resumed.startsWith(`& ${head} '-c' 'disable_paste_burst=true' `)).toBe(true)
-  })
-
   it('leaves explicit call operators, bare heads, cmd and POSIX shells unchanged', () => {
     for (const [shell, override] of [
       ['powershell', `& ${quoted}`],
@@ -325,37 +226,679 @@ describe('quoted executable override head (#62791)', () => {
       expect(launch(shell, override)?.launchCommand).toBe(override)
     }
   })
+})
 
-  it('resumes a recorded quoted head without a second call operator from the Codex image wrapper', () => {
-    const resumed = buildAgentResumeStartupPlan({
-      agent: 'codex',
-      providerSession: { key: 'session_id', id: 'thread-1' },
+function posixTokens(command: string): string[] {
+  const parsed = tokenizeStartupCommand(command, 'posix')
+  if (!parsed.ok) {
+    throw new Error(`Expected valid POSIX command, got: ${parsed.error}`)
+  }
+  return parsed.tokens
+}
+
+/** Decodes the octal-escaped argv inside planHermesStartupQuery's real sh -c wrapper. */
+function hermesQueryArgv(launchCommand: string): string[] {
+  const outer = posixTokens(launchCommand)
+  expect(outer.slice(0, 2)).toEqual(['sh', '-c'])
+  const script = outer[2] ?? ''
+  const match = /printf %b "([^"]+)"/.exec(script)
+  expect(match).not.toBeNull()
+  const bytes: number[] = []
+  for (const entry of (match?.[1] ?? '').matchAll(/\\0([0-7]{3})/g)) {
+    bytes.push(Number.parseInt(entry[1] ?? '', 8))
+  }
+  const invocation = new TextDecoder().decode(Uint8Array.from(bytes))
+  return posixTokens(invocation)
+}
+
+function countToken(tokens: readonly string[], target: string): number {
+  return tokens.filter((token) => token === target).length
+}
+
+describe('automation extraArgs and Grok agent profile launch invariants', () => {
+  it('carries extraArgs once into Hermes nonempty query argv with query prompt normalization and suppression', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'hermes',
+      prompt: '  Summarize updates  ',
       cmdOverrides: {},
-      platform: 'win32',
-      shell: 'powershell',
-      agentCommand: '"C:\\Program Files\\codex\\codex.exe"'
-    })!.launchCommand
-    expect(resumed).toMatch(/^& "C:\\Program Files\\codex\\codex\.exe" .*'thread-1'$/)
-    expect(withCodexStartupImageCommand(resumed, 'powershell')).toContain(
-      'try { & "C:\\Program Files\\codex\\codex.exe" '
-    )
+      platform: 'darwin',
+      shell: 'posix',
+      agentArgs: '--pass-session-id --tui',
+      extraArgs: '--verbose --add-dir "docs folder"'
+    })
+    expect(plan).not.toBeNull()
+    const launch = plan!
+    expect(launch.followupPrompt).toBeNull()
+    expect(launch.env?.ORCA_HERMES_STARTUP_QUERY).toBe('Summarize updates')
+
+    const argv = hermesQueryArgv(launch.launchCommand)
+    expect(argv.indexOf('chat')).toBeGreaterThanOrEqual(0)
+    expect(countToken(argv, '--query=__ORCA_HERMES_STARTUP_QUERY__')).toBe(0)
+    expect(argv.filter((token) => token.startsWith('--query=')).length).toBe(1)
+    expect(countToken(argv, '--verbose')).toBe(1)
+    expect(countToken(argv, '--add-dir')).toBe(1)
+    expect(countToken(argv, 'docs folder')).toBe(1)
+    expect(countToken(argv, '--pass-session-id')).toBe(1)
+    expect(countToken(argv, '--tui')).toBe(1)
+    expect(argv[argv.length - 1]).toBe('--tui')
+    expect(argv.indexOf('chat')).toBeLessThan(argv.indexOf('--verbose'))
+    expect(argv.indexOf('--verbose')).toBeLessThan(argv.indexOf('--tui'))
+    expect(argv.indexOf('docs folder')).toBeLessThan(argv.length - 1)
   })
 
-  it.each(['', '& '])(
-    'keeps one call operator through the Hermes query and OMP fresh wrappers (prefix %j)',
-    (prefix) => {
-      const hermes = buildAgentStartupPlan({
+  it('keeps extraArgs once in the recorded Hermes command and once in recorded agentArgs when resumed args apply', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'hermes',
+      prompt: 'Check inbox',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      agentArgs: '--pass-session-id',
+      extraArgs: '--verbose'
+    })!
+    const recordedCommandTokens = posixTokens(plan.launchConfig.agentCommand ?? '')
+    expect(countToken(recordedCommandTokens, '--verbose')).toBe(1)
+    expect(countToken(recordedCommandTokens, '--pass-session-id')).toBe(1)
+    expect(plan.launchConfig.agentCommand).not.toContain('Check inbox')
+    expect(plan.launchConfig.agentArgs).toBeTypeOf('string')
+
+    const queryArgv = hermesQueryArgv(plan.launchCommand)
+    expect(countToken(queryArgv, '--verbose')).toBe(1)
+    expect(countToken(queryArgv, '--pass-session-id')).toBe(1)
+  })
+
+  it('refuses malformed extraArgs and malformed agentArgs shell text before launch', () => {
+    expect(
+      buildAgentStartupPlan({
         agent: 'hermes',
-        prompt: 'hi',
-        cmdOverrides: { hermes: `${prefix}"C:\\Program Files\\Hermes\\hermes.exe"` },
-        platform: 'win32',
-        shell: 'powershell'
-      })!.launchCommand
-      const script = Buffer.from(hermes.split(' ').at(-1)!, 'base64').toString('utf16le')
-      expect(script).toContain(`; & 'C:\\Program Files\\Hermes\\hermes.exe' 'chat'`)
-      expect(
-        launch('powershell', `${prefix}"C:\\Program Files\\omp\\omp.exe"`, 'omp')?.launchCommand
-      ).toContain('{ & "C:\\Program Files\\omp\\omp.exe" --config "$env:ORCA_OMP_FRESH_CONFIG" }')
+        prompt: 'Run task',
+        cmdOverrides: {},
+        platform: 'darwin',
+        shell: 'posix',
+        extraArgs: '--add-dir "unclosed'
+      })
+    ).toBeNull()
+    expect(
+      buildAgentStartupPlan({
+        agent: 'hermes',
+        prompt: 'Run task',
+        cmdOverrides: {},
+        platform: 'darwin',
+        shell: 'posix',
+        extraArgs: '--verbose',
+        agentArgs: '--bad "unclosed'
+      })
+    ).toBeNull()
+    expect(
+      buildAgentStartupPlan({
+        agent: 'claude',
+        prompt: 'Run task',
+        cmdOverrides: {},
+        platform: 'darwin',
+        shell: 'posix',
+        extraArgs: "--add-dir 'unclosed"
+      })
+    ).toBeNull()
+  })
+
+  it('inserts extraArgs before the -- terminator and keeps quoted multiword values as one token', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'claude',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      agentArgs: '--add-dir "My Docs" --',
+      extraArgs: '--verbose --name "Work Log"'
+    })!
+    const tokens = posixTokens(plan.launchCommand)
+    const terminator = tokens.indexOf('--')
+    expect(terminator).toBeGreaterThan(0)
+    expect(countToken(tokens, '--verbose')).toBe(1)
+    expect(countToken(tokens, 'Work Log')).toBe(1)
+    expect(countToken(tokens, 'My Docs')).toBe(1)
+    expect(tokens.indexOf('--verbose')).toBeLessThan(terminator)
+    expect(tokens.indexOf('Work Log')).toBeLessThan(terminator)
+    expect(tokens.indexOf('My Docs')).toBeLessThan(terminator)
+    expect(tokens.lastIndexOf('Reply OK')).toBeGreaterThan(terminator)
+  })
+
+  it('reads sessionOptions.extraArgs once without duplicating it when extraArgs is omitted', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'claude',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { extraArgs: '--verbose --add-dir "Team Notes"' }
+    })!
+    const tokens = posixTokens(plan.launchCommand)
+    expect(countToken(tokens, '--verbose')).toBe(1)
+    expect(countToken(tokens, '--add-dir')).toBe(1)
+    expect(countToken(tokens, 'Team Notes')).toBe(1)
+  })
+
+  it('inserts Grok --agent minimal once with existing --agent and --agent= precedence before --', () => {
+    const minimalPlan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' }
+    })!
+    const minimalTokens = posixTokens(minimalPlan.launchCommand)
+    const minimalIdx = minimalTokens.findIndex(
+      (token, index) => token === '--agent' && minimalTokens[index + 1] === 'minimal'
+    )
+    expect(minimalIdx).toBeGreaterThan(0)
+    expect(minimalTokens.filter((token) => token === 'minimal').length).toBe(1)
+    expect(minimalTokens.filter((token) => token === '--agent').length).toBe(1)
+
+    const explicitPair = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      agentArgs: '--agent custom-agent'
+    })!
+    const pairTokens = posixTokens(explicitPair.launchCommand)
+    expect(countToken(pairTokens, 'minimal')).toBe(0)
+    expect(pairTokens[pairTokens.indexOf('--agent') + 1]).toBe('custom-agent')
+
+    const explicitEquals = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      agentArgs: '--agent=custom-agent'
+    })!
+    const equalsTokens = posixTokens(explicitEquals.launchCommand)
+    expect(countToken(equalsTokens, 'minimal')).toBe(0)
+    expect(countToken(equalsTokens, '--agent=custom-agent')).toBe(1)
+
+    const afterTerminator = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      agentArgs: '-- --agent custom-agent'
+    })!
+    const termTokens = posixTokens(afterTerminator.launchCommand)
+    const termIdx = termTokens.indexOf('--')
+    const agentMinimalIdx = termTokens.findIndex(
+      (token, index) => token === '--agent' && termTokens[index + 1] === 'minimal'
+    )
+    expect(agentMinimalIdx).toBeGreaterThan(0)
+    expect(agentMinimalIdx).toBeLessThan(termIdx)
+    expect(countToken(termTokens, 'minimal')).toBe(1)
+  })
+
+  it('preserves permission early-return and permission-composition shapes in resolveAgentSessionOptionLaunch', () => {
+    const earlyReturn = resolveAgentSessionOptionLaunch('grok', { agentProfile: 'minimal' }, ['--foo'])
+    expect(earlyReturn.permissionArgs).toBeUndefined()
+    expect(earlyReturn.args.slice(0, 2)).toEqual(['--agent', 'minimal'])
+    expect(earlyReturn.appliedValues).toEqual({})
+
+    const explicitAgent = resolveAgentSessionOptionLaunch(
+      'grok',
+      { agentProfile: 'minimal' },
+      ['--agent', 'other']
+    )
+    expect(explicitAgent.args).not.toContain('minimal')
+
+    const claudePermission = resolveAgentSessionOptionLaunch(
+      'claude',
+      { permissionMode: 'full-access' },
+      ['--foo']
+    )
+    expect(claudePermission.permissionArgs).toBeDefined()
+    expect(claudePermission.permissionArgs!.length).toBeGreaterThan(0)
+    expect(claudePermission.args.slice(-claudePermission.permissionArgs!.length)).toEqual([
+      ...claudePermission.permissionArgs!
+    ])
+    expect(claudePermission.args).not.toContain('minimal')
+  })
+
+  it('keeps command override validation fail-closed when session options override agent args', () => {
+    const badOverride = buildAgentStartupPlan({
+      agent: 'claude',
+      prompt: 'Reply OK',
+      cmdOverrides: { claude: 'claude "unclosed' },
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { model: 'claude-sonnet-4-5' },
+      sessionOptionsOverrideAgentArgs: true
+    })
+    expect(badOverride).toBeNull()
+  })
+
+  it('carries extraArgs in no-prompt launches and normal terminal launches without query wrapping', () => {
+    const emptyHermes = buildAgentStartupPlan({
+      agent: 'hermes',
+      prompt: '   ',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      allowEmptyPromptLaunch: true,
+      extraArgs: '--verbose'
+    })!
+    expect(emptyHermes.launchCommand.startsWith('sh -c')).toBe(false)
+    expect(emptyHermes.followupPrompt).toBeNull()
+    expect(countToken(posixTokens(emptyHermes.launchCommand), '--verbose')).toBe(1)
+
+    expect(
+      buildAgentStartupPlan({
+        agent: 'hermes',
+        prompt: '',
+        cmdOverrides: {},
+        platform: 'darwin',
+        shell: 'posix',
+        extraArgs: '--verbose'
+      })
+    ).toBeNull()
+
+    const normal = buildAgentStartupPlan({
+      agent: 'claude',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      agentArgs: '--add-dir docs',
+      extraArgs: '--verbose'
+    })!
+    expect(normal.launchCommand.startsWith('sh -c')).toBe(false)
+    const normalTokens = posixTokens(normal.launchCommand)
+    expect(countToken(normalTokens, '--verbose')).toBe(1)
+    expect(countToken(normalTokens, '--add-dir')).toBe(1)
+    expect(countToken(normalTokens, 'docs')).toBe(1)
+    expect(countToken(posixTokens(normal.launchConfig.agentCommand ?? ''), '--verbose')).toBe(1)
+  })
+
+  it('keeps upstream extraAgentArgs separate from agentFlags in terminal launch inputs and Grok minimal argv', () => {
+    const automation = {
+      agentId: 'grok',
+      agentFlags: '--verbose',
+      agentProfile: 'minimal',
+      extraAgentArgs: '--no-update'
+    } as unknown as Automation
+    const terminalInputs = automationTerminalLaunchInputs(automation)
+    expect(terminalInputs.extraAgentArgs).toBe('--no-update')
+    expect(terminalInputs.sessionOptions?.extraArgs).toBe('--verbose')
+    expect(terminalInputs.sessionOptions?.agentProfile).toBe('minimal')
+
+    const plan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: terminalInputs.sessionOptions,
+      agentArgs: terminalInputs.agentArgs ?? null
+    })!
+    const tokens = posixTokens(plan.launchCommand)
+    expect(countToken(tokens, '--verbose')).toBe(1)
+    expect(countToken(tokens, '--no-update')).toBe(0)
+    expect(
+      tokens.findIndex((token, index) => token === '--agent' && tokens[index + 1] === 'minimal')
+    ).toBeGreaterThan(0)
+  })
+})
+
+describe('Grok agent profile precedence when sessionOptionsOverrideAgentArgs is true', () => {
+  it('respects explicit --agent value form before -- with sessionOptionsOverrideAgentArgs true', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      sessionOptionsOverrideAgentArgs: true,
+      agentArgs: '--agent custom-agent'
+    })!
+    const tokens = posixTokens(plan.launchCommand)
+    const term = tokens.indexOf('--')
+    expect(countToken(tokens, 'minimal')).toBe(0)
+    const agentIdx = tokens.indexOf('--agent')
+    expect(agentIdx).toBeGreaterThan(0)
+    if (term !== -1) expect(agentIdx).toBeLessThan(term)
+    expect(tokens[agentIdx + 1]).toBe('custom-agent')
+  })
+
+  it('respects explicit --agent=value form before -- with sessionOptionsOverrideAgentArgs true', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      sessionOptionsOverrideAgentArgs: true,
+      agentArgs: '--agent=custom-agent'
+    })!
+    const tokens = posixTokens(plan.launchCommand)
+    const term = tokens.indexOf('--')
+    expect(countToken(tokens, 'minimal')).toBe(0)
+    const eqIdx = tokens.indexOf('--agent=custom-agent')
+    expect(eqIdx).toBeGreaterThan(0)
+    if (term !== -1) expect(eqIdx).toBeLessThan(term)
+  })
+
+  it('inserts minimal before -- but ignores --agent appearing after -- with sessionOptionsOverrideAgentArgs true', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      sessionOptionsOverrideAgentArgs: true,
+      agentArgs: '-- --agent custom-agent'
+    })!
+    const tokens = posixTokens(plan.launchCommand)
+    const term = tokens.indexOf('--')
+    expect(term).toBeGreaterThan(0)
+    const minimalIdx = tokens.findIndex(
+      (token, index) => token === '--agent' && tokens[index + 1] === 'minimal'
+    )
+    expect(minimalIdx).toBeGreaterThan(0)
+    expect(minimalIdx).toBeLessThan(term)
+    expect(countToken(tokens, 'minimal')).toBe(1)
+    expect(tokens.indexOf('custom-agent')).toBeGreaterThan(term)
+    expect(countToken(tokens, 'custom-agent')).toBe(1)
+  })
+
+  it('honors explicit --agent and --agent= precedence through the real terminalSessionOptionInputs route', () => {
+    for (const rawArgs of ['--agent custom-agent', '--agent=custom-agent']) {
+      const term = terminalSessionOptionInputs({
+        agent: 'grok',
+        settings: null,
+        sessionOptions: { agentProfile: 'minimal' },
+        agentArgs: rawArgs,
+        shell: 'posix'
+      })
+      expect(term.sessionOptionsOverrideAgentArgs).toBe(true)
+      const plan = buildAgentStartupPlan({
+        agent: 'grok',
+        prompt: 'Reply OK',
+        cmdOverrides: {},
+        platform: 'darwin',
+        shell: 'posix',
+        sessionOptions: term.sessionOptions,
+        agentArgs: term.agentArgs,
+        sessionOptionsOverrideAgentArgs: term.sessionOptionsOverrideAgentArgs
+      })!
+      const tokens = posixTokens(plan.launchCommand)
+      expect(countToken(tokens, 'minimal')).toBe(0)
+      expect(tokens.some((token) => token === 'custom-agent' || token === '--agent=custom-agent')).toBe(true)
     }
-  )
+
+    const afterTerm = terminalSessionOptionInputs({
+      agent: 'grok',
+      settings: null,
+      sessionOptions: { agentProfile: 'minimal' },
+      agentArgs: '-- --agent custom-agent',
+      shell: 'posix'
+    })
+    const afterPlan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: afterTerm.sessionOptions,
+      agentArgs: afterTerm.agentArgs,
+      sessionOptionsOverrideAgentArgs: afterTerm.sessionOptionsOverrideAgentArgs
+    })!
+    const tokens = posixTokens(afterPlan.launchCommand)
+    const term = tokens.indexOf('--')
+    const minimalIdx = tokens.findIndex(
+      (token, index) => token === '--agent' && tokens[index + 1] === 'minimal'
+    )
+    expect(minimalIdx).toBeGreaterThan(0)
+    expect(minimalIdx).toBeLessThan(term)
+    expect(tokens.indexOf('custom-agent')).toBeGreaterThan(term)
+  })
+})
+
+describe('Grok minimal profile on cold resume and resume override route', () => {
+  const resumeSession = (overrides: Record<string, unknown>) =>
+    buildAgentResumeStartupPlan({
+      agent: 'grok',
+      providerSession: { key: 'session_id', id: 'sess-1' },
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      ...overrides
+    })!
+
+  it('getAgentResumeLaunchModelArgs retains only a pre-terminator minimal profile for Grok and never model/effort', () => {
+    expect(getAgentResumeLaunchModelArgs('grok', ['--agent', 'minimal'])).toEqual(['--agent', 'minimal'])
+    expect(getAgentResumeLaunchModelArgs('grok', ['--agent=minimal'])).toEqual(['--agent', 'minimal'])
+    expect(getAgentResumeLaunchModelArgs('grok', ['--agent', 'other', '--agent', 'minimal'])).toEqual([])
+    expect(getAgentResumeLaunchModelArgs('grok', ['--agent=other'])).toEqual([])
+    expect(getAgentResumeLaunchModelArgs('grok', ['--', '--agent', 'minimal'])).toEqual([])
+    expect(getAgentResumeLaunchModelArgs('grok', ['--model', 'grok-4', '--effort', 'high'])).toEqual([])
+  })
+
+  it('preserves Grok --agent minimal exactly once on cold resume when emitted by launch session options', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      agentArgs: '--verbose'
+    })!
+    expect(plan).not.toBeNull()
+    const resumed = resumeSession({
+      agentCommand: plan.launchConfig.agentCommand,
+      agentArgs: plan.launchConfig.agentArgs
+    })
+    const tokens = posixTokens(resumed.launchCommand)
+    expect(countToken(tokens, 'minimal')).toBe(1)
+    expect(countToken(tokens, '--agent')).toBe(1)
+    const agentIdx = tokens.indexOf('--agent')
+    expect(tokens[agentIdx + 1]).toBe('minimal')
+    expect(countToken(tokens, '--verbose')).toBe(1)
+    expect(countToken(tokens, '--resume')).toBe(1)
+    expect(tokens[tokens.indexOf('--resume') + 1]).toBe('sess-1')
+    const recorded = posixTokens(resumed.launchConfig.agentCommand ?? '')
+    expect(countToken(recorded, 'minimal')).toBe(1)
+    expect(countToken(recorded, '--agent')).toBe(1)
+  })
+
+  it('lets explicit --agent and --agent= before -- win over minimal on cold resume', () => {
+    const pairPlan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      agentArgs: '--agent custom-agent'
+    })!
+    const pairResume = resumeSession({
+      agentCommand: pairPlan.launchConfig.agentCommand,
+      agentArgs: pairPlan.launchConfig.agentArgs
+    })
+    const pairTokens = posixTokens(pairResume.launchCommand)
+    expect(countToken(pairTokens, 'minimal')).toBe(0)
+    expect(countToken(pairTokens, '--agent')).toBe(1)
+    expect(pairTokens[pairTokens.indexOf('--agent') + 1]).toBe('custom-agent')
+
+    const eqPlan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      agentArgs: '--agent=custom-agent'
+    })!
+    const eqResume = resumeSession({
+      agentCommand: eqPlan.launchConfig.agentCommand,
+      agentArgs: eqPlan.launchConfig.agentArgs
+    })
+    const eqTokens = posixTokens(eqResume.launchCommand)
+    expect(countToken(eqTokens, 'minimal')).toBe(0)
+    expect(eqTokens.filter((t) => t.startsWith('--agent')).length).toBe(1)
+    expect(eqTokens).toContain('--agent=custom-agent')
+  })
+
+  it('does not duplicate an explicit --agent minimal already in recorded agent args on cold resume', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      agentArgs: '--agent minimal'
+    })!
+    const resumed = resumeSession({
+      agentCommand: plan.launchConfig.agentCommand,
+      agentArgs: plan.launchConfig.agentArgs
+    })
+    const tokens = posixTokens(resumed.launchCommand)
+    expect(countToken(tokens, 'minimal')).toBe(1)
+    expect(countToken(tokens, '--agent')).toBe(1)
+    expect(tokens.indexOf('--agent')).toBeLessThan(tokens.indexOf('--resume'))
+  })
+
+  it('never lets after -- text win or introduce a profile on cold resume', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      agentArgs: '-- --agent custom-agent'
+    })!
+    const resumed = resumeSession({
+      agentCommand: plan.launchConfig.agentCommand,
+      agentArgs: plan.launchConfig.agentArgs
+    })
+    const tokens = posixTokens(resumed.launchCommand)
+    const term = tokens.indexOf('--')
+    expect(term).toBeGreaterThan(0)
+    const before = tokens.slice(0, term)
+    const after = tokens.slice(term + 1)
+    expect(countToken(before, '--agent')).toBe(1)
+    expect(countToken(before, 'minimal')).toBe(1)
+    expect(countToken(tokens, 'minimal')).toBe(1)
+    expect(countToken(after, 'minimal')).toBe(0)
+    expect(after[0]).toBe('--agent')
+    expect(after[1]).toBe('custom-agent')
+
+    const afterOnly = resumeSession({
+      agentCommand: 'grok -- --agent minimal',
+      agentArgs: '-- --agent minimal'
+    })
+    const onlyTokens = posixTokens(afterOnly.launchCommand)
+    const onlyTerm = onlyTokens.indexOf('--')
+    expect(countToken(onlyTokens.slice(0, onlyTerm), '--agent')).toBe(0)
+    expect(countToken(onlyTokens.slice(0, onlyTerm), 'minimal')).toBe(0)
+    expect(countToken(onlyTokens, 'minimal')).toBe(1)
+  })
+
+  it('does not invent minimal on cold resume when no minimal profile was recorded', () => {
+    const plan = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      agentArgs: '--verbose'
+    })!
+    const resumed = resumeSession({
+      agentCommand: plan.launchConfig.agentCommand,
+      agentArgs: plan.launchConfig.agentArgs
+    })
+    const tokens = posixTokens(resumed.launchCommand)
+    expect(countToken(tokens, 'minimal')).toBe(0)
+    expect(countToken(tokens, '--agent')).toBe(0)
+    expect(countToken(tokens, '--verbose')).toBe(1)
+  })
+
+  it('retains minimal once on the resume override route when session options carry it', () => {
+    const base = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      agentArgs: '--verbose'
+    })!
+    const overridden = resumeSession({
+      agentCommand: base.launchConfig.agentCommand,
+      agentArgs: base.launchConfig.agentArgs,
+      sessionOptions: { agentProfile: 'minimal' },
+      sessionOptionsOverrideRecordedCommand: true
+    })
+    const tokens = posixTokens(overridden.launchCommand)
+    expect(countToken(tokens, 'minimal')).toBe(1)
+    expect(countToken(tokens, '--agent')).toBe(1)
+    expect(countToken(tokens, '--verbose')).toBe(1)
+    expect(tokens[tokens.indexOf('--agent') + 1]).toBe('minimal')
+    const recorded = posixTokens(overridden.launchConfig.agentCommand ?? '')
+    expect(countToken(recorded, 'minimal')).toBe(1)
+
+    const explicitBase = buildAgentStartupPlan({
+      agent: 'grok',
+      prompt: 'Reply OK',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      agentArgs: '--agent custom-agent'
+    })!
+    const explicitOverride = resumeSession({
+      agentCommand: explicitBase.launchConfig.agentCommand,
+      agentArgs: explicitBase.launchConfig.agentArgs,
+      sessionOptions: { agentProfile: 'minimal' },
+      sessionOptionsOverrideRecordedCommand: true
+    })
+    const explicitTokens = posixTokens(explicitOverride.launchCommand)
+    expect(countToken(explicitTokens, 'minimal')).toBe(0)
+    expect(countToken(explicitTokens, '--agent')).toBe(1)
+    expect(explicitTokens[explicitTokens.indexOf('--agent') + 1]).toBe('custom-agent')
+  })
+
+  it('keeps resolveAgentLaunchCommand resumeLaunch free of duplicate minimal and leaves other agent model args unchanged', () => {
+    const resolved = resolveAgentLaunchCommand({
+      agent: 'grok',
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix',
+      sessionOptions: { agentProfile: 'minimal' },
+      sessionOptionsOverrideAgentArgs: true,
+      agentArgs: '-- --agent custom-agent'
+    })
+    expect(resolved.ok).toBe(true)
+    if (resolved.ok) {
+      const rt = posixTokens(resolved.resumeLaunch.agentCommand)
+      expect(countToken(rt, 'minimal')).toBe(1)
+      expect(countToken(rt, '--agent')).toBe(2)
+      const rTerm = rt.indexOf('--')
+      expect(countToken(rt.slice(0, rTerm), '--agent')).toBe(1)
+      expect(countToken(rt.slice(rTerm + 1), '--agent')).toBe(1)
+    }
+    expect(getAgentResumeLaunchModelArgs('claude', ['--model', 'm1', '--', '--model', 'm2'])).toEqual([
+      '--model',
+      'm1'
+    ])
+    expect(getAgentResumeLaunchModelArgs('antigravity', ['--model=m', '--effort', 'high'])).toEqual([
+      '--model=m',
+      '--effort',
+      'high'
+    ])
+  })
 })

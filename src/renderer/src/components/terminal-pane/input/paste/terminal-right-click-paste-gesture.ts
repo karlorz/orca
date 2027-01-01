@@ -1,5 +1,3 @@
-import { hasActiveMouseTracking } from '../../terminal-right-click-ownership'
-
 type RightClickPasteMouseEvent = {
   button: number
   ctrlKey: boolean
@@ -7,20 +5,11 @@ type RightClickPasteMouseEvent = {
   stopPropagation: () => void
 }
 
-/**
- * Why: with "Right-click to paste" on and no TUI mouse tracking, Orca owns the
- * right button so xterm cannot also report the press (#25192). Active mouse
- * tracking yields to the TUI: claiming the capture-phase press would swallow
- * PTY mouse bytes. Ctrl+right-click stays the app menu.
- */
+/** Consume Orca-owned right-click paste before mouse-aware TUIs can paste again (#25192); Ctrl+right-click retains the menu path and xterm report. */
 export function isTerminalRightClickPasteGesture(
   event: Pick<RightClickPasteMouseEvent, 'button' | 'ctrlKey'>,
-  rightClickToPaste: boolean,
-  mouseTrackingMode?: string
+  rightClickToPaste: boolean
 ): boolean {
-  if (hasActiveMouseTracking(mouseTrackingMode)) {
-    return false
-  }
   return rightClickToPaste && event.button === 2 && !event.ctrlKey
 }
 

@@ -7,6 +7,7 @@ import {
 } from '../../../../../shared/automations/launch/automation-launch-source-edits'
 import { parseExtraAgentArgs } from '../../../../../shared/agent-launch/startup/automation-extra-agent-args'
 import type { AgentPickerDraft } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AutomationDraft } from './AutomationEditorDialog'
 
@@ -16,6 +17,7 @@ export function editsSupplementalArguments(draft: AutomationDraft, modern: boole
     modern &&
     !(
       input?.kind === 'legacy' &&
+      isTuiAgent(draft.agentId) &&
       !parseExtraAgentArgs({ agent: draft.agentId, extraAgentArgs: input.value }).ok
     )
   )
@@ -40,22 +42,23 @@ export function pickAutomationLaunch(
   if (!rebound && !pickedSurface && !choicesChanged && edits?.arguments === undefined) {
     return current
   }
-  let setup = automationCanonicalLaunchSetup({
-    ...current,
-    reasoningEffort: current.reasoningEffort || null
-  })
+  let setup = automationCanonicalLaunchSetup(current)
   let patch: AutomationLaunchEdit = { ...current.launchSetupPatch }
   if (rebound) {
     const extraAgentArgs = editsSupplementalArguments(current, modern)
       ? current.extraAgentArgs
       : current.launchArgumentsInput?.kind === 'legacy'
         ? current.launchArgumentsInput.value
-        : automationLegacyArguments(current.agentId, current)
+        : isTuiAgent(current.agentId)
+          ? automationLegacyArguments(current.agentId, current)
+          : undefined
     setup = {
       surface: pickedSurface ?? surface,
-      agentFlags: setup.agentFlags,
-      agentProfile: agentId === 'grok' ? setup.agentProfile : null,
-      ...(extraAgentArgs ? { extraAgentArgs } : {})
+      ...(extraAgentArgs ? { extraAgentArgs } : {}),
+      ...(setup.agentFlags !== undefined ? { agentFlags: setup.agentFlags } : {}),
+      ...(agentId === 'grok' && setup.agentProfile
+        ? { agentProfile: setup.agentProfile }
+        : {})
     }
     patch =
       modern || hasModernAutomationLaunchSetup(current) || current.launchSetupPatch?.copy
@@ -91,10 +94,10 @@ export function pickAutomationLaunch(
     (!choicesChanged || !parseExtraAgentArgs({ agent: agentId, extraAgentArgs: raw.value }).ok)
   return {
     ...current,
-    ...(rebound ? { model: '', reasoningEffort: '' as const } : {}),
     ...setup,
-    agentFlags: setup.agentFlags ?? '',
     agentId,
+    agentFlags: setup.agentFlags ?? '',
+    agentProfile: agentId === 'grok' ? (setup.agentProfile ?? null) : null,
     extraAgentArgs: setup.extraAgentArgs ?? '',
     launchPreferences: setup.launchPreferences,
     agentArgs: setup.agentArgs,
@@ -108,13 +111,13 @@ export function editAutomationLegacyDraft(
   value: string,
   modern: boolean
 ): AutomationDraft {
+  if (!isTuiAgent(current.agentId)) {
+    return current
+  }
   const kind = modern ? 'supplemental' : 'legacy'
   const { setup, patch } = foldAutomationSourceEdit(
     current.agentId,
-    automationCanonicalLaunchSetup({
-      ...current,
-      reasoningEffort: current.reasoningEffort || null
-    }),
+    automationCanonicalLaunchSetup(current),
     current.launchSetupPatch,
     { kind, value }
   )
@@ -122,6 +125,7 @@ export function editAutomationLegacyDraft(
     ...current,
     ...setup,
     agentFlags: setup.agentFlags ?? '',
+    agentProfile: current.agentId === 'grok' ? (setup.agentProfile ?? null) : null,
     extraAgentArgs: setup.extraAgentArgs ?? '',
     launchPreferences: setup.launchPreferences,
     agentArgs: setup.agentArgs,

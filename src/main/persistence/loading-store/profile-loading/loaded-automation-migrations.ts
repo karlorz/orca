@@ -1,7 +1,6 @@
-import { migrateLegacyAutomationAgentFlags } from '../../scheduling-automations/automation-agent-flags-migration'
-import { automationCanonicalDefinition } from '../../../../shared/automations/launch/automation-launch-setup'
-import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
+import type { PersistedState } from '#shared/orca-profiles/persisted-state-types'
 import { backfillLegacyAutomationContexts } from '../../scheduling-automations/automation-context-migration'
+import { migrateLegacyAutomationAgentFlags } from '../../scheduling-automations/automation-agent-flags-migration'
 import { migrateAutomationOwners } from '../../../automations/ownership/automation-owner-migration'
 import { reseedLoadedAutomationZones } from '../../scheduling-automations/automation-zone-reseed'
 import {
@@ -17,23 +16,19 @@ import type { StoreRuntimeState } from '../store-runtime-state'
 export function migrateLoadedAutomations<T extends PersistedState>(
   loaded: T,
   projects: Pick<PersistedState, 'repos' | 'projectHostSetups'>,
-  runtime: Pick<StoreRuntimeState, 'automationRunsChanges' | 'loadNeedsSave' | 'storageAuthority'>
+  runtime: Pick<StoreRuntimeState, 'automationRunsChanges' | 'load' | 'storageAuthority'>
 ): T {
   const flags = migrateLegacyAutomationAgentFlags(loaded.automations)
-  let launchChanged = flags.changed
-  const automations = flags.automations.map((automation) => {
-    if (!Object.hasOwn(automation, 'model') && !Object.hasOwn(automation, 'reasoningEffort')) {
-      return automation
-    }
-    launchChanged = true
-    return automationCanonicalDefinition(automation)
-  })
-  if (launchChanged) {
-    runtime.loadNeedsSave = true
+  if (flags.changed) {
+    runtime.load.requestSave()
   }
-  const contexts = backfillLegacyAutomationContexts({ ...loaded, ...projects, automations })
+  const contexts = backfillLegacyAutomationContexts({
+    ...loaded,
+    ...projects,
+    automations: flags.automations
+  })
   if (contexts.changed) {
-    runtime.loadNeedsSave = true
+    runtime.load.requestSave()
   }
   runtime.automationRunsChanges.initializeFromLoad(
     consumeLoadedAutomationRunsUnchanged(contexts.state.automationRuns),
@@ -50,7 +45,7 @@ export function migrateLoadedAutomations<T extends PersistedState>(
     storageAuthority: runtime.storageAuthority
   })
   if (owners.changed) {
-    runtime.loadNeedsSave = true
+    runtime.load.requestSave()
   }
   return reseedLoadedAutomationZones(
     {

@@ -39,7 +39,6 @@ export function useDictationRetry({
     if (sessionId === null) {
       return
     }
-    kept.deliver.disableLive()
     // The failure landed what was held as heard; what the retry adds waits for cleanup again.
     if (shouldHoldForCleanup()) {
       kept.deliver.hold()

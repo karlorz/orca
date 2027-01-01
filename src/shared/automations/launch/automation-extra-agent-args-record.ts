@@ -1,3 +1,4 @@
+import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 import { assertAutomationAgentFlags } from '../../automation-model'
 import { automationCanonicalLaunchSetup } from './automation-canonical-launch-setup'
 import { automationLaunchInputs } from './automation-launch-choices'
@@ -23,8 +24,6 @@ export function storedExtraAgentArgs(value: unknown): string | undefined {
 export function assertAutomationExtraAgentArgs(
   automation: Pick<
     Automation,
-    | 'agentProfile'
-    | 'agentFlags'
     | 'agentId'
     | 'extraAgentArgs'
     | 'reuseSession'
@@ -32,15 +31,21 @@ export function assertAutomationExtraAgentArgs(
     | 'launchPreferences'
     | 'agentArgs'
     | 'launchSetup'
+    | 'agentProfile'
+    | 'agentFlags'
   >
 ): void {
   const setup = automationCanonicalLaunchSetup(automation)
   assertAutomationAgentFlags({ ...setup, reuseSession: automation.reuseSession })
+  if (!isTuiAgent(automation.agentId)) {
+    return
+  }
   const views = automationLaunchInputs(automation.agentId, setup)
   const consumed =
     setup.surface === 'chat'
       ? Object.keys(views.chatSessionOptions ?? {}).length > 0
-      : setup.agentArgs !== undefined || Object.keys(views.sessionOptions ?? {}).length > 0
+      : // Cleared arguments are stored as null and carry nothing a reused session lacks.
+        Boolean(setup.agentArgs) || Object.keys(views.sessionOptions ?? {}).length > 0
   if (automation.reuseSession && consumed) {
     throw new Error('Agent launch settings require a fresh session for every run.')
   }

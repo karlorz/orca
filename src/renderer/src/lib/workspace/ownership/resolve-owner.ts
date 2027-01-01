@@ -1,8 +1,8 @@
-export { isUnprovenServerSshRoute, someWorktreeCopy } from './worktree-owner-evidence'
-import { runtimeOwnerRouteState, runtimeOwnerRouteHost } from '../../runtime-owner-route-state'
 /**
- * The owner of a workspace as a {@link HostAuthority}, decided from the rows alone. It never reads
- * the "Active Server" focus setting.
+ * The owner of a workspace as a {@link HostAuthority}, decided from the rows alone.
+ */
+/**
+ * The owner of a workspace as a {@link HostAuthority}, decided from the rows alone.
  */
 import {
   selectFolderWorkspaces,
@@ -98,12 +98,12 @@ export function namedHostForOwnerRef(
   )
 }
 
-function resolveRoute(
+export function resolveOwner(
   state: WorktreeOperationRouteState,
   ref: WorkspaceOwnerRef
 ): ExecutionHostOwnerMatch<HostAuthority> {
-  // The floating workspace is this app's; a viewed teammate's, its view environment's.
-  const fixed = getFixedWorkspaceOperationRoute(ref.workspaceId)
+  // The floating workspace and a moved project's old one are this app's; a viewed teammate's, its view environment's.
+  const fixed = getFixedWorkspaceOperationRoute(ref.workspaceId, state)
   const fixedOwner = fixed && hostAuthorityFromOperationRoute(fixed)
   if (fixedOwner && fixedOwner !== 'contradictory') {
     return { kind: 'resolved', owner: fixedOwner }
@@ -205,62 +205,6 @@ function nestedRepoTargetId(
     : { kind: 'resolved', owner: targets.values().next().value ?? null }
 }
 
-export function resolveOwner(
-  state: WorktreeOperationRouteState,
-  ref: WorkspaceOwnerRef
-): ExecutionHostOwnerMatch<HostAuthority> {
-  const routeState = runtimeOwnerRouteState(state)
-  return resolveRoute(focusFreeRouteState(routeState), {
-    ...ref,
-    ...(ref.hostId ? { hostId: runtimeOwnerRouteHost(state, ref.hostId) } : {})
-  })
-}
-
-/**
- * The route for a write that names no host, decided by the rows alone: the "Active Server" focus
- * fallback that terminal reads keep is never reachable for a write.
- */
-export function resolveWriteRouteResult(
-  state: WorktreeOperationRouteState,
-  workspaceId: string
-): WorktreeOperationRouteResolution {
-  return resolveWorktreeOperationRouteResult(focusFreeRouteState(state), workspaceId)
-}
-
-/** {@link resolveWriteRouteResult}, refusing ambiguity and absence alike. */
-export function resolveWriteRoute(
-  state: WorktreeOperationRouteState,
-  workspaceId: string
-): WorktreeOperationRoute | null {
-  const resolution = resolveWriteRouteResult(state, workspaceId)
-  return resolution.kind === 'resolved' ? resolution.route : null
-}
-
-/**
- * Only the fields the route resolvers read, so per-row selectors do not copy the whole store.
- * Focus is the only settings field they read; blanking it makes this focus-free.
- */
-function focusFreeRouteState(state: WorktreeOperationRouteState): {
-  [K in keyof Required<WorktreeOperationRouteState>]: WorktreeOperationRouteState[K]
-} {
-  const { folderWorkspaces, worktreesByRepo, detectedWorktreesByRepo } = state
-  return {
-    settings: null,
-    runtimeEnvironments: state.runtimeEnvironments,
-    runtimeStatusByEnvironmentId: state.runtimeStatusByEnvironmentId,
-    folderWorkspaces,
-    projectGroups: state.projectGroups,
-    restoredRuntimeHostIdByWorkspaceSessionKey: state.restoredRuntimeHostIdByWorkspaceSessionKey,
-    activeWorktreeId: state.activeWorktreeId,
-    activeWorkspaceExecutionHostId: state.activeWorkspaceExecutionHostId,
-    repos: state.repos,
-    worktreesByRepo,
-    detectedWorktreesByRepo,
-    runtimeEnvironmentCatalogHydrated: state.runtimeEnvironmentCatalogHydrated,
-    removedRuntimeEnvironmentIds: state.removedRuntimeEnvironmentIds
-  }
-}
-
 /** Two hosts publish this workspace (or contest it), so no host-routed action may pick one. */
 export function isTwinWorkspace(
   state: WorktreeOperationRouteState,
@@ -319,6 +263,15 @@ export function runtimeEnvironmentIdForWorkspaceOwner(
   }
 }
 
+/** False when a paired server runs the workspace, or when no owner is proven. */
+export function clientRunsWorkspace(
+  state: WorktreeOperationRouteState,
+  workspaceId: string
+): boolean {
+  const owner = runtimeEnvironmentIdForWorkspaceOwner(state, { workspaceId })
+  return owner.kind === 'resolved' && owner.environmentId === null
+}
+
 /** Resolve paired server, or null for local/direct SSH/twins, preserving main’s reader path. refusalAction logs ambiguous skipped writes once. */
 export function runtimeEnvironmentIdUnlessTwin(
   state: WorktreeOperationRouteState,
@@ -339,5 +292,40 @@ export function runtimeEnvironmentIdUnlessTwin(
 }
 
 /** A server route proven only by repo setup has no supporting worktree row. ssh:X and server connectionId X are different namespaces: reads/spawn can follow, but host writes may hit another machine with the same path. */
+export function isUnprovenServerSshRoute(
+  state: Pick<WorktreeOperationRouteState, 'worktreesByRepo' | 'detectedWorktreesByRepo'>,
+  workspaceId: string,
+  owner: HostAuthority
+): boolean {
+  const { endpoint, at } = owner
+  if (
+    endpoint.kind !== 'environment' ||
+    at === 'local' ||
+    parseWorkspaceKey(workspaceId)?.type === 'folder'
+  ) {
+    return false
+  }
+  return !someWorktreeCopy(
+    state,
+    workspaceId,
+    (row) =>
+      parseExecutionHostId(row.hostId)?.id === at &&
+      row.runtimeOwnerEnvironmentId?.trim() === endpoint.environmentId
+  )
+}
+
+type WorktreeCopy = { hostId?: string; runtimeOwnerEnvironmentId?: string }
 
 /** Whether a listed or detected row with this worktree id satisfies `matches`. */
+export function someWorktreeCopy(
+  state: Pick<WorktreeOperationRouteState, 'worktreesByRepo' | 'detectedWorktreesByRepo'>,
+  worktreeId: string,
+  matches: (row: WorktreeCopy) => boolean
+): boolean {
+  const repoId = getRepoIdFromWorktreeId(worktreeId)
+  const copyMatches = (row: WorktreeCopy & { id: string }) => row.id === worktreeId && matches(row)
+  return Boolean(
+    selectWorktreesByRepo(state)?.[repoId]?.some(copyMatches) ||
+    selectDetectedWorktreesByRepo(state)?.[repoId]?.worktrees.some(copyMatches)
+  )
+}

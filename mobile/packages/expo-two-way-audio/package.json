@@ -9,15 +9,15 @@
     "expo-two-way-audio",
     "react-native"
   ],
-  "homepage": "https://github.com/karlorz/orca/tree/fork-main/mobile/packages/expo-two-way-audio",
+  "homepage": "https://github.com/stablyai/orca/tree/main/mobile/packages/expo-two-way-audio",
   "bugs": {
-    "url": "https://github.com/karlorz/orca/issues"
+    "url": "https://github.com/stablyai/orca/issues"
   },
   "license": "MIT",
   "author": "Orca contributors",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/karlorz/orca.git",
+    "url": "git+https://github.com/stablyai/orca.git",
     "directory": "mobile/packages/expo-two-way-audio"
   },
   "main": "src/index.ts",
@@ -34,7 +34,7 @@
     "expo-module": "expo-module"
   },
   "devDependencies": {
-    "@types/react": "~19.3.3",
+    "@types/react": "~19.3.4",
     "expo-module-scripts": "^56.0.3",
     "expo-modules-core": "~58.2.2"
   },

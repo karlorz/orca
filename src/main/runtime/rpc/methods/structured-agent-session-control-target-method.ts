@@ -7,6 +7,7 @@ export const STRUCTURED_AGENT_SESSION_CONTROL_TARGET_METHOD = defineMethod({
   name: 'agentSession.controlTarget',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'refused', teammate: 'refused' },
   params: AgentSessionControlTargetParams,
   handler: async (params, ctx) => {
     requireBoundControlCapability(ctx)

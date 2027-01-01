@@ -1,5 +1,3 @@
-import { AGENT_SESSION_BOUND_CONTROL_CAPABILITY } from '../../agent-session-bound-control'
-import { FORK_TERMINAL_AND_AGENT_LAUNCH_RUNTIME_CAPABILITIES } from '../../terminal-navigation-runtime-capabilities'
 import { AGENT_ACTIVITY_MARKS_RUNTIME_CAPABILITY } from './activity-marks-runtime-capabilities'
 import {
   PROJECT_GROUP_UPDATE_MANY_RUNTIME_CAPABILITY,
@@ -54,6 +52,7 @@ import {
 // Runtime protocol ranges permit app-version drift across desktop/server/CLI/mobile. Bump for removed methods/required params,
 // changed field meaning (units/nullability), framing or auth; optional fields, new methods and ignorable events are additive.
 // Raise minimum client/server versions to refuse unsupported peers; never require equal app versions.
+// Protocol 2 is accepted from v1.4.3. Protocol 3 shipped in v1.4.5. `pnpm compat:removable` reads this line.
 
 export const RUNTIME_PROTOCOL_VERSION = 3
 export const MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION = 2
@@ -108,8 +107,6 @@ export const RUNTIME_CAPABILITIES = /* @__PURE__ */ (() =>
     ...SOURCE_CONTROL_RUNTIME_CAPABILITIES,
     ...TASK_SOURCE_RUNTIME_CAPABILITIES,
     ...AI_VAULT_RUNTIME_CAPABILITIES,
-    AGENT_SESSION_BOUND_CONTROL_CAPABILITY,
-    ...FORK_TERMINAL_AND_AGENT_LAUNCH_RUNTIME_CAPABILITIES,
     ...BOT_RUNTIME_CAPABILITIES,
     MCP_SERVERS_RUNTIME_CAPABILITY
   ] as const)()

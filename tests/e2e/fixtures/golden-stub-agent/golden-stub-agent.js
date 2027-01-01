@@ -4,7 +4,7 @@ const READY_MARKER = 'GOLDEN_STUB_AGENT_READY'
 const EXIT_MARKER = 'GOLDEN_STUB_AGENT_EXITED'
 
 // The interactive fixture does not implement Codex's JSONL app-server API.
-if (process.argv[2] === 'app-server') {
+if (process.argv.includes('app-server')) {
   process.stderr.write("error: unrecognized subcommand 'app-server'\n")
   process.exit(2)
 }
@@ -131,10 +131,3 @@ if (process.stdout.isTTY) {
 
 process.stdout.write('\x1b[?1049h')
 render()
-// Why: a 0-col first paint keeps the OSC title and a blank alt screen until the PTY is sized.
-if (process.stdout.isTTY) {
-  process.stdout.on('resize', render)
-}
-if (process.platform !== 'win32') {
-  process.on('SIGWINCH', render)
-}

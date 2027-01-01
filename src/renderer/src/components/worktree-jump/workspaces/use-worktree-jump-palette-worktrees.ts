@@ -1,11 +1,11 @@
-import { selectEmptyQueryWorktrees } from '@/lib/select-empty-query-worktrees'
 import { useMemo } from 'react'
-import { getStructuredChatWorktreeIds } from '@/components/sidebar/worktree-list/listing/visible-worktree-activity-inputs'
+import { getStructuredChatWorktreeIds } from '@/lib/workspace/sidebar-visibility/visible-worktree-activity-inputs'
 import { filterWorkspaceRows } from '../../../../../shared/workspace-view/workspace-row-filters'
-import { buildDesktopWorkspaceRowFactReader } from '@/components/sidebar/worktree-list/listing/desktop-workspace-row-facts'
+import { buildDesktopWorkspaceRowFactReader } from '@/lib/workspace/sidebar-visibility/desktop-workspace-row-facts'
 import { sortWorktreesSmart } from '../../../../../shared/sidebar-list/sorting/smart-sort'
 import { buildWorktreeChecksReviewIndex } from '@/components/cmd-j/worktree-checks-review-index'
 import { getLiveAgentStatusByWorktreeId } from '@/lib/workspace/activity/worktree-activity-state'
+import { orderEmptyQueryWorktrees } from '@/lib/workspace/search/palette/order-empty-query-worktrees'
 import {
   getWorktreePaletteSearchScope,
   isPaletteSearchableWorktree,
@@ -20,6 +20,7 @@ import {
   getPairedDeviceIdsByEnvironment
 } from '../../../../../shared/workspace-view/workspace-creator-visibility'
 import { indexHiddenProjects } from '../../../../../shared/project/catalog/hidden-projects'
+import { useWithoutRelayedWslCopies } from '@/runtime/hosts/relayed-wsl-hosts/relayed-wsl-copies-in-use'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { EMPTY_SORTED_WORKTREES } from '../worktree-jump-palette-model'
 import { buildWorktreeJumpPaletteDocumentIndex } from '../tabs/worktree-jump-palette-document-index'
@@ -53,6 +54,7 @@ export function useWorktreeJumpPaletteWorktrees({
   activeWorkspaceExecutionHostId,
   runtimeEnvironments,
   runtimeStatusByEnvironmentId,
+  lastVisitedAtByWorktreeId,
   paletteStatusInputsActive,
   repoMap,
   runtimePaneTitlesByTabId,
@@ -66,8 +68,7 @@ export function useWorktreeJumpPaletteWorktrees({
   hostedReviewCache,
   settings,
   issueCache,
-  workspacePortScan,
-  lastVisitedAtByWorktreeId
+  workspacePortScan
 }: WorktreeJumpPaletteWorktreesInput) {
   const hasQuery = paletteSearchQuery.length > 0
   const isLoading = repos.length > 0 && Object.keys(worktreesByRepo).length === 0
@@ -97,7 +98,7 @@ export function useWorktreeJumpPaletteWorktrees({
     () => indexHiddenProjects(repos, defaultHostId),
     [repos, defaultHostId]
   )
-  const emptyQueryVisibleWorktrees = useMemo(() => {
+  const emptyQueryRows = useMemo(() => {
     // Why no project or host scope: the palette ignores the sidebar's scope; filterPredicate scopes it.
     const visible = filterWorkspaceRows(
       workspaces,
@@ -145,14 +146,21 @@ export function useWorktreeJumpPaletteWorktrees({
     worktreeIdsWithLiveAgent,
     worktreeIdsWithStructuredChat
   ])
+  const emptyQueryVisibleWorktrees = useWithoutRelayedWslCopies(emptyQueryRows)
   const { visibleWorktreesForState, switchableWorktreesForRows } = useMemo(
     () =>
-      selectEmptyQueryWorktrees({
+      orderEmptyQueryWorktrees({
         visibleWorktrees: emptyQueryVisibleWorktrees,
         activeWorktreeId,
-        activeWorkspaceExecutionHostId
+        activeWorkspaceExecutionHostId,
+        lastVisitedAtByWorktreeId
       }),
-    [emptyQueryVisibleWorktrees, activeWorktreeId, activeWorkspaceExecutionHostId]
+    [
+      emptyQueryVisibleWorktrees,
+      activeWorktreeId,
+      activeWorkspaceExecutionHostId,
+      lastVisitedAtByWorktreeId
+    ]
   )
   const searchScopeWorktrees = useMemo(() => {
     const scope = getWorktreePaletteSearchScope({
@@ -194,7 +202,7 @@ export function useWorktreeJumpPaletteWorktrees({
     migrationUnsupportedByPtyId,
     terminalLayoutsByTabId
   ])
-  const sortedWorktrees = useMemo(
+  const matchableWorktrees = useMemo(
     () =>
       hasQuery
         ? browserSortedWorktrees.filter((worktree) =>
@@ -203,6 +211,7 @@ export function useWorktreeJumpPaletteWorktrees({
         : searchScopeWorktrees,
     [hasQuery, browserSortedWorktrees, searchScopeWorktrees, hiddenProjects]
   )
+  const sortedWorktrees = useWithoutRelayedWslCopies(matchableWorktrees)
   const paletteWorktreeIndex = useMemo(
     () => buildPaletteWorktreeIndex(browserSortedWorktrees),
     [browserSortedWorktrees]

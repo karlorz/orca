@@ -4,7 +4,7 @@ import type { ConnectionState } from './connection-state'
 import type { HostProfile } from '../../host-catalog/host-profile'
 import type { HostClientAcquisition } from './host-client-acquisition-registry'
 import type { ForceReconnect } from './rpc-client-context-contract'
-import { useRpcClientContext } from './rpc-client-context'
+import { useRpcClientContext } from './client-context'
 
 export function useHostClient(
   hostId: string | undefined,
