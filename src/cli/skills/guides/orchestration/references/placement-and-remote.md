@@ -14,6 +14,10 @@ direct `worktree create`, likewise omit `--repo`/`--project` for same-project
 work and use `--parent-worktree active` when requesting a child of the current
 workspace.
 
+Every new worktree, `new-child` included, starts from the project's default base
+branch, not from your branch. When a worker needs your commits, commit them and
+pass `--base-branch <your-branch>`. The receipt's `baseRef` names the ref used.
+
 ```text
 # Child of the current worktree.
 ORCA orchestration worker-start --environment local --task <task_id> --worktree new-child --agent <agent> --setup run
@@ -184,21 +188,3 @@ to you, so an agent never mails with it. Your mailbox stays on your own Orca:
 `worker-list` with `--environment` show that server's records. A server whose Orca
 is too old answers `server_mail_unsupported` and nothing is sent. Pair servers
 with `orca pair` or in Settings.
-
-## Placement choices
-
-A fresh worker means a fresh agent terminal, not a new Git worktree. Discover and
-verify the intended existing workspace, then pass its exact selector by default.
-For orchestration, `current` is the coordinator's recorded workspace, not shell
-cwd; a `worktree current` result or absolute task paths cannot override it.
-Create a worktree only when
-the user requested one or a concrete checkout or filesystem conflict makes
-sharing unsafe.
-
-Compare the launch receipt's resolved workspace and handle against the intended
-host/path (and branch for Git); inspect `worker-show` if needed. The worker must
-verify its cwd/workspace before editing. On mismatch, use lifecycle recovery and
-prove the original editor stopped before replacement; never work around wrong
-placement with absolute paths. For `new-child`, verify the coordinator workspace
-is the intended parent first; use an exact repo for independent creation when
-the coordinator belongs to another project.

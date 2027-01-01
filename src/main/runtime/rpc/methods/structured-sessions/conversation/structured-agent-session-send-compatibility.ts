@@ -1,4 +1,3 @@
-import { requireBoundControlCapability } from '../../structured-agent-session-bound-control-gate'
 import {
   AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY,
   AGENT_SESSION_PENDING_SEND_RESULT_RUNTIME_CAPABILITY
@@ -11,12 +10,17 @@ import type { RpcContext } from '../../../core'
 import {
   requireStructuredAgentAudience,
   requireStructuredSessionHost,
-  structuredCallerFor
+  structuredSendCallerFor
 } from '../creation/structured-agent-session-gate'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { readsQueuedImageCards } from '../attachments/structured-agent-session-queued-image-capability'
 import { recordMobileChatSend } from '../../../../../telemetry/mobile-client-telemetry'
 import { typedByOf } from '../../../callers/rpc-caller-typed-by'
+import {
+  desktopBrowserBridgeRequesterPeerKey,
+  noteDesktopBrowserBridgeInputRequester
+} from '../../../../desktop-browser-bridge/desktop-browser-bridge-requester'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 
 /** Older clients wait past acceptance until handoff/rejection because they cannot show later failure.
  * Command-queued replies avoid request timeout; clients predating pending replies still wait for provider response. */
@@ -25,10 +29,7 @@ export async function sendStructuredAgentSessionForClient(
     targetSelection?: { agent: string }
   },
   context: RpcContext
-) {
-  if (params.expectedControlTarget) {
-    requireBoundControlCapability(context)
-  }
+): Promise<RpcResultByMethod['agentSession.send']> {
   if (params.envelope.sessionId.startsWith('bot-group-')) {
     throw new Error('Send through the group conversation to preserve its audience and provenance.')
   }
@@ -39,18 +40,28 @@ export async function sendStructuredAgentSessionForClient(
   }
   // Person provenance lets undelivered text recover as an ordinary queued card.
   const typedBy = typedByOf(context)
-  const result = await host.send(structuredCallerFor(context), {
+  const result = await host.send(structuredSendCallerFor(context), {
     ...params,
     body: { ...params.body, ...(typedBy ? { typedBy } : {}) },
     userSend: true,
     queuedImageCards: readsQueuedImageCards(context)
   })
-  recordMobileChatSend(context.clientKind, host.sessionAgent(params.envelope.sessionId), result)
+  recordMobileChatSend(
+    context.clientKind,
+    host.reads.sessionAgent(params.envelope.sessionId),
+    result
+  )
+  if (result.ok && !result.replayed) {
+    noteDesktopBrowserBridgeInputRequester(
+      context.runtime,
+      { kind: 'session', id: params.envelope.sessionId },
+      desktopBrowserBridgeRequesterPeerKey(context)
+    )
+  }
   const capabilities = context.clientCapabilities ?? []
   if (
     !result.ok ||
-    params.expectedControlTarget !== undefined ||
-    // A queued answer only ever reaches a capable client, which renders it as-is.
+    // Queue receipts replay unchanged, including to older clients.
     agentSessionSendSubmission(result.value)?.dispatchState !== 'pending' ||
     context.clientKind === undefined ||
     capabilities.includes(AGENT_SESSION_ACCEPTED_SEND_RUNTIME_CAPABILITY) ||

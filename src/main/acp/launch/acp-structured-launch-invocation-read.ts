@@ -1,7 +1,7 @@
 import {
   antigravityChatAuthEnvironment,
   launchAntigravityChatAuth
-} from '../../antigravity/antigravity-chat-auth-environment'
+} from '../../antigravity/chat/antigravity-chat-auth-environment'
 import { acpSpecRelays } from '../process/acp-relay-work-markers'
 import {
   overlayEnvironmentVariables,
@@ -13,7 +13,7 @@ import {
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type * as contract from './acp-launch-contract'
-import { acpLaunchSpecForAccount, resolveAcpLaunchCommandAsync } from './acp-launch-command'
+import { acpLaunchSpecForAccount, resolveAcpLaunchCommand } from './acp-launch-command'
 import { keptRunningProviderRelayPid } from '../../provider-relay/app-provider-relays'
 import {
   acpLaunchSettingsKey,
@@ -62,7 +62,7 @@ export async function readAcpLaunchInvocation(
   let invocation: StructuredAgentCommand & { version?: string; kept?: contract.AcpKeptLaunch }
   try {
     invocation = {
-      ...(await resolveAcpLaunchCommandAsync(spec, resolved.env, {
+      ...(await resolveAcpLaunchCommand(spec, resolved.env, {
         commandSettings,
         homePath: deps.homePath,
         dataDirectory: deps.dataDirectory,

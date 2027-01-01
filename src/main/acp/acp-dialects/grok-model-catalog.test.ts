@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { acpLaunchSpecFor } from '../launch/acp-launch-registry'
+import { acpLaunchSpecFor } from '../../agent-acp/acp-launch-registry'
 import { acpModelMenuModels } from '../options/acp-model-menu'
 import type { ModelInfo, SessionConfigOption } from '../generated/acp-protocol.generated'
 import { GROK_ACP_DIALECT } from './grok-dialect'
@@ -32,17 +32,24 @@ describe('grokModelEfforts', () => {
     expect(advertised?.efforts.some((choice) => choice.value === 'minimal')).toBe(false)
   })
 
-  it('returns unknown when a reasoning model advertises no menu', () => {
+  it('applies the upstream built-in fallback when a reasoning model advertises no menu', () => {
+    const expected = [
+      { value: 'minimal', label: 'Minimal' },
+      { value: 'low', label: 'Low' },
+      { value: 'medium', label: 'Medium' },
+      { value: 'high', label: 'High' },
+      { value: 'xhigh', label: 'X-High' }
+    ]
     expect(
       grokModelEfforts({
         _meta: { supportsReasoningEffort: true }
       })
-    ).toBeUndefined()
+    ).toEqual({ efforts: expected, declaredDefaultEffort: null })
     expect(
       grokModelEfforts({
         _meta: { supportsReasoningEffort: true, reasoningEfforts: [] }
-      })
-    ).toBeUndefined()
+      })?.efforts.map(({ value }) => value)
+    ).toEqual(['minimal', 'low', 'medium', 'high', 'xhigh'])
   })
 
   it('returns an empty menu when the model does not reason', () => {
@@ -145,11 +152,11 @@ describe('live Grok Chat effort menu', () => {
     expect(models[0]?.efforts.map(({ value }) => value)).toEqual(['xhigh', 'high', 'medium', 'low'])
   })
 
-  it('shows the live select for the running model when advertised efforts are unknown', () => {
+  it('shows the live select for a running model whose advertised menu is empty', () => {
     const kimi: ModelInfo = {
       modelId: 'kimi-k3-256k',
       name: 'Kimi K3',
-      _meta: { supportsReasoningEffort: true }
+      _meta: { supportsReasoningEffort: false }
     }
     const models = acpModelMenuModels({
       dialect: GROK_ACP_DIALECT,
@@ -166,11 +173,11 @@ describe('live Grok Chat effort menu', () => {
     ).toEqual(['xhigh', 'high', 'medium', 'low'])
   })
 
-  it('marks unobserved unknown menus instead of copying the live select or a seed overlay', () => {
+  it('keeps unobserved non-reasoning menus known-empty without copying the live select or a seed overlay', () => {
     const kimi: ModelInfo = {
       modelId: 'kimi-k3-256k',
       name: 'Kimi K3',
-      _meta: { supportsReasoningEffort: true }
+      _meta: { supportsReasoningEffort: false }
     }
     const models = acpModelMenuModels({
       dialect: GROK_ACP_DIALECT,
@@ -179,10 +186,12 @@ describe('live Grok Chat effort menu', () => {
       state: { currentModelId: 'grok-4.7', availableModels: [grok47, kimi] },
       currentModel: 'grok-4.7'
     })
-    expect(models.find((model) => model.id === 'kimi-k3-256k')).toMatchObject({
-      efforts: [],
-      effortsKnown: false
-    })
+    const menu = models.find((model) => model.id === 'kimi-k3-256k')
+    expect(menu).toMatchObject({ efforts: [], declaredDefaultEffort: null })
+    expect(menu).not.toHaveProperty('effortsKnown')
+    expect(menu?.efforts.map(({ value }) => value)).not.toEqual([
+      'minimal', 'low', 'medium', 'high', 'xhigh'
+    ])
   })
 })
 
@@ -212,4 +221,19 @@ it('names the model a new Grok session opens on as the listing default', () => {
     { id: 'grok-a', isDefault: false },
     { id: 'grok-b', isDefault: true }
   ])
+})
+
+it('keeps session-free no-menu reasoning models unknown unless their seed family matches', () => {
+  const models = grokModelCatalogFromState({
+    currentModelId: 'grok-4.7',
+    availableModels: [
+      { modelId: 'grok-4.7', name: 'Grok 4.7' },
+      { modelId: 'unknown-reasoning-model', name: 'Unknown', _meta: { supportsReasoningEffort: true } }
+    ]
+  })
+  expect(models.find((model) => model.id === 'unknown-reasoning-model')).toMatchObject({
+    efforts: [],
+    effortsKnown: false
+  })
+  expect(models.find((model) => model.id === 'grok-4.7')?.isDefault).toBe(true)
 })

@@ -21,7 +21,11 @@ import {
   type StackNavigation
 } from '../agent-launch/launched-agent-opener'
 import { BRIDGE_OPEN_INTENT_ROUTE_PARAM } from '../../mobile-web-shell/bridge/page-lifecycle/bridge-route-update'
-import { nextPaneIntent, SESSION_PANE_INTENT_PARAM } from '../session-pane-intent'
+import {
+  nextPaneIntent,
+  replaceBotRequest,
+  SESSION_PANE_INTENT_PARAM
+} from '../session-pane-intent'
 import { holdSessionLeave } from '../session-leave-guard'
 import { otherWorkspaceRows } from './mobile-session-other-workspaces'
 import type { MobileSessionSidebar } from './use-mobile-session-sidebar'
@@ -83,36 +87,33 @@ export function MobileSessionOtherWorkspaces({
             const host = hostStackOf(navigation)
             const here = host.stack[host.current]
             const hostKey = here && stringParams(here).hostId
-            let below = -1
-            if (hostKey !== undefined) {
-              for (let index = host.current - 1; index >= 0; index -= 1) {
-                const entry = host.stack[index]
-                if (
-                  entry?.name === HOST_SESSION_ROUTE &&
-                  showsSession(entry, {
-                    hostId: hostKey,
-                    worktreeId: row.worktreeId,
-                    executionHost: undefined
-                  })
-                ) {
-                  below = index
-                  break
-                }
-              }
-            }
+            const below =
+              hostKey === undefined
+                ? -1
+                : host.stack.findLastIndex(
+                    (entry, index) =>
+                      index < host.current &&
+                      entry.name === HOST_SESSION_ROUTE &&
+                      showsSession(entry, {
+                        hostId: hostKey,
+                        worktreeId: row.worktreeId,
+                        executionHost: undefined
+                      })
+                  )
             const entry = host.stack[below]
             if (entry?.key && here?.key && host.key) {
-              if (row.paneKey) {
+              const held = stringParams(entry).expectedBotRuntimeId
+              if (row.paneKey || held) {
                 navigation.dispatch({
                   type: 'SET_PARAMS',
                   target: host.key,
                   source: entry.key,
                   payload: {
-                    params: {
-                      paneKey: row.paneKey,
+                    params: replaceBotRequest(held, {
+                      paneKey: row.paneKey ?? '',
                       botItem: '',
                       [SESSION_PANE_INTENT_PARAM]: nextPaneIntent()
-                    }
+                    })
                   }
                 })
               }

@@ -6,8 +6,9 @@ import Svg, { Defs, G, LinearGradient, Path, Stop } from 'react-native-svg'
 import { radii } from '../../theme/mobile-theme'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MOBILE_AGENT_CATALOG } from '../../agents/mobile-agent-catalog'
+import { formatAgentTypeLabel } from '../../../../src/shared/agent-status/presentation/agent-type-label'
 import { MOBILE_AGENT_ICON_ASSETS } from './mobile-agent-icon-assets'
-import { ClaudeIcon, GrokIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from './AgentIcons'
+import { ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from './AgentIcons'
 
 const iconAssets: Partial<Record<string, ImageSourcePropType>> = MOBILE_AGENT_ICON_ASSETS
 
@@ -104,9 +105,6 @@ export function MobileAgentIcon({ agentId, size = 16 }: { agentId: string; size?
   if (agentId === 'codex') {
     return <OpenAIIcon size={size} />
   }
-  if (agentId === 'grok') {
-    return <GrokIcon size={size} />
-  }
   if (agentId === 'pi') {
     return <PiIcon size={size} />
   }
@@ -137,7 +135,7 @@ export function MobileAgentIcon({ agentId, size = 16 }: { agentId: string; size?
   if (agent?.faviconDomain) {
     return <FaviconIcon domain={agent.faviconDomain} size={size} />
   }
-  const label = agent?.label ?? agentId
+  const label = agent?.label ?? formatAgentTypeLabel(agentId)
   return <AgentLetterIcon letter={label.charAt(0).toUpperCase()} size={size} />
 }
 

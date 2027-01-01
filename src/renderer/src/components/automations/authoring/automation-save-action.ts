@@ -5,6 +5,7 @@ import {
   automationLaunchWorkspace
 } from './automation-launch-surface'
 import { toast } from 'sonner'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { isValidAutomationSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
 import { translate } from '@/i18n/i18n'
@@ -117,7 +118,7 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
     }
     if (
       editingAutomationId === null &&
-      !isTuiAgentEnabled(draft.agentId, settings?.disabledTuiAgents)
+      (!isTuiAgent(draft.agentId) || !isTuiAgentEnabled(draft.agentId, settings?.disabledTuiAgents))
     ) {
       showAutomationValidationError(
         local,
@@ -141,14 +142,6 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
     if (surface === 'chat' && chatSupported !== true) {
       return
     }
-    if (extrasEdited) {
-      try {
-        validateAutomationAgentFlags(draft.agentFlags)
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error))
-        return
-      }
-    }
     const effectiveDraft = { ...draft, surface }
     const extrasError = draftExtraAgentArgsNeedFreshSession(effectiveDraft)
       ? draft.launchPreferences !== undefined || draft.agentArgs !== undefined
@@ -164,6 +157,17 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
     if (extrasEdited && extrasError) {
       showAutomationValidationError(local, extrasError)
       return
+    }
+    if (extrasEdited) {
+      try {
+        validateAutomationAgentFlags(draft.agentFlags)
+      } catch (error) {
+        showAutomationValidationError(
+          local,
+          error instanceof Error ? error.message : String(error)
+        )
+        return
+      }
     }
     setEditorNotice(null)
     setEditorNoticeHost(null)
@@ -205,5 +209,3 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
     }
   }
 }
-
-export type AutomationSaveAction = ReturnType<typeof createAutomationSaveAction>

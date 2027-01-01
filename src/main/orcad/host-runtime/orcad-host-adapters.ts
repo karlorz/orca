@@ -1,3 +1,4 @@
+import { defaultAgyUnifiedLogin } from '../../antigravity/credentials/native-credential-slot'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -65,6 +66,7 @@ export async function stampOrcadAppVersion(
 export async function installOrcadHostAdapters(): Promise<void> {
   enableOsTrustForOrcaRequests()
   await stampOrcadAppVersion()
+  defaultAgyUnifiedLogin(process.env)
   setAppEnvironment(createNodeAppEnvironment())
   orcadSecretStore = createOrcadSecretStore()
   setSecretStore(orcadSecretStore)

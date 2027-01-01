@@ -2,7 +2,7 @@ import type { Automation } from '../../shared/automations/automation-definition'
 import { formatAutomationSchedule } from '../../shared/automations/scheduling/automation-schedules'
 import { hasAutomationSchedule } from '../../shared/automation-event-triggers'
 import { describeAutomationEventTrigger } from './automation-event-trigger-spec'
-import { BOT_CHAT_ID_PREFIX } from '../../shared/bots/bot-chat-row'
+import { BOT_CHAT_ID_PREFIX } from '../../shared/bots/chats/bot-chat-row'
 import { formatLocalTime } from '../output/local-time'
 
 /** "agent: codex · gpt-6.1-terra · effort high (own)", or the bot's when it has none. */

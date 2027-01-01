@@ -1,4 +1,3 @@
-import { prefetchGrokHookResult } from '../../../shared/agent-hook-listener/grok-result-discovery'
 import {
   relayHookRootAcquisition,
   type RelayHookAdmissionOptions
@@ -34,6 +33,7 @@ import {
   withPrefetchedAntigravityTranscriptReads,
   type PrefetchedAntigravityTranscriptReads
 } from '../../../shared/agent-hook-listener/providers/antigravity/antigravity-transcript-prefetch-scope'
+import { errorMessage } from '../../../shared/errors/error-message'
 
 const MAX_SPOOL_BACKLOG = 1024
 const CLAUDE_TOOL_HOOK_EVENTS = new Set([
@@ -96,13 +96,7 @@ export class RelaySpoolBacklog {
     spooledAt: number | undefined
   ): RelayHookForward {
     if (spooledAt !== undefined) {
-      return (envelope) => {
-        if (!('statusUnavailable' in envelope) && envelope.source !== 'claude') {
-          forward(envelope)
-          return
-        }
-        this.enqueue(envelope, spooledAt)
-      }
+      return (envelope) => this.enqueue(envelope, spooledAt)
     }
     if (this.entries.length === 0) {
       return forward
@@ -142,16 +136,6 @@ export class RelaySpoolBacklog {
     this.consumeDrained = null
     consume?.()
     return replayed
-  }
-
-  /** Empty the spool now when drain queued nothing for app attach. */
-  releaseIdleConsumer(): void {
-    if (this.entries.length > 0) {
-      return
-    }
-    const consume = this.consumeDrained
-    this.consumeDrained = null
-    consume?.()
   }
 
   drain(
@@ -262,11 +246,6 @@ export function ingestRelayHookSpoolRecord(
         )
       )
     : undefined
-  if (source === 'grok') {
-    return Promise.resolve(pending)
-      .then(() => prefetchGrokHookResult(source, body, undefined, state))
-      .then(() => apply())
-  }
   if (record.source === 'antigravity') {
     return Promise.resolve(pending)
       .then(() =>
@@ -296,11 +275,8 @@ export async function drainRelayHookSpool(
       ingest: (record) =>
         ingestRelayHookSpoolRecord(record, state, env, { ...hostOf(record), answerBy })
     })
-    backlog?.releaseIdleConsumer()
   } catch (err) {
     // Keep the listener starting on downstream failure; the intact spool can retry next restart.
-    process.stderr.write(
-      `[relay-hook-server] spool replay failed: ${err instanceof Error ? err.message : String(err)}\n`
-    )
+    process.stderr.write(`[relay-hook-server] spool replay failed: ${errorMessage(err)}\n`)
   }
 }

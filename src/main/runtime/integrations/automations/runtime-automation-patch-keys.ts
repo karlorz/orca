@@ -4,10 +4,6 @@ export const RUNTIME_AUTOMATION_PATCH_KEYS = [
   'prompt',
   'precheck',
   'agentId',
-  'model',
-  'reasoningEffort',
-  'agentProfile',
-  'agentFlags',
   'extraAgentArgs',
   'launchSetupPatch',
   'runContext',
@@ -20,6 +16,7 @@ export const RUNTIME_AUTOMATION_PATCH_KEYS = [
   'rrule',
   'dtstart',
   'enabled',
+  'keepDueRun',
   'missedRunGraceMinutes',
   // Set only in process (a plugin's ownership ending); RPC params never carry it.
   'createdBy'

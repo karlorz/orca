@@ -5,7 +5,6 @@ export interface VoiceSettingsOperations {
   configure(params: {
     enabled?: boolean
     modelId?: string
-    useMacSpeech?: boolean
     dictationMode?: 'toggle' | 'hold'
     dictationHoldToRecord?: boolean
   }): Promise<MobileSpeechSetup>

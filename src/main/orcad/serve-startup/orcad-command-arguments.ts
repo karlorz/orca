@@ -13,8 +13,6 @@ Usage: orcad [options]
 Options:
   --port <n>               WebSocket port, 0-65535; 0 picks a free port.
                            Defaults to ${DEFAULT_WS_PORT}, with a fallback if unavailable.
-                           An operator's explicit port must be available or startup fails.
-                           A client-managed launch may fall back if its port is unavailable.
   --bind <ip>              Literal IP to bind (default ${ORCAD_LOOPBACK_BIND_HOST}, local only).
                            Use an SSH port-forward or a network IP for remote access.
   --pairing-address <addr> Address advertised in pairing offers when different
@@ -38,7 +36,8 @@ Options:
   --reclaim-stale-lock [--yes]
                            Without starting the server, check whether this data root's
                            instance lock belongs to an orcad that stopped (same host,
-                           an earlier boot, nothing answering) and, with --yes, clear it.
+                           an earlier boot, nothing answering; or a replaced container
+                           whose socket is dead) and, with --yes, clear it.
 
 Environment:
   ORCA_USER_DATA           Data directory for this instance's profile and state.

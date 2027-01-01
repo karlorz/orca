@@ -5,6 +5,7 @@ import {
   type AgentSessionControlReceipt,
   type AgentSessionControlTarget
 } from '../../../shared/agent-session-bound-control'
+import { canonicalAgentSessionDigest } from '../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { AgentSessionOperationOutcome } from '../../../shared/agent-session/lifecycle/operations/agent-session-operation-ledger'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type {
@@ -32,21 +33,49 @@ export function recordedBoundControlReceipt(outcome: AgentSessionOperationOutcom
   return read.success ? read.data : null
 }
 
-/** Command-receipt replay builds a ledger outcome without `boundControl`; the store row still has it. */
+/**
+ * Read-only correlated replay lookup. The row and its optional boundControl payload must match the
+ * caller, session, operation id, host fingerprint and exact target; malformed payloads return null so
+ * replay answers conservatively (resultLost) with zero new effect and never drops or reruns the row.
+ */
 export function recordedBoundControlFromStore(
   context: StructuredAgentSessionMutationContext,
   caller: StructuredAgentSessionCaller,
-  envelope: AgentSessionMutationEnvelope
-) {
+  envelope: AgentSessionMutationEnvelope,
+  hostFingerprint: string,
+  target: AgentSessionControlTarget,
+  operationIdScope?: 'global'
+): { receipt: AgentSessionControlReceipt; cancelled?: boolean } | null {
   const row = context.deps.store.evaluateMutationOperation({
     callerKey: caller.callerKey,
-    envelope,
-    hostFingerprint: envelope.payloadFingerprint,
-    now: context.now()
+    envelope: { ...envelope, payloadFingerprint: hostFingerprint },
+    hostFingerprint,
+    now: context.now(),
+    ...(operationIdScope ? { operationIdScope } : {})
   })
-  return row?.decision.decision === 'replay'
-    ? recordedBoundControlReceipt(row.decision.row.outcome)
-    : null
+  if (!row || row.decision.decision !== 'replay') {
+    return null
+  }
+  const record = row.decision.row
+  if (
+    record.callerKey !== caller.callerKey ||
+    record.operationId !== envelope.clientOperationId ||
+    record.fingerprint !== hostFingerprint ||
+    record.outcome.status !== 'succeeded' ||
+    record.outcome.sessionId !== envelope.sessionId
+  ) {
+    return null
+  }
+  const saved = recordedBoundControlReceipt(record.outcome)
+  if (
+    !saved ||
+    saved.receipt.clientOperationId !== envelope.clientOperationId ||
+    canonicalAgentSessionDigest(saved.receipt.target) !==
+      canonicalAgentSessionDigest(target)
+  ) {
+    return null
+  }
+  return saved
 }
 
 export function boundControlReceipt(
@@ -97,25 +126,53 @@ export async function observeBoundControlReceipt<
     expectedControlTarget: AgentSessionControlTarget
   },
   result: AgentSessionMutationResult<T>,
-  stop: boolean
+  stop: boolean,
+  hostFingerprint: string
 ): Promise<AgentSessionMutationResult<T>> {
-  if (!result.ok) {
+  if (!result.ok || result.replayed) {
     return result
   }
   const receipt = boundControlReceiptFromResult(result.value)
   if (!receipt) {
     return result
   }
-  if (receipt.state !== 'accepted' && receipt.state !== 'stopAccepted') {
-    if (stop) {
-      await persistBoundControlOutcome(context, caller, params.envelope, {
-        controlReceipt: receipt,
-        ...('cancelled' in result.value ? { cancelled: result.value.cancelled } : {})
-      })
-    }
-    return result
-  }
   const { envelope, expectedControlTarget: target } = params
+  const operationIdScope = 'global' as const
+  const priorRow = () =>
+    context.deps.store.evaluateMutationOperation({
+      callerKey: caller.callerKey,
+      envelope: { ...envelope, payloadFingerprint: hostFingerprint },
+      hostFingerprint,
+      now: context.now(),
+      ...(operationIdScope ? { operationIdScope } : {})
+    })
+  const priorSaved = () => {
+    const row = priorRow()
+    if (!row || row.decision.decision !== 'replay') {
+      return null
+    }
+    const saved = recordedBoundControlReceipt(row.decision.row.outcome)
+    if (
+      !saved ||
+      saved.receipt.clientOperationId !== envelope.clientOperationId ||
+      canonicalAgentSessionDigest(saved.receipt.target) !==
+        canonicalAgentSessionDigest(target)
+    ) {
+      return null
+    }
+    return saved
+  }
+  if (receipt.state !== 'accepted' && receipt.state !== 'stopAccepted') {
+    const prior = priorSaved()?.receipt
+    const finalReceipt =
+      prior && prior.state !== 'accepted' && prior.state !== 'stopAccepted' ? prior : receipt
+    await persistBoundControlOutcome(context, caller, envelope, {
+      controlReceipt: finalReceipt,
+      ...('cancelled' in result.value ? { cancelled: result.value.cancelled } : {})
+    })
+    const value = { ...result.value, controlReceipt: finalReceipt }
+    return { ...result, value }
+  }
   let state: AgentSessionControlReceipt['state'] = receipt.state
   let submission
   if (stop) {
@@ -161,26 +218,18 @@ export async function observeBoundControlReceipt<
   if (state === 'stopAccepted') {
     state = 'unconfirmed'
   }
-  const controlReceipt = { ...receipt, state }
-  const row = context.deps.store.evaluateMutationOperation({
-    callerKey: caller.callerKey,
-    envelope,
-    hostFingerprint: envelope.payloadFingerprint,
-    now: context.now(),
-    ...(stop ? {} : { operationIdScope: 'global' as const })
-  })
-  if (row?.decision.decision === 'replay') {
-    const prior = recordedBoundControlReceipt(row.decision.row.outcome)?.receipt
-    if (prior && prior.state !== 'accepted' && prior.state !== 'stopAccepted') {
-      return { ...result, value: { ...result.value, controlReceipt: prior } }
-    }
-  }
+  const prior = priorSaved()?.receipt
+  const controlReceipt =
+    prior && prior.state !== 'accepted' && prior.state !== 'stopAccepted'
+      ? prior
+      : { ...receipt, state }
   await persistBoundControlOutcome(context, caller, envelope, {
     ...result.value,
     controlReceipt
   })
+  const value = { ...result.value, ...(submission ? { submission } : {}), controlReceipt }
   return {
     ...result,
-    value: { ...result.value, ...(submission ? { submission } : {}), controlReceipt }
+    value
   }
 }

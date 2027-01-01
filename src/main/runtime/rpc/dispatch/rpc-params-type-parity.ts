@@ -3,28 +3,10 @@ import type {
   RpcParams
 } from '../../../../shared/rpc-contract/rpc-params-catalog.generated'
 import type { RpcAnyMethodDeclaration } from '../core'
-import type { ALL_RPC_METHODS } from '../methods/rpc-method-registry'
-
-type RegisteredMethod = (typeof ALL_RPC_METHODS)[number]
+import type { RegisteredRpcMethod } from '../methods/rpc-method-registry'
 
 // These schemas reach into src/main and have no shared catalog entry.
-type UncataloguedMethod =
-  | 'emulator.install'
-  | 'orchestration.send'
-  | 'orchestration.taskUpdate'
-  | 'pet.speak.accepted'
-  | 'pet.speak.complete'
-  | 'pet.speak.status'
-  | 'pet.speak.subscribe'
-  | 'pet.speak.unsubscribe'
-  | 'agentSession.controlTarget'
-  | 'pairing.createMobileOffer'
-  | 'pairing.createOffer'
-  | 'terminal.answerQuestion'
-  | 'terminal.gcClose'
-  | 'terminal.resolveSession'
-  | 'terminal.switchOrigin'
-  | 'terminal.switchSession'
+type UncataloguedMethod = 'emulator.install' | 'orchestration.send' | 'orchestration.taskUpdate'
 
 type IsAny<T> = 0 extends 1 & T ? true : false
 
@@ -42,22 +24,17 @@ type ParamsMatch<Host, Catalog> =
 // Distribute over declarations so each handler is checked, including streaming handlers.
 type MismatchedMethod<Method extends RpcAnyMethodDeclaration> =
   Method extends RpcAnyMethodDeclaration
-    ? Method['name'] extends UncataloguedMethod
-      ? never
-      : Method['name'] extends RpcMethodName
-        ? ParamsMatch<Parameters<Method['handler']>[0], RpcParams<Method['name']>> extends true
-          ? never
-          : Method['name']
+    ? Method['name'] extends RpcMethodName
+      ? ParamsMatch<Parameters<Method['handler']>[0], RpcParams<Method['name']>> extends true
+        ? never
         : Method['name']
+      : Exclude<Method['name'], UncataloguedMethod>
     : never
 
 type AssertNever<T extends never> = T
 
 // Type-only gates belong in the node typecheck; runtime parsing is a separate contract.
-export type RpcParamsTypeParity = AssertNever<MismatchedMethod<RegisteredMethod>>
+export type RpcParamsTypeParity = AssertNever<MismatchedMethod<RegisteredRpcMethod>>
 export type RpcParamsUncataloguedMethods = AssertNever<
-  Exclude<
-    Exclude<UncataloguedMethod, RpcMethodName>,
-    Exclude<RegisteredMethod['name'], RpcMethodName>
-  >
+  Exclude<UncataloguedMethod, Exclude<RegisteredRpcMethod['name'], RpcMethodName>>
 >

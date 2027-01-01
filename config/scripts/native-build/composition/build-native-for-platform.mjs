@@ -33,7 +33,6 @@ if (process.env.ORCA_REUSE_MACOS_NATIVE_HELPERS === '1') {
     'native/notification-status-macos/.build/release/orca-notification-status',
     'native/process-footprint-macos/.build/release/orca-process-footprint',
     'native/socket-owner-macos/.build/release/orca-socket-owner',
-    'native/speech-macos/.build/release/orca-speech',
     'native/worktree-cow-clone/.build/orca-worktree-cow-clone'
   ]
   if (cachedOutputs.every((rel) => existsSync(path.join(repoRoot, rel)))) {
@@ -87,10 +86,6 @@ if (externalSignal) {
   process.kill(process.pid, firstFailure.signal)
 } else {
   process.exitCode = firstFailure?.code ?? Math.max(outputFailed ? 1 : 0, ...exitCodes)
-}
-
-if (!externalSignal && !firstFailure && !outputFailed && exitCodes.every((code) => code === 0)) {
-  runPnpmScriptSync('build:speech-macos')
 }
 
 function handlerFor(signal) {
@@ -230,18 +225,6 @@ function pipePrefixed(stream, label, target) {
       target.write(`[${label}] ${buffer}\n`)
     }
   })
-}
-
-function runPnpmScriptSync(scriptName) {
-  const { command, prefixArgs, shell } = resolvePnpmCliInvocation()
-  const result = spawnSync(command, [...prefixArgs, 'run', scriptName], { stdio: 'inherit', shell })
-
-  if (result.signal) {
-    process.kill(process.pid, result.signal)
-  }
-  if (result.status !== 0 || result.error) {
-    process.exit(result.status ?? 1)
-  }
 }
 
 function runNodeScript(scriptPath) {

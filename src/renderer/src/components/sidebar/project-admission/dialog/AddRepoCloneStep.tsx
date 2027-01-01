@@ -5,10 +5,10 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
-import { CreateProjectParentBrowser } from '../create/CreateProjectLocationField'
-import { shouldUseInAppLocalFolderPicker } from '../../should-use-in-app-local-folder-picker'
+import { RemoteFileBrowser } from '../../host-path-browser/RemoteFileBrowser'
 import type { CloneFolderOverride } from '../clone-folder/use-clone-folder-override'
 import { CloneFolderNameField } from '../clone-folder/CloneFolderNameField'
+import { localizeCloneFailureGuidance } from './clone-failure-guidance'
 
 type CloneStepProps = {
   cloneUrl: string
@@ -50,10 +50,7 @@ export function CloneStep({
   const urlFieldId = useId()
   const destinationFieldId = useId()
   const [browsingDestination, setBrowsingDestination] = useState(false)
-  const isRemoteClone = Boolean(runtimeEnvironmentId)
-  const canBrowseRemoteDestination = isRemoteClone
-  const useLocalFilesystemBrowser = !isRemoteClone && shouldUseInAppLocalFolderPicker()
-  const canBrowseInAppDestination = canBrowseRemoteDestination || useLocalFilesystemBrowser
+  const canBrowseRemoteDestination = Boolean(runtimeEnvironmentId)
   const [attempted, setAttempted] = useSubmitAttempt()
   const urlError = useFieldError(attempted && !cloneUrl.trim())
   const destError = useFieldError(attempted && !cloneDestination.trim())
@@ -75,15 +72,30 @@ export function CloneStep({
     }
   }
 
-  if (browsingDestination && (runtimeEnvironmentId || useLocalFilesystemBrowser)) {
+  if (browsingDestination && runtimeEnvironmentId) {
     return (
-      <CreateProjectParentBrowser
-        local={useLocalFilesystemBrowser}
-        runtimeEnvironmentId={runtimeEnvironmentId}
-        createParent={cloneDestination}
-        onParentChange={onDestChange}
-        onClose={() => setBrowsingDestination(false)}
-      />
+      <>
+        <DialogHeader>
+          <DialogTitle>
+            {t('auto.components.sidebar.AddRepoSteps.a93ef169b5', 'Browse host filesystem')}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              'auto.components.sidebar.AddRepoSteps.fe8e629fe3',
+              'Navigate to a directory and click Select to choose it.'
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <RemoteFileBrowser
+          runtimeEnvironmentId={runtimeEnvironmentId}
+          initialPath={cloneDestination || '~'}
+          onSelect={(path) => {
+            onDestChange(path)
+            setBrowsingDestination(false)
+          }}
+          onCancel={() => setBrowsingDestination(false)}
+        />
+      </>
     )
   }
 
@@ -159,20 +171,20 @@ export function CloneStep({
               size="sm"
               className="h-8 px-2 shrink-0"
               onClick={() => {
-                if (canBrowseInAppDestination) {
+                if (canBrowseRemoteDestination) {
                   setBrowsingDestination(true)
                   return
                 }
                 onPickDestination()
               }}
-              disabled={isCloning || (disableDestinationPicker && !canBrowseInAppDestination)}
+              disabled={isCloning || (disableDestinationPicker && !canBrowseRemoteDestination)}
               title={
-                canBrowseInAppDestination
+                canBrowseRemoteDestination
                   ? t('auto.components.sidebar.AddRepoSteps.a93ef169b5', 'Browse host filesystem')
                   : t('auto.components.sidebar.AddRepoSteps.569326d9cc', 'Choose folder')
               }
               aria-label={
-                canBrowseInAppDestination
+                canBrowseRemoteDestination
                   ? t('auto.components.sidebar.AddRepoSteps.a93ef169b5', 'Browse host filesystem')
                   : t('auto.components.sidebar.AddRepoSteps.569326d9cc', 'Choose folder')
               }
@@ -194,7 +206,9 @@ export function CloneStep({
         )}
 
         {cloneError && (
-          <p className="text-[11px] text-destructive [overflow-wrap:anywhere]">{cloneError}</p>
+          <p className="text-[11px] text-destructive [overflow-wrap:anywhere]">
+            {localizeCloneFailureGuidance(cloneError, t)}
+          </p>
         )}
 
         <Button onClick={submit} disabled={isCloning || submitDisabled} className="w-full">

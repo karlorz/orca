@@ -13,9 +13,11 @@ import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import {
   getOptionalStringFlag,
   getOptionalStringFlagAllowingEmpty,
+  getPresentStringFlag,
   getRequiredStringFlag
 } from '../arguments/flags'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { followUpServerFlag } from '../hosts/remote-server-selection'
 
 const PRESET_TRIGGERS = new Set<AutomationSchedulePreset>(['hourly', 'daily', 'weekdays', 'weekly'])
 const SCHEDULE_MODIFIER_FLAGS = ['day', 'time'] as const
@@ -91,20 +93,6 @@ export function getOptionalProviderFlag(
   return provider
 }
 
-/**
- * `--model ""` clears a saved model; an absent flag leaves it untouched.
- *
- * Why the empty string has to survive: the flag is free-form, so an explicit
- * empty value is the only way a caller returns an automation to its agent's own
- * default model, and the plain accessor reads that as "no value given".
- */
-export function getModelFlag(flags: Map<string, string | boolean>): string | null | undefined {
-  if (!flags.has('model')) {
-    return undefined
-  }
-  return getOptionalStringFlag(flags, 'model') ?? null
-}
-
 function getTimeFlag(flags: Map<string, string | boolean>): { hour: number; minute: number } {
   const value = flags.get('time')
   if (value === undefined) {
@@ -133,8 +121,8 @@ export function getScheduleFlag(
   flags: Map<string, string | boolean>,
   { allowEventOnly = false }: { allowEventOnly?: boolean } = {}
 ): { rrule: string; dtstart: number } | undefined {
-  const trigger = getOptionalStringFlag(flags, 'trigger')
-  const schedule = getOptionalStringFlag(flags, 'schedule')
+  const trigger = getPresentStringFlag(flags, 'trigger')
+  const schedule = getPresentStringFlag(flags, 'schedule')
   if (trigger && schedule) {
     throw new RuntimeClientError(
       'invalid_argument',
@@ -159,9 +147,10 @@ export function getScheduleFlag(
     return { ...EVENT_ONLY_SCHEDULE }
   }
   if (raw === 'manual') {
+    const serverFlag = followUpServerFlag(flags)
     throw new RuntimeClientError(
       'invalid_argument',
-      'Manual-only automations are not supported yet. Create a scheduled automation with --disabled and run it with `orca automations run <id>` when needed.'
+      `Manual-only automations are not supported yet. Create a scheduled automation with --disabled and run it with \`orca automations run <id>${serverFlag ? ` ${serverFlag}` : ''}\` when needed.`
     )
   }
   validateScheduleModifierApplicability(flags, raw)

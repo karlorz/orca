@@ -2,11 +2,7 @@ import { useCallback } from 'react'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { useAppStore } from '@/store/index'
 import { buildAutomationEditDraft } from './automation-edit-draft'
-import {
-  AUTOMATION_DEFAULT_TIME,
-  getDefaultWorktree,
-  normalizeAutomationDraftLaunchOptions
-} from './automation-draft-model'
+import { AUTOMATION_DEFAULT_TIME, getDefaultWorktree } from './automation-draft-model'
 import type { AutomationTemplate } from './automation-templates'
 import { dispatchAutomationReread } from '../hosts/automation-row-action-dispatch'
 import { listAutomationsForTarget } from '../hosts/automation-host-client'
@@ -35,6 +31,7 @@ export function useAutomationEditorActions({
   const { defaultAgent, worktreesByRepo, fetchWorktrees } = store
   const {
     editRequestRef,
+    editorOpensRef,
     setEditingAutomationId,
     setEditingRowKey,
     setEditingDestination,
@@ -54,6 +51,7 @@ export function useAutomationEditorActions({
   const openCreateDialog = (template?: AutomationTemplate): void => {
     preloadAutomationsEditorDialog()
     editRequestRef.current += 1
+    editorOpensRef.current += 1
     const target = getDefaultTarget()
     setEditingAutomationId(null)
     setEditingDestination(null)
@@ -62,10 +60,6 @@ export function useAutomationEditorActions({
       name: '',
       prompt: '',
       agentId: defaultAgent,
-      model: '',
-      agentFlags: '',
-      reasoningEffort: '',
-      agentProfile: undefined,
       extraAgentArgs: '',
       bot: null,
       projectId: target.projectId,
@@ -96,9 +90,8 @@ export function useAutomationEditorActions({
           missedRunGraceMinutes: template.missedRunGraceMinutes ?? baseDraft.missedRunGraceMinutes
         }
       : baseDraft
-    const normalizedDraft = normalizeAutomationDraftLaunchOptions(nextDraft)
-    setDraft(normalizedDraft)
-    setDraftAtOpen(normalizedDraft)
+    setDraft(nextDraft)
+    setDraftAtOpen(nextDraft)
     setTargetEdited(false)
     setCreateOpen(true)
   }
@@ -149,6 +142,9 @@ export function useAutomationEditorActions({
     setDraft(nextDraft)
     setDraftAtOpen(nextDraft)
     setTargetEdited(movingToServer)
+    if (!headless) {
+      editorOpensRef.current += 1
+    }
     setCreateOpen(!headless)
     return true
   }
@@ -186,12 +182,18 @@ export function useAutomationEditorActions({
           setEditingHostStableKey(target.entry.stableKey)
         }
       }
-      setDraft((current) => ({
-        ...current,
-        projectId,
-        workspaceId: currentDefaultWorktree?.id ?? '',
-        baseBranch: ''
-      }))
+      setDraft((current) =>
+        current.projectId === projectId
+          ? current
+          : {
+              ...current,
+              projectId,
+              workspaceId: currentDefaultWorktree?.id ?? '',
+              baseBranch: '',
+              // Undefined lets the new project's own setup default apply.
+              setupDecision: editingAutomationId === null ? undefined : current.setupDecision
+            }
+      )
       void fetchWorktrees(projectId, worktreeFetchOptions).then(() => {
         const latestWorktrees = selectWorktreesByRepo(useAppStore.getState())[projectId] ?? []
         const latestWorktree = getDefaultWorktree(latestWorktrees)

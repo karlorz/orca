@@ -238,21 +238,9 @@ export function getReportableConnectionIncidentId(args: DiagnoseConnectionArgs):
 function selectDiagnosticFailure(
   entries: readonly ConnectionLogEntry[]
 ): { entry: ConnectionLogEntry; staleSince: ResumeBoundary | null } | undefined {
-  let sessionStart = 0
-  for (let index = entries.length - 1; index >= 0; index--) {
-    if (isSessionBoundary(entries[index])) {
-      sessionStart = index + 1
-      break
-    }
-  }
+  const sessionStart = entries.findLastIndex(isSessionBoundary) + 1
   const sinceSession = entries.slice(sessionStart)
-  let boundaryIndex = -1
-  for (let index = sinceSession.length - 1; index >= 0; index--) {
-    if (isResumeBoundary(sinceSession[index])) {
-      boundaryIndex = index
-      break
-    }
-  }
+  const boundaryIndex = sinceSession.findLastIndex(isResumeBoundary)
   const current = newestFailure(sinceSession.slice(boundaryIndex + 1))
   if (current) {
     return { entry: current, staleSince: null }
@@ -266,18 +254,8 @@ function selectDiagnosticFailure(
 
 // Relay evidence names desktop state and outranks off-LAN direct timeouts; among relay failures, prefer the newest.
 function newestFailure(entries: readonly ConnectionLogEntry[]): ConnectionLogEntry | undefined {
-  let newest: ConnectionLogEntry | undefined
-  for (let index = entries.length - 1; index >= 0; index--) {
-    const entry = entries[index]
-    if (!isDiagnosticFailure(entry)) {
-      continue
-    }
-    newest ??= entry
-    if (entry.path === 'relay') {
-      return entry
-    }
-  }
-  return newest
+  const newestFirst = entries.toReversed().filter(isDiagnosticFailure)
+  return newestFirst.find((entry) => entry.path === 'relay') ?? newestFirst[0]
 }
 
 function isSessionBoundary(entry: ConnectionLogEntry): boolean {
@@ -304,7 +282,8 @@ function diagnosticEvidence(entry: ConnectionLogEntry): string {
 }
 
 function isDiagnosticFailure(entry: ConnectionLogEntry): boolean {
-  if (entry.code === 'native-render-failed') {
+  // A closed socket's detail can quote a proxy's "401 Unauthorized", which is not the desktop's answer.
+  if (entry.code === 'native-render-failed' || entry.code === 'socket-closed') {
     return false
   }
   return /suspended-dial|relay director resolve failed \((?:401|503)\)|liveness-timeout|liveness timeout|connection health check failed|relay-dial-failed|relay dial failed|relay-session-failed|active relay session failed|authentication-rejected|unauthorized|pairing may be revoked|connect-timeout|websocket connect timeout|handshake-timeout|handshake timeout/i.test(

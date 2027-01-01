@@ -1,10 +1,7 @@
 import type { RuntimeNativeChatFileContext } from '../../../../src/shared/native-chat/file-access/native-chat-file-context'
 import type { RuntimeTerminalPathResolution } from '../../../../src/shared/terminal/runtime-terminal-file-path'
 import { translate as t } from '../../i18n/mobile-i18n'
-import {
-  createMobileFilePreviewHref,
-  lastNonEmptyPathSegment
-} from '../preview/mobile-file-preview-route'
+import { createMobileFilePreviewHref } from '../preview/mobile-file-preview-route'
 import { terminalArtifactPathResolve as fileTapPathResolve } from '../preview/mobile-file-preview-operations'
 import {
   shouldActivateOpenedMobileSessionTab,
@@ -63,6 +60,7 @@ export function requestFileTapResolution<T extends FileTapSessionTab>(
       pathText,
       // Why: opts into sibling-workspace resolutions; this caller honors resolved.worktree.
       crossWorkspace: true,
+      forSave: false,
       ...(options.terminalHandle && options.terminalHandle.trim().length > 0
         ? { terminal: options.terminalHandle }
         : {}),
@@ -123,6 +121,16 @@ export function reportOpenFailure<T extends FileTapSessionTab>(
   ) {
     options.onOpenFailed(failure)
   }
+}
+
+function lastNonEmptyPathSegment(path: string): string | undefined {
+  const parts = path.split(/[\\/]/)
+  for (let i = parts.length - 1; i >= 0; i--) {
+    if (parts[i]) {
+      return parts[i]
+    }
+  }
+  return undefined
 }
 
 export function displayNameFromPath(path: string): string | undefined {

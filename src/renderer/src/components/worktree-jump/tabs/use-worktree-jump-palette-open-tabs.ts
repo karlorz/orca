@@ -9,19 +9,17 @@ import {
   searchSimulatorTabs
 } from '@/lib/simulator/search/simulator-palette-search'
 import type { SearchableSimulatorTab } from '@/lib/simulator/search/simulator-palette-search-types'
-import '@/lib/workspace/search/tabs/workspace-tab-search-types'
 import type { SearchableWorkspaceTab } from '@/lib/workspace/search/tabs/workspace-tab-search-types'
 import { createWorkspaceTabPaletteIndex } from '@/lib/workspace/search/tabs/workspace-tab-palette-index'
 
 import { searchWorkspaceTabs } from '@/lib/workspace/search/tabs/workspace-tab-palette-results'
-import type { OpenTabPaletteItem, WorktreePaletteItem } from '../worktree-jump-palette-model'
 import type { WorktreeJumpPaletteOpenTabsInput } from './worktree-jump-palette-open-tabs-input'
-import { buildWorktreeJumpPaletteWorktreeItems } from './worktree-jump-palette-worktree-items'
 import {
   buildBrowserPaletteItems,
   buildOpenTabPaletteItems,
   buildSimulatorPaletteItems,
-  buildWorkspaceTabPaletteItems
+  buildWorkspaceTabPaletteItems,
+  buildWorktreePaletteItems
 } from './worktree-jump-palette-open-tab-items'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
@@ -62,7 +60,6 @@ export function useWorktreeJumpPaletteOpenTabs({
   settings,
   terminalLayoutsByTabId,
   paneForegroundAgentByPaneKey,
-  lastVisitedAtByWorktreeId,
   deferredQuery,
   paletteSearchContext,
   hasQuery,
@@ -245,6 +242,16 @@ export function useWorktreeJumpPaletteOpenTabs({
       }),
     [workspaceTabEntries, deferredQuery, paletteSearchContext]
   )
+  const worktreeItems = useMemo(
+    () =>
+      buildWorktreePaletteItems({
+        worktreeMatches,
+        resolveWorktree,
+        hidesPaletteWorkspace,
+        hasQuery
+      }),
+    [hasQuery, hidesPaletteWorkspace, resolveWorktree, worktreeMatches]
+  )
   const browserItems = useMemo(() => buildBrowserPaletteItems(browserMatches), [browserMatches])
   const simulatorItems = useMemo(
     () => buildSimulatorPaletteItems(simulatorMatches),
@@ -254,30 +261,9 @@ export function useWorktreeJumpPaletteOpenTabs({
     () => buildWorkspaceTabPaletteItems(workspaceTabMatches),
     [workspaceTabMatches]
   )
-  const openTabItems = useMemo<OpenTabPaletteItem[]>(
+  const openTabItems = useMemo(
     () => buildOpenTabPaletteItems({ browserItems, simulatorItems, workspaceTabItems }),
     [browserItems, simulatorItems, workspaceTabItems]
-  )
-  const worktreeItems = useMemo<WorktreePaletteItem[]>(
-    () =>
-      buildWorktreeJumpPaletteWorktreeItems({
-        worktreeMatches,
-        resolveWorktree,
-        hidesPaletteWorkspace,
-        hasQuery,
-        openTabItems,
-        lastVisitedAtByWorktreeId,
-        paletteSearchContext
-      }),
-    [
-      hasQuery,
-      hidesPaletteWorkspace,
-      lastVisitedAtByWorktreeId,
-      openTabItems,
-      paletteSearchContext,
-      resolveWorktree,
-      worktreeMatches
-    ]
   )
 
   return {

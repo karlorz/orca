@@ -1,4 +1,3 @@
-import { AgentSessionControlTargetSchema } from '../../agent-session-bound-control'
 import * as z from 'zod'
 import { AgentSessionSelectionSchema } from '../../agent-session/options/protocol/agent-session-execution-options'
 import {
@@ -6,7 +5,12 @@ import {
   MAX_OPTION_LABEL,
   AgentSessionOptions
 } from './structured-agent-session-message-params'
-import { Identifier, SessionId } from './structured-agent-session-identifiers'
+import {
+  Identifier,
+  SessionId,
+  WorkspaceIdentifier,
+  WorktreeIdentifier
+} from './structured-agent-session-identifiers'
 import { AGENT_SESSION_ID_MAX_LENGTH as MAX_ID_LENGTH } from '../../agent-session/agent-session-wire'
 import { CREATE_TAB_FIELDS } from './structured-agent-session-create-tab-params'
 import { isStructuredAgentId } from '../../agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
@@ -16,6 +20,7 @@ import { APPROVAL_DECLINE_WORDS_MAX_LENGTH } from '../../agent-session/requests/
 import { MutationEnvelope } from './structured-agent-session-mutation-envelope'
 import { SOURCE_FIELDS, ResumeWriterAdmission } from './structured-agent-session-resume-params'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { AgentSessionControlTargetSchema } from '../../agent-session-bound-control'
 
 export const ProviderHandle = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
@@ -50,7 +55,7 @@ export const ExecutionLocation = lazyZodSchema(() =>
     .object({
       executionHostId: ExecutionHostId,
       wslDistro: Identifier('Invalid WSL distro').nullable(),
-      workspaceId: Identifier('Invalid workspace id'),
+      workspaceId: WorkspaceIdentifier,
       workspaceKind: z.enum(['git-worktree', 'folder'])
     })
     .strict()
@@ -83,7 +88,7 @@ export const AttachParams = lazyZodSchema(() =>
 export const CreateSupportParams = lazyZodSchema(() =>
   z
     .object({
-      worktree: Identifier('Invalid worktree selector'),
+      worktree: WorktreeIdentifier,
       agent: StructuredAgent,
       resumeFrom: ResumeWriterAdmission.optional()
     })
@@ -103,7 +108,6 @@ export const SendParams = lazyZodSchema(() =>
   z
     .object({
       envelope: MutationEnvelope,
-      expectedControlTarget: AgentSessionControlTargetSchema.optional(),
       retryUnknown: z.literal(true).optional(),
       /** Host-held draft while active; gate strict payloads on agent-session.queued-messages.v2.
        * Operation fingerprint only, never body fingerprint. */
@@ -124,6 +128,7 @@ export const SendParams = lazyZodSchema(() =>
         })
         .strict()
         .optional(),
+      expectedControlTarget: AgentSessionControlTargetSchema.optional(),
       body: SendBody
     })
     .strict()
@@ -137,7 +142,7 @@ export const CreateIntentParams = lazyZodSchema(() =>
   z
     .object({
       envelope: MutationEnvelope,
-      worktree: Identifier('Invalid worktree selector'),
+      worktree: WorktreeIdentifier,
       agent: StructuredAgent,
       ...SOURCE_FIELDS,
       ...CREATE_TAB_FIELDS,
@@ -162,10 +167,10 @@ export const CancelParams = lazyZodSchema(() =>
   z
     .object({
       envelope: MutationEnvelope,
-      expectedControlTarget: AgentSessionControlTargetSchema.optional(),
       // Absent: stop whatever the conversation has in flight. Present: only if that turn is current.
       turnId: Identifier('Invalid turn id').optional(),
       scope: z.literal('background-tasks').optional(),
+      commandsOnly: z.literal(true).optional(),
       taskId: Identifier('Invalid task id').optional(),
       prompt: z
         .object({
@@ -173,10 +178,24 @@ export const CancelParams = lazyZodSchema(() =>
           expectedRevision: z.number().int().positive()
         })
         .strict()
-        .optional()
+        .optional(),
+      expectedControlTarget: AgentSessionControlTargetSchema.optional()
     })
     .strict()
     .superRefine((value, ctx) => {
+      if (
+        value.commandsOnly &&
+        (value.scope !== 'background-tasks' ||
+          value.turnId !== 'background-tasks' ||
+          value.taskId !== undefined ||
+          value.prompt !== undefined ||
+          value.envelope.expectedRuntimeFence === null)
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Command Stop requires fenced background-task scope without a task or prompt'
+        })
+      }
       if (value.taskId !== undefined && value.scope !== 'background-tasks') {
         ctx.addIssue({ code: 'custom', message: 'A task id requires background-task scope' })
       }
@@ -198,6 +217,16 @@ export const QueuedMessageActionParams = lazyZodSchema(() =>
       messageId: Identifier('Invalid queued message id')
     })
     .strict()
+)
+
+/** Older clients and host-initiated sends only identify the card. */
+export const QueuedMessageSendParams = lazyZodSchema(() =>
+  QueuedMessageActionParams.extend({
+    expectedBodyFingerprint: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional()
+  })
 )
 
 /** Resume dispatch after Stop/restart pauses; gated like queued draft actions. */
@@ -245,7 +274,10 @@ export const SetOptionParams = lazyZodSchema(() =>
 export const SetTargetSelectionParams = lazyZodSchema(() =>
   z.strictObject({
     envelope: MutationEnvelope,
-    targetSelection: PickedAgent.extend({ options: AgentSessionOptions.optional() }).nullable()
+    targetSelection: PickedAgent.extend({
+      options: AgentSessionOptions.optional(),
+      confirmedHomeSwitch: z.literal(true).optional()
+    }).nullable()
   })
 )
 

@@ -60,12 +60,12 @@ export function automationLaunchInputs(agent: TuiAgent, setup: AutomationLaunchS
     ...(setup.agentFlags?.trim() ? { extraArgs: setup.agentFlags.trim() } : {})
   }
   const sessionOptions = { ...views.sessionOptions, ...forkOptions }
-  const chatSessionOptions = { ...sessionOptions, ...views.chatSessionOptions }
+  const chatSessionOptions = { ...views.sessionOptions, ...views.chatSessionOptions }
   return {
     ...views,
     ...(setup.launchPreferences !== undefined ||
     setup.agentArgs !== undefined ||
-    Object.keys(forkOptions).length
+    Object.keys(forkOptions).length > 0
       ? { sessionOptions, chatSessionOptions }
       : {})
   }

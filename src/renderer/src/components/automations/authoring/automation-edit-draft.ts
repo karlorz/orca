@@ -9,11 +9,7 @@ import {
   tryParseAutomationRrule
 } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
 import type { AutomationDraft } from './AutomationEditorDialog'
-import {
-  AUTOMATION_DEFAULT_TIME,
-  formatTimeInput,
-  normalizeAutomationDraftLaunchOptions
-} from './automation-draft-model'
+import { AUTOMATION_DEFAULT_TIME, formatTimeInput } from './automation-draft-model'
 import { getAutomationSetupDecisionDraftValue } from './automation-setup-decision'
 
 export function buildAutomationEditDraft(automation: Automation): AutomationDraft {
@@ -22,16 +18,14 @@ export function buildAutomationEditDraft(automation: Automation): AutomationDraf
   const scheduled = hasAutomationSchedule(automation)
   const schedule = scheduled ? tryParseAutomationRrule(automation.rrule) : null
   const hasCustomSchedule = scheduled && !schedule && isRunnableAutomationSchedule(automation.rrule)
-  return normalizeAutomationDraftLaunchOptions({
+  return {
     name: automation.name,
     prompt: automation.prompt,
     agentId: automation.agentId,
-    model: setup.launchPreferences?.model ?? '',
-    reasoningEffort: automation.reasoningEffort ?? '',
-    agentProfile: setup.agentProfile ?? undefined,
-    agentFlags: setup.agentFlags ?? '',
     surface: automation.launchSetup?.surface ?? automation.surface ?? 'terminal',
     extraAgentArgs: setup.extraAgentArgs ?? '',
+    agentFlags: setup.agentFlags ?? '',
+    agentProfile: automation.agentId === 'grok' ? (setup.agentProfile ?? null) : null,
     ...(setup.launchPreferences !== undefined
       ? { launchPreferences: setup.launchPreferences }
       : {}),
@@ -72,5 +66,5 @@ export function buildAutomationEditDraft(automation: Automation): AutomationDraf
             'auto.components.automations.editDraft.unsupportedSchedule',
             'This automation has an unsupported saved schedule. Pick a supported schedule before saving changes.'
           )
-  })
+  }
 }

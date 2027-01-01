@@ -149,13 +149,6 @@ export function secondaryAgentCatalogEntries(): AgentCatalogEntry[] {
       homepageUrl: 'https://www.codebuddy.ai/cli'
     },
     {
-      id: 'herdr',
-      label: translate('auto.lib.agent.catalog.df221ddcb3', 'Herdr'),
-      cmd: 'herdr',
-      faviconDomain: 'herdr.dev',
-      homepageUrl: 'https://herdr.dev'
-    },
-    {
       id: 'jcode',
       label: translate('auto.lib.agent.catalog.jcode_label', 'Jcode'),
       cmd: 'jcode',

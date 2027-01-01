@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
-import { acpLaunchSpecFor } from '../launch/acp-launch-registry'
+import { acpLaunchSpecFor } from '../../agent-acp/acp-launch-registry'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
 import { commandDiscoveryRig } from './testing/acp-command-discovery.test-fixture'
 

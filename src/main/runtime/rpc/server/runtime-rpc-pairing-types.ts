@@ -19,7 +19,6 @@ import type {
   RelayDeviceBinding,
   RelayRevokeOutboxItem
 } from '../../mobile-cloud-relay/pairing/relay-revoke-outbox'
-import type { PetVoiceRelay } from '../../pet-voice-relay'
 import type { PairingOfferUnavailableReason } from '../../../../shared/remote-runtime/orcad-distribution/orcad-health-types'
 
 export const DEFAULT_WS_PORT = 6768
@@ -55,17 +54,14 @@ export type OrcaRuntimeRpcServerOptions = {
     includeForwardedPairings: boolean
   }
   webClientRoot?: string
-  // Test-only timing overrides; production keeps design §3.1 defaults.
+  // Test-only timing overrides; production keeps the defaults.
   keepaliveIntervalMs?: number
-  longPollCap?: number
   /** An update candidate binds its endpoints but answers nothing until `openCommittedAdmission`. */
   fenceUntilCommitted?: boolean
   // Why: test-only override for the ownership reclaim cadence.
   metadataOwnershipPollMs?: number
   // Why: tests may inject inert protocol stages before production authorization registers them.
   methods?: readonly RpcAnyMethodDeclaration[]
-  // Optional PetVoiceRelay instance or options for testing
-  petVoiceRelay?: PetVoiceRelay
 }
 
 export type { PairingOfferUnavailableReason }
@@ -79,10 +75,12 @@ export type PairingOfferUnavailable = {
 }
 
 export type MobilePairingOfferArgs = {
+  isCurrent?: () => boolean
   address?: string | null
   connectionMode?: MobilePairingConnectionMode
   name?: string
   rotate?: boolean
+  rotateFromDeviceId?: string
   offerTtlMs?: number
   createdByDeviceId?: string
   reach?: RuntimePairingReach
@@ -146,9 +144,10 @@ export const E2EE_KEY_UNAVAILABLE_GUIDANCE =
   'The E2EE identity is unavailable. Verify that the Orca data directory is writable.'
 
 export type MobileRelayPairingProvider = {
+  /** `now`: the clock to judge this invite's expiry by; absent means the local one. */
   createPairingRelay(
     relayDeviceId: string
-  ): Promise<{ relay: PairingRelay; binding: RelayDeviceBinding }>
+  ): Promise<{ relay: PairingRelay; binding: RelayDeviceBinding; now?: () => number }>
   onDeviceRevokeQueued(item: RelayRevokeOutboxItem): void
   onDemandStateChanged?(): void
   getEndpoints(
@@ -167,7 +166,7 @@ export type MobilePairingConnectionContext = Readonly<{
   transport: MobileSocketTransportMetadata
 }>
 
-// Keepalive counts as traffic at both ends so long polls survive 30s/60s idle limits (design §3.1).
+// Keepalive counts as traffic at both ends so long polls survive 30s/60s idle limits.
 
 export function createWebClientUrl(endpoint: string, pairingUrl: string): string {
   const url = new URL(endpoint)

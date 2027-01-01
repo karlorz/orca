@@ -1,6 +1,5 @@
 import { vi, type Mock } from 'vitest'
 import type * as NodeFs from 'node:fs'
-import { BlockList, isIP } from 'node:net'
 import { PROTOCOL_VERSION } from '../../../protocol/daemon-protocol-version'
 
 import type {
@@ -123,7 +122,6 @@ export function createDaemonInitModuleFactories(state: DaemonInitMockState) {
     readonly listProcesses: Mock
     readonly listSessions: Mock
     readonly establishLifecycleLease: Mock
-    readonly watchStaleBundleDaemon: Mock
     readonly shutdown: Mock
     readonly dispose: Mock
     readonly disconnectOnly: Mock
@@ -149,7 +147,6 @@ export function createDaemonInitModuleFactories(state: DaemonInitMockState) {
           throw lifecycleLeaseError
         }
       })
-      this.watchStaleBundleDaemon = vi.fn()
       this.shutdown = vi.fn(async () => {})
       this.dispose = vi.fn()
       const disconnectOnlyError = disconnectOnlyErrors.shift()
@@ -177,10 +174,6 @@ export function createDaemonInitModuleFactories(state: DaemonInitMockState) {
       const actual = await vi.importActual<typeof NodeFs>('node:fs')
       return {
         constants: actual.constants,
-        chmodSync: vi.fn<(...args: unknown[]) => void>(),
-        lstatSync: vi.fn(() => {
-          throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
-        }),
         mkdirSync: vi.fn<(...args: unknown[]) => void>(),
         existsSync: (p: string) => probeSocketExistsMock(p) || p.includes('.pid'),
         unlinkSync: unlinkSyncMock,
@@ -189,9 +182,7 @@ export function createDaemonInitModuleFactories(state: DaemonInitMockState) {
       }
     },
     net: () => ({
-      connect: netConnectMock,
-      BlockList,
-      isIP
+      connect: netConnectMock
     }),
     daemonHealth: () => ({
       checkDaemonHealth: checkDaemonHealthMock,

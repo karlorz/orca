@@ -2,31 +2,4 @@
 # This is a RATCHET: the list may only SHRINK. Do NOT add entries to get CI green —
 # an unchecked test is one whose type-level pins prove nothing.
 # Regenerate/prune: node scripts/check-tests-typecheck-ratchet.mjs --prune
-# Fork adoption correction: merge 17dab63b357765c9a05673afb7024022189a9022 added
-# this upstream ratchet after fork-owned tests existed; these entries preserve that census.
-src/account-usage-settings-route.test.ts
-src/components/HostProtocolGate.test.ts
-src/components/VoiceModelList.test.tsx
-src/components/account-usage-state.test.ts
-src/components/home-account-usage-card.test.ts
-src/components/use-visible-usage-providers.test.ts
-src/dictation/mobile-dictation-setup.test.ts
-src/pet-speak/pet-speak-caption.test.ts
-src/pet-speak/pet-speak-lifecycle-gate.test.ts
-src/pet-speak/pet-speak-observability.test.ts
-src/pet-speak/pet-speak-p3.test.ts
-src/pet-speak/pet-speak-root-bridge-hysteresis.test.ts
-src/pet-speak/pet-speak-root-bridge-live-caption.test.ts
-src/pet-speak/pet-speak-root-bridge.test.ts
-src/pet-speak/pet-speak.test.ts
-src/pet-speak/pet-speech-persist-checklist.test.ts
-src/pet-speak/pet-speech-persist-settings-panel.test.ts
-src/pet-speak/pet-speech-preferences.test.ts
-src/pet-speak/pet-speech-setup-action.test.ts
-src/pet-speech-routes.test.ts
-src/settings-route-separation.test.ts
-src/settings/settings-screen-state.test.tsx
-src/terminal/terminal-webview-engine-error.test.ts
-src/terminal/terminal-webview-pending-messages.test.ts
-src/transport/mobile-relay-runtime-failover.test.ts
-src/transport/rpc-session-liveness-watchdog.test.ts
+

@@ -38,7 +38,7 @@ export type CatalogOption = {
     | {
         type: 'select'
         choices: SessionOptionSelectChoice[]
-        defaultValue?: string
+        defaultValue: string
         /** The provider's listing states `defaultValue` is what its CLI runs when no value is sent. */
         defaultIsCliDefault?: true
       }
@@ -59,6 +59,8 @@ export type CatalogModel = {
   contextWindowTokens?: number
   /** The listing says the model runs Approve for me; absent is unknown, which offers it nowhere. */
   supportsAutoMode?: boolean
+  /** The agent's own config leaves this model out of its picker in this workspace. */
+  hidden?: boolean
   options: CatalogOption[]
 }
 
@@ -69,13 +71,13 @@ export type AgentSessionOptionCatalog = {
   supportsWorkerLaunchPreferences?: true
   /** Launch-safe options for opaque model ids that are absent from the static catalog. */
   unknownModelOptions?: CatalogOption[]
+  /** Show the model-independent options even when the agent lists no models and none is tracked. */
+  exposesOptionsWithoutModel?: true
   /** Efforts the CLI accepts at launch for an unlisted model beyond its picker menu; launches may pass them, pickers never offer them. */
   unknownModelLaunchOnlyEfforts?: readonly string[]
   composeModelValue?: (modelId: string, values: Record<string, SessionOptionValue>) => string
   /** Discovery may retire seeded IDs that fatally fail launch; it controls membership while the seed retains option menus. */
   discoveredModelsAreAuthoritative?: true
-  /** Discovered ids that only add a context-size suffix keep that seed family's option menu. */
-  matchDiscoveredSeedFamily?: true
   /** Show isDefault as selected only when it proves the unflagged CLI model; persisting it also requires probe confirmation (adoptModelAsLaunchDefault). Known gap: user -m in agentArgs can override it while the picker still names the default; thread modelApply.removeAgentArgs to the surface to resolve this. */
   defaultModelIsCliDefault?: true
   /** For a host too old to say so itself: its model listing names the model the account is

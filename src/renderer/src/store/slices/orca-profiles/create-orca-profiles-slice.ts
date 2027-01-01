@@ -182,16 +182,14 @@ export const createOrcaProfilesSlice: StateCreator<AppState, [], [], OrcaProfile
       'connectCurrentOrcaProfile',
       'refreshCurrentOrcaProfileAuth',
       'signOutCurrentOrcaProfile',
-      'selectOrcaProfileOrg',
-      'openPasswordPage'
+      'selectOrcaProfileOrg'
     ],
     {
       createCloudLinkedOrcaProfile: authActionLoadFailure,
       connectCurrentOrcaProfile: authActionLoadFailure,
       refreshCurrentOrcaProfileAuth: authActionLoadFailure,
       signOutCurrentOrcaProfile: authActionLoadFailure,
-      selectOrcaProfileOrg: authActionLoadFailure,
-      openPasswordPage: authActionLoadFailure
+      selectOrcaProfileOrg: authActionLoadFailure
     }
   ),
 

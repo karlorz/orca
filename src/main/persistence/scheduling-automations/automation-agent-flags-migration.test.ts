@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Automation } from '../../../shared/automations-types'
+import type { Automation } from '../../../shared/automations/automation-definition'
 import { migrateLegacyAutomationAgentFlags } from './automation-agent-flags-migration'
 
 function automation(fields: Record<string, unknown>): Automation {

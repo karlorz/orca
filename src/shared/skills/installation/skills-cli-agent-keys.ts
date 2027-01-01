@@ -52,13 +52,6 @@ export const SKILLS_CLI_AGENT_KEY_BY_TUI_AGENT = {
   zcode: 'zcode',
   // DSH uses Cordis plugins rather than a skills --agent target.
   dsh: null,
-  // Why: terminal multiplexer, not a `skills --agent` target.
-  herdr: null,
   reasonix: null,
   jcode: null
 } satisfies Record<TuiAgent, string | null>
-
-/** A value `skills add --agent` will accept, not drop. */
-export function isUsableSkillsCliAgentKey(value: string): boolean {
-  return /^(?:\*|[a-z0-9][a-z0-9.-]*)$/i.test(value)
-}

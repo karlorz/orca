@@ -1,5 +1,6 @@
 import type { MobileRelayPairingProvider } from '../rpc/server/runtime-rpc-pairing-types'
 import type { DesktopRelayService } from './desktop-relay-service'
+import { errorMessage } from '../../../shared/errors/error-message'
 
 type RelayProviderHost = {
   setMobileRelayPairingProvider(provider: MobileRelayPairingProvider | null): void
@@ -51,25 +52,17 @@ export function createDesktopRelayServiceInstaller(
         return false
       }
       if (installed || suspended || options.isFenced()) {
+        // Construction already subscribed it to system wakes.
+        service.stop()
         return installed !== null
-      }
-      try {
-        service.start()
-      } catch (error) {
-        // Why: fence a service whose start threw so it cannot stick as installed; the next
-        // demand constructs a fresh one (carried over from the fork's 91370184fd fix).
-        service.fenceAndCloseNow()
-        throw error
       }
       installed = service
       options.onInstalled(service)
       options.runtimeRpc.setMobileRelayPairingProvider(pairingProviderFor(service))
+      service.start()
       return true
     } catch (error) {
-      console.warn(
-        '[relay] Desktop relay startup unavailable:',
-        error instanceof Error ? error.message : String(error)
-      )
+      console.warn('[relay] Desktop relay startup unavailable:', errorMessage(error))
       return false
     }
   }

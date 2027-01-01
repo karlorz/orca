@@ -18,13 +18,12 @@ import { readOrcadActivationTransaction } from '../activation/orcad-activation-t
 import { reconcileOrcadDecommission } from './orcad-decommission-recovery'
 import { cancelRemoteOrcadManagedStop } from './orcad-managed-remote-stop'
 import {
-  listenExtrasFromDeployment,
   managedOrcadSlot,
   requireManagedOrcadInfrastructure,
   resolveLinkedOrcadContext
 } from './orcad-managed-runtime-context'
 import { closeOrcadManagedTunnel, ensureOrcadManagedTunnel } from './orcad-managed-tunnel'
-import { clearManagedOrcadUpdateDeferral } from './orcad-managed-update-deferrals'
+import { clearManagedOrcadUpdateDeferral } from './updates/orcad-managed-update-deferrals'
 import { removeOrcadMigrationJournalsForDestination } from '../../persistence/migrating-orcad-catalog/cutover-journals/orcad-migration-cutover-journal'
 import { decommissionRemoteOrcad } from '../install/orcad-remote-decommission'
 import { withManagedOrcadLifecycle } from './orcad-managed-lifecycle'
@@ -137,12 +136,7 @@ async function stopRemote(
   retried = false
 ): Promise<Stopped | Refusal> {
   const context = await resolveLinkedOrcadContext(environment, deployment, signal)
-  const slot = managedOrcadSlot(
-    context,
-    deployment.remotePort,
-    signal,
-    listenExtrasFromDeployment(deployment)
-  )
+  const slot = managedOrcadSlot(context, deployment.remotePort, signal)
   const transaction = await readOrcadActivationTransaction(slot)
   if (transaction?.operation === 'decommission') {
     // Resume the exact interrupted stop from its journal.
@@ -224,12 +218,7 @@ export async function cancelManagedOrcadStop(
   return await withManagedOrcadLifecycle(userDataPath, args.selector, async (managed) => {
     const { environment, deployment } = managed
     const context = await resolveLinkedOrcadContext(environment, deployment, args.signal)
-    const slot = managedOrcadSlot(
-      context,
-      deployment.remotePort,
-      args.signal,
-      listenExtrasFromDeployment(deployment)
-    )
+    const slot = managedOrcadSlot(context, deployment.remotePort, args.signal)
     let result: OrcadManagedCancelStopResult
     try {
       result = await withStaleOrcadActivationRecoveryLock(slot, async (lock) => {

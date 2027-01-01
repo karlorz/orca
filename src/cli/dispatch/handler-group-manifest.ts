@@ -3,7 +3,6 @@ import { AGENT_HANDLER_GROUPS } from '../agents/agent-handler-groups'
 import { AUTH_HANDLER_GROUP } from '../accounts/auth-handler-group'
 import { BOT_HANDLER_GROUPS } from '../bots/bot-handler-groups'
 import { BROWSER_HANDLER_GROUPS } from '../browser/browser-handler-groups'
-import { FORK_HANDLER_GROUPS } from '../fork-handler-groups'
 import { JIRA_HANDLER_GROUP } from '../jira/jira-handler-group'
 import { LINEAR_HANDLER_GROUP } from '../linear/linear-handler-group'
 import { REFERENCE_HANDLER_GROUP } from '../references/reference-handler-group'
@@ -20,7 +19,6 @@ export type HandlerGroup = {
 }
 
 export const HANDLER_GROUPS: readonly HandlerGroup[] = [
-  ...FORK_HANDLER_GROUPS,
   JIRA_HANDLER_GROUP,
   LINEAR_HANDLER_GROUP,
   REFERENCE_HANDLER_GROUP,
@@ -111,10 +109,6 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     name: 'terminal',
     keys: [
       'terminal list',
-      'terminal resolve-session',
-      'terminal switch-session',
-      'terminal switch-origin',
-      'terminal answer-question',
       'terminal show',
       'terminal read',
       'terminal send',
@@ -175,13 +169,20 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
       'emulator devices',
       'emulator attach',
       'emulator tap',
+      'emulator wait',
       'emulator type',
+      'emulator key',
       'emulator gesture',
       'emulator button',
       'emulator rotate',
+      'emulator shake',
+      'emulator open-url',
+      'emulator screenshot',
       'emulator exec',
       'emulator kill',
       'emulator shutdown',
+      'emulator tabs',
+      'emulator close-tab',
       'emulator install',
       'emulator launch',
       'emulator permissions',
